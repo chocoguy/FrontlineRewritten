@@ -97,6 +97,15 @@ int main(int argc, char** argv) {
     const bool offerExit = exitGame != nullptr && std::atoi(exitGame) != 0;
     frontline::SetExitGameOffered(offerExit);
     double restartAt = -1;
+    // FRONTLINE_WARP_AT=<seconds>:<stage> asks for a stage warp mid-run, as
+    // the level editor's Apply does (FRONTLINE_WARP warps the first boot).
+    double warpAt = -1;
+    char warpStage[32] = "";
+    if (const char* at = std::getenv("FRONTLINE_WARP_AT")) {
+        if (std::sscanf(at, "%lf:%31s", &warpAt, warpStage) != 2) {
+            warpAt = -1;
+        }
+    }
     for (int i = 1; i <= seconds; i++) {
         for (int tick = 0; tick < 10; tick++) {
             usleep(100000);
@@ -105,6 +114,11 @@ int main(int argc, char** argv) {
                 const bool stopped = frontline::StopGame();
                 std::fprintf(stderr, "[headless] %.1f s: exit game: %s\n", now, stopped ? "stopped" : "still running");
                 restartAt = stopped ? now + 1 : -1;
+            }
+            if (warpAt >= 0 && now >= warpAt) {
+                warpAt = -1;
+                std::fprintf(stderr, "[headless] %.1f s: warp to %s: %s\n", now, warpStage,
+                             frontline::WarpToStage(warpStage) ? "asked" : "refused");
             }
             if (restartAt >= 0 && now >= restartAt) {
                 restartAt = -1;

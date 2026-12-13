@@ -46,6 +46,16 @@ else()
     set(FRONTLINE_UIKIT OFF)
 endif()
 
+# The level editor (docs/port/editor-status.md): a developer tool, macOS only,
+# on in the ninja and release presets. The installer's (xcode), tvOS and iOS
+# builds never have it.
+option(FRONTLINE_EDITOR "Build the developer-only level editor overlay (macOS)" OFF)
+if(FRONTLINE_EDITOR AND FRONTLINE_UIKIT)
+    message(STATUS "FRONTLINE_EDITOR is macOS only: off for ${CMAKE_SYSTEM_NAME}")
+    set(FRONTLINE_EDITOR OFF CACHE BOOL "Build the developer-only level editor overlay (macOS)" FORCE)
+endif()
+message(STATUS "Level editor (FRONTLINE_EDITOR): ${FRONTLINE_EDITOR}")
+
 # The team that signs device builds; empty for the simulator and the Mac's
 # ad hoc signing.
 set(FRONTLINE_DEVELOPMENT_TEAM "" CACHE STRING "Apple developer Team ID for device builds")

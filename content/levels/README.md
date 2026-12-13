@@ -1,0 +1,14 @@
+# Level overlays
+
+Rewritten's edits to the levels' placed objects, one file per stage, named by the stage's disc
+folder (`6_1.json` is `DATA/6/6_1`, D-Day's first stage; folder numbers aren't the menus' mission
+order). The level editor (developer builds, F1) writes them; Rewritten applies them as each stage
+loads, and Classic never does.
+
+A file can also relight its stage (fog, sky, lights, tints; the `"level"` block). A
+`<stage>.night.json` is the stage's night version, used instead of the plain file when Rewritten's
+Time of day setting is Night.
+
+The format and the rules (each edit names the record it was made for, and is skipped if the data
+differs) are in `platform/src/overlay.h` and `docs/port/editor-status.md`. The files hold only
+numbers and the editor's notes, none of the game's own data.

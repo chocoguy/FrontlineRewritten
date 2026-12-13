@@ -20,8 +20,10 @@
 #include "game/dmesh.h"
 #include "game/gxstore.h"
 #include "game/offsetptr.h"
+#include "game/propdat.h"
 #include "ea/sys/font.h"
 #include "aems.h"
+#include "bpd.h"
 #include "check.h"
 #include "font.h"
 #include "messages.h"
@@ -468,6 +470,7 @@ int main(int argc, char** argv) {
     ScrStats scrStats;
     FontStats fontStats;
     MpfStats mpfStats;
+    BpdStats bpdStats;
     for (auto& entry : fs::recursive_directory_iterator(data)) {
         if (entry.path().extension() == ".abk") {
             std::ifstream in(entry.path(), std::ios::binary);
@@ -512,6 +515,8 @@ int main(int argc, char** argv) {
                 ok = CheckAEMSystem(e.data, aemsStats);
             } else if (ext == ".mpf") {
                 ok = CheckMPF(e.data, mpfStats);
+            } else if (ext == ".bpd") {
+                ok = CheckBPD(e.name, e.data, bpdStats);
             } else if (ext == ".gfn") {
                 ok = CheckFont(e.data, fontStats);
             } else if (ext == ".scr" || ext == ".SCR") {
@@ -569,6 +574,14 @@ int main(int argc, char** argv) {
                 messageStats.messages, messageStats.rewritten, messageStats.pressAction);
     std::printf("mpf: %ld music maps (%ld legacy skipped), %ld nodes, %ld branches, %ld waves, %ld fade curves, %ld remap pairs\n",
                 mpfStats.maps, mpfStats.legacy, mpfStats.nodes, mpfStats.branches, mpfStats.waves, mpfStats.fades, mpfStats.remaps);
+    std::printf("bpd: %ld files, %ld placed objects (most %ld, in %s; limit %d), %ld with scripts, %ld group entries;"
+                " by type:",
+                bpdStats.files, bpdStats.records, bpdStats.mostRecords, bpdStats.mostRecordsIn.c_str(), MAX_TRIGGERS,
+                bpdStats.scripts, bpdStats.groups);
+    for (auto& [type, count] : bpdStats.types) {
+        std::printf(" %d:%ld", type, count);
+    }
+    std::printf("\n");
     std::printf("%s (%d failures)\n", g_failures ? "FAILED" : "ok", g_failures);
     return g_failures ? 1 : 0;
 }

@@ -15,7 +15,7 @@
       "description": "Command-line build used by tools/build_report.py",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/ninja",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "FRONTLINE_EDITOR": "ON" }
     },
     {
       "name": "release",
@@ -23,7 +23,7 @@
       "description": "Optimized build with debug info, for playing, benchmarks and Instruments",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/release",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" }
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo", "FRONTLINE_EDITOR": "ON" }
     },
     {
       "name": "tvos",

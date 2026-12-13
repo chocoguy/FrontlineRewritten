@@ -8,6 +8,9 @@ add_library(frontline_platform STATIC
     src/audio_out.cpp
     src/card.cpp
     src/dvd.cpp
+    src/editor/editor.mm
+    src/editor/editor_doc.mm
+    src/editor/editor_ui.mm
     src/game_hooks.cpp
     src/gx/display.mm
     src/gx/frame_motion.cpp
@@ -16,6 +19,7 @@ add_library(frontline_platform STATIC
     src/gx/gx_record.mm
     src/gx/gx_shader.cpp
     src/gx/gx_texture.cpp
+    src/gx/gx_tint.cpp
     src/gx/gx_vertex.cpp
     src/key_icons.mm
     src/mesh/mesh.cpp
@@ -24,6 +28,7 @@ add_library(frontline_platform STATIC
     src/mesh/mesh_shader.cpp
     src/mods.cpp
     src/mtx.cpp
+    src/overlay.mm
     src/os/crash.cpp
     src/os/memory.cpp
     src/os/misc.cpp
@@ -33,7 +38,8 @@ add_library(frontline_platform STATIC
     src/pad.cpp
     src/prompts.cpp
     src/settings.cpp
-    src/vi.cpp)
+    src/vi.cpp
+    src/warp.cpp)
 
 target_include_directories(frontline_platform PUBLIC include)
 
@@ -50,7 +56,29 @@ target_include_directories(frontline_platform PRIVATE src)
 
 # The GX backend is Objective-C++ on Metal.
 set_source_files_properties(src/gx/display.mm src/gx/gx_metal.mm src/gx/gx_record.mm src/mesh/mesh_cache.mm
-    src/mesh/mesh_draw.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    src/mesh/mesh_draw.mm src/editor/editor.mm src/editor/editor_doc.mm src/editor/editor_ui.mm src/overlay.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+
+# The level editor's overlay (FRONTLINE_EDITOR, macOS dev builds): Dear ImGui
+# and ImGuizmo from third_party/, drawn by src/editor/editor.mm. Without it,
+# editor.mm's calls do nothing and none of third_party/ is compiled.
+if(FRONTLINE_EDITOR)
+    set(FRONTLINE_THIRD_PARTY "${PROJECT_SOURCE_DIR}/third_party")
+    target_sources(frontline_platform PRIVATE
+        ${FRONTLINE_THIRD_PARTY}/imgui/imgui.cpp
+        ${FRONTLINE_THIRD_PARTY}/imgui/imgui_demo.cpp
+        ${FRONTLINE_THIRD_PARTY}/imgui/imgui_draw.cpp
+        ${FRONTLINE_THIRD_PARTY}/imgui/imgui_tables.cpp
+        ${FRONTLINE_THIRD_PARTY}/imgui/imgui_widgets.cpp
+        ${FRONTLINE_THIRD_PARTY}/imgui/backends/imgui_impl_metal.mm
+        ${FRONTLINE_THIRD_PARTY}/imguizmo/ImGuizmo.cpp)
+    set_source_files_properties(${FRONTLINE_THIRD_PARTY}/imgui/backends/imgui_impl_metal.mm
+        PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    target_include_directories(frontline_platform PRIVATE
+        ${FRONTLINE_THIRD_PARTY}/imgui ${FRONTLINE_THIRD_PARTY}/imguizmo)
+    # The editor reads and saves the stages' overlays in the source tree.
+    target_compile_definitions(frontline_platform PRIVATE FRONTLINE_EDITOR=1
+        "FRONTLINE_SOURCE_LEVELS=\"${PROJECT_SOURCE_DIR}/content/levels\"")
+endif()
 target_link_libraries(frontline_platform PUBLIC
     "-framework AudioToolbox" "-framework Metal" "-framework QuartzCore" "-framework Foundation"
     "-framework CoreGraphics" "-framework CoreText")

@@ -161,6 +161,7 @@ void* Rebooter(void*) {
     ResetAlarms();
     ResetGx();
     ResetMeshes();
+    ResetEditor();
     ResetThreads();
     RestoreMemoryState();
     RestoreArena();

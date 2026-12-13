@@ -66,13 +66,23 @@ struct MeshUniforms {
     uint4 texGen[3];
     float4 texMtx[3][3];
     uint numChans, numTexGens, flags, currentMtx;
-    uint mtxBase, nrmBase, nrmStart, pad;
+    uint mtxBase, nrmBase, nrmStart, tint;
 };
 
 constant uint kHasNormals = 1;
 constant uint kCurrentMtx = 2;
 constant uint kTint = 4;
 constant uint kNormalsFromPosition = 8;
+constant uint kLevelTint = 16;
+
+// The vertex color times the level's tint (gx_tint.h), as the GX path does.
+static float4 Tinted(float4 vtx, constant MeshUniforms& u) {
+    if ((u.flags & kLevelTint) == 0) {
+        return vtx;
+    }
+    const float3 f = float3(float(u.tint & 0xFFu), float((u.tint >> 8) & 0xFFu), float((u.tint >> 16) & 0xFFu)) / 128.0;
+    return float4(clamp(vtx.rgb * f, 0.0, 1.0), vtx.a);
+}
 
 static float Clamp01(float v) { return v < 0.0 ? 0.0 : v > 1.0 ? 1.0 : v; }
 
@@ -240,7 +250,7 @@ vertex VOut mesh_vertex(uint vid [[vertex_id]], const device MeshVertex* verts [
     for (uint c = 0; c < 2; c++) {
         colors[c] = float4(0.0);
         if (c < u.numChans) {
-            const float4 vtx = c == 0 ? t.vtx : float4(1.0);
+            const float4 vtx = c == 0 ? Tinted(t.vtx, u) : float4(1.0);
             LightChannel(u.chan[c], false, vtx, u.amb[c], u.mat[c], t.eye, t.nrm, lights, colors[c]);
             LightChannel(u.chan[c + 2], true, vtx, u.amb[c], u.mat[c], t.eye, t.nrm, lights, colors[c]);
         }
@@ -285,7 +295,7 @@ vertex VOutLit mesh_vertex_lit(uint vid [[vertex_id]], const device MeshVertex* 
     o.eye = t.eye;
     o.nrm = t.nrm;
     o.nrmLength = precise::sqrt(t.nrm.x * t.nrm.x + t.nrm.y * t.nrm.y + t.nrm.z * t.nrm.z);
-    o.vtx = t.vtx;
+    o.vtx = Tinted(t.vtx, u);
     float3 tcs[3] = {float3(0.0, 0.0, 1.0), float3(0.0, 0.0, 1.0), float3(0.0, 0.0, 1.0)};
     TexGens(v, u, float4(0.0), tcs);
     TEX_OUT(o, tcs, u)

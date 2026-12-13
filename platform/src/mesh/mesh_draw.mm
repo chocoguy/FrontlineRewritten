@@ -17,6 +17,7 @@
 #include "gx/gx_efb.h"
 #include "gx/gx_metal.h"
 #include "gx/gx_state.h"
+#include "gx/gx_tint.h"
 #include "gx/gx_vertex.h"
 #include "mesh.h"
 #include "mesh_cache.h"
@@ -189,6 +190,7 @@ struct VertexTaken {
     uint32_t generation, serial;
     // What else it was taken for.
     uint32_t flags;
+    uint32_t tint;  // gx_tint.h, packed
     MatrixRows rows;
     int bin;
     bool lit, perPixel;
@@ -247,6 +249,11 @@ void TakeVertex(VertexTaken& vx, uint32_t flags, const MatrixRows& rows, bool li
     u.numTexGens = s.numTexGens;
     u.flags = flags;
     u.currentMtx = s.currentPosMtx;
+    vx.tint = gx::CurrentTint();
+    if (vx.tint != 0) {
+        u.flags |= kMeshLevelTint;
+        u.tint = vx.tint;
+    }
     u.mtxBase = rows.lo;
     u.nrmBase = rows.nrmLo;
     const uint32_t numRows = rows.hi + 3 - rows.lo, numNrm = rows.nrmHi + 9 - rows.nrmLo;
@@ -459,7 +466,7 @@ bool Call(const uint8_t* list, uint32_t size) {
     const uint32_t flags = mesh->flags | (g_tint ? kMeshTint : 0);
     if (!vx.valid || vx.generation != gx::g_vertexGeneration || vx.flags != flags ||
         std::memcmp(&vx.rows, &rows, sizeof(rows)) != 0 || vx.bin != g_bin || vx.lit != lit ||
-        vx.perPixel != perPixel || vx.points != g_pointsSerial) {
+        vx.perPixel != perPixel || vx.points != g_pointsSerial || vx.tint != gx::CurrentTint()) {
         TakeVertex(vx, flags, rows, lit, perPixel);
     }
     const gx::FragUniforms& frag = px.frag;

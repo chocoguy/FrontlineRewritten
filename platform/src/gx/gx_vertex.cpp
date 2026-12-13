@@ -14,6 +14,7 @@
 #include <cstring>
 
 #include "gx_state.h"
+#include "gx_tint.h"
 #include "types.h"
 
 namespace frontline::gx {
@@ -435,9 +436,20 @@ uint32_t Draw(uint32_t prim, uint32_t fmt, const uint8_t* data, uint32_t count) 
     const uint32_t stride = kVertexBase + numTexGens * 3;
     float* verts = g_vertices.Get(count * stride);
     const uint8_t* p = data;
+    // Rewritten's level tint (gx_tint.h): the world's baked colors, the sky's.
+    const uint32_t tint = CurrentTint();
+    float factor[3] = {1.0f, 1.0f, 1.0f};
+    for (int c = 0; c < 3 && tint != 0; c++) {
+        factor[c] = TintFactor(tint, c);
+    }
     for (uint32_t i = 0; i < count; i++) {
         DecodedVertex rv;
         p = Decode(p, fmt, rv);
+        if (tint != 0) {
+            for (int c = 0; c < 3; c++) {
+                rv.color[0][c] = Clamp01(rv.color[0][c] * factor[c]);
+            }
+        }
         Transform(rv, numTexGens, verts + i * stride);
     }
     uint32_t consumed = (uint32_t)(p - data);

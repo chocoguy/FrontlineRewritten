@@ -32,6 +32,8 @@ bool g_unfairAI;
 std::atomic<float> g_fieldOfView{70.0f};
 // The app's Settings change it while the game runs too.
 std::atomic<bool> g_fullAutoSpringfield{false};
+// The setup screen's, or the level editor's while it runs.
+std::atomic<int> g_timeOfDay{frontline::kTimeOfDayOriginal};
 
 // FRONTLINE_FOV=<degrees across>, or 0.
 float FieldOfViewOverride() {
@@ -57,7 +59,7 @@ int FullAutoOverride() {
 // FRONTLINE_LIGHTING=original|corrected, FRONTLINE_SHADOWS=off|blob,
 // FRONTLINE_TEXTURE_FILTER=bilinear|bicubic, FRONTLINE_AO=0|1,
 // FRONTLINE_FLASH_LIGHTS=0|1,
-// FRONTLINE_UNFAIR_AI=0|1, once,
+// FRONTLINE_UNFAIR_AI=0|1, FRONTLINE_TIME_OF_DAY=original|night, once,
 // over whatever the app set.
 void ApplyOverrides() {
     if (g_overridden) {
@@ -107,6 +109,9 @@ void ApplyOverrides() {
     if (const char* unfair = std::getenv("FRONTLINE_UNFAIR_AI")) {
         g_unfairAI = std::atoi(unfair) != 0;
     }
+    if (const char* time = std::getenv("FRONTLINE_TIME_OF_DAY")) {
+        g_timeOfDay = std::strcmp(time, "night") == 0 ? frontline::kTimeOfDayNight : frontline::kTimeOfDayOriginal;
+    }
 }
 
 bool Rewritten() {
@@ -122,6 +127,14 @@ void frontline::SetWidescreen(float aspect) { g_aspect = aspect; }
 void frontline::SetHighFrameRate(bool on) { g_highFrameRate = on; }
 void frontline::SetMsaa(int samples) { g_msaa = samples; }
 void frontline::SetDrawDistance(float times) { g_drawDistance = times; }
+void frontline::SetTimeOfDay(int time) {
+    ApplyOverrides();  // (so a later override doesn't undo the editor's choice)
+    g_timeOfDay = time;
+}
+int frontline::TimeOfDay() {
+    ApplyOverrides();
+    return g_timeOfDay;
+}
 void frontline::SetModernRenderer(bool on) { g_modernRenderer = on; }
 void frontline::SetCorrectedLighting(bool on) { g_correctedLighting = on; }
 void frontline::SetBlobShadows(bool on) { g_blobShadows = on; }

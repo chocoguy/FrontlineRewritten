@@ -68,6 +68,9 @@ void SetHalted(bool halted);
 // Whether the calling thread is the running game thread, outside interrupt
 // handlers: where Reboot and Halt may be called.
 bool CanLeaveHere();
+// Stage warp (warp.cpp): reboots in place, from the running game thread, when
+// WarpToStage asked for it. The game's input update calls it each frame.
+void WarpRebootIfAsked();
 
 // Each part's share, with no game thread running:
 // - thread.cpp: the running thread leaves without handing over; every other
@@ -93,6 +96,7 @@ void ResetCard();
 void ResetAudio();
 void ResetGx();
 void ResetMeshes();  // the Modern renderer's (mesh/mesh.cpp), after ResetGx
+void ResetEditor();  // the level editor's frames, camera and selection (editor/editor.mm)
 // Before StartGame starts a game that Exit Game stopped: the next boot is a
 // cold one (game_hooks.cpp: no shell state handed over), and the GX backend
 // makes its EFB and pipelines again if the run's settings changed.

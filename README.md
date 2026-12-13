@@ -3,6 +3,7 @@
 
 ![alt text](https://mangogravy.com/friconsmall.jpg)
 
+[![Listed on PlayPorted](https://playported.com/badge.svg)](https://playported.com/ports/2366-medal-of-honor-frontline/)
 
 This repo has **no game data**. You need your own copy of MOH: Frontline (USA, `GMFE69`).
 

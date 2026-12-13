@@ -134,6 +134,12 @@ enum Settings {
     /// Unfair AI: Hard's enemies aim perfectly, sense everything, press the
     /// attack, punch rapidly up close and have three times the health (Rewritten only).
     static let unfairAI = "unfairAI"
+    /// Which version of each stage Rewritten plays where a stage has one:
+    /// "original" (the default) or "night" (level overlay variants).
+    static let timeOfDay = "timeOfDay"
+    static let timesOfDay: [(value: String, name: String)] = [
+        ("original", "Original"), ("night", "Night (where made)"),
+    ]
 
     /// The render resolutions offered: lines on the 480-line screen.
     static let resolutions: [(lines: Int, name: String)] = [
@@ -201,6 +207,7 @@ enum Settings {
         FrontlineSetAmbientOcclusion(defaults.bool(forKey: ambientOcclusion))
         FrontlineSetFlashLights(defaults.bool(forKey: flashLights))
         FrontlineSetUnfairAI(defaults.bool(forKey: unfairAI))
+        FrontlineSetTimeOfDay(Int32(defaults.string(forKey: timeOfDay) == "night" ? 1 : 0))
         FrontlineSetPictureSize(Float(pictureSize(defaults)))
     }
 

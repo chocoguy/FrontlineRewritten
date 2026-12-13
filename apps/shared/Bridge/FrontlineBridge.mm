@@ -42,6 +42,7 @@ void FrontlineSetBicubicTextures(bool on) { frontline::SetBicubicTextures(on); }
 void FrontlineSetAmbientOcclusion(bool on) { frontline::SetAmbientOcclusion(on); }
 void FrontlineSetFlashLights(bool on) { frontline::SetFlashLights(on); }
 void FrontlineSetUnfairAI(bool on) { frontline::SetUnfairAI(on); }
+void FrontlineSetTimeOfDay(int time) { frontline::SetTimeOfDay(time); }
 void FrontlineSetFieldOfView(float degrees) { frontline::SetFieldOfView(degrees); }
 void FrontlineSetFullAutoSpringfield(bool on) { frontline::SetFullAutoSpringfield(on); }
 int FrontlineModCount(void) { return frontline::ModCount(); }
@@ -165,3 +166,13 @@ void FrontlineSetPadActions(int port, uint32_t actions) { frontline::SetPadActio
 bool FrontlineIsPlaying(void) { return frontline::IsPlaying(); }
 
 void FrontlineSetKeyLabel(int label, const char* text) { frontline::SetKeyLabel(label, text); }
+
+bool FrontlineEditorAvailable(void) { return frontline::EditorAvailable(); }
+bool FrontlineEditorVisible(void) { return frontline::EditorVisible(); }
+void FrontlineSetEditorVisible(bool visible) { frontline::SetEditorVisible(visible); }
+void FrontlineSetEditorScale(float scale) { frontline::SetEditorScale(scale); }
+void FrontlineEditorMouseMoved(float x, float y) { frontline::EditorMouseMoved(x, y); }
+void FrontlineEditorMouseButton(int button, bool down) { frontline::EditorMouseButton(button, down); }
+void FrontlineEditorScrolled(float dx, float dy) { frontline::EditorScrolled(dx, dy); }
+void FrontlineEditorKey(int keyCode, bool down) { frontline::EditorKey(keyCode, down); }
+void FrontlineEditorText(const char* utf8) { frontline::EditorText(utf8); }

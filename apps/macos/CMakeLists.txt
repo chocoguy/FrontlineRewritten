@@ -45,6 +45,14 @@ set_target_properties(FrontlineMac PROPERTIES
 
 frontline_swift_app(FrontlineMac)
 
+# Rewritten's level overlays (content/levels, written by the level editor) go
+# in Resources/levels, where the game looks for them (platform/src/overlay.h).
+file(GLOB _levels CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/content/levels/*.json")
+if(_levels)
+    target_sources(FrontlineMac PRIVATE ${_levels})
+    set_source_files_properties(${_levels} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/levels)
+endif()
+
 # The game image goes in the app's Frameworks folder (Bridge finds it there).
 add_custom_command(TARGET FrontlineMac POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:FrontlineMac>/Frameworks"

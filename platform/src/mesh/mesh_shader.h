@@ -34,6 +34,7 @@ enum : uint32_t {
     kMeshCurrentMtx = 2,    // every vertex uses `currentMtx`
     kMeshTint = 4,          // FRONTLINE_NATIVE_DEBUG=native: tinted, to see what's drawn natively
     kMeshNormalsFromPosition = 8,  // corrected lighting: normals by the position matrix's inverse transpose
+    kMeshLevelTint = 16,    // the vertex color times `tint` (gx_tint.h: the world's day/night tint)
 };
 
 // What a draw needs from the GX state besides the TEV's (FragUniforms): the
@@ -50,7 +51,7 @@ struct MeshUniforms {
     uint32_t mtxBase;   // the first position matrix row in the matrix buffer
     uint32_t nrmBase;   // the first normal matrix float there ((row & 31) * 3)
     uint32_t nrmStart;  // where the normal matrices start in it, in floats
-    uint32_t pad;
+    uint32_t tint;      // with kMeshLevelTint: RGBA8, 128 = 1.0
 };
 static_assert(sizeof(MeshUniforms) == 384);
 

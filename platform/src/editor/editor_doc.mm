@@ -1,0 +1,284 @@
+// The level editor's document (editor_doc.h).
+
+#include "editor/editor_doc.h"
+
+#if FRONTLINE_EDITOR
+
+#include <cstdio>
+#include <cstring>
+
+namespace frontline::editor {
+namespace {
+
+constexpr size_t kMaxUndo = 200;
+
+std::map<std::string, Document>& Documents() {
+    static std::map<std::string, Document> documents;
+    return documents;
+}
+
+bool SameSets(const std::vector<overlay::Set>& a, const std::vector<overlay::Set>& b) {
+    if (a.size() != b.size()) {
+        return false;
+    }
+    for (size_t i = 0; i < a.size(); i++) {
+        if (a[i].offset != b[i].offset || a[i].width != b[i].width || a[i].value != b[i].value) {
+            return false;
+        }
+    }
+    return true;
+}
+
+}  // namespace
+
+bool SameEdit(const overlay::Edit& a, const overlay::Edit& b) {
+    if (a.record != b.record || a.clone != b.clone || a.classCRC != b.classCRC || a.move != b.move ||
+        a.erase != b.erase || a.note != b.note || std::memcmp(a.at, b.at, sizeof(a.at)) != 0 ||
+        !SameSets(a.sets, b.sets) || a.light != b.light) {
+        return false;
+    }
+    if (a.light && (std::memcmp(a.lightColor, b.lightColor, sizeof(a.lightColor)) != 0 ||
+                    a.lightIntensity != b.lightIntensity)) {
+        return false;
+    }
+    return !a.move || (std::memcmp(a.position, b.position, sizeof(a.position)) == 0 &&
+                       std::memcmp(a.orientation, b.orientation, sizeof(a.orientation)) == 0);
+}
+
+bool Document::Same(const State& a, const State& b) {
+    if (a.maxActiveSoldiers != b.maxActiveSoldiers || a.edits.size() != b.edits.size() ||
+        a.clones.size() != b.clones.size() || !(a.lighting == b.lighting)) {
+        return false;
+    }
+    for (auto ia = a.edits.begin(), ib = b.edits.begin(); ia != a.edits.end(); ++ia, ++ib) {
+        if (ia->first != ib->first || !SameEdit(ia->second, ib->second)) {
+            return false;
+        }
+    }
+    for (size_t i = 0; i < a.clones.size(); i++) {
+        if (!SameEdit(a.clones[i], b.clones[i])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void Document::Load(int m, int s) {
+    mission = m;
+    stage = s;
+    m_state = State();
+    m_undo.clear();
+    m_redo.clear();
+    m_lastKey = 0;
+    m_variant = overlay::Variant();
+    m_path = overlay::WritePath(m, s);
+    std::string read = overlay::ReadPath(m, s);
+    if (!read.empty()) {
+        overlay::File file;
+        std::string error;
+        if (overlay::Read(read, file, error)) {
+            for (auto& e : file.edits) {
+                if (e.clone) {
+                    m_state.clones.push_back(std::move(e));
+                } else {
+                    m_identity[e.record] = {e.classCRC, {e.at[0], e.at[1], e.at[2]}};
+                    m_state.edits[e.record] = std::move(e);
+                }
+            }
+            m_state.maxActiveSoldiers = file.maxActiveSoldiers;
+            m_state.lighting = file.lighting;
+            char line[512];
+            std::snprintf(line, sizeof(line), "Loaded %zu edit(s) and %zu clone(s) from %s", m_state.edits.size(),
+                          m_state.clones.size(), read.c_str());
+            status = line;
+        } else {
+            status = "Couldn't read " + read + ": " + error;
+        }
+    } else {
+        status = "No overlay for this stage yet";
+    }
+    m_saved = m_state;
+    m_applied = m_state;
+}
+
+bool Document::Save() {
+    if (m_path.empty()) {
+        status = "This build can't save overlays (set FRONTLINE_OVERLAYS)";
+        return false;
+    }
+    overlay::File file;
+    for (auto& [record, e] : m_state.edits) {
+        file.edits.push_back(e);
+    }
+    for (const auto& c : m_state.clones) {
+        file.edits.push_back(c);
+    }
+    file.maxActiveSoldiers = m_state.maxActiveSoldiers;
+    file.lighting = m_state.lighting;
+    std::string error;
+    if (file.edits.empty() && file.maxActiveSoldiers == 0 && file.lighting.game.flags == 0) {
+        std::remove(m_path.c_str());
+        m_saved = m_state;
+        status = "Nothing left: removed " + m_path;
+        return true;
+    }
+    if (!overlay::Write(m_path, mission, stage, file, error)) {
+        status = "Couldn't save " + m_path + ": " + error;
+        return false;
+    }
+    m_saved = m_state;
+    char line[512];
+    std::snprintf(line, sizeof(line), "Saved %zu edit(s) and %zu clone(s) to %s", m_state.edits.size(),
+                  m_state.clones.size(), m_path.c_str());
+    status = line;
+    return true;
+}
+
+const overlay::Edit* Document::Find(int record) const {
+    auto it = m_state.edits.find(record);
+    return it != m_state.edits.end() ? &it->second : nullptr;
+}
+
+const overlay::Edit* Document::FindFor(const NativeEditorPlaced& p) const {
+    if (p.clone >= 0) {
+        return Clone(p.clone);
+    }
+    return Find(p.index);
+}
+
+overlay::Edit& Document::EditFor(const NativeEditorPlaced& p) {
+    if (p.clone >= 0) {
+        if (overlay::Edit* c = Clone(p.clone)) {
+            return *c;
+        }
+    }
+    auto it = m_state.edits.find(p.index);
+    if (it != m_state.edits.end()) {
+        return it->second;
+    }
+    auto id = m_identity.find(p.index);
+    if (id == m_identity.end()) {
+        id = m_identity.emplace(p.index, Identity{p.classCRC, {p.position[0], p.position[1], p.position[2]}}).first;
+    }
+    overlay::Edit& e = m_state.edits[p.index];
+    e.record = p.index;
+    e.classCRC = id->second.classCRC;
+    std::memcpy(e.at, id->second.at, sizeof(e.at));
+    std::memcpy(e.position, id->second.at, sizeof(e.position));
+    std::memcpy(e.orientation, p.orientation, sizeof(e.orientation));
+    return e;
+}
+
+int Document::AddClone(const NativeEditorPlaced& source, const float position[3], const float orientation[4]) {
+    overlay::Edit c;
+    if (const overlay::Edit* from = source.clone >= 0 ? Clone(source.clone) : nullptr) {
+        c = *from;  // a clone of a clone copies the same source, with the same sets
+        c.erase = false;
+    } else {
+        auto id = m_identity.find(source.index);
+        if (id == m_identity.end()) {
+            id = m_identity
+                     .emplace(source.index,
+                              Identity{source.classCRC, {source.position[0], source.position[1], source.position[2]}})
+                     .first;
+        }
+        c.record = source.index;
+        c.classCRC = id->second.classCRC;
+        std::memcpy(c.at, id->second.at, sizeof(c.at));
+        // The source's own field edits come along.
+        if (const overlay::Edit* e = Find(source.index)) {
+            c.sets = e->sets;
+        }
+    }
+    c.clone = true;
+    c.move = true;
+    c.note.clear();
+    std::memcpy(c.position, position, sizeof(c.position));
+    std::memcpy(c.orientation, orientation, sizeof(c.orientation));
+    m_state.clones.push_back(c);
+    return (int)m_state.clones.size() - 1;
+}
+
+overlay::Edit* Document::Clone(int ordinal) {
+    return ordinal >= 0 && ordinal < (int)m_state.clones.size() ? &m_state.clones[ordinal] : nullptr;
+}
+
+const overlay::Edit* Document::Clone(int ordinal) const {
+    return ordinal >= 0 && ordinal < (int)m_state.clones.size() ? &m_state.clones[ordinal] : nullptr;
+}
+
+void Document::Revert(int record) { m_state.edits.erase(record); }
+
+void Document::RevertAll() { m_state = m_saved; }
+
+int Document::Count() const {
+    int n = (int)m_state.edits.size();
+    for (const auto& c : m_state.clones) {
+        n += c.erase ? 0 : 1;
+    }
+    return n;
+}
+
+void Document::Checkpoint(uint32_t key) {
+    if (key != 0 && key == m_lastKey) {
+        return;
+    }
+    m_lastKey = key;
+    m_undo.push_back(m_state);
+    if (m_undo.size() > kMaxUndo) {
+        m_undo.erase(m_undo.begin());
+    }
+    m_redo.clear();
+}
+
+bool Document::Undo() {
+    if (m_undo.empty()) {
+        return false;
+    }
+    m_redo.push_back(m_state);
+    m_state = m_undo.back();
+    m_undo.pop_back();
+    m_lastKey = 0;
+    return true;
+}
+
+bool Document::Redo() {
+    if (m_redo.empty()) {
+        return false;
+    }
+    m_undo.push_back(m_state);
+    m_state = m_redo.back();
+    m_redo.pop_back();
+    m_lastKey = 0;
+    return true;
+}
+
+bool Document::Dirty() const { return !Same(m_state, m_saved); }
+
+bool Document::Pending() const { return !Same(m_state, m_applied); }
+
+void Document::MarkApplied() {
+    // The game read the file as it is on disk, which is what was last saved.
+    m_applied = m_saved;
+}
+
+Document& DocumentFor(int mission, int stage) {
+    const std::string key = std::to_string(mission) + "_" + std::to_string(stage) + "." + overlay::Variant();
+    auto& documents = Documents();
+    auto it = documents.find(key);
+    if (it == documents.end()) {
+        it = documents.emplace(key, Document()).first;
+        it->second.Load(mission, stage);
+    }
+    return it->second;
+}
+
+void ForEachDocument(void (*fn)(Document&)) {
+    for (auto& [key, doc] : Documents()) {
+        fn(doc);
+    }
+}
+
+}  // namespace frontline::editor
+
+#endif  // FRONTLINE_EDITOR

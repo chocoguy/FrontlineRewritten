@@ -43,8 +43,11 @@ final class Renderer: NSObject {
 
     @objc private func step(_ link: CADisplayLink) {
         if let view {
-            view.updateCapture(playing: FrontlineIsPlaying())
-            input.sendKeyboardMouse(focused: view.focused)
+            // The level editor's overlay, while it shows, has the keyboard and
+            // mouse (development builds only): the game gets neither.
+            let editing = FrontlineEditorVisible()
+            view.updateCapture(playing: FrontlineIsPlaying() && !editing)
+            input.sendKeyboardMouse(focused: view.focused && !editing)
         }
         controllers.update()
         // Rewritten's field of view follows the Settings window as it changes.

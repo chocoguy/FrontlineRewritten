@@ -114,6 +114,10 @@ void SetCardChangeCallback(CardChangeCallback callback);
 //     FRONTLINE_FLASH_LIGHTS=0|1 overrides it.
 //   Unfair AI: Hard's enemies aim perfectly, sense everything, press the
 //     attack and take a third of the damage (game/native/ai/)
+//   time of day: which version of each stage Rewritten plays, where a stage
+//     has one (a level overlay variant, content/levels/<m>_<s>.night.json);
+//     the level editor changes it while the game runs.
+//     FRONTLINE_TIME_OF_DAY=original|night overrides it.
 void SetGameMode(int mode);
 void SetRenderLines(int lines);
 void SetWidescreen(float aspect);
@@ -128,6 +132,9 @@ void SetBicubicTextures(bool on);
 void SetAmbientOcclusion(bool on);
 void SetFlashLights(bool on);
 void SetUnfairAI(bool on);
+enum { kTimeOfDayOriginal = 0, kTimeOfDayNight = 1 };
+void SetTimeOfDay(int time);
+int TimeOfDay();
 
 // Rewritten's field of view, in degrees across at 4:3 (the original is 70),
 // from kMinFieldOfView to kMaxFieldOfView. Unlike the settings above it can
@@ -212,6 +219,33 @@ bool IsPlaying();
 // running (false). StartGame then starts it again, from a cold boot, with
 // the settings set since.
 void SetExitGameOffered(bool offered);
+
+// Stage warp, for development (platform/src/warp.cpp): reboots the game in
+// place, from wherever it is, straight into a stage, skipping the intro
+// movies and the menus. `stage` is "<mission>_<stage>[:easy|medium|hard]",
+// named by its disc folder (DATA/6/6_1 is D-Day's first stage). The reboot
+// happens at the game's next input update; false if `stage` doesn't parse.
+// FRONTLINE_WARP=<same> warps the run's first boot.
+bool WarpToStage(const char* stage);
+
+// The level editor's overlay, for development (platform/src/editor/): Dear
+// ImGui over the picture. EditorAvailable is false unless the build has
+// FRONTLINE_EDITOR (macOS dev builds), and then the rest do nothing. While the
+// overlay shows, the app sends the keyboard and mouse here instead of to the
+// game. Any thread; events are queued for the display thread's next frame.
+//   scale: the view's pixels per point (its backing scale factor)
+//   mouse: in points from the view's top left; buttons 0 left, 1 right, 2 middle
+//   keys: macOS virtual key codes (NSEvent.keyCode); text: what a key typed
+// FRONTLINE_EDITOR_SHOW=1 shows the overlay from the start.
+bool EditorAvailable();
+bool EditorVisible();
+void SetEditorVisible(bool visible);
+void SetEditorScale(float pixelsPerPoint);
+void EditorMouseMoved(float x, float y);
+void EditorMouseButton(int button, bool down);
+void EditorScrolled(float dx, float dy);
+void EditorKey(int macKeyCode, bool down);
+void EditorText(const char* utf8);
 bool TakeExitGameRequest();
 bool StopGame();
 // Whether StopGame stopped the game, and it hasn't been started again.

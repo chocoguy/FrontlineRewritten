@@ -70,6 +70,10 @@ target_sources(frontline_game PRIVATE
     native/ai/state.cpp
     # Rewritten keeps the bodies of the dead (native/corpses.h)
     native/corpses.cpp
+    # The level editor's view of the game (native/editor.h; developer only)
+    native/editor_view.cpp
+    # Rewritten's level overlays, applied as a stage loads (native/overlay.h)
+    native/level_overlay.cpp
     # Rewritten's mods (native/mods.h)
     native/mods/mods.cpp
     native/mods/enemy_fists.cpp

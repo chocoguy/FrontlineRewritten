@@ -20,6 +20,7 @@
 
 // The game's headers define BOOL as int; Objective-C's is bool.
 #define BOOL FRONTLINE_GAME_BOOL
+#include "editor/editor.h"
 #include "frontline/display.h"
 #include "frontline/platform.h"
 #include "gx_metal.h"
@@ -142,6 +143,7 @@ void Encode(id<MTLCommandBuffer> commands, id<MTLTexture> target, const frontlin
     pass.colorAttachments[0].storeAction = MTLStoreActionStore;
     id<MTLRenderCommandEncoder> encoder = [commands renderCommandEncoderWithDescriptor:pass];
 
+    frontline::editor::SetPicture(0, 0, 0, 0);
     if (frame.xfb != 0 && !frame.black && frame.width != 0 && frame.height != 0) {
         id<MTLTexture> texture = drawn != nil ? drawn : frontline::gx::XfbTexture(frame.xfb);
         bool yuv = texture == nil;
@@ -167,6 +169,7 @@ void Encode(id<MTLCommandBuffer> commands, id<MTLTexture> target, const frontlin
         }
         [encoder setViewport:(MTLViewport){(target.width - screenW) / 2, (target.height - frameH) / 2, screenW, frameH,
                                            0, 1}];
+        frontline::editor::SetPicture((target.width - screenW) / 2, (target.height - frameH) / 2, screenW, frameH);
         [encoder setRenderPipelineState:yuv ? g_yuv : g_rgb];
         [encoder setFragmentTexture:texture atIndex:0];
         [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
@@ -186,6 +189,7 @@ void WritePicture(const frontline::DisplayedFrame& frame, id<MTLTexture> drawn, 
     desc.usage = MTLTextureUsageRenderTarget;
     id<MTLTexture> target = [frontline::gx::Device() newTextureWithDescriptor:desc];
     Encode(commands, target, frame, drawn);
+    frontline::editor::EncodeAgain(commands, target);
     [commands commit];
     [commands waitUntilCompleted];
     uint32_t w = (uint32_t)target.width, h = (uint32_t)target.height;
@@ -487,6 +491,7 @@ void Show(id<MTLTexture> target, id<CAMetalDrawable> drawable, double time) {
     id<MTLCommandBuffer> commands = [frontline::gx::Queue() commandBuffer];
     id<MTLTexture> drawn = DrawRecorded(commands, frame, time);
     Encode(commands, target, frame, drawn);
+    frontline::editor::Encode(commands, target, time);
     if (drawable != nil) {
         [commands presentDrawable:drawable];
     }

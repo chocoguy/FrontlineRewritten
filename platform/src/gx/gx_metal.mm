@@ -41,6 +41,7 @@
 #include "gx_metal.h"
 #include "gx_record.h"
 #include "gx_shader.h"
+#include "gx_tint.h"
 #include "gx_state.h"
 #include "gx_texture.h"
 #include "gx_vertex.h"
@@ -2872,6 +2873,7 @@ extern "C" void NativeDrawClass(int cls) {
     static_assert(NATIVE_DRAW_WORLD == frontline::gx::kDrawWorld && NATIVE_DRAW_SKY == frontline::gx::kDrawSky &&
                   NATIVE_DRAW_VIEWMODEL == frontline::gx::kDrawViewModel);
     frontline::gx::g_drawClass = (frontline::gx::DrawClass)cls;
+    frontline::gx::g_skyDrawing = cls == NATIVE_DRAW_SKY;
 }
 
 extern "C" void NativeFrameView(const float worldToEye[3][4], float scaleX, float scaleY) {

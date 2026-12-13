@@ -432,6 +432,9 @@ extern "C" void NativeTakeInput(int port, int playing, NativeInput* input) {
         std::fprintf(stderr, "frontline: exiting the game\n");
         frontline::os::Halt();
     }
+    if (port == 0) {
+        frontline::os::WarpRebootIfAsked();
+    }
     pthread_mutex_lock(&g_lock);
     *input = g_keyboardMouse[port];
     input->held |= g_padActions[port];

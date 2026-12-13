@@ -31,6 +31,10 @@ struct GameView: NSViewRepresentable {
 /// or the app loses focus. Capturing starts with the pointer over the view,
 /// so it doesn't grab a pointer that is busy elsewhere (on the title bar,
 /// say).
+///
+/// In development builds with the level editor (`FrontlineEditorAvailable`),
+/// F1 shows or hides its overlay. While it shows, the keyboard and mouse go to
+/// the editor instead of the game, and the pointer is free.
 final class GameSurfaceView: NSView {
     var input: Input?
     /// Called when the window moves to another screen (its refresh rate may differ).
@@ -113,6 +117,7 @@ final class GameSurfaceView: NSView {
     private func updateDrawableSize() {
         let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 1
         metalLayer.contentsScale = scale
+        FrontlineSetEditorScale(Float(scale))
         let size = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded())
         if size.width > 0 && size.height > 0 {
             metalLayer.drawableSize = size
@@ -153,21 +158,100 @@ final class GameSurfaceView: NSView {
         return bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil))
     }
 
-    override func keyDown(with event: NSEvent) {}
-    override func keyUp(with event: NSEvent) {}
-    override func flagsChanged(with event: NSEvent) {}
+    // The game reads the keyboard through GCKeyboard; key events only reach
+    // the level editor's overlay (and F1 toggles it).
 
-    override func mouseDown(with event: NSEvent) { input?.mouseButton(0, down: true) }
-    override func mouseUp(with event: NSEvent) { input?.mouseButton(0, down: false) }
-    override func rightMouseDown(with event: NSEvent) { input?.mouseButton(1, down: true) }
-    override func rightMouseUp(with event: NSEvent) { input?.mouseButton(1, down: false) }
-    override func otherMouseDown(with event: NSEvent) { input?.mouseButton(event.buttonNumber, down: true) }
-    override func otherMouseUp(with event: NSEvent) { input?.mouseButton(event.buttonNumber, down: false) }
+    /// Whether the level editor's overlay has the keyboard and mouse.
+    private var editing: Bool { FrontlineEditorVisible() }
 
-    override func mouseMoved(with event: NSEvent) { input?.pointerMoved(event) }
-    override func mouseDragged(with event: NSEvent) { input?.pointerMoved(event) }
-    override func rightMouseDragged(with event: NSEvent) { input?.pointerMoved(event) }
-    override func otherMouseDragged(with event: NSEvent) { input?.pointerMoved(event) }
+    private static let f1KeyCode: UInt16 = 0x7A
 
-    override func scrollWheel(with event: NSEvent) { input?.scrolled(event) }
+    override func keyDown(with event: NSEvent) {
+        if event.keyCode == Self.f1KeyCode && FrontlineEditorAvailable() {
+            if !event.isARepeat {
+                FrontlineSetEditorVisible(!editing)
+            }
+            return
+        }
+        guard editing else {
+            return
+        }
+        FrontlineEditorKey(Int32(event.keyCode), true)
+        // Typed text, without the function keys' private-use characters.
+        if let text = event.characters, let scalar = text.unicodeScalars.first,
+           scalar.value >= 0x20 && scalar.value != 0x7F && !(0xF700...0xF8FF).contains(scalar.value) {
+            FrontlineEditorText(text)
+        }
+    }
+
+    override func keyUp(with event: NSEvent) {
+        if editing && event.keyCode != Self.f1KeyCode {
+            FrontlineEditorKey(Int32(event.keyCode), false)
+        }
+    }
+
+    override func flagsChanged(with event: NSEvent) {
+        guard editing else {
+            return
+        }
+        // A modifier key changed: it's down if its flag is now set.
+        let flags: [UInt16: NSEvent.ModifierFlags] = [
+            0x38: .shift, 0x3C: .shift, 0x3B: .control, 0x3E: .control,
+            0x3A: .option, 0x3D: .option, 0x37: .command, 0x36: .command, 0x39: .capsLock,
+        ]
+        if let flag = flags[event.keyCode] {
+            FrontlineEditorKey(Int32(event.keyCode), event.modifierFlags.contains(flag))
+        }
+    }
+
+    /// The pointer in points from the view's top left, for the editor.
+    private func editorPointer(_ event: NSEvent) {
+        let p = convert(event.locationInWindow, from: nil)
+        FrontlineEditorMouseMoved(Float(p.x), Float(isFlipped ? p.y : bounds.height - p.y))
+    }
+
+    // A press goes to the editor while it shows, else to the game. Releases go
+    // to both, so neither keeps a button held that it never sees let go.
+    private func button(_ number: Int, down: Bool, _ event: NSEvent) {
+        if editing {
+            editorPointer(event)
+            FrontlineEditorMouseButton(Int32(number), down)
+            if down {
+                return
+            }
+        } else if !down && FrontlineEditorAvailable() {
+            FrontlineEditorMouseButton(Int32(number), false)
+        }
+        input?.mouseButton(number, down: down)
+    }
+
+    override func mouseDown(with event: NSEvent) { button(0, down: true, event) }
+    override func mouseUp(with event: NSEvent) { button(0, down: false, event) }
+    override func rightMouseDown(with event: NSEvent) { button(1, down: true, event) }
+    override func rightMouseUp(with event: NSEvent) { button(1, down: false, event) }
+    override func otherMouseDown(with event: NSEvent) { button(event.buttonNumber, down: true, event) }
+    override func otherMouseUp(with event: NSEvent) { button(event.buttonNumber, down: false, event) }
+
+    private func moved(_ event: NSEvent) {
+        if editing {
+            editorPointer(event)
+        } else {
+            input?.pointerMoved(event)
+        }
+    }
+
+    override func mouseMoved(with event: NSEvent) { moved(event) }
+    override func mouseDragged(with event: NSEvent) { moved(event) }
+    override func rightMouseDragged(with event: NSEvent) { moved(event) }
+    override func otherMouseDragged(with event: NSEvent) { moved(event) }
+
+    override func scrollWheel(with event: NSEvent) {
+        if editing {
+            // Lines; a trackpad's or smooth wheel's points scaled down to about that.
+            let k: CGFloat = event.hasPreciseScrollingDeltas ? 0.1 : 1
+            FrontlineEditorScrolled(Float(event.scrollingDeltaX * k), Float(event.scrollingDeltaY * k))
+        } else {
+            input?.scrolled(event)
+        }
+    }
 }

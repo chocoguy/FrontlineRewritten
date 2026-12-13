@@ -14,6 +14,7 @@ struct SetupView: View {
     @AppStorage(Settings.highFrameRate) private var highFrameRate = false
     @AppStorage(Settings.msaa) private var msaa = Settings.defaultMsaa
     @AppStorage(Settings.drawDistance) private var drawDistance = Settings.defaultDrawDistance
+    @AppStorage(Settings.timeOfDay) private var timeOfDay = "original"
     @AppStorage(Settings.modernRenderer) private var modern = false
     @AppStorage(Settings.correctedLighting) private var corrected = false
     @AppStorage(Settings.blobShadows) private var shadows = false
@@ -71,6 +72,12 @@ struct SetupView: View {
                     Picker("Draw distance", selection: classic ? .constant(1.0) : $drawDistance) {
                         ForEach(Settings.drawDistances, id: \.times) { distance in
                             Text(distance.name).tag(distance.times)
+                        }
+                    }
+                    .disabled(classic)
+                    Picker("Time of day", selection: classic ? .constant("original") : $timeOfDay) {
+                        ForEach(Settings.timesOfDay, id: \.value) { time in
+                            Text(time.name).tag(time.value)
                         }
                     }
                     .disabled(classic)

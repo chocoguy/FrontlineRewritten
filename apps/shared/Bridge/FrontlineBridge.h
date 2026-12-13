@@ -53,6 +53,8 @@ void FrontlineSetFlashLights(bool on);
 // Rewritten's Unfair AI: on Hard, enemies with perfect aim, full awareness,
 // extreme aggression, rapid punches up close and three times the health.
 void FrontlineSetUnfairAI(bool on);
+// 0 original, 1 night (Rewritten; stages with a night version).
+void FrontlineSetTimeOfDay(int time);
 // Rewritten's field of view, degrees across at 4:3 (70, the original, to
 // 110). It can change while the game runs.
 void FrontlineSetFieldOfView(float degrees);
@@ -207,6 +209,24 @@ enum {
 // Tells the game what the key for `label` is called ("F", "Right Mouse
 // Button"). Call before FrontlineStart.
 void FrontlineSetKeyLabel(int label, const char* text);
+
+// The level editor's overlay (development builds only: FRONTLINE_EDITOR, on
+// the Mac). FrontlineEditorAvailable is false in other builds, and the rest
+// then do nothing. While the overlay shows, the keyboard and mouse go to it
+// instead of the game. Any thread.
+//   scale: the view's backing scale factor (pixels per point)
+//   mouse: points from the view's top left; buttons 0 left, 1 right, 2 middle;
+//          scroll in lines (up and left positive)
+//   keys: NSEvent.keyCode; text: the characters a key press typed
+bool FrontlineEditorAvailable(void);
+bool FrontlineEditorVisible(void);
+void FrontlineSetEditorVisible(bool visible);
+void FrontlineSetEditorScale(float scale);
+void FrontlineEditorMouseMoved(float x, float y);
+void FrontlineEditorMouseButton(int button, bool down);
+void FrontlineEditorScrolled(float dx, float dy);
+void FrontlineEditorKey(int keyCode, bool down);
+void FrontlineEditorText(const char* utf8);
 
 #ifdef __cplusplus
 }
