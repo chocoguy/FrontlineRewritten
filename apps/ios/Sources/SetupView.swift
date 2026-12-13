@@ -31,6 +31,7 @@ struct SetupView: View {
     @AppStorage(Settings.unfairAI) private var unfairAI = false
     @AppStorage(Settings.fieldOfView) private var fieldOfView = 70.0
     @AppStorage(Settings.fullAutoSpringfield) private var fullAutoSpringfield = false
+    @AppStorage(Settings.ironSights) private var ironSights = true
     @AppStorage(Settings.pictureSize) private var pictureSize = 1.0
     @AppStorage(Settings.highFrameRate) private var highFrameRate = false
     @AppStorage(Settings.touchControls) private var touchControls = Settings.touchAuto
@@ -191,6 +192,10 @@ struct SetupView: View {
                 (degrees, degrees == 70 ? "70° (original)" : "\(Int(degrees))°")
             })
             Toggle("Full Auto Springfield", isOn: $fullAutoSpringfield)
+            Toggle(isOn: $ironSights) {
+                Text("Iron sights")
+                Text("Aiming raises the gun and looks down its sights. Off: the original zoom on the crosshair.")
+            }
             Toggle(isOn: $unfairAI) {
                 Text("Unfair AI")
                 Text("On Hard: enemies aim perfectly, know where you are, attack relentlessly, punch rapidly up close and have three times the health.")

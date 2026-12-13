@@ -1803,6 +1803,118 @@ void LightingControls(const NativeEditorFrame* f, Document* doc) {
     }
 }
 
+// The Viewmodel window: Rewritten's iron sights for the gun in the player's
+// hand (docs/port/iron-sights-plan.md). It holds the gun raised, tunes the gun's sight entry live, and copies it as a line for
+// game/native/ironsights.cpp's table. Edits are kept per gun here and sent
+// again whenever the game's entry differs (a stage restart forgets them).
+struct SightEdit {
+    bool used = false;
+    NativeEditorSights sights{};
+};
+SightEdit g_sightEdits[64];
+bool g_sightsHold;
+bool g_sightsMarkers = true;
+
+bool SameSights(const NativeEditorSights& a, const NativeEditorSights& b) {
+    return a.mode == b.mode && std::strncmp(a.joint, b.joint, sizeof(a.joint)) == 0 &&
+           std::memcmp(a.rear, b.rear, sizeof(a.rear)) == 0 && std::memcmp(a.front, b.front, sizeof(a.front)) == 0 &&
+           std::memcmp(a.up, b.up, sizeof(a.up)) == 0 && a.relief == b.relief && a.raiseTime == b.raiseTime &&
+           a.lag == b.lag && a.animDamp == b.animDamp && a.nearClip == b.nearClip;
+}
+
+void CopySightsLine(const NativeEditorSights& g) {
+    static const char* const kModes[] = {"kIronSight", "kRaiseThenOverlay", "kFallback"};
+    char line[512];
+    std::snprintf(line, sizeof(line),
+                  "{%d /* %s */, \"%s\", {%.4ff, %.4ff, %.4ff}, {%.4ff, %.4ff, %.4ff}, {%g, %g, %g}, %.3ff, %.3ff, "
+                  "%.3ff, %.2ff, %.2ff, %s},",
+                  g.weaponType, g.name, g.joint, g.rear[0], g.rear[1], g.rear[2], g.front[0], g.front[1], g.front[2],
+                  g.up[0], g.up[1], g.up[2], g.relief, g.raiseTime, g.lag, g.animDamp, g.nearClip,
+                  kModes[g.mode >= 0 && g.mode <= 2 ? g.mode : 2]);
+    ImGui::SetClipboardText(line);
+}
+
+void ViewmodelWindow(const NativeEditorFrame* f, const PictureRect& pic) {
+    frontline::editor::SetSightsFlags(g_sightsHold ? NATIVE_EDITOR_SIGHTS_HOLD : 0);
+    ImGui::SetNextWindowPos(ImVec2(12, 800), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowCollapsed(true, ImGuiCond_FirstUseEver);
+    if (!ImGui::Begin("Viewmodel")) {
+        ImGui::End();
+        return;
+    }
+    ImGui::Checkbox("Hold raised", &g_sightsHold);
+    ImGui::SameLine();
+    ImGui::Checkbox("Markers", &g_sightsMarkers);
+    if (f == nullptr || !f->sights.valid) {
+        ImGui::TextDisabled("No gun with a sight entry in hand");
+        ImGui::End();
+        return;
+    }
+    const NativeEditorSights& game = f->sights;
+    if (!f->rewritten) {
+        ImGui::TextColored(ImVec4(1, 0.7f, 0.3f, 1), "Classic: iron sights don't apply here. Run Rewritten.");
+    } else if (!game.acting) {
+        ImGui::TextDisabled("Not acting: turn on Iron sights in Settings, and pick Iron sights as the mode");
+    }
+    ImGui::Text("%s (weapon type %d)", game.name, game.weaponType);
+    SightEdit* edit = game.weaponType >= 0 && game.weaponType < 64 ? &g_sightEdits[game.weaponType] : nullptr;
+    if (edit == nullptr) {
+        ImGui::End();
+        return;
+    }
+    NativeEditorSights& e = edit->sights;
+    if (!edit->used) {
+        e = game;
+    }
+    bool changed = false;
+    static const char* const kModeNames[] = {"Iron sights", "Raise, then overlay", "Original zoom"};
+    changed |= ImGui::Combo("Mode", &e.mode, kModeNames, 3);
+    changed |= ImGui::InputText("Joint", e.joint, sizeof(e.joint));
+    changed |= ImGui::DragFloat3("Rear sight", e.rear, 0.0005f, -2.0f, 2.0f, "%.4f");
+    changed |= ImGui::DragFloat3("Front sight", e.front, 0.0005f, -2.0f, 2.0f, "%.4f");
+    changed |= ImGui::DragFloat3("Up", e.up, 0.01f, -1.0f, 1.0f, "%.2f");
+    changed |= ImGui::DragFloat("Eye relief (m)", &e.relief, 0.005f, 0.02f, 1.0f, "%.3f");
+    changed |= ImGui::DragFloat("Raise time (s)", &e.raiseTime, 0.005f, 0.0f, 1.0f, "%.3f");
+    changed |= ImGui::DragFloat("Lag (s)", &e.lag, 0.002f, 0.0f, 0.5f, "%.3f");
+    changed |= ImGui::SliderFloat("Animation held still", &e.animDamp, 0.0f, 1.0f, "%.2f");
+    changed |= ImGui::DragFloat("Near clip raised (m)", &e.nearClip, 0.005f, 0.0f, 0.3f, "%.3f");
+    if (changed) {
+        edit->used = true;
+        frontline::editor::PreviewSights(e);
+    } else if (edit->used && !SameSights(e, game)) {
+        frontline::editor::PreviewSights(e);  // the stage restarted, or an earlier send is pending
+    }
+    ImGui::ProgressBar(game.raise, ImVec2(-1, 0), game.raise >= 1.0f ? "Raised" : "Raising");
+    if (game.drawn && pic.valid) {
+        float hx = pic.w * 0.5f, hy = pic.h * 0.5f;
+        ImGui::Text("Front sight off centre: %+.1f, %+.1f pt", game.frontNdc[0] * hx, game.frontNdc[1] * hy);
+        ImGui::Text("Rear sight off centre:  %+.1f, %+.1f pt", game.rearNdc[0] * hx, game.rearNdc[1] * hy);
+    }
+    if (ImGui::Button("Copy table line")) {
+        CopySightsLine(edit->used ? e : game);
+    }
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!edit->used);
+    if (ImGui::Button("Stop sending edits")) {
+        edit->used = false;  // the game keeps the last one until the stage restarts
+    }
+    ImGui::EndDisabled();
+    ImGui::TextDisabled("Points are in the joint's space, metres; tools/viewmodel.py draws them");
+    ImGui::End();
+
+    if (g_sightsMarkers && game.drawn && pic.valid) {
+        ImDrawList* draw = ImGui::GetBackgroundDrawList();
+        auto at = [&](const float ndc[2]) {
+            return ImVec2(pic.x + (ndc[0] + 1) * 0.5f * pic.w, pic.y + (1 - ndc[1]) * 0.5f * pic.h);
+        };
+        ImVec2 centre(pic.x + pic.w * 0.5f, pic.y + pic.h * 0.5f);
+        draw->AddLine(ImVec2(centre.x - 10, centre.y), ImVec2(centre.x + 10, centre.y), IM_COL32(255, 70, 70, 220));
+        draw->AddLine(ImVec2(centre.x, centre.y - 10), ImVec2(centre.x, centre.y + 10), IM_COL32(255, 70, 70, 220));
+        draw->AddCircle(at(game.rearNdc), 5.0f, IM_COL32(90, 230, 120, 255), 12, 2.0f);
+        draw->AddCircle(at(game.frontNdc), 3.0f, IM_COL32(255, 220, 60, 255), 12, 2.0f);
+    }
+}
+
 void LevelWindow(const NativeEditorFrame* f) {
     ImGui::SetNextWindowPos(ImVec2(12, 750), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowCollapsed(true, ImGuiCond_FirstUseEver);
@@ -2009,6 +2121,7 @@ void frontline::editor::BuildUI(const NativeEditorFrame* f, const PictureRect& p
     ObjectsWindow(f);
     InspectorWindow(f);
     LevelWindow(f);
+    ViewmodelWindow(f, picture);
     if (f != nullptr) {
         SendLightingPreview(f, DocumentOf(f));
         Shortcuts(f);

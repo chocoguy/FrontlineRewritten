@@ -148,6 +148,12 @@ void SetFieldOfView(float degrees);
 // (FRONTLINE_FULL_AUTO=0|1 overrides it).
 void SetFullAutoSpringfield(bool on);
 
+// Rewritten's iron sights: aiming raises the gun to the eye and looks down
+// its sights, instead of the original's zoom on the crosshair (on unless
+// turned off). It can change while the game runs (FRONTLINE_IRON_SIGHTS=0|1
+// overrides it).
+void SetIronSights(bool on);
+
 // Rewritten's mods (native/mods.h, platform/src/mods.cpp): the catalog, by
 // NATIVE_MOD_* (a key the app keeps the choice under, a title and a
 // sentence), and which are on. The choice can change at any time; the game

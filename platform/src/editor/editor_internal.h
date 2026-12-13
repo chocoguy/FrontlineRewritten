@@ -35,6 +35,12 @@ int FramesSinceReset();
 // game thread applies it before its next drawn frame.
 void PreviewLighting(const NativeLevelLighting& lighting);
 
+// The Viewmodel panel: a sight entry for the game to use for the gun in
+// hand from its next drawn frame, and the panel's NATIVE_EDITOR_SIGHTS_*
+// switches (native/editor.h).
+void PreviewSights(const NativeEditorSights& sights);
+void SetSightsFlags(int flags);
+
 // Restarts stage <mission>_<stage> at `difficulty` (1-3) with a reboot (the
 // stage warp), so the game loads it with its overlay.
 bool RestartStage(int mission, int stage, int difficulty);

@@ -60,6 +60,8 @@ target_sources(frontline_game PRIVATE
     native/script_patches.cpp
     # Rewritten's player guns (native/weapons.h)
     native/weapons.cpp
+    # Rewritten's iron sights (native/ironsights.h)
+    native/ironsights.cpp
     # Rewritten's enhanced enemy AI (native/ai.h)
     native/ai/aim.cpp
     native/ai/cover.cpp

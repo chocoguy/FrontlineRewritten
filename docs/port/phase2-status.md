@@ -966,6 +966,139 @@ Their lists set their own arrays as the compartments' do. Everything else comes 
 
 **Tools:** `FRONTLINE_PARTICLES=off|alternate|direct|full|buffer|compare` (`compare` alternates buffer and EFB each second), `FRONTLINE_PARTICLE_DIVISOR=<n>`, `FRONTLINE_PARTICLE_REPEAT=<n>` (draws everything n times as a stress test).
 
+### Iron sights (Rewritten; done 2026-12-13)
+
+GP4: aiming raises the gun to the eye and looks down its sights instead of zooming on the crosshair. The final design, with the user's choices, is in [iron-sights-plan.md](iron-sights-plan.md).
+
+**S5 done (2026-12-13): GP4 is finished.** After trying S4 the user had the Bazooka go back to the original's instant overlay; the rest looked good. Its entry now has the original mode, keeping the measured points (the editor panel can switch it to try the raise again). [iron-sights-plan.md](iron-sights-plan.md) now describes the final design. Every gun, as shipped:
+
+| Gun | Aims | Relief (m) | Raise (s) | Checked on |
+|---|---|---|---|---|
+| Colt .45 | iron sights (slide notch and blade) | 0.30 | 0.15 | 1_1, 6_2 (D-Day version) |
+| Walther P38 | iron sights, 0.08 m near clip | 0.20 | 0.15 | 2_3, 5_1 |
+| Silenced Pistol | iron sights | 0.23 | 0.15 | 2_3, 3_1, 4_1 |
+| M1 Garand | iron sights (solid rear disk) | 0.26 | 0.22 | 1_1, 6_2 |
+| Thompson | iron sights | 0.18 | 0.20 | 2_1, 6_2 |
+| MP-40 | iron sights | 0.18 | 0.20 | 1_2, 1_3, 3_1, 4_1 |
+| StG 44 | iron sights | 0.20 | 0.22 | 2_3 |
+| Shotgun | iron sights (barrel top) | 0.26 | 0.22 | 2_3 |
+| B.A.R. | iron sights | 0.20 | 0.28 | 3_3, 5_1 |
+| Springfield '03 | rises, then the scope overlay | 0.20 | 0.25 | 1_3 |
+| Gewehr 43 | rises, then the scope overlay | 0.20 | 0.25 | 3_1, 5_1 |
+| Bazooka | the original's instant overlay | — | — | 5_1 |
+| Panzerschreck | can't aim (as the original) | — | — | — |
+
+- **Checked after the Bazooka change:** on 5_1 the reticle shows at once and the sight code doesn't act. The game image change is native-only, so the GameCube build is untouched (`regress.py` last read 0 dropped after S4's hooks).
+
+**S4 done (2026-12-13): the Springfield, the Gewehr 43 and the Bazooka rise to the eye, then show their original overlay.** (S5 put the Bazooka back to the original's.)
+- **How it works:** the table marks them raise-then-overlay. A new hook, `NativeSightOverlay`, holds back the original's overlay and its hiding of the gun (both keyed on `m_zoomed`, in `CPlayerObject::Draw` and `CPlayerWeaponObject::Draw`) until the gun is fully up. The hooks sit wholly inside `#ifdef`; `regress.py` reports 0 dropped.
+- **The view:** it stays at the normal view while the gun rises. Once the gun is up it cuts to the overlay's view: the scope's own zoom (`m_scopeFov`, which the original's D-pad/wheel zoom then steers) or the Bazooka's (field 25, 35°, so no zoom).
+- **On release,** the overlay and the view drop at once and the gun lowers.
+- **The crosshair:** none while rising. Behind the overlay it is as in the original (the Bazooka's shows over its sight).
+- **Ammo:** a reload lowers the gun. On an empty gun with no spare ammo the overlay still shows, as in the original.
+- **The scope cheat** (every gun a scope) keeps the original's behaviour.
+- **Points:**
+  - Each scope's tube axis, at the eyepiece and at the objective. The G43's scope is mounted 1.8 cm right of the bore.
+  - The Bazooka's tube is on joint `Weapon_02`, slanted in that joint's space. As held, its flared end is behind, over the shoulder, and its grip is down (−z).
+  - The Bazooka model has no sight to look through, so the eye goes 10 cm left of the tube's axis and a little above it. The tube then runs ahead along the right of the view.
+  - Reliefs are 0.20 m for the rifles and 0.25 m for the Bazooka.
+- **Checked headless** (1_3, 3_1, 5_1; 1080p, 16:9):
+  - All three rise, centred to within about 2 px, then cut to the overlay. Both scopes look centred down their tubes just before the cut.
+  - Firing the Springfield kicks the sights about 11 px for a moment behind the overlay; the gun stays up.
+  - With `FRONTLINE_IRON_SIGHTS=0` the original overlay shows at once, and the sight code doesn't act.
+- **Noticed on 5_1:** the B.A.R.'s right hand fills the bottom of the view while raised. The sights stay clear.
+
+**Third look (2026-12-13), after the user's second try:** the Colt's front sight showed up and to the left of its rear notch, and the P38's hand looked hollow.
+- **Colt:** the screenshot matches the Colt before the second pass's slide points (its rear blade about 12 px above the centre). With the current points, the slide's notch sits on the centre at 1080p.
+  - Its idle motion moves the sights at most about 1.3 px (`FRONTLINE_SIGHT_CHECK=4` logs every 4 frames). Turning the view doesn't move them.
+  - The slide holds one pose while raised (the joint log, now taken a second after the raise).
+  - So the user's build most likely caught the code partway through the second pass.
+- **P38:** the hollow hand was the near clip. At any distance where a clip takes the sleeve, it also cuts the hand or the cuff (0.30–0.34 m with 0.18–0.22 clips all show the cut cuff).
+  - Held close it shows neither: 0.20 m from its rear notch, the same place as S2's 0.24 m from the old point.
+  - A light 0.08 m clip stays well in front of the hand.
+
+**Second pass (2026-12-12), after the user's first try in widescreen:** the M1's sights were slightly off (its aperture about 15 px from the centre at 1080p), and the P38 showed its sleeve.
+- **Why the sights were off.** The S0 points were only the tops of the gun's body: the highest rear part, on the body's average centre line. That's the M1's rear sight ears, not its aperture between them (3 mm high and 3 mm aside, about 14 px at the user's aimed view). The MP-40 and StG 44 front points were their hoods' tops, 10–13 mm above the posts inside. The Thompson was 1.5 mm high and 2.5 mm aside.
+- **Exact points now,** measured on each gun's outline as the eye sees it (`viewmodel.py` outlines and zoomed `sight --fov 3`):
+  - **M1:** the rear sight is a solid disk whose "hole" is texture; its centre is the rear point. The front is the gap between two wings (no blade).
+  - **MP-40:** the rear notch's middle at its shoulders; the front post inside the hood.
+  - **StG 44:** the post inside the hood, sighted over the wide rear plate.
+  - **Thompson:** the rear block's middle; the front blade's tip.
+  - **B.A.R.:** the post between the rear ears (no aperture modelled), at the ears' average height.
+  - **Shotgun:** the receiver's top; the barrel's top (no bead).
+  - Where there's no notch, the rear point is 0.5 mm above the rear sight's top, so the front tip shows over it.
+- **The pistols' sights are on their slides** (joint `Bolt_02`), posed apart from the frame. `FRONTLINE_SIGHT_JOINTS=1` logs each joint's pose relative to the sight joint as the game holds the gun (the three pistols share one slide pose). `viewmodel.py --attach Bolt_02=<16 numbers>` merges the slide into the frame for measuring.
+  - **Colt:** rear notch at 0.0911 along, front blade on the slide.
+  - **P38:** rear notch at the slide's back (0.0756); its front post is on the barrel.
+  - **Silenced Pistol:** rear notch on the slide (0.067). Its "rear blade" at 0.284–0.314 is really the front sight, before the suppressor.
+  - The points are given in the frame's joint, so the slide's recoil doesn't move the aim. Reliefs were shortened by the shift so the pistols sit where they did: Colt 0.30, Silenced Pistol 0.23, P38 0.28.
+- **Checked in the game** at 1080p 16:9 with `FRONTLINE_SIGHT_LAG=0`, centre crops of every gun: each front sight sits in its rear notch or aperture on the centre.
+- **The P38's sleeve:** the user's build was most likely from before S2, whose 0.24 m relief already hid it.
+  - It can't be reproduced on 4_2, 4_3 or 5_1–5_4. On 2_3 at the old 0.35 m it shows as in the user's shot.
+  - Now also a near clip while raised (`nearClip`, per gun; `NativeSightWeaponNear` in `Draw`; `FRONTLINE_SIGHT_NEAR=<m>` overrides). The P38 clips everything nearer than 0.20 m: the sleeve goes, the hand stays. At 0.24 m relief, a 0.12 m clip already cut into the hand, hence the P38 at 0.28 m with 0.20.
+- **The editor panel** has a "Near clip raised" field. `FRONTLINE_GIVE_GUNS` and the joint log are development switches.
+
+**S3 done (2026-12-12): every iron-sight gun checked on a stage that has it, stage versions included.**
+- **Stage versions** (`colt_weaponDday`, `m1_WeaponDday`, `th_WeaponDday` on 6_1/6_2; `silpis_weaponDsgs`, `mp40_weaponDsgs` on 4_1): `viewmodel.py` finds the same gun bodies and the same sight points (the D-Day M1 has 27 vertices fewer, the sights unchanged). They differ in the arms' sleeves. In the game they raise cleanly on 6_2 and 4_1.
+- **Final reliefs:** Colt 0.35, P38 0.24, Silenced Pistol 0.45, M1 0.26, Thompson 0.18, MP-40 0.18, StG 44 0.20, Shotgun 0.26, B.A.R. 0.20. The Shotgun was compared at 0.22, 0.26 and 0.30 (0.22: the receiver too big; 0.30: the right forearm across the bottom).
+- **Leaning while raised** works. The sights drift about 4–6 px for a moment as a lean starts or ends, then settle (the follow lag).
+- **Worst idle offsets** in the final runs: 0.3–3.3 px at 1080p (breathing and damped idle animation).
+- **No fallbacks needed:** every iron-sight gun aims down its sights.
+- **Survey tooling:**
+  - `FRONTLINE_GIVE_GUNS` now also arms an empty-handed player (4_1 starts with nothing).
+  - `FRONTLINE_SIGHT_CHECK` lines carry the input script's clock, and log when a gun is fully raised.
+  - Frame dump numbers drift from that clock under load (a late dump still takes the next number), so pick frames by eye.
+- **Left for S4:** the Springfield, Gewehr 43 and Bazooka (raise, then overlay).
+
+**S2 done (2026-12-12): feel.**
+- **Animation damping** (per gun, `animDamp`; 0.5 pistols, 0.6 long guns): the shown correction sits that share of the way from the lagged one to the exact one. The fire kick and idle sway still show, damped. The Thompson's kick now moves the front sight about 5 px at most (8 before). The editor panel has it as "Animation held still".
+- **Breathing:** the raised gun turns slightly about its rear sight (0.0015 rad pitch, 0.0010 yaw, a 3.6 s cycle), so the front sight drifts in the rear sight. Idle offsets stay within about 2 px at 1080p.
+- **Lowering** is 1.25 times quicker than raising. The raise and the zoom keep the smoothstep easing.
+- **The muzzle flash** (the sprite and the particles) shrinks to 0.55 of its size when fully raised (`NativeSightFlashScale`).
+- **Reliefs:** M1 0.26 m, Silenced Pistol 0.45, Shotgun 0.30 (0.26 in S3), P38 0.24.
+- **Lesson:** a longer relief isn't always better. The arms reach back past the eye, where the near plane hides them. Holding the gun farther out brings the sleeve or forearm into view: the P38 at 0.35–0.50, the Shotgun at 0.40. The P38 is clean at 0.22–0.24. `FRONTLINE_SIGHT_RELIEF=<m>` overrides every gun's relief, for trying values headless.
+- **Checked:** `frontline_sighttest` (with a new pivot-turn test); `regress.py` 0 dropped; `FRONTLINE_HFR_VERIFY` with the M1 raised: 2,400 frames, 0 differing. With `FRONTLINE_SIGHT_LAG=0` the damping and breathing are off, so the alignment check still reads 0.00 px.
+- **Not checked:** the Shotgun at 0.30 (0.32 looked acceptable in S0); leaning while raised; the feel in the app.
+
+**S1 done (2026-12-12): iron sights act for real** whenever Rewritten's Iron sights setting is on (single player). The preview switch is gone.
+- **The zoom** follows the raise, to the original zoom's magnification of the player's own view (`NativeAimView` in `CPlayerObject::BeginUpdate`). At FOV 70 that's the original angles (27°, 18° for the M1). At FOV 110 the Colt goes to 46.1° and the M1 to 33.5°; at 90, 36.0° and 24.9°. The mouse follows the zoom as before.
+- **The crosshair** gives way to the sights while raised. The hip crosshair shows only with the gun all the way down, and only if the crosshair setting is on (`NativeSightCrosshair`).
+- **The flash sprite** is projected with the gun's own view while raised, so it sits on the muzzle.
+- **Alignment** uses this frame's pose (the bones are posed again before the sights are solved).
+- **Checked headless** on 1_1 (the Colt and M1; the plan said 6_1, but 1_1 has the M1 and starts sooner) with `FRONTLINE_SIGHT_LAG=0`: 0.00 px off centre at 16:9 FOV 70, 4:3 FOV 110 and 21:9 FOV 90. With the default 90 ms lag, the Thompson's fire kick briefly moves the sights (up to about 28 px at the rear sight) before they settle.
+- **Also checked:** with `FRONTLINE_IRON_SIGHTS=0` the original zoom is back (the gun at the hip, the crosshair shown, no `[sights]` lines). The GameCube build gives `regress.py` 0 dropped. Keeping its code the same took putting the crosshair condition wholly inside `#ifdef`; an expression outside it dropped `CPlayerObject::Draw`'s match.
+
+**S0 (2026-12-12): groundwork done; every iron-sight gun surveyed headless; the user saw the pictures and started S1.**
+
+**Built:**
+- **The setting:** Iron sights, on by default in Rewritten, in the Mac Settings window and the iOS/tvOS setup screen. Live (`ironSights`, `FRONTLINE_IRON_SIGHTS=0|1`, `NativeIronSights()`).
+- **The hooks:** `native/ironsights.h`, called from `player_weapon_object.cpp` in `BeginUpdate`, `UpdateWeaponTransforms` and `Draw`. The code is in `game/native/ironsights.cpp`.
+- **The math:** `game/native/sight_math.h`, checked by `tests/sighttest`.
+- **The tool:** `tools/viewmodel.py` (list, views, sight, suggest).
+- **The editor panel:** Viewmodel (hold raised, live tuning, markers, copy table line).
+
+**Checked:**
+- `regress.py`: 0 dropped. `frontline_sighttest`: all passed.
+- Headless with `FRONTLINE_SIGHT_CHECK=1` at 720p 16:9: raised guns land within about 0.5–3 px of the centre (1080p pixels). What's left is the idle animation against the 90 ms follow lag.
+- An empty gun (which the original treats as reloading) stays at the hip, as the original's zoom does. The survey found this bug, and it's fixed.
+
+**Survey** (sight points from `viewmodel.py suggest`; guns the warped stages lack were given with `FRONTLINE_GIVE_GUNS=1`). Every gun's front sight landed within about 1.2–4.7 px of the centre at 1080p, at worst while the idle animation moved:
+
+| Gun | Seen on | Verdict |
+|---|---|---|
+| Colt .45 | 1_1, 1_2, 2_1 | works: the front sight over the slide; the hand is blocky up close |
+| M1 Garand | 1_1 | works as an open sight: the front post rests on the solid rear block; the receiver fills the bottom (try a longer relief) |
+| Thompson | 2_1 | works well: the front blade between the rear sight's ears |
+| MP-40 | 1_2 | works: the front post over the rear block |
+| StG 44 | 2_3 | works: the front post on the rear leaf |
+| B.A.R. | 3_3 | works: the front blade in the rear sight; a blocky hand below |
+| Silenced Pistol | 2_3, 3_3 | works; large and close (try a longer relief) |
+| Shotgun | 2_3, 3_3 | works at 0.26 m (S3): the bead at the centre; the sleeve at the lower-left edge |
+| Walther P38 | 2_3 | works at 0.24 m (S2): farther out, its sleeve covered the view |
+| Springfield, Gewehr 43, Bazooka | | S4 (original zoom until then; the Gewehr 43's overlay seen on 3_3) |
+
+**Tools:** `FRONTLINE_SIGHT_NO_OVERLAY=1` (a raise-then-overlay gun stays up at the eye with no overlay, for checking where it's held), `FRONTLINE_SIGHT_NEAR=<m>` (every gun's near clip while raised), `FRONTLINE_SIGHT_JOINTS=1` (logs joint poses for `viewmodel.py --attach`), `FRONTLINE_SIGHT_LAG=<s>` (every gun's follow lag; 0 locks the sights on the axis, with no damping or breathing, for checking), `FRONTLINE_SIGHT_RELIEF=<m>` (every gun's eye relief), `FRONTLINE_SIGHT_CHECK=1` (logs `[sights]` offsets once a second while raised), `FRONTLINE_GIVE_GUNS=1` (development: once a stage, every gun the stage defines becomes the player's, with full ammo; a stage has no slots for other stages' guns), `FRONTLINE_IRON_SIGHTS=0|1`, `tools/viewmodel.py`.
+
 ## Next
 
 1. Playtest with mouse and keyboard and list the game behavior issues left from Phase 1.

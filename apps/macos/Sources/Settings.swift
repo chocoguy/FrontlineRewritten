@@ -25,6 +25,7 @@ struct SettingsView: View {
     @AppStorage(Settings.pauseInBackground) private var pauseInBackground = true
     @AppStorage(Settings.fieldOfView) private var fieldOfView = 70.0
     @AppStorage(Settings.fullAutoSpringfield) private var fullAutoSpringfield = false
+    @AppStorage(Settings.ironSights) private var ironSights = true
     @AppStorage(Settings.gameMode) private var mode = Settings.classic
     @AppStorage(Settings.widescreen) private var widescreen = false
     @State private var showingPadBindings = false
@@ -53,6 +54,13 @@ struct SettingsView: View {
                 Text(mode == Settings.rewritten
                      ? "The Springfield fires for as long as the trigger is held."
                      : "Classic keeps the original bolt action.")
+                    .foregroundStyle(.secondary)
+                Toggle("Iron sights",
+                       isOn: mode == Settings.rewritten ? $ironSights : .constant(false))
+                    .disabled(mode != Settings.rewritten)
+                Text(mode == Settings.rewritten
+                     ? "Aiming raises the gun and looks down its sights. Off: the original zoom on the crosshair."
+                     : "Classic keeps the original zoom on the crosshair.")
                     .foregroundStyle(.secondary)
             }
             ModsSection(rewritten: mode == Settings.rewritten)

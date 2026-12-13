@@ -27,6 +27,15 @@ enum Settings {
     /// is held. Applies while the game runs.
     static let fullAutoSpringfield = "fullAutoSpringfield"
 
+    /// Rewritten's iron sights: aiming raises the gun and looks down its
+    /// sights instead of zooming on the crosshair (on if unset). Applies
+    /// while the game runs.
+    static let ironSights = "ironSights"
+
+    static func ironSights(_ defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: ironSights) == nil || defaults.bool(forKey: ironSights)
+    }
+
     /// Rewritten's mods: the game's catalog (platform/src/mods.cpp), each on
     /// or off under `defaultsKey`. They apply from the next level started.
     struct Mod: Identifiable {
@@ -215,6 +224,7 @@ enum Settings {
     static func applyLive(_ defaults: UserDefaults) {
         FrontlineSetFieldOfView(Float(fieldOfView(defaults)))
         FrontlineSetFullAutoSpringfield(defaults.bool(forKey: fullAutoSpringfield))
+        FrontlineSetIronSights(ironSights(defaults))
         for mod in mods {
             FrontlineSetModOn(mod.index, defaults.bool(forKey: mod.defaultsKey))
         }

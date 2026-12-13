@@ -377,6 +377,38 @@ extern "C" int NativeEditorTakeLighting(NativeLevelLighting* out) {
     return wanted ? 1 : 0;
 }
 
+namespace {
+pthread_mutex_t g_sightsLock = PTHREAD_MUTEX_INITIALIZER;
+bool g_sightsWanted;
+NativeEditorSights g_sights;
+std::atomic<int> g_sightsFlags{0};
+}  // namespace
+
+void frontline::editor::PreviewSights(const NativeEditorSights& sights) {
+    pthread_mutex_lock(&g_sightsLock);
+    g_sights = sights;
+    g_sightsWanted = true;
+    pthread_mutex_unlock(&g_sightsLock);
+}
+
+void frontline::editor::SetSightsFlags(int flags) { g_sightsFlags.store(flags, std::memory_order_relaxed); }
+
+extern "C" int NativeEditorTakeSights(NativeEditorSights* out) {
+    pthread_mutex_lock(&g_sightsLock);
+    const bool wanted = g_sightsWanted;
+    if (wanted) {
+        *out = g_sights;
+        g_sightsWanted = false;
+    }
+    pthread_mutex_unlock(&g_sightsLock);
+    return wanted ? 1 : 0;
+}
+
+// Only while the overlay shows: hidden, the game plays as it would.
+extern "C" int NativeEditorSightsFlags(void) {
+    return frontline::editor::OverlayVisible() ? g_sightsFlags.load(std::memory_order_relaxed) : 0;
+}
+
 bool frontline::editor::RestartStage(int mission, int stage, int difficulty) {
     static const char* const kDifficulties[] = {"", ":easy", ":medium", ":hard"};
     char text[32];
@@ -415,5 +447,7 @@ extern "C" int NativeEditorSelected(void) { return -1; }
 extern "C" NativeEditorFrame* NativeEditorBeginFrame(void) { return nullptr; }
 extern "C" void NativeEditorPublish(void) {}
 extern "C" int NativeEditorTakeLighting(NativeLevelLighting*) { return 0; }
+extern "C" int NativeEditorTakeSights(NativeEditorSights*) { return 0; }
+extern "C" int NativeEditorSightsFlags(void) { return 0; }
 
 #endif

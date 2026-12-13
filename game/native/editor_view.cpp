@@ -35,6 +35,7 @@
 #include "game/mainloop.h"
 #include "native/editor.h"
 #include "native/hooks.h"
+#include "native/ironsights.h"
 #include "native/limits.h"
 #include "native/overlay.h"
 
@@ -257,6 +258,10 @@ extern "C" void NativeEditorBeginDraw(void) {
     if (NativeEditorTakeLighting(&lighting)) {
         NativeApplyLevelLightingNow(&lighting);
     }
+    NativeEditorSights sights;
+    if (NativeEditorTakeSights(&sights)) {
+        NativeSightsTakeEditor(&sights);
+    }
     if (g_frame != NULL) {
         CameraRows(camera, g_frame->gameRows, g_frame->gamePosition);
         camera->m_worldToCamera.GetGAMECUBEMatrix34(g_frame->gameView);
@@ -334,5 +339,6 @@ extern "C" void NativeEditorEndDraw(int frozen) {
     AddLive(f, g_pGermanList, NATIVE_EDITOR_LIVE_SOLDIER);
     AddLive(f, g_pTankList, NATIVE_EDITOR_LIVE_TANK);
     AddLive(f, g_pBoxList, NATIVE_EDITOR_LIVE_BOX);
+    NativeSightsFillEditor(&f->sights);
     NativeEditorPublish();
 }

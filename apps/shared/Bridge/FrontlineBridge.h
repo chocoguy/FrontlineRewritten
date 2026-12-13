@@ -61,6 +61,9 @@ void FrontlineSetFieldOfView(float degrees);
 // Rewritten's Full Auto Springfield: the Springfield fires for as long as the
 // trigger is held. It can change while the game runs.
 void FrontlineSetFullAutoSpringfield(bool on);
+// Rewritten's iron sights: aiming looks down the gun's sights instead of
+// zooming on the crosshair. It can change while the game runs.
+void FrontlineSetIronSights(bool on);
 // Rewritten's mods: the catalog, by index (a key to keep the choice under, a
 // title and a sentence), and which are on. The choice can change at any
 // time; the game takes it as each level starts.

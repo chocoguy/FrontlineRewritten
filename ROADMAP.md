@@ -9,10 +9,10 @@ The idea is push the game to levels where it would have been impossible in origi
 
 ### Gameplay
 
-- GP1: Quicksave feature 
+- GP1: Quicksave feature
 - GP2: Increased enemy/allied count in scenes (Most notably the D-Day mission)
 - GP3: Unlimited bullet holes, Corpses don't disappear like the original
-- GP4: Aim down real iron sights instead of zoom on crosshairs
+- ✅ GP4: Aim down real iron sights instead of zoom on crosshairs (Done: the Iron sights setting; see docs/port/iron-sights-plan.md)
 - GP5: Mission loadout selector, Like BO2 you get to pick your weapons before you start the level, unlock more as you progress through the game
 - GP6: No transition between 2 part missions
 - GP7: A Trainer, and Free flying camera for picture mode

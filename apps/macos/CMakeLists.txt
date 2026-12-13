@@ -60,6 +60,21 @@ add_custom_command(TARGET FrontlineMac POST_BUILD
     COMMAND codesign --force --sign - "$<TARGET_BUNDLE_CONTENT_DIR:FrontlineMac>/Frameworks/$<TARGET_FILE_NAME:frontline_game>"
     VERBATIM)
 
+# That copy only runs when the app itself relinks, so a change to the game
+# alone (most work) would never reach the bundle: the app would keep running
+# the old game image. This copies it again whenever the game image changes.
+set(_game_stamp "${CMAKE_CURRENT_BINARY_DIR}/game_in_app.stamp")
+add_custom_command(OUTPUT "${_game_stamp}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:FrontlineMac>/Frameworks"
+    COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:frontline_game>" "$<TARGET_BUNDLE_CONTENT_DIR:FrontlineMac>/Frameworks/"
+    COMMAND codesign --force --sign - "$<TARGET_BUNDLE_CONTENT_DIR:FrontlineMac>/Frameworks/$<TARGET_FILE_NAME:frontline_game>"
+    COMMAND "${CMAKE_COMMAND}" -E touch "${_game_stamp}"
+    DEPENDS "$<TARGET_FILE:frontline_game>"
+    COMMENT "Copying the game image into Frontline Rewritten.app"
+    VERBATIM)
+add_custom_target(FrontlineMacGame ALL DEPENDS "${_game_stamp}")
+add_dependencies(FrontlineMacGame FrontlineMac frontline_game)
+
 target_link_libraries(FrontlineMac PRIVATE
     "-framework AppKit"
     "-framework CoreHaptics"
