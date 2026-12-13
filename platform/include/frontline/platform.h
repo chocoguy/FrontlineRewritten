@@ -154,6 +154,12 @@ void SetFullAutoSpringfield(bool on);
 // overrides it).
 void SetIronSights(bool on);
 
+// Rewritten's regenerating health: after a while without damage the
+// player's health climbs back to full, and health pickups are gone (on
+// unless turned off). It can change while the game runs; the pickups follow
+// it as each stage loads (FRONTLINE_REGEN_HEALTH=0|1 overrides it).
+void SetRegenHealth(bool on);
+
 // Rewritten's mods (native/mods.h, platform/src/mods.cpp): the catalog, by
 // NATIVE_MOD_* (a key the app keeps the choice under, a title and a
 // sentence), and which are on. The choice can change at any time; the game

@@ -26,6 +26,7 @@ struct SettingsView: View {
     @AppStorage(Settings.fieldOfView) private var fieldOfView = 70.0
     @AppStorage(Settings.fullAutoSpringfield) private var fullAutoSpringfield = false
     @AppStorage(Settings.ironSights) private var ironSights = true
+    @AppStorage(Settings.regenHealth) private var regenHealth = true
     @AppStorage(Settings.gameMode) private var mode = Settings.classic
     @AppStorage(Settings.widescreen) private var widescreen = false
     @State private var showingPadBindings = false
@@ -61,6 +62,15 @@ struct SettingsView: View {
                 Text(mode == Settings.rewritten
                      ? "Aiming raises the gun and looks down its sights. Off: the original zoom on the crosshair."
                      : "Classic keeps the original zoom on the crosshair.")
+                    .foregroundStyle(.secondary)
+            }
+            Section("Health") {
+                Toggle("Regenerating health",
+                       isOn: mode == Settings.rewritten ? $regenHealth : .constant(false))
+                    .disabled(mode != Settings.rewritten)
+                Text(mode == Settings.rewritten
+                     ? "Health refills after a few seconds without damage, and there are no health pickups. Pickups follow this from the next stage."
+                     : "Classic keeps the original health pickups.")
                     .foregroundStyle(.secondary)
             }
             ModsSection(rewritten: mode == Settings.rewritten)

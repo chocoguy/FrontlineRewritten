@@ -12,6 +12,7 @@
 #include "game/shape.h"
 #include "game/sprite.h"
 #include "native/hooks.h"
+#include "shape_file.h"
 
 namespace {
 
@@ -54,13 +55,15 @@ const char* BaseName(const char* path) {
     return name;
 }
 
+}  // namespace
+
 // A shape file holding `rgba` as a GX RGBA8 texture: 4x4 texel blocks, each
 // 16 alpha-red pairs then 16 green-blue pairs. The header is written already
 // swapped ("SHPN"), as ShapeFileFromBigEndian leaves it.
-ShapeFile* MakeShapeFile(const u8* rgba, int width, int height) {
+ShapeFile* NativeMakeShapeFile(const u8* rgba, int width, int height, const char* name) {
     const u32 shapeAt = 0x20;
     u32 size = shapeAt + 0x10 + width * height * 4;
-    ShapeFile* file = (ShapeFile*)DWI_allocalign("Native key icon", size, 32, 0x400);
+    ShapeFile* file = (ShapeFile*)DWI_allocalign(name, size, 32, 0x400);
     memcpy(file->magic, "SHPN", 4);
     file->firstShape = shapeAt;
     Shape* shape = (Shape*)((u8*)file + shapeAt);
@@ -85,8 +88,6 @@ ShapeFile* MakeShapeFile(const u8* rgba, int width, int height) {
     return file;
 }
 
-}  // namespace
-
 void NativeHintIconLoaded(const char* name, CSprite* sprite) {
     if (sprite == NULL || sprite->m_file == NULL) {
         return;
@@ -103,7 +104,7 @@ void NativeHintIconLoaded(const char* name, CSprite* sprite) {
             u8* rgba = (u8*)DWI_alloc("Native key icon pixels", icon.width * icon.height * 4, 0x400);
             NativeRenderKeyIcon(icon.icon, icon.label >= 0 ? NativeKeyLabel(icon.label) : "", icon.width,
                                 icon.height, rgba);
-            ShapeFile* file = MakeShapeFile(rgba, icon.width, icon.height);
+            ShapeFile* file = NativeMakeShapeFile(rgba, icon.width, icon.height, "Native key icon");
             MEM_free(rgba);
             twin.original = sprite;
             twin.keyboard = new CSprite(file, (ERenderPriority)sprite->m_type);

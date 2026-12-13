@@ -32,6 +32,7 @@ struct SetupView: View {
     @AppStorage(Settings.fieldOfView) private var fieldOfView = 70.0
     @AppStorage(Settings.fullAutoSpringfield) private var fullAutoSpringfield = false
     @AppStorage(Settings.ironSights) private var ironSights = true
+    @AppStorage(Settings.regenHealth) private var regenHealth = true
     @AppStorage(Settings.pictureSize) private var pictureSize = 1.0
     @AppStorage(Settings.highFrameRate) private var highFrameRate = false
     @AppStorage(Settings.touchControls) private var touchControls = Settings.touchAuto
@@ -195,6 +196,10 @@ struct SetupView: View {
             Toggle(isOn: $ironSights) {
                 Text("Iron sights")
                 Text("Aiming raises the gun and looks down its sights. Off: the original zoom on the crosshair.")
+            }
+            Toggle(isOn: $regenHealth) {
+                Text("Regenerating health")
+                Text("Health refills after a few seconds without damage, and there are no health pickups.")
             }
             Toggle(isOn: $unfairAI) {
                 Text("Unfair AI")

@@ -34,6 +34,9 @@ std::atomic<float> g_fieldOfView{70.0f};
 std::atomic<bool> g_fullAutoSpringfield{false};
 // Rewritten aims down the guns' sights unless the app's Settings turn it off.
 std::atomic<bool> g_ironSights{true};
+// Rewritten regenerates the player's health unless the app's Settings turn
+// it off.
+std::atomic<bool> g_regenHealth{true};
 // The setup screen's, or the level editor's while it runs.
 std::atomic<int> g_timeOfDay{frontline::kTimeOfDayOriginal};
 
@@ -61,6 +64,15 @@ int IronSightsOverride() {
     static const int on = [] {
         const char* sights = std::getenv("FRONTLINE_IRON_SIGHTS");
         return sights != nullptr ? (std::atoi(sights) != 0 ? 1 : 0) : -1;
+    }();
+    return on;
+}
+
+// FRONTLINE_REGEN_HEALTH=0|1: 0 off, 1 on, -1 when unset.
+int RegenHealthOverride() {
+    static const int on = [] {
+        const char* regen = std::getenv("FRONTLINE_REGEN_HEALTH");
+        return regen != nullptr ? (std::atoi(regen) != 0 ? 1 : 0) : -1;
     }();
     return on;
 }
@@ -158,6 +170,7 @@ void frontline::SetUnfairAI(bool on) { g_unfairAI = on; }
 void frontline::SetFieldOfView(float degrees) { g_fieldOfView.store(degrees, std::memory_order_relaxed); }
 void frontline::SetFullAutoSpringfield(bool on) { g_fullAutoSpringfield.store(on, std::memory_order_relaxed); }
 void frontline::SetIronSights(bool on) { g_ironSights.store(on, std::memory_order_relaxed); }
+void frontline::SetRegenHealth(bool on) { g_regenHealth.store(on, std::memory_order_relaxed); }
 
 // The Modern renderer draws as the game does, at 60: it has no recorded
 // frames to draw between the game's.
@@ -223,6 +236,13 @@ extern "C" int NativeIronSights(void) {
         return 0;
     }
     return IronSightsOverride() >= 0 ? IronSightsOverride() : g_ironSights.load(std::memory_order_relaxed) ? 1 : 0;
+}
+
+extern "C" int NativeRegenHealth(void) {
+    if (!Rewritten()) {
+        return 0;
+    }
+    return RegenHealthOverride() >= 0 ? RegenHealthOverride() : g_regenHealth.load(std::memory_order_relaxed) ? 1 : 0;
 }
 
 extern "C" float NativeDrawDistance(void) {

@@ -70,6 +70,8 @@ target_sources(frontline_game PRIVATE
     native/ai/grenades.cpp
     native/ai/script_bias.cpp
     native/ai/state.cpp
+    # Rewritten's regenerating health (native/health.h)
+    native/health.cpp
     # Rewritten keeps the bodies of the dead (native/corpses.h)
     native/corpses.cpp
     # The level editor's view of the game (native/editor.h; developer only)

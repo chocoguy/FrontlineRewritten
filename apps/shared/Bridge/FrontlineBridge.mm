@@ -46,6 +46,7 @@ void FrontlineSetTimeOfDay(int time) { frontline::SetTimeOfDay(time); }
 void FrontlineSetFieldOfView(float degrees) { frontline::SetFieldOfView(degrees); }
 void FrontlineSetFullAutoSpringfield(bool on) { frontline::SetFullAutoSpringfield(on); }
 void FrontlineSetIronSights(bool on) { frontline::SetIronSights(on); }
+void FrontlineSetRegenHealth(bool on) { frontline::SetRegenHealth(on); }
 int FrontlineModCount(void) { return frontline::ModCount(); }
 const char* FrontlineModKey(int mod) { return frontline::ModKey(mod); }
 const char* FrontlineModTitle(int mod) { return frontline::ModTitle(mod); }

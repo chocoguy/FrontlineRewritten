@@ -1099,6 +1099,73 @@ GP4: aiming raises the gun to the eye and looks down its sights instead of zoomi
 
 **Tools:** `FRONTLINE_SIGHT_NO_OVERLAY=1` (a raise-then-overlay gun stays up at the eye with no overlay, for checking where it's held), `FRONTLINE_SIGHT_NEAR=<m>` (every gun's near clip while raised), `FRONTLINE_SIGHT_JOINTS=1` (logs joint poses for `viewmodel.py --attach`), `FRONTLINE_SIGHT_LAG=<s>` (every gun's follow lag; 0 locks the sights on the axis, with no damping or breathing, for checking), `FRONTLINE_SIGHT_RELIEF=<m>` (every gun's eye relief), `FRONTLINE_SIGHT_CHECK=1` (logs `[sights]` offsets once a second while raised), `FRONTLINE_GIVE_GUNS=1` (development: once a stage, every gun the stage defines becomes the player's, with full ammo; a stage has no slots for other stages' guns), `FRONTLINE_IRON_SIGHTS=0|1`, `tools/viewmodel.py`.
 
+### Regenerating health (Rewritten; GP12, done 2026-12-13)
+
+The final design, with the user's decisions, is [regen-health-plan.md](regen-health-plan.md): health refills completely after a delay without damage, there are no health pickups, the meter stays and a red vignette is added, and the delay and rate are set per difficulty. Below is each milestone's history.
+
+**H0, groundwork (2026-12-13):**
+- **The setting:** `g_regenHealth` (on by default), `FRONTLINE_REGEN_HEALTH=0|1`, `NativeRegenHealth()` (0 in Classic). It goes through `FrontlineSetRegenHealth` and the `regenHealth` key, sent live. Toggles: the Mac Settings window has a new Health section, and the iOS/tvOS setup screen's Game section has one too.
+- **`native/health.h`, `game/native/health.cpp`:** `NativeHealthLevelStart` (called in `Gameloop_Init` beside the corpses' hook) latches `g_nativeNoHealthPickups` for the stage (Rewritten, single player, setting on) and keeps the difficulty. `FRONTLINE_REGEN_TRACE=1` logs `[regen]` lines.
+- **Checked:**
+  - `regress.py`: 0 dropped.
+  - Headless warps to 1_1 latched as expected: Rewritten Hard removed the pickups; Classic and Rewritten with `FRONTLINE_REGEN_HEALTH=0` kept them.
+  - The iOS/tvOS setup screen isn't built by `build/ninja`, so its toggle hasn't been compiled yet.
+
+**Survey** (`tools/health_survey.py`, from every stage's `.bpd`):
+- **Placed packs:** 320 across the 19 single-player stages, 4 to 30 each (1_1 has the most). There are four classes, not three: `Health10`, `Health25`, `Health50` and `Health10Bread : Health10` (2_3, 3_2, 4_1, 5_1). On touch (event 0x71) each adds its amount with `SetObjInfo(2)`, sends its parent 0x73 and destroys itself.
+- **Who makes them:** each pack is a powerup record. Its own script is `StartPowerup` (or `StartPowerUpOnInit`, `StartPowerUpSeperatePU`, `StartPowerUpBroken`, all derived from it), and its child script (word 0x4C) is the Health class.
+  - `StartPowerup` makes the pack in state 2 with `CreateChild(-1)` and keeps it in global 0.
+  - Event 0x2E (the pack went away untaken) sends it back to state 1, to make the pack again later. Event 0x73 (taken) sends it to state 3, which does nothing.
+  - Messages 0x2B and 0x47 send the pack event 0x71 (`SendEvent`, which ignores a null target).
+- **The creation path:** `BIFunc_CreateChild` → `CreateObject` (type 4) → `CreateDestructable`. `CreateChild`'s default branch reads the result's script word, so `CreateObject` can't simply return NULL.
+- **Removing them (H2):** at the top of `BIFunc_CreateChild`, when the trigger is a powerup whose child script is a Health class: create nothing, return 0, and send the parent (`g_pBSObject`) event 0x73. The parent then settles in state 3, as if the pack had been taken. Ammo and weapon powerups use the same parents with other child scripts, so they're unaffected.
+- **Drops:** 175 records drop health: 168 soldiers (dump ID at word 0x90) on 16 stages, and 7 crates on 3_1 (mechanics, word 0x74). Only the four known IDs are used (`0x598E4105` and `0x72441AA1` for 10, `0x10EFEBA2` for 25, `0xF7BADDB9` for 50). A skip at the top of `CreateDumpObject` covers them all: the script's drop, Rewritten's early drop in `drops.cpp`, and crates. Every caller already copes with NULL.
+- **Multiplayer** (folder 7) uses its own `MPStartHealth`/`MPHealthPickup` and is left alone.
+
+**H1, the regen (2026-12-13):**
+- **`NativeHealthUpdate`** runs at the top of `CPlayerObject::BeginUpdate`. Any drop in the health word since the last frame counts as a hit and restarts the delay. Once the delay has passed, health climbs back to the maximum at the rate, with fractions carried from frame to frame. There's no regen while dead (`m_dead`, or health below 1), while paused, in multiplayer, or with the setting off. A new player object (a stage start) resets everything.
+- **Delay and rate:** Easy 3.5 s at 50/s, Medium 5 s at 35/s, Hard 6.5 s at 25/s (`kRegen` in `health.cpp`, for H4's tuning). `FRONTLINE_REGEN_DELAY` and `FRONTLINE_REGEN_RATE` override them on every difficulty.
+- **`NativeStartHealth`** in `CreatePlayer`: with regen on, every stage starts at full health. Before, Medium and Hard carried over the health the previous stage ended with.
+- **The HUD needs nothing:** every change re-shows the meter for 4.5 s, and the low-health pulse ends by itself once health is back to 25 (`DrawCompass`).
+- **Test switch:** `FRONTLINE_REGEN_HURT=<s>:<amount>,...` takes health off at set times after the player appears, never below 1. The regen sees these the same way it sees the script's hits.
+- **Checked:**
+  - `regress.py`: 0 dropped.
+  - Headless 1_1 with scripted hits (60 at 20 s, 20 at 23 s, 95 at 45 s): on Hard the refill began 6.5 s after the last hit and took 3.19 s from 20 and 3.79 s from 5. On Easy it began after 3.5 s and took 1.58 s and 1.89 s. Those are the table's rates.
+  - Classic and `FRONTLINE_REGEN_HEALTH=0` took the same hit and stayed at 40.
+  - Real fire, 6_1 on Hard walking up the beach: eight 6-damage rifle hits in 6 s, each one caught. Health went 100 → 52, then refilled to 100 6.5 s after the last hit.
+- **Not checked:** the full-health stage start (it needs a finished previous stage on Medium or Hard). Dying under fire with regen on was seen in H2's 5_4 runs.
+
+**H2, no health pickups (2026-12-13):**
+- **Placed packs:** `NativeSkipHealthChild` runs at the top of `BIFunc_CreateChild`. For a powerup (type 4) whose child script is `Health10`, `Health25`, `Health50` or `Health10Bread`, on a stage latched without pickups, it makes nothing and returns 0. It also sends the parent event 0x73, so `StartPowerup` and its variants go to their idle state 3, as after a pickup.
+- **Drops:** `NativeSkipDumpObject` runs at the top of `CreateDumpObject` and refuses the four health pack IDs. Weapon and ammo drops are made as before.
+- **Test switch:** `FRONTLINE_REGEN_DROP=<s>` drops a 10-health pack 1 m ahead of the player through `CreateDumpObject`, as an enemy would. The trace now also logs health going up for reasons other than regen (a pickup, or a restart).
+- **Checked:**
+  - `regress.py`: 0 dropped.
+  - **1_1 on Hard, walking:** in Rewritten the test drop was refused and both placed packs the walk reached were skipped. In Classic the drop was made and healed 50 → 60 on contact, and the same 2 packs were made. In both modes, all 17 ammo and weapon powerups and 2 other drops were made.
+  - **5_4 on Hard,** whose 19 packs are all `StartPowerUpOnInit` and made at stage start: Rewritten skipped 19, and Classic made 19.
+  - The player stood still and was killed twice, and each in-place restart remade the stage's objects. Both modes went through 57 (3 × 19), so a parent asks once per (re)start and then stays idle. The 24 weapon powerups were made in both.
+  - **Deaths with regen on:** health reached 0 at about 34 s and 55 s, no refill started while dead, and each restart set it back to 100. Under steady fire (a hit every 0.1–3 s) the refill never began.
+  - No crashes.
+- **Not checked:** a real enemy or crate drop being refused (it goes through the same `CreateDumpObject` as the test drop).
+
+**H3, the damage vignette (2026-12-13):**
+- **`NativeDamageVignette`** is called from `UserInterface::Draw`'s single-player branch, which only runs while the HUD shows (not during letterboxed cutscenes, or with the weapon hidden). It's on with the setting, as the regen is.
+- **The picture:** a 128×128 texture made in memory (dark red 110/4/4; alpha a smoothstep from 0.62 to 1.38 of the radius, so the middle stays clear and the corners are solid). It's stretched over the whole screen, widescreen margins included, as one quad.
+  - It's a `CSprite` at render priority 0x6D: over the world, the gun and the scope overlays (0xA), under the pause menu (0x6E) and the HUD (0x6F).
+  - `CSprite::DrawPolyNoTex` can't be used: its bin's `Link` is empty, so it draws nothing.
+  - The texture builder from `hint_icons.cpp` is now shared as `NativeMakeShapeFile` (`game/native/shape_file.h`).
+- **Strength** (vertex alpha): 0.8 × smoothstep(0.2, 1.0, the share of health missing). That's about 0.12 at 60 health, 0.64 at 25 and 0.79 at 5. Each hit adds a flash, 0.35 × f², with f falling from 1 to 0 over 0.4 s. Below 25 health it pulses ±12% at 1 Hz, with the meter. The flash and pulse stop while paused.
+- **Checked:**
+  - `regress.py`: 0 dropped.
+  - Frame dumps at 720p, 16:9 and 4:3, on 1_1 with health held at 100, 60, 25 and 5 (`FRONTLINE_REGEN_DELAY=1000` plus `FRONTLINE_REGEN_HURT`). The vignette scales with the missing health, reaches the 16:9 margins, and leaves the middle clear. The compass and ammo draw over it, and the gun under it.
+  - The first tuning (bright red 150, falloff from 0.45, 0.85 peak) covered a third of the screen at 25 health and was toned down to the values above.
+  - With `FRONTLINE_REGEN_HEALTH=0`, 5 health shows no vignette.
+- **For H4 (the user's playtest):** strength, color and falloff are the constants in `MakeVignette` and `NativeDamageVignette`.
+
+**H4, the user's playtest (2026-12-13):** it plays as expected. The delays, rates and vignette were kept as first set.
+
+**H5 (2026-12-13):** [regen-health-plan.md](regen-health-plan.md) was rewritten as the final design, and ROADMAP's GP12 line is marked Done. The iOS/tvOS setup screen's toggle is still to be compiled in an Xcode build.
+
 ## Next
 
 1. Playtest with mouse and keyboard and list the game behavior issues left from Phase 1.

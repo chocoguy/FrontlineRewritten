@@ -9,7 +9,7 @@ The idea is push the game to levels where it would have been impossible in origi
 
 ### Gameplay
 
-- GP1: Quicksave feature
+- GP1: Quicksave feature (Mac Exclusive)
 - GP2: Increased enemy/allied count in scenes (Most notably the D-Day mission)
 - GP3: Unlimited bullet holes, Corpses don't disappear like the original
 - ✅ GP4: Aim down real iron sights instead of zoom on crosshairs (Done: the Iron sights setting; see docs/port/iron-sights-plan.md)
@@ -20,7 +20,7 @@ The idea is push the game to levels where it would have been impossible in origi
 - GP9: Squad AI, Enemies are smarter and manuever properly
 - GP10: Co-Op Campaign
 - GP11: LAN PvP Multiplayer and ability to play against bots
-- GP12: Swap to a Regenerating health system instead of health pick ups, Enemies become more dangerous
+- ✅ GP12: Swap to a Regenerating health system instead of health pick ups. (Done: the Regenerating health setting; see docs/port/regen-health-plan.md)
 - GP13: Enemies grenade spam you like COD World at War, Grenades also have an increased blast radius 
 - GP14: Allies added to more missions
 

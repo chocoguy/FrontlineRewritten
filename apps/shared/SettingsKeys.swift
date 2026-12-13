@@ -36,6 +36,15 @@ enum Settings {
         defaults.object(forKey: ironSights) == nil || defaults.bool(forKey: ironSights)
     }
 
+    /// Rewritten's regenerating health: health refills after a while without
+    /// damage, and health pickups are gone (on if unset). Regen applies while
+    /// the game runs; the pickups from the next stage loaded.
+    static let regenHealth = "regenHealth"
+
+    static func regenHealth(_ defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: regenHealth) == nil || defaults.bool(forKey: regenHealth)
+    }
+
     /// Rewritten's mods: the game's catalog (platform/src/mods.cpp), each on
     /// or off under `defaultsKey`. They apply from the next level started.
     struct Mod: Identifiable {
@@ -225,6 +234,7 @@ enum Settings {
         FrontlineSetFieldOfView(Float(fieldOfView(defaults)))
         FrontlineSetFullAutoSpringfield(defaults.bool(forKey: fullAutoSpringfield))
         FrontlineSetIronSights(ironSights(defaults))
+        FrontlineSetRegenHealth(regenHealth(defaults))
         for mod in mods {
             FrontlineSetModOn(mod.index, defaults.bool(forKey: mod.defaultsKey))
         }
