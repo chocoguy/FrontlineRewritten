@@ -68,7 +68,12 @@ target_sources(frontline_game PRIVATE
     native/ai/director.cpp
     native/ai/drops.cpp
     native/ai/grenades.cpp
+    native/ai/navgraph.cpp
     native/ai/script_bias.cpp
+    native/ai/sightcache.cpp
+    native/ai/squad.cpp
+    native/ai/tactics.cpp
+    native/ai/threat.cpp
     native/ai/state.cpp
     # Rewritten's regenerating health (native/health.h)
     native/health.cpp
@@ -153,6 +158,14 @@ target_link_options(frontline_game PRIVATE
 # The game's main() runs on a game thread (frontline::StartGame), so the
 # executable's own main can be the app's.
 set_source_files_properties("${_decomp}/src/game/Moh2.cpp" PROPERTIES COMPILE_DEFINITIONS "main=FrontlineGameMain")
+
+# The Squad AI's sight cache is built when a stage is first visited, with
+# millions of line tests (native/ai/sightcache.cpp, CCDBObject::LineBlocked
+# in cdbobject.cpp): those two files are optimized in debug builds too
+# (1_3 builds in 11.6 s unoptimized, 4.3 s so). Every configuration, since
+# the Xcode generator takes no per-configuration options on one file.
+set_source_files_properties(native/ai/sightcache.cpp "${_decomp}/src/game/cdbobject.cpp"
+    PROPERTIES COMPILE_OPTIONS "-O2")
 
 # What an executable that runs the game links: the whole platform layer
 # (the game image calls functions the executable itself never does) with its

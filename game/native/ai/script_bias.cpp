@@ -165,6 +165,14 @@ bool HostileScript() {
     return s != NULL && s->soldier && s->hostile;
 }
 
+State* ScriptState() {
+    BSObject* obj = g_pBSObject;
+    if (obj == NULL || obj->m_gameObject == NULL) {
+        return NULL;
+    }
+    return FindByNode(obj->m_gameObject->GetSceneNode());
+}
+
 int Scaled(int value, float factor) {
     int v = (int)(value * factor + 0.5f);
     return v < 1 && value >= 1 ? 1 : v;
@@ -206,6 +214,17 @@ int NativeAIScriptRandom(int lo, int hi, int value) {
     }
     const Site& s = kSites[i];
     float factor = s.factor[g_level];
+    if (i == 0 && s.a == lo && s.b == hi) {
+        // The squad's say over the charge roll (squad.cpp): a soldier with an
+        // ordered move doesn't charge; one whose squad assaults does.
+        State* st = ScriptState();
+        int verdict = st != NULL && st->hostile ? SquadChargeVerdict(st) : 0;
+        if (verdict != 0) {
+            int forced = verdict > 0 ? lo : hi;
+            Trace("%s: %d -> %d (squad: %s)", s.what, value, forced, verdict > 0 ? "charge" : "keep the order");
+            return forced;
+        }
+    }
     if (s.kind == kTimer || s.a != lo || s.b != hi || factor == 1.0f || !HostileScript()) {
         return value;
     }

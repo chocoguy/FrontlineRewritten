@@ -36,11 +36,11 @@ namespace nai {
 // area hears the first sighting, they press in, flank and throw grenades far
 // more, and they take a third of the damage.
 const Profile kProfiles[4] = {
-    // name     inacc aimCap lead reacq react prox batch tok hold miss callR callD flank adv  fwd gCool gWarn bias perf omni sight hear damage
-    {"easy",    1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 5.0f, 8,   1,  4.0f, 1.6f, 10.0f, 1.5f, 0,  0.0f, 0, 12.0f, 0.8f, 1,   0,   0,   1.0f, 1.0f, 1.0f},
-    {"medium",  0.9f, 1.5f, 0.4f, 1.0f, 0.75f, 6.0f, 10, 2,  4.0f, 1.3f, 20.0f, 1.0f, 1,  0.5f, 1, 9.0f,  0.5f, 1,   0,   0,   1.0f, 1.0f, 1.0f},
-    {"hard",    0.7f, 1.0f, 0.8f, 1.0f, 0.4f, 8.0f, 12,  3,  5.0f, 1.0f, 30.0f, 0.6f, 2,  1.0f, 1, 7.0f,  0.3f, 1,   0,   0,   1.0f, 1.0f, 1.0f},
-    {"unfair",  0.5f, 0.5f, 1.0f, 0.0f, 0.1f, 15.0f, 64, 64, 5.0f, 0.0f, 80.0f, 0.2f, 4,  2.0f, 1, 3.0f,  0.1f, 1,   1,   1,   3.0f, 3.0f, 1.0f / 3.0f},
+    // name     inacc aimCap lead reacq react prox batch tok hold miss callR callD flank adv  fwd gCool gWarn bias perf omni sight hear damage expo think team tps sqfl flmin asslt srch bHold bMax bCov supp chrg flush spots bark
+    {"easy",    1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 5.0f, 8,   1,  4.0f, 1.6f, 10.0f, 1.5f, 0,  0.0f, 0, 12.0f, 0.8f, 1,   0,   0,   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 2, 2, 1, 4, 0, 12.0f, 8.0f, 1, 0, 0, 0, 10.0f, 1, 5.0f},
+    {"medium",  0.9f, 1.5f, 0.4f, 1.0f, 0.75f, 6.0f, 10, 2,  4.0f, 1.3f, 20.0f, 1.0f, 1,  0.5f, 1, 9.0f,  0.5f, 1,   0,   0,   1.0f, 1.0f, 1.0f, 2.0f, 0.6f, 3, 2, 1, 3, 1, 10.0f, 6.0f, 1, 1, 1, 1, 6.0f, 2, 4.0f},
+    {"hard",    0.7f, 1.0f, 0.8f, 1.0f, 0.4f, 8.0f, 12,  3,  5.0f, 1.0f, 30.0f, 0.6f, 2,  1.0f, 1, 7.0f,  0.3f, 1,   0,   0,   1.0f, 1.0f, 1.0f, 3.0f, 0.35f, 4, 3, 2, 3, 1, 8.0f, 4.0f, 2, 1, 2, 2, 4.0f, 8, 3.0f},
+    {"unfair",  0.5f, 0.5f, 1.0f, 0.0f, 0.1f, 15.0f, 64, 64, 5.0f, 0.0f, 80.0f, 0.2f, 4,  2.0f, 1, 3.0f,  0.1f, 1,   1,   1,   3.0f, 3.0f, 1.0f / 3.0f, 3.0f, 0.2f, 4, 3, 3, 3, 1, 6.0f, 3.0f, 3, 1, 3, 3, 2.5f, 8, 2.5f},
 };
 
 Profile g_profile = kProfiles[0];
@@ -90,6 +90,22 @@ void SetTune(const char* name, float value) {
         {"sight", &p.sightScale, NULL},
         {"hearing", &p.hearingScale, NULL},
         {"damage", &p.damageTaken, NULL},
+        {"exposure", &p.exposure, NULL},
+        {"squadthink", &p.squadThink, NULL},
+        {"teamsize", NULL, &p.teamSize},
+        {"teamspersquad", NULL, &p.teamsPerSquad},
+        {"squadflankers", NULL, &p.squadFlankers},
+        {"flankmin", NULL, &p.flankMin},
+        {"assault", NULL, &p.assault},
+        {"searchafter", &p.searchAfter, NULL},
+        {"boundhold", &p.boundHold, NULL},
+        {"maxbounders", NULL, &p.maxBounders},
+        {"boundneedscover", NULL, &p.boundNeedsCover},
+        {"suppressors", NULL, &p.suppressors},
+        {"chargers", NULL, &p.chargers},
+        {"flushafter", &p.flushAfter, NULL},
+        {"searchspots", NULL, &p.searchSpots},
+        {"barkrest", &p.barkRest, NULL},
     };
     for (size_t i = 0; i < sizeof(tunes) / sizeof(tunes[0]); i++) {
         if (strcmp(name, tunes[i].name) == 0) {
@@ -286,7 +302,11 @@ void NativeAIReset() {
     ResetGrenades();
     ResetDirector();
     ResetScriptBias();
+    ResetNavGraph();
+    ResetSquads();
 }
+
+bool nai::SquadOn() { return g_nativeAIOn && NativeSquadAI() != 0; }
 
 // Infantry fighting the player get the profile's aim.
 void NativeAIAdded(CAIObject* ai) {
@@ -325,6 +345,9 @@ void NativeAIAdded(CAIObject* ai) {
 void NativeAIRemoved(CAIObject* ai) {
     State* s = Find(ai);
     if (s != NULL) {
+        if (s->squadId > 0) {
+            SquadMemberDied(s);
+        }
         *s = s_states[--s_numStates];
     }
 }

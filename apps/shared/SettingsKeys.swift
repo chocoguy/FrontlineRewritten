@@ -64,6 +64,15 @@ enum Settings {
         defaults.object(forKey: enemyGrenades) == nil || defaults.bool(forKey: enemyGrenades)
     }
 
+    /// Rewritten's squad AI: enemies fight as squads that cover each other's
+    /// moves, flank, rush, fall back and search together (on if unset). It
+    /// applies while the game runs.
+    static let squadAI = "squadAI"
+
+    static func squadAI(_ defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: squadAI) == nil || defaults.bool(forKey: squadAI)
+    }
+
     /// Rewritten's mods: the game's catalog (platform/src/mods.cpp), each on
     /// or off under `defaultsKey`. They apply from the next level started.
     struct Mod: Identifiable {
@@ -256,6 +265,7 @@ enum Settings {
         FrontlineSetRegenHealth(regenHealth(defaults))
         FrontlineSetShowCompass(showCompass(defaults))
         FrontlineSetEnemyGrenades(enemyGrenades(defaults))
+        FrontlineSetSquadAI(squadAI(defaults))
         for mod in mods {
             FrontlineSetModOn(mod.index, defaults.bool(forKey: mod.defaultsKey))
         }

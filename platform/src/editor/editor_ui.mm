@@ -2038,6 +2038,298 @@ void DrawVolumes(const NativeEditorFrame* f, const PictureRect& pic) {
     draw->PopClipRect();
 }
 
+// ---- The squad AI (GP9): the A* graph, cover points and squads
+
+bool g_showNav = false;
+bool g_showNavLinks = true;
+bool g_showNavCovers = true;
+bool g_showSquads = true;
+bool g_colorPockets = true;
+bool g_showThreat = true;
+
+const char* JobName(int job) {
+    static const char* const kNames[] = {"-", "hold", "overwatch", "bound", "flank", "assault", "fall back", "search"};
+    return job >= 0 && job < (int)(sizeof(kNames) / sizeof(kNames[0])) ? kNames[job] : "?";
+}
+
+ImU32 JobColor(int job, float alpha) {
+    static const ImVec4 kColors[] = {
+        {0.7f, 0.7f, 0.7f, 1}, {0.9f, 0.9f, 0.3f, 1}, {0.3f, 0.6f, 1.0f, 1}, {0.3f, 1.0f, 0.5f, 1},
+        {1.0f, 0.5f, 0.1f, 1}, {1.0f, 0.2f, 0.2f, 1}, {0.7f, 0.4f, 1.0f, 1}, {0.2f, 0.9f, 0.9f, 1},
+    };
+    ImVec4 c = job >= 0 && job < (int)(sizeof(kColors) / sizeof(kColors[0])) ? kColors[job] : kColors[0];
+    c.w = alpha;
+    return ImGui::ColorConvertFloat4ToU32(c);
+}
+
+const char* SquadStateName(int state) {
+    static const char* const kNames[] = {"unaware", "alerted", "engage", "assault", "fall back", "search"};
+    return state >= 0 && state < (int)(sizeof(kNames) / sizeof(kNames[0])) ? kNames[state] : "?";
+}
+
+ImU32 SquadStateColor(int state, float alpha) {
+    static const ImVec4 kColors[] = {
+        {0.6f, 0.6f, 0.6f, 1}, {0.9f, 0.9f, 0.3f, 1}, {1.0f, 0.5f, 0.2f, 1},
+        {1.0f, 0.2f, 0.2f, 1}, {0.7f, 0.4f, 1.0f, 1}, {0.2f, 0.9f, 0.9f, 1},
+    };
+    ImVec4 c = state >= 0 && state < 6 ? kColors[state] : kColors[0];
+    c.w = alpha;
+    return ImGui::ColorConvertFloat4ToU32(c);
+}
+
+ImU32 PocketColor(int pocket, float alpha) {
+    if (!g_colorPockets || pocket < 0) {
+        return ImGui::ColorConvertFloat4ToU32(ImVec4(0.4f, 0.8f, 1.0f, alpha));
+    }
+    float r, g, b;
+    ImGui::ColorConvertHSVtoRGB(std::fmod(pocket * 0.618034f, 1.0f), 0.65f, 1.0f, r, g, b);
+    return ImGui::ColorConvertFloat4ToU32(ImVec4(r, g, b, alpha));
+}
+
+void SquadWindow(const NativeEditorFrame* f) {
+    ImGui::SetNextWindowPos(ImVec2(560, 12), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowCollapsed(true, ImGuiCond_FirstUseEver);
+    if (!ImGui::Begin("Squad")) {
+        ImGui::End();
+        return;
+    }
+    if (f == nullptr) {
+        ImGui::TextDisabled("No level drawn yet");
+        ImGui::End();
+        return;
+    }
+    const NativeEditorSquadView& v = f->squad;
+    if (!v.valid) {
+        ImGui::TextColored(ImVec4(1, 0.7f, 0.3f, 1), "Rewritten's AI isn't running here (Classic, multiplayer or FRONTLINE_AI=off).");
+        ImGui::End();
+        return;
+    }
+    ImGui::Text("Squad AI setting: %s", v.squadAI ? "on" : "off");
+    ImGui::Text("Graph: %d nodes, %d links, %d pockets, %d cover points", v.totalNodes, v.totalLinks, v.numPockets,
+                v.totalCovers);
+    ImGui::TextDisabled("Near the camera: %d nodes, %d links, %d cover points", v.numNodes, v.numLinks, v.numCovers);
+    if (v.sightReady) {
+        ImGui::Text("Sight cache: %d node pairs, %s in %.2f s", v.sightPairs, v.sightFromDisk ? "read" : "built",
+                    v.sightSeconds);
+    } else {
+        ImGui::TextDisabled("Sight cache: none (no path nodes or collision)");
+    }
+    if (v.lineTestMicros > 0) {
+        ImGui::Text("Probe: %.2f us a sight test; enemy shots at you: %d seen, %d hidden", v.lineTestMicros,
+                    v.shotsSeen, v.shotsHidden);
+    }
+    ImGui::SeparatorText("Show");
+    ImGui::Checkbox("Path nodes", &g_showNav);
+    ImGui::SameLine();
+    ImGui::Checkbox("Links", &g_showNavLinks);
+    ImGui::SameLine();
+    ImGui::Checkbox("Pocket colors", &g_colorPockets);
+    ImGui::SameLine();
+    ImGui::Checkbox("Threat map", &g_showThreat);
+    ImGui::Checkbox("Cover points", &g_showNavCovers);
+    ImGui::SameLine();
+    ImGui::Checkbox("Soldiers' jobs", &g_showSquads);
+    for (int job = 1; job <= NATIVE_EDITOR_JOB_SEARCH; job++) {
+        ImGui::PushStyleColor(ImGuiCol_Text, JobColor(job, 1));
+        ImGui::TextUnformatted(JobName(job));
+        ImGui::PopStyleColor();
+        if (job != NATIVE_EDITOR_JOB_SEARCH) {
+            ImGui::SameLine();
+        }
+    }
+    if (v.squadAI) {
+        ImGui::SeparatorText("Squads");
+        if (ImGui::BeginTable("squads", 6, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingFixedFit,
+                              ImVec2(0, 140))) {
+            ImGui::TableSetupColumn("Squad");
+            ImGui::TableSetupColumn("State");
+            ImGui::TableSetupColumn("Teams");
+            ImGui::TableSetupColumn("Alive / most");
+            ImGui::TableSetupColumn("See him");
+            ImGui::TableSetupColumn("Last sighting");
+            ImGui::TableHeadersRow();
+            for (int i = 0; i < v.numSquads; i++) {
+                const NativeEditorSquadInfo& q = v.squads[i];
+                ImGui::TableNextRow();
+                ImGui::TableNextColumn();
+                ImGui::Text("%d", q.id);
+                ImGui::TableNextColumn();
+                ImGui::PushStyleColor(ImGuiCol_Text, SquadStateColor(q.state, 1));
+                ImGui::TextUnformatted(SquadStateName(q.state));
+                ImGui::PopStyleColor();
+                ImGui::TableNextColumn();
+                ImGui::Text("%d", q.teams);
+                ImGui::TableNextColumn();
+                ImGui::Text("%d / %d", q.members, q.peak);
+                ImGui::TableNextColumn();
+                ImGui::Text("%d", q.seeing);
+                ImGui::TableNextColumn();
+                if (q.known) {
+                    ImGui::Text("%.0f s ago", q.knownAge);
+                } else {
+                    ImGui::TextDisabled("never");
+                }
+            }
+            ImGui::EndTable();
+        }
+    }
+    ImGui::SeparatorText("Enemy soldiers");
+    if (ImGui::BeginTable("soldiers", 6, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingFixedFit,
+                          ImVec2(0, 220))) {
+        ImGui::TableSetupColumn("Squad.team");
+        ImGui::TableSetupColumn("Job");
+        ImGui::TableSetupColumn("Sees");
+        ImGui::TableSetupColumn("Token");
+        ImGui::TableSetupColumn("Moves");
+        ImGui::TableSetupColumn("Distance");
+        ImGui::TableHeadersRow();
+        const Vec cam = ViewPosition(f);
+        for (int i = 0; i < v.numSoldiers; i++) {
+            const NativeEditorSquadSoldier& s = v.soldiers[i];
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            if (s.squad >= 0) {
+                ImGui::Text("%d.%d", s.squad, s.team);
+            } else {
+                ImGui::TextDisabled("-");
+            }
+            ImGui::TableNextColumn();
+            ImGui::PushStyleColor(ImGuiCol_Text, JobColor(s.job, 1));
+            ImGui::TextUnformatted(JobName(s.job));
+            ImGui::PopStyleColor();
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(s.suppressing ? "suppr." : s.seesPlayer ? "yes" : "");
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(s.token ? "yes" : "");
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(s.roamer ? "yes" : "no");
+            ImGui::TableNextColumn();
+            ImGui::Text("%.0f", Length(V(s.position) - cam));
+        }
+        ImGui::EndTable();
+    }
+    ImGui::End();
+}
+
+void DrawSquad(const NativeEditorFrame* f, const PictureRect& pic) {
+    const NativeEditorSquadView& v = f->squad;
+    if (!pic.valid || !v.valid) {
+        return;
+    }
+    ImDrawList* draw = ImGui::GetBackgroundDrawList();
+    draw->PushClipRect(ImVec2(pic.x, pic.y), ImVec2(pic.x + pic.w, pic.y + pic.h), true);
+    if (g_showNav) {
+        static std::vector<Projected> projected;
+        projected.resize(v.numNodes);
+        for (int i = 0; i < v.numNodes; i++) {
+            projected[i] = Project(f, pic, V(v.nodes[i].position) + Vec{0, 0, 0.1f});
+        }
+        if (g_showNavLinks) {
+            for (int i = 0; i < v.numLinks; i++) {
+                const Projected& a = projected[v.links[i][0]];
+                const Projected& b = projected[v.links[i][1]];
+                if (a.visible && b.visible) {
+                    draw->AddLine(a.at, b.at, PocketColor(v.nodes[v.links[i][0]].pocket, 0.35f), 1.0f);
+                }
+            }
+        }
+        for (int i = 0; i < v.numNodes; i++) {
+            const Projected& p = projected[i];
+            if (!p.visible) {
+                continue;
+            }
+            const NativeEditorNavNode& n = v.nodes[i];
+            float r = std::clamp(40.0f / p.depth, 1.5f, 4.0f);
+            ImU32 color = (n.flags & NATIVE_EDITOR_NAV_DISABLED) ? IM_COL32(110, 110, 110, 200) : PocketColor(n.pocket, 0.9f);
+            draw->AddCircleFilled(p.at, r, color);
+            if (g_showThreat) {
+                // Red: the player sees it (filled when he's looking there);
+                // orange: he could see it after a few seconds' walk.
+                if (n.flags & NATIVE_EDITOR_NAV_WATCHED) {
+                    draw->AddCircleFilled(p.at, r + 1.5f, IM_COL32(255, 40, 40, 200));
+                } else if (n.flags & NATIVE_EDITOR_NAV_SEEN) {
+                    draw->AddCircle(p.at, r + 2, IM_COL32(255, 60, 60, 220), 0, 1.5f);
+                } else if (n.flags & NATIVE_EDITOR_NAV_SOON) {
+                    draw->AddCircle(p.at, r + 2, IM_COL32(255, 170, 40, 200), 0, 1.0f);
+                }
+            }
+        }
+    }
+    if (g_showNavCovers) {
+        for (int i = 0; i < v.numCovers; i++) {
+            const NativeEditorNavCover& c = v.covers[i];
+            Vec at = V(c.position) + Vec{0, 0, 0.3f};
+            Projected p = Project(f, pic, at);
+            if (!p.visible) {
+                continue;
+            }
+            float r = std::clamp(70.0f / p.depth, 3.0f, 7.0f);
+            ImU32 color = c.occupied ? IM_COL32(255, 160, 60, 230) : IM_COL32(120, 255, 140, 230);
+            draw->AddRect(ImVec2(p.at.x - r, p.at.y - r), ImVec2(p.at.x + r, p.at.y + r), color, 0, 0, 1.5f);
+            Projected out = Project(f, pic, at + Vec{c.facing[0], c.facing[1], 0});
+            if (out.visible) {
+                draw->AddLine(p.at, out.at, color, 1.5f);
+            }
+        }
+    }
+    if (g_showSquads) {
+        for (int i = 0; i < v.numSoldiers; i++) {
+            const NativeEditorSquadSoldier& s = v.soldiers[i];
+            Projected p = Project(f, pic, V(s.position) + Vec{0, 0, 2.2f});
+            if (!p.visible || p.depth > g_maxDistance) {
+                continue;
+            }
+            float r = std::clamp(90.0f / p.depth, 4.0f, 10.0f);
+            draw->AddCircle(p.at, r, JobColor(s.job, 0.95f), 0, s.token ? 3.0f : 1.5f);
+            if (s.seesPlayer) {
+                draw->AddCircleFilled(p.at, r * 0.35f, IM_COL32(255, 60, 60, 230));
+            }
+            if (s.suppressing) {
+                // A dotted red line to where it fires.
+                Projected t = Project(f, pic, V(s.suppressAt) + Vec{0, 0, 1.0f});
+                if (t.visible) {
+                    for (int k = 0; k < 10; k += 2) {
+                        ImVec2 a(p.at.x + (t.at.x - p.at.x) * k / 10.0f, p.at.y + (t.at.y - p.at.y) * k / 10.0f);
+                        ImVec2 b(p.at.x + (t.at.x - p.at.x) * (k + 1) / 10.0f, p.at.y + (t.at.y - p.at.y) * (k + 1) / 10.0f);
+                        draw->AddLine(a, b, IM_COL32(255, 60, 60, 220), 1.5f);
+                    }
+                }
+            }
+            if (s.hasOrder) {
+                Projected o = Project(f, pic, V(s.order) + Vec{0, 0, 0.2f});
+                if (o.visible) {
+                    draw->AddLine(p.at, o.at, JobColor(s.job, 0.7f), 1.5f);
+                    draw->AddCircle(o.at, 4, JobColor(s.job, 0.9f), 0, 1.5f);
+                }
+            }
+            if (s.squad >= 0) {
+                char label[16];
+                std::snprintf(label, sizeof(label), "%d.%d", s.squad, s.team);
+                draw->AddText(ImVec2(p.at.x + r + 2, p.at.y - 7), JobColor(s.job, 1), label);
+            }
+        }
+        // Each squad: its state over its middle, and a cross where it last saw the player.
+        for (int i = 0; i < v.numSquads; i++) {
+            const NativeEditorSquadInfo& q = v.squads[i];
+            Projected c = Project(f, pic, V(q.center) + Vec{0, 0, 3.2f});
+            if (c.visible && c.depth < g_maxDistance) {
+                char label[40];
+                std::snprintf(label, sizeof(label), "squad %d: %s", q.id, SquadStateName(q.state));
+                draw->AddText(ImVec2(c.at.x - 30, c.at.y - 8), SquadStateColor(q.state, 1), label);
+            }
+            if (q.known) {
+                Projected k = Project(f, pic, V(q.knownAt) + Vec{0, 0, 0.2f});
+                if (k.visible && k.depth < g_maxDistance) {
+                    ImU32 col = SquadStateColor(q.state, 0.9f);
+                    draw->AddLine(ImVec2(k.at.x - 5, k.at.y - 5), ImVec2(k.at.x + 5, k.at.y + 5), col, 2);
+                    draw->AddLine(ImVec2(k.at.x - 5, k.at.y + 5), ImVec2(k.at.x + 5, k.at.y - 5), col, 2);
+                }
+            }
+        }
+    }
+    draw->PopClipRect();
+}
+
 }  // namespace
 
 // Cmd shortcuts (ImGui turns the Mac's Cmd into its Ctrl), and the gizmo's
@@ -2122,11 +2414,13 @@ void frontline::editor::BuildUI(const NativeEditorFrame* f, const PictureRect& p
     InspectorWindow(f);
     LevelWindow(f);
     ViewmodelWindow(f, picture);
+    SquadWindow(f);
     if (f != nullptr) {
         SendLightingPreview(f, DocumentOf(f));
         Shortcuts(f);
         DrawGizmo(f, picture, DocumentOf(f));
         DrawVolumes(f, picture);
+        DrawSquad(f, picture);
         DrawMarkers(f, picture);
     }
 }

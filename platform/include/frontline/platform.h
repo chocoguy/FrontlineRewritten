@@ -171,6 +171,12 @@ void SetShowCompass(bool on);
 // it as each stage loads (FRONTLINE_ENEMY_GRENADES=0|1 overrides it).
 void SetEnemyGrenades(bool on);
 
+// Rewritten's squad AI (GP9): enemies fight as squads that cover each other's
+// moves, flank by hidden routes, rush, fall back and search together (on
+// unless turned off). It can change while the game runs
+// (FRONTLINE_SQUAD_AI=0|1 overrides it).
+void SetSquadAI(bool on);
+
 // Rewritten's mods (native/mods.h, platform/src/mods.cpp): the catalog, by
 // NATIVE_MOD_* (a key the app keeps the choice under, a title and a
 // sentence), and which are on. The choice can change at any time; the game

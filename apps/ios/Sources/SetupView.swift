@@ -35,6 +35,7 @@ struct SetupView: View {
     @AppStorage(Settings.regenHealth) private var regenHealth = true
     @AppStorage(Settings.showCompass) private var showCompass = true
     @AppStorage(Settings.enemyGrenades) private var enemyGrenades = true
+    @AppStorage(Settings.squadAI) private var squadAI = true
     @AppStorage(Settings.pictureSize) private var pictureSize = 1.0
     @AppStorage(Settings.highFrameRate) private var highFrameRate = false
     @AppStorage(Settings.touchControls) private var touchControls = Settings.touchAuto
@@ -210,6 +211,10 @@ struct SetupView: View {
             Toggle(isOn: $enemyGrenades) {
                 Text("Enemy grenades")
                 Text("Every enemy carries grenades and throws them often, blasts are wider, and a marker points at live grenades near you.")
+            }
+            Toggle(isOn: $squadAI) {
+                Text("Squad AI")
+                Text("Enemies fight as squads: they cover each other's moves, flank by hidden routes, rush, fall back and search together.")
             }
             Toggle(isOn: $unfairAI) {
                 Text("Unfair AI")

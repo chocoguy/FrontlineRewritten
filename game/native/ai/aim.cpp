@@ -80,7 +80,9 @@ void NativeAISoldierUpdate(CAISoldierObject* ai) {
             s->hiddenSince = now;
             Trace("%p lost sight of its target", ai);
         }
-        ai->m_targetVisible = 0;
+        // A suppressor's scripts are told it sees him (squad.cpp); its aim
+        // goes to the squad's last sighting, and it learns nothing new.
+        ai->m_targetVisible = Suppressing(s) ? 1 : 0;
         if (g_profile.omniscient && s->hostile) {
             ai->m_lastSeenPosition.field_0x0 = target->m_position.field_0x0;
             ai->m_lastSeenPosition.field_0x4 = target->m_position.field_0x4;
@@ -96,6 +98,17 @@ void NativeAIAdjustAim(CAIObject* ai, float dt, float dist) {
         return;
     }
     Vec3 aim = ToVec(ai->m_targetPosition);
+    if (Suppressing(s)) {
+        // Fire at where the squad last saw him, wandering over the spot and
+        // its cover's edge.
+        float now = Now();
+        if (now >= s->jitterUntil) {
+            s->jitter = Vec3(RandomSigned(0.0f, 0.9f), RandomSigned(0.0f, 0.9f), RandomRange(0.5f, 1.5f));
+            s->jitterUntil = now + RandomRange(0.3f, 0.6f);
+        }
+        ai->m_targetPosition = ToPos(s->suppressAt + s->jitter);
+        return;
+    }
     if (g_profile.perfectAim) {
         // The aim height the original added, onto the target's own position
         // instead of the lagging track, without the aim error.
@@ -138,6 +151,7 @@ bool NativeAIHoldFire(CAIObject* ai, const CVector3& from, const CVector3& to) {
     if (weapon == NULL || !weapon->m_pProperties->m_isProjectile) {
         return false;
     }
+    NavProbeShot(s);
     Vec3 a(from.x, from.y, from.z);
     Vec3 b(to.x, to.y, to.z);
     float len = Length(b - a);

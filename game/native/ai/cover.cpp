@@ -199,6 +199,10 @@ bool IsPlayerAt(const Vec3& pos) {
 
 }  // namespace
 
+Vec3 CoverFacing(const CCoverPoint* cover) { return Facing(cover); }
+Vec3 CoverStandSpot(const CCoverPoint* cover, int type) { return StandSpot(cover, type); }
+int CoverTeamOf(const CCoverPoint* cover) { return CoverTeam(cover); }
+
 void ResetCover() { s_numCovers = -1; }
 
 }  // namespace nai
@@ -223,8 +227,19 @@ CCoverPoint* NativeAIChooseCover(const CAIFilterRealPosition& pos, const CAIFilt
     Vec3 look = atPlayer ? PlayerLook() : Vec3();
 
     State* s = Find(ai);
+    if (s != NULL) {
+        // GP9: a squad member with an ordered move takes that cover; one
+        // rushing the player in an assault takes none.
+        if (CCoverPoint* ordered = OrderedCover(s, threat)) {
+            return ordered;
+        }
+        if (SquadCharging(s)) {
+            Trace("%p takes no cover: it rushes the player", ai);
+            return NULL;
+        }
+    }
     Vec3 center;
-    bool flank = s != NULL && s->role == ROLE_FLANK && SquadCenter(&center);
+    bool flank = s != NULL && s->role == ROLE_FLANK && SquadCenterOf(s, &center);
     float advance = g_profile.advance;
     if (flank && PlayerPressed()) {
         advance *= 2.0f;

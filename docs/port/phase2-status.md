@@ -1238,6 +1238,185 @@ The final design, with the user's decisions, is [enemy-grenades-plan.md](enemy-g
 
 **G5–G6 (2026-12-13):** the user approved the build as it stands and asked for the final docs; the starting values are kept. [enemy-grenades-plan.md](enemy-grenades-plan.md) was rewritten as the final design, and ROADMAP's GP13 line is marked Done. Not yet seen in play: several soldiers throwing together in a big fight, a marker for an enemy grenade near the player, and the player's own and the egg grenade's wider blasts.
 
+### Squad AI (Rewritten; GP9, done 2026-12-14)
+
+The final design, with the user's decisions, is [squad-ai-plan.md](squad-ai-plan.md): a native squad brain over the soldier scripts (orders the scripts carry out with their own cover, noise, charge, grenade and voice states), scaled on every difficulty, with voice barks from the existing lines. Below is the history of milestones Q0–Q5, with what was measured; Q6 is at the end.
+
+**Q0, groundwork (2026-12-13):**
+- **The setting:** `g_squadAI` (on by default), `FRONTLINE_SQUAD_AI=0|1`, `NativeSquadAI()` (0 in Classic; the AI keeps it out of multiplayer). It goes through `FrontlineSetSquadAI` and the `squadAI` key, sent live. Toggles: the Mac Settings window's Enemies section, and the iOS/tvOS setup screen's Game section. In the AI, `nai::SquadOn()` is the enhanced AI plus the setting. Nothing acts on it yet.
+- **New parts:** `game/native/ai/navgraph.cpp` (the world model) and `squad.cpp` (the squads; empty for now). `NavUpdate` builds the level's graph at the first director update: path nodes, links, pockets (union-find over links both ways) and cover points with their nearest node. `CAIFilterGlobal::CheckVisionLineToWorld` (native only) is the vision test against the static world, without mechanics.
+- **`tools/nav_survey.py`:** per stage, path nodes, links, pockets, cover points (and those more than 5 from any node), node pairs within 60, enemies and allies. `--json` for tools; a stage name lists its pockets.
+
+| Stage | Nodes | Pockets (biggest) | Cover | Pairs within 60 |
+|---|---|---|---|---|
+| 1_1 | 1,364 | 9 (395) | 109 | 233k |
+| 1_3 | 5,380 | 8 (2,608) | 251 | 3.28M |
+| 2_3 | 3,473 | 15 (900) | 78 | 1.81M |
+| 3_2 | 1,387 | 18 (200) | 221 | 318k |
+| 4_1 | 1,490 | 1 | 161 | 475k |
+| 4_3 | 7,953 | 5 (6,686) | 115 | 3.50M |
+| 5_1 | 2,264 | 24 (491) | 101 | 881k |
+| 6_1 | 0 | 0 | 3 | 0 |
+| 6_2 | 475 | 13 (72) | 36 | 91k |
+
+- **The editor's Squad panel** (developer builds; `NativeSquadFillEditor` fills `NativeEditorFrame::squad`): the graph's totals, the probe's findings, and a table of enemy soldiers (squad, job, sees the player, attack token, free to move, distance). Over the picture: path nodes within 80 of the camera colored by pocket (grey when a dynamic obstacle disables them), their links, cover points (green, orange when taken) with their way out, and each soldier's job ring (thick with a token, a red dot when it sees the player). Until Q2 the jobs shown are the director's roles (hold, flank).
+
+**What the scripts obey** (`bsdis.py` on SoldierA_Roamer, thread 0), for Q2–Q4's orders:
+- **Cover lost** (event 0x3E) is handled in states 37 (to Alert, 16), 55 AttackFromCoverPoint and 58 AdvanceToCoverPoint (both to 38, then Attack, 39), and 65. Each leaves its cover (function `0x2C9`) and goes on to pick another through functions `0x6CC`/`0x7E4` (`AIChooseCoverPoint` x14 and x6), where `NativeAIChooseCover` scores the candidates. So "move to this cover" = cover lost + a score that prefers the ordered spot.
+- **A heard noise** (event 0x34) is handled only in the unengaged states 12, 14, 15, 16 (Alert), 30 and 37. It moves idle and searching soldiers, not ones already attacking: search orders work, mid-fight moves go through cover.
+- **Charge:** event 0x7A in Attack (39) and 45 enters ChargeTarget (59) when instance word 8 ("may charge") is set and global 25 is clear (as the Fist Fighters mod uses).
+- **Run away:** state 54 calls `AISetRunAwayMovepoint`, already Rewritten's breadth-first search (cover.cpp), so fall-back spots can be chosen there.
+- **Gun fire** comes from the Anim thread on the animation's fire marker (event 0x7D), gated by the script's own flags, not by sight. In practice they don't fire at a hidden player: on 1_1 Hard (290 s, walking into the fight) the probe counted 94 enemy shots at the player while seen and 1 while hidden. **Suppression needs a native lever (Q3):** for example, telling a suppressor's script the target is in sight while its aim goes to the player's cover edge.
+- **Few candidates per cover pick:** the same run's trace shows the scripts' cover requests usually offering 1–5 candidates. That's why Q1's position search looks at every node and cover point in range for an ordered move.
+
+**Sight tests off the game thread: not safe as they are.** `FRONTLINE_SQUAD_PROBE=1` times the static-world test on the game thread and counts enemy shots at the player while seen and hidden; a first version also repeated the tests on worker threads while the game ran.
+- **Cost:** 4.4–5.6 µs a test on 1_1 and 3.6 µs on 4_3 (release, M5). A full node-to-node cache at two heights would take 2 s on one thread for 1_1 and 25 s for 4_3.
+- **Mechanics** (doors, props) changed 0 of 500 results on 1_1 and 3 of 500 on 4_3, so the cache can be static-world only, with mechanics tested live where they matter.
+- **Threads:** 8 workers disagreed with the game thread on 29,782 of 160,000 tests on 1_1. The cause is in `CCDBObject::TestCollision(const CLine3&)` (`cdbobject.cpp`): the line traversal marks each triangle group it visits by negating its count in the level's shared collision data, and flips them back after (`RestoreTriGroups`). Two tests at once corrupt each other's marks, and could corrupt the game's own collision. That worker part is removed: it had shown this, and could have damaged the run.
+- **For Q1:** a native copy of the line traversal (`TestCDBBranchNodeCollision<CLine3>`) that keeps its visited groups in a per-thread set instead of the shared counts, checked against the game's test on the game thread. Then the cache can be built on worker threads at load and saved to disk; time-slicing on the game thread remains the fallback.
+- **Checked:** `regress.py`: 0 dropped, 0 missing. Built: Mac debug and release, tvOS simulator (project regenerated for the new files). Headless release, Hard: 1_1 for 290 s with the probe (no crash; the graph and probe lines above), and 4_3's graph and timing.
+- **Pitfall:** `std::thread` in the game image aborts at thread exit (its thread record is allocated with the image's `operator new` and freed by the C++ runtime with the system's). Use pthreads.
+
+**Q1, the world model (2026-12-13):**
+- **The AI's own world** (`sightcache.cpp`). The game streams compartments in and out as the player moves, so its live collision holds only some of a stage's 5–10. At the first director update the AI reads every compartment's `.cdb` (`GetCompartmentCDBNameFromIndex`, `FILESYS_*sync`) into the game's memory (`DWI_allocalign`, so a reboot reclaims it) and sets each up with `CCDBObject::Init`. No game code touches these copies.
+- **A line test for any thread:** `CCDBObject::LineBlocked` (native only, `cdbobject.cpp`) is the collision tree's line walk without the visited marks (a group in several leaves may be tested twice, which can't change a yes/no answer). With `vision`, see-through triangles let the line pass, as in the AI's vision test. `nai::SightBlocked` runs it over the copies, skipping compartments whose bounds the line misses.
+- **The sight cache:** for every path node, the nodes within 60 and whether the line between them is clear at standing (1.5) and crouching (1.0) eye height. Rows are sorted, with both directions stored. It's built on worker pthreads (the CPUs less one, `FRONTLINE_NAV_THREADS`) while the game thread waits at safe points (`NativeSpinWait`). It's saved as `nav_<mission>_<stage>_<key>.bin` in `NativeCacheFolder()`: `~/Library/Caches/FrontlineRewritten` on the Mac, the app's Caches on iOS/tvOS, or `FRONTLINE_NAV_CACHE=<folder>` (`=0` turns the disk cache off). The key hashes the compartments' bytes and the node positions.
+- **The threat map** (`threat.cpp`, every 0.2 s):
+  - **seen:** the player's nearest node (heights count triple, for floors) and its row at standing height. Up to 24 nodes within 10 of him get a live test instead, with doors and props.
+  - **watched:** seen, and within about 40° of where he looks.
+  - **soon:** the rows of up to 32 nodes within 8 of him along the graph.
+- **Priced routes:** while the Squad AI setting is on, each step of an enemy soldier's A* costs `length × exposure × e`. The `exposure` weight is a new profile column: 1 / 2 / 3 / 3 for easy / medium / hard / unfair, tunable as `FRONTLINE_AI_TUNE=exposure=…`. `e` is the mean of the step's two nodes: 1 watched, 0.75 seen, 0.35 soon, 0 otherwise.
+  - **Hooks:** `NativeAIStepCost` in `CSearchNode::Setup`, plus `NativeAIPathBegin` and `NativeAIPathEnd` around `ComputeAStarPath`. Begin raises the search's cost limit by the same factor.
+  - **Search sizes:** natively, the search node pool is 32,768 (4,096) and the search heap has its own 32,768 slots instead of the scratchpad's 4,096. The original pool had no check for running out.
+- **The editor's Squad panel** shows the sight cache's size and time, and the threat map: a red ring when seen, a filled red dot when watched, an orange ring when seen soon.
+- **Measured** (M5, release, headless, Hard):
+
+| Stage | Nodes | Pairs | Compartments | Built | Read back | Cache file |
+|---|---|---|---|---|---|---|
+| 1_1 | 1,364 | 233k | 7 | 0.18 s | 0.10 s | 0.47 MB |
+| 4_3 | 7,953 | 3.50M | 10 | 1.78 s | 0.9 s | 7.0 MB |
+
+  - **The test against the game's:** on the compartments loaded at the time, `LineBlocked` agreed with the game's `TestCollision` on all 16,000 tests on 1_1 and on 4_3. Over all compartments, no line the game's live world blocks was clear in the AI's world.
+  - **Speed:** 1.3–1.5 µs a test (the game's live test took 3.5–5.6 µs).
+  - **Routes**, 1_1 for 260 s walking into the fight: `FRONTLINE_AI_TRACE=1` compares each priced search with a plain shortest route between the same two nodes on the same threat map. Over 40 searches, the priced routes were 613 long with 169 in the player's sight. The shortest routes were 565 long with 275 in sight: 8.5% further for 39% less time in view. Most short moves come out the same; the detours show where the open stretch is.
+  - Enemy shots on that run: every one at a seen player, none at a hidden one (Q0's finding stands).
+- **Checked:** `regress.py`: 0 dropped, 0 missing. Built: Mac debug and release, tvOS simulator (project regenerated). Headless runs on 1_1 and 4_3: no crash; the second visit to each stage read its cache.
+- **Not done here:** unit tests in `tests/aitest`. The parts are game-bound (the collision tree, the graph), so the probe checks them against the game itself on real data instead. Memory: on 4_3 the cache takes about 21 MB of the game's arena (row indices and bits) plus the compartment copies; fine on the Mac's 200 MB arena, not yet tried on a device.
+- **Pitfall:** the game thread mustn't run long without safe points: the interrupt queue (256) overflows in about a second. Loading and laying out the cache call `NativeSpinWait` as they go.
+
+**Q2, squads (2026-12-13):** `game/native/ai/squad.cpp`, while the Squad AI setting is on. With it off, the director's old flanking roles come back, and the squads let their soldiers go (`SquadOff`).
+- **Fireteams:** every `squadThink` (1 / 0.6 / 0.35 / 0.2 s for easy / medium / hard / unfair), enemy soldiers are grouped within one pocket of the path graph.
+  - **Joining:** a loner joins the nearest team with room whose middle is within 15, or starts one; a team of one merges into a neighbour within 25. Teams hold up to `teamSize` (2 / 3 / 4 / 4).
+  - **Leaving:** past 25 from the team's middle, or in another pocket. On stages with no path nodes (6_1) every soldier counts as one pocket.
+  - **Leader:** a Roamer where the team has one.
+- **Squads:** teams within 40 of each other in one pocket, up to `teamsPerSquad` (2 / 2 / 3 / 3); a team leaves past 55.
+- **Bookkeeping:** membership lives in each soldier's `nai::State` (`team`, `squadId`, `job`), because the state table moves entries when soldiers are removed. Deaths count as squad losses, including a soldier removed before the squad saw him die (`NativeAIRemoved`).
+- **What a squad knows:** where the player was last seen by any member and when, who sees him now, members alive and the most it has had, and losses.
+  - **Sharing:** members fighting the player who can't see him get the squad's latest sighting in `m_lastSeenPosition`, which their aim and their scripts' searches use. Members not yet fighting are called out wherever they stand in the squad; the director's radius callouts still run too.
+- **States**, decided every think:
+  - **unaware / alerted:** never seen; alerted once a member fights.
+  - **engage:** a sighting within `searchAfter` (12 / 10 / 8 / 6 s).
+  - **assault:** the player is reloading or hurt (`PlayerPressed`) within 25 of the squad's middle, with two members at least. Not on Easy (`assault` 0). Kept for 6 s.
+  - **fall back:** in a fight already under way, after heavy losses (two at least, and as many lost as are left). Each new loss sends it back again; kept for 10 s.
+  - **search:** no sighting for `searchAfter`; back to alerted after 60 s.
+  - Q2 only decides these states. Assault, fall back and search act in Q4.
+- **Jobs:** in engage, a squad with `flankMin` members (4 on Easy, else 3) sends up to `squadFlankers` (1 / 1 / 2 / 3, never all) of its Roamers furthest off to the side round the player. The rest hold. Flankers keep the job 12 s before it's chosen again. Jobs map onto the cover scoring's roles, and cover.cpp now takes the flank angle from the soldier's own squad (`SquadCenterOf`).
+- **The editor's Squad panel:**
+  - **Tables:** a squads table (state, teams, alive / most, how many see the player, last sighting), and each soldier's squad.team.
+  - **Overlay:** each squad's state over its middle, and a cross where it last saw the player.
+- **Tunes:** `FRONTLINE_AI_TUNE` takes `squadthink`, `teamsize`, `teamspersquad`, `squadflankers`, `flankmin`, `assault` and `searchafter`. The trace (`FRONTLINE_AI_TRACE=1`) logs team and squad changes, state changes with alive / most / lost, flank picks, squad callouts and losses.
+- **Checked:**
+  - Headless, release, 1_1 Hard for 260 s: one squad of one fireteam formed at the opening fight. Its members fought the Allied soldiers first; two died and replacements merged in.
+  - That run found a fault: the first sighting sent the squad straight from unaware to fall back, counting losses from the fight with the allies. Fixed by the rule above. On Unfair it then went unaware → engage (first sighting) → search (6 s unseen) → alerted (60 s) → engage, with flank picks in engage.
+  - `FRONTLINE_SQUAD_AI=0`: no squad lines. No crash in any run.
+  - `regress.py`: 0 dropped, 0 missing. Built: Mac debug and release, tvOS simulator.
+- **Not seen yet:** more than one squad at once, and the squad-wide callouts reaching a soldier who wasn't already fighting (on 1_1 one soldier was called out every 8 s and never took the player as target). Headless walks reach only 1_1's opening fight; a playtest on bigger stages will show more.
+
+**Q3, fire and maneuver (2026-12-14):** `squad.cpp` (jobs, orders, bounds, suppression), `tactics.cpp` (where to go), with the Squad AI setting on.
+- **Orders:** a move is a cover point.
+  - **How it's given:** the soldier is told its cover is lost (event 0x3E), its script picks cover again, and `NativeAIChooseCover` hands it the ordered one (`OrderedCover`, when it's free and still covers from the threat).
+  - **No charging:** while ordered, the script's charge roll (`t0:0x30B`) is forced to "don't charge" (`SquadChargeVerdict` in `script_bias.cpp`).
+  - **Ending:** the soldier arrives (overwatch), or gives up after 8 s plus the walk at 2.5 a second and avoids that cover for 20 s. Moves are called off when the squad leaves engage.
+- **Where to go** (`tactics.cpp`):
+  - **Routes:** a Dijkstra search from the soldier's node prices every reachable node (walking distance, plus exposure as the priced A* sees it).
+  - **Scoring**, every cover point in reach from the squad's last sighting of the player:
+    - +8 if he can see it when crouched; +3 if it can't fire at him standing (+6 for a flanker);
+    - the route's exposure, and its length a little;
+    - crowding by squadmates' spots and orders;
+    - a bound gains ground by the profile's `advance`, and stays out of 12;
+    - a flank goes at least 60° round the player from the squad's middle, on the flanker's side, 10–30 from him.
+  - **Left out:** taken, claimed or the wrong team's; outside 8–45; not covering from his last spot (`ProvidesCover`).
+- **Jobs in engage:**
+  - **overwatch:** at cover and seeing or suppressing him;
+  - **bound:** a Roamer settled at cover for `boundHold` (8 / 6 / 4 / 3 s) goes to cover that scores at least 2 better, a little sooner while the player reloads or isn't looking that way. Up to `maxBounders` (1 / 1 / 2 / 3) at once, only while a squadmate sees or suppresses him (Easy doesn't wait: `boundNeedsCover` 0), never while a flanker is moving, never the last one watching;
+  - **flank:** the Roamers furthest off to the side (as many as `squadFlankers`) are sent to flank cover on their own side; a flanker rests 15 s before it's picked again;
+  - **hold:** everyone else.
+- **Suppression:** when no member sees the player within 5 s of the last sighting, up to `suppressors` (0 / 1 / 2 / 3) members fighting him, whose node sees his last spot at standing height, keep firing there.
+  - **Seeing:** `NativeAISuppressing` in `CheckLineOfSightModeObject` tells their scripts they see him, without copying his real position; aim.cpp keeps them "seeing" the same way.
+  - **Aim:** it goes to the last spot, wandering 0.9 across and 0.5–1.5 up every 0.3–0.6 s.
+  - **Kept apart:** they take no attack tokens, don't count as seeing him for the squad or the director's callouts, and learn nothing of where he is.
+- **Assault, fixed:** it's now an event (the player reloading or badly hurt, seen by a member), with 12 s between assaults. Before, a hurt player kept squads in assault, so engage tactics never ran.
+- **Editor:**
+  - **Overlay:** a line to each ordered spot, and a dotted red line from each suppressor to where it fires.
+  - **Soldier table:** "suppr." in the Sees column.
+- **Trace:** orders (`bound: to cover N, D away`), arrivals, give-ups, call-offs, ordered cover taken, suppression, each position search with why covers were left out, and each engaged squad's line ending in why no bound was sent.
+- **Tunes:** `boundhold`, `maxbounders`, `boundneedscover`, `suppressors`.
+- **Headless test stages:** 2_2 and 5_1 reach a fight at about 60 s from `FRONTLINE_WARP` (1_1's opening fight doesn't always come). Unfair is a poor profile for checking cover tactics: it biases the scripts to charge 73–100% of the time.
+- **Checked**, 2_2 for 220 s walking into the fight, release:
+  - **Hard:** flanks of 7–43 sent round the side, arriving in 4–11 s; one gave up. Bounds of 10 and 30. Suppression: 13 enemy shots at the hidden player's last spot (against 202 while seen and 22 while hidden).
+  - **Medium:** 2 bounds, 3 flanks, 10 suppressing shots, ordered cover handed over 26 times.
+  - **Why bounds held back** (2_2 Medium): mostly nobody settled at cover (248 thinks) and the squad not engaged (155). Soldiers there move between cover and the open a lot. This is the first thing to tune by playing.
+  - No crash in any run. `regress.py`: 0 dropped, 0 missing. Built: Mac debug and release, tvOS simulator.
+
+**Q4, assault, flush, fall back and search (2026-12-14):** `squad.cpp` acts on the squad states Q2 decides, with the scripts' own levers. Before sending an event, `BSEventFindDeclaredState` (the engine's own lookup) says whether the soldier's current state, or a parent, handles it, so each order uses a lever that state takes.
+- **Assault:**
+  - **When:** a member sees the player within 2 s of his starting to reload or becoming badly hurt (the moment `PlayerPressed` turns on), or within 5 s of a flush grenade. Not on Easy. It lasts 6 s, 12 s apart.
+  - **Who:** the closest Roamers fighting him, up to `chargers` (0 / 1 / 2 / 3), always leaving one member; only soldiers whose state takes the charge or cover-lost event.
+  - **How:** their charge roll always charges (`SquadChargeVerdict` +1), they take no cover (`SquadCharging` in `NativeAIChooseCover`), their "may charge" word (8) is set and their attack distance (word 21) cut to 6, both put back after. Each second they're sent the charge event (0x7A) where their state takes it (Attack, 39, and children such as 41), else cover lost (0x3E, the cover states, which then go through Attack's roll).
+  - **Gave up:** when the script's charge finds no way to him, it sets its "gave up" global (25) for 15 s (scaled by difficulty); that soldier stops rushing.
+- **Flush:**
+  - **When:** the player hidden for `flushAfter` (10 / 6 / 4 / 2.5 s) while the squad still engages; one every 12 s.
+  - **Who:** the nearest Roamer 10–30 from his last spot that is ready to throw (Anim thread global 30) and has a grenade (word 32), preferring one whose Anim state handles event 0xAA (the throw check, at once: states 227, 339, 448, 513 and their children).
+  - **How:** it's told to throw (Anim global 31, which the throw check `t1:0x3C7` takes instead of its roll) and sent 0xAA; otherwise its next attack loop runs the check. The throw still goes through `SetupGrenadeShot` and GP13's gate (cap, cooldown, range, a clear arc). Not thrown within 4 s, the flag is cleared. The suppressors keep watching his last spot.
+- **Fall back:**
+  - **Who:** half the squad's Roamers at a time (at least one), the furthest forward first, once per fall back.
+  - **Where** (`tactics.cpp`, job fall back, reach 40): cover at least 5 further from the player than the soldier is now, the further (up to 20 more) the better. A cover that doesn't face his last spot will do, at +4, if he can't see a crouching soldier there (2_2's rear covers mostly face the other way).
+  - **Cover:** the rest keep firing, and suppression runs in fall back too. No member charges while the squad falls back. Fall-back moves may finish after the squad returns to engage.
+- **Search:**
+  - **Where** (`SearchSpots`): a search over the graph from his last spot, as far as he could have walked (6 + 1.5 a second since the sighting, 10 to 40). It keeps the nodes no member can see from where it stands (standing height) and away from spots already searched, then spreads them out: each the furthest from his last spot and from those already picked, until they're closer than 6.
+  - **Who:** one spot per Roamer, up to `searchSpots` (1 / 2 / 8 / 8); each spot goes to the nearest searcher. One member keeps watching his last spot (a non-Roamer if there is one, else a Roamer who sees it).
+  - **How:** a searcher fighting him gets the spot as where he was last seen. One in Alert or another unengaged state hears a noise there (0x34). One still attacking runs there the way the scripts hunt a hidden player, by a charge at where he was last seen (the assault's words and nudges, no cover). Its "gave up" flag is cleared, since the spot is a new place to run to.
+  - **Done:** a spot within 6, not reached in 8 s plus a second per 2 away, or one its charge can't reach, is marked searched (16 remembered) and another given, at most every 2 s.
+- **Profile columns:** `chargers`, `flushAfter`, `searchSpots`, tunable as `chargers`, `flushafter`, `searchspots`.
+- **Editor:** jobs assault and search show in the soldier table; a searcher's line goes to its spot.
+- **Trace:** each rush and its re-sends, "can't reach the player", flush orders and whether the grenade left, fall-back searches and orders, search plans (hidden spots found and picked), each searcher's spot, and why it was let go. Each engaged squad's line counts its rushing and searching members.
+- **Checked**, 2_2 for 220 s, release, four rounds of Hard, Medium, Unfair and Hard with the player stepping back out of sight (`FRONTLINE_INPUT` with `SDOWN`), plus Easy and the setting off:
+  - **Assault:** 16 rushers over 9 assaults in the last three rounds. Rushers reached ChargeTarget (59), but on 2_2 the script's charge often finds no way to the player: 7 stopped on its "gave up" flag.
+  - **Flush:** 3 of 5 flush orders became grenades in Medium's best round, 1 of 2 in Hard's last. The others met the throw gate (cooldown, cap or no arc) or an animation state with no throw check in 4 s.
+  - **Fall back:** before cover facing away was allowed, both fall backs on 2_2 found nowhere; after, 6 orders over three runs. The soldiers took the ordered cover, but none arrived within the 10 s. The scripts keep restarting the walk after each interruption (losing sight, throwing).
+  - **Search:** squads fanned out to 2–3 separate spots from 10–51 hidden candidates and found the player again in 2–8 s.
+  - **Easy:** fall back and search, no rushes or flushes inside the run. **Setting off:** no squad lines. No crash in any run.
+  - Built: Mac debug and release, tvOS simulator. No shared-source change in Q4 (the decomp is untouched), so `regress.py` stands from Q3.
+- **For the playtest:** whether rushes feel like a rush (they depend on the script's path to the player), whether fall-back walks complete in real fights, and the flush timing.
+- **Pitfall** (zsh): `"$IN:q4a_hard"` applies zsh's `:q` modifier, the same trap as `$st:hard`. Run multi-job headless sets from a bash script.
+
+**Q5, voice barks and the difficulty profiles (2026-12-14):**
+- **Barks** (`squad.cpp`), from the soldier scripts' own lines: event 37 moves a soldier's voice thread (thread 2) to the state its data names, which plays one category of line through AEMS. Each state has its own gate, a thread-2 global a timer re-arms, so a soldier doesn't repeat a line:
+
+| What | Voice state | Category | Gate (global) | Re-armed after |
+|---|---|---|---|---|
+| combat shout | 8 | 3 | 6 | 8–12 s |
+| moving to cover | 11 | 4 | 9 | 3–4 s |
+| grenade | 13 | 5 | 10 | 10 s |
+
+  - **When:** a combat shout on first contact, on finding the player again after a search, and on an assault (the nearest member who sees him, or the nearest rusher), tried for 2 s. "Moving to cover" from a soldier sent on a bound, flank or fall back. "Grenade" from a flusher.
+  - **Limits:** one per squad every `barkRest` (5 / 4 / 3 / 2.5 s), and only from a soldier whose voice thread takes event 37 and whose gate is open, so the squad's turn is never spent on a line that wouldn't play. The scripts' own shouts (starting an attack, taking cover, throwing) still play as before and close the same gates, so a squad bark doesn't double one.
+- **Profiles:** checked against the plan's table: think rate, fireteam size, teams per squad, route exposure, bounding, flankers, assault and search fan-out all match. New column `barkRest` (`FRONTLINE_AI_TUNE=barkrest=…`). The full table is in squad-ai-plan.md.
+- **Faster first visits in debug builds:** the sight cache's build (`sightcache.cpp`) and its line walk (`cdbobject.cpp`) are compiled with `-O2` in every configuration (`game/CMakeLists.txt`). 1_3, the slowest stage, built in 11.6 s in the debug build and now 4.3 s (2.7 s in release). The build happens once per stage per machine; later visits read the disk cache.
+- **Checked**, 2_2 for 220 s, release: 19 barks over Hard, Medium and Hard with the player hiding: 13 moving to cover (flanks and bounds), 3 grenade (flushes), 1 contact and 1 assault shout. Contact shouts are few because the scripts' own attack shout has usually just closed the gate. Unfair had none: the headless player died every 25 s or so, before any order. Every single-player stage (19) loads and runs 45 s with a sight cache built from nothing (0.06–2.7 s, release). Built: Mac debug and release, tvOS simulator (project regenerated). No shared-source change.
+
+**Q6, the user's check and docs (2026-12-14):** the user approved Q0–Q5 ("Checks out") without tuning changes. squad-ai-plan.md is now the final design as built, and ROADMAP's GP9 is marked ✅. Seen only headless so far: fall-back walks that rarely arrive and rushes that often find no way to the player on 2_2, and a first-visit cache build not yet tried on a device (the plan's "Possible follow-ups").
+
 ## Next
 
 1. Playtest with mouse and keyboard and list the game behavior issues left from Phase 1.

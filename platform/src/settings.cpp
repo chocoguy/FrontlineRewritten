@@ -5,6 +5,9 @@
 // for headless runs. Rewritten's field of view, Full Auto Springfield and Iron
 // sights come from the app's Settings and can change while the game runs.
 
+#include <TargetConditionals.h>
+#include <sys/stat.h>
+
 #include <atomic>
 #include <cmath>
 #include <cstdio>
@@ -43,6 +46,9 @@ std::atomic<bool> g_showCompass{true};
 // Rewritten arms every enemy with grenades (GP13) unless the app's Settings
 // turn it off.
 std::atomic<bool> g_enemyGrenades{true};
+// Rewritten's enemies fight as squads (GP9) unless the app's Settings turn it
+// off.
+std::atomic<bool> g_squadAI{true};
 // The setup screen's, or the level editor's while it runs.
 std::atomic<int> g_timeOfDay{frontline::kTimeOfDayOriginal};
 
@@ -97,6 +103,15 @@ int EnemyGrenadesOverride() {
     static const int on = [] {
         const char* grenades = std::getenv("FRONTLINE_ENEMY_GRENADES");
         return grenades != nullptr ? (std::atoi(grenades) != 0 ? 1 : 0) : -1;
+    }();
+    return on;
+}
+
+// FRONTLINE_SQUAD_AI=0|1: 0 off, 1 on, -1 when unset.
+int SquadAIOverride() {
+    static const int on = [] {
+        const char* squad = std::getenv("FRONTLINE_SQUAD_AI");
+        return squad != nullptr ? (std::atoi(squad) != 0 ? 1 : 0) : -1;
     }();
     return on;
 }
@@ -197,6 +212,7 @@ void frontline::SetIronSights(bool on) { g_ironSights.store(on, std::memory_orde
 void frontline::SetRegenHealth(bool on) { g_regenHealth.store(on, std::memory_order_relaxed); }
 void frontline::SetShowCompass(bool on) { g_showCompass.store(on, std::memory_order_relaxed); }
 void frontline::SetEnemyGrenades(bool on) { g_enemyGrenades.store(on, std::memory_order_relaxed); }
+void frontline::SetSquadAI(bool on) { g_squadAI.store(on, std::memory_order_relaxed); }
 
 // The Modern renderer draws as the game does, at 60: it has no recorded
 // frames to draw between the game's.
@@ -284,6 +300,34 @@ extern "C" int NativeEnemyGrenades(void) {
     }
     return EnemyGrenadesOverride() >= 0 ? EnemyGrenadesOverride()
                                         : g_enemyGrenades.load(std::memory_order_relaxed) ? 1 : 0;
+}
+
+extern "C" int NativeSquadAI(void) {
+    if (!Rewritten()) {
+        return 0;
+    }
+    return SquadAIOverride() >= 0 ? SquadAIOverride() : g_squadAI.load(std::memory_order_relaxed) ? 1 : 0;
+}
+
+extern "C" const char* NativeCacheFolder(void) {
+    static char folder[1024];
+    if (folder[0] == 0) {
+        const char* env = std::getenv("FRONTLINE_NAV_CACHE");
+        const char* home = std::getenv("HOME");
+        if (env != nullptr && env[0] != 0 && std::strcmp(env, "0") != 0 && std::strcmp(env, "1") != 0) {
+            std::snprintf(folder, sizeof(folder), "%s", env);
+        } else if (home != nullptr) {
+#if TARGET_OS_OSX
+            std::snprintf(folder, sizeof(folder), "%s/Library/Caches/FrontlineRewritten", home);
+#else
+            std::snprintf(folder, sizeof(folder), "%s/Library/Caches", home);
+#endif
+        } else {
+            std::snprintf(folder, sizeof(folder), ".");
+        }
+        mkdir(folder, 0755);
+    }
+    return folder;
 }
 
 extern "C" float NativeDrawDistance(void) {

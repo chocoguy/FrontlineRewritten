@@ -7,6 +7,12 @@ The idea is push the game to levels where it would have been impossible in origi
 ## Planned Features
 
 
+
+### Alpha version
+
+An Alpha build of the game exists, I want to port this over
+
+
 ### Gameplay
 
 - GP1: Quicksave feature (Mac Exclusive)
@@ -17,12 +23,22 @@ The idea is push the game to levels where it would have been impossible in origi
 - GP6: No transition between 2 part missions
 - GP7: A Trainer, and Free flying camera for picture mode
 - GP8: Play in Day/Night options for missions
-- GP9: Squad AI, Enemies are smarter and manuever properly
+- ✅ GP9: Squad AI, Enemies are smarter and manuever properly (Done: the Squad AI setting; see docs/port/squad-ai-plan.md)
 - GP10: Co-Op Campaign
 - GP11: LAN PvP Multiplayer and ability to play against bots
 - ✅ GP12: Swap to a Regenerating health system instead of health pick ups. (Done: the Regenerating health setting; see docs/port/regen-health-plan.md)
 - ✅ GP13: Enemies grenade spam you like COD World at War, Grenades also have an increased blast radius (Done: the Enemy grenades setting; see docs/port/enemy-grenades-plan.md)
 - GP14: Allies added to more missions
+
+
+### Weapons
+
+- GPM1: SMG Adjustments: swap the Thompson to a 30 round clip instead of 20, Slower fire rate on the MP40
+- GPM2: Machine gun Adjustments: Faster fire rate on MG42 Machine gun emplacements, Slower fire rate on the Browning Machine gun emplacement, Slower fire rate on the enemy tank machine guns
+- GPM3: Silenced pistol adjustments: swap to a 10 round clip instead of 7, Rename to "High Standard HDM"
+- GPM4: Shotgun: Swap to 5 round max capacity load instead of 8, Rename to "Winchester 1897", Shotgun hammer is broken, it moves up and down simply by walking around, Increased damage range more functional similar to how shotguns work in a real world scenario
+- GPM5: Different reload animation for weapons when magazine is not empty
+- GPM6: Reloading a weapon when the magazine is not empty will show a N + 1 ammo count, to account for the round in the chamber
 
 ### Graphics
 

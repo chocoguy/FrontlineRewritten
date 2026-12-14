@@ -22,6 +22,25 @@
 #include "game/weapon.h"
 
 namespace nai {
+
+void TellNoiseAt(CAIObject* ai, const Vec3& at, int delay) {
+    CAIObject* player = PlayerAI();
+    if (player == NULL) {
+        return;
+    }
+    CAIFilterSoundInfo info;
+    info.m_source = (ISceneNode*)Player();
+    info.m_sourceFilter = player->m_pFilter;
+    info.m_position = ToPos(at);
+    info.m_type = 0x34;
+    info.m_sourceScript = ScriptOf(player);
+    info.m_radius = 10.0f;
+    info.m_volume = 3.0f;
+    info.field_0x28 = true;
+    info.field_0x2C = 10;
+    NativeAITellHeard(ai, info, delay);
+}
+
 namespace {
 
 const int kMaxFighters = 64;
@@ -35,17 +54,7 @@ float s_nextRoles;
 
 // The noise the player makes, heard by one soldier.
 void TellWhereThePlayerIs(CAIObject* ai, CAIObject* player, int delay) {
-    CAIFilterSoundInfo info;
-    info.m_source = (ISceneNode*)Player();
-    info.m_sourceFilter = player->m_pFilter;
-    info.m_position = player->m_position;
-    info.m_type = 0x34;
-    info.m_sourceScript = ScriptOf(player);
-    info.m_radius = 10.0f;
-    info.m_volume = 3.0f;
-    info.field_0x28 = true;
-    info.field_0x2C = 10;
-    NativeAITellHeard(ai, info, delay);
+    TellNoiseAt(ai, ToVec(player->m_position), delay);
 }
 
 void Callouts(float now, CAIObject* player, State** seeing, int numSeeing) {
@@ -89,7 +98,8 @@ void Tokens(float now, State** fighters, int numFighters, int numSeeing, CAIObje
         if (!s->token) {
             continue;
         }
-        if (!s->ai->m_targetVisible || (now - s->tokenSince >= g_profile.tokenHold && numSeeing > g_profile.tokens)) {
+        if (!s->ai->m_targetVisible || Suppressing(s) ||
+            (now - s->tokenSince >= g_profile.tokenHold && numSeeing > g_profile.tokens)) {
             s->token = false;
             s->tokenRestUntil = now + kTokenRest;
             Trace("%p passes its token on", s->ai);
@@ -106,7 +116,7 @@ void Tokens(float now, State** fighters, int numFighters, int numSeeing, CAIObje
         for (int pass = 0; pass < 2 && best == NULL; pass++) {
             for (int i = 0; i < numFighters; i++) {
                 State* s = fighters[i];
-                if (s->token || !s->ai->m_targetVisible || (pass == 0 && now < s->tokenRestUntil)) {
+                if (s->token || !s->ai->m_targetVisible || Suppressing(s) || (pass == 0 && now < s->tokenRestUntil)) {
                     continue;
                 }
                 float d = Length(ToVec(s->ai->m_position) - at);
@@ -220,6 +230,15 @@ void NativeAIDirectorUpdate() {
     if (player == NULL || !Alive(player)) {
         return;
     }
+    NavUpdate();
+    static bool s_squadsWereOn;
+    bool squadsOn = SquadOn();
+    if (squadsOn) {
+        SquadUpdate();
+    } else if (s_squadsWereOn) {
+        SquadOff();
+    }
+    s_squadsWereOn = squadsOn;
     float now = Now();
     State* fighters[kMaxFighters];
     State* seeing[kMaxFighters];
@@ -229,12 +248,14 @@ void NativeAIDirectorUpdate() {
         State* s = StateAt(i);
         if (s->soldier && s->hostile && s->ai->m_pTarget == player && Alive(s->ai) && numFighters < kMaxFighters) {
             fighters[numFighters++] = s;
-            if (s->ai->m_targetVisible) {
+            if (s->ai->m_targetVisible && !Suppressing(s)) {
                 seeing[numSeeing++] = s;
             }
         } else {
             s->token = false;
-            s->role = ROLE_NONE;
+            if (!squadsOn) {
+                s->role = ROLE_NONE;
+            }
         }
     }
     Callouts(now, player, seeing, numSeeing);
@@ -242,7 +263,8 @@ void NativeAIDirectorUpdate() {
         s_nextTokens = now + 0.25f;
         Tokens(now, fighters, numFighters, numSeeing, player);
     }
-    if (now >= s_nextRoles) {
+    // With the Squad AI setting on, the squads give the jobs (squad.cpp).
+    if (!squadsOn && now >= s_nextRoles) {
         s_nextRoles = now + 2.0f;
         Roles(now, fighters, numFighters, player);
     }

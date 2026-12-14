@@ -340,5 +340,6 @@ extern "C" void NativeEditorEndDraw(int frozen) {
     AddLive(f, g_pTankList, NATIVE_EDITOR_LIVE_TANK);
     AddLive(f, g_pBoxList, NATIVE_EDITOR_LIVE_BOX);
     NativeSightsFillEditor(&f->sights);
+    NativeSquadFillEditor(f);
     NativeEditorPublish();
 }

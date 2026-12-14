@@ -29,6 +29,7 @@ struct SettingsView: View {
     @AppStorage(Settings.regenHealth) private var regenHealth = true
     @AppStorage(Settings.showCompass) private var showCompass = true
     @AppStorage(Settings.enemyGrenades) private var enemyGrenades = true
+    @AppStorage(Settings.squadAI) private var squadAI = true
     @AppStorage(Settings.gameMode) private var mode = Settings.classic
     @AppStorage(Settings.widescreen) private var widescreen = false
     @State private var showingPadBindings = false
@@ -89,6 +90,13 @@ struct SettingsView: View {
                 Text(mode == Settings.rewritten
                      ? "Every enemy carries grenades and throws them often, blasts are wider, and a marker points at live grenades near you. Arming follows this from the next stage."
                      : "Classic keeps the original grenadiers.")
+                    .foregroundStyle(.secondary)
+                Toggle("Squad AI",
+                       isOn: mode == Settings.rewritten ? $squadAI : .constant(false))
+                    .disabled(mode != Settings.rewritten)
+                Text(mode == Settings.rewritten
+                     ? "Enemies fight as squads: they cover each other's moves, flank by hidden routes, rush when you reload, fall back and search together."
+                     : "Classic keeps the original soldiers, each fighting alone.")
                     .foregroundStyle(.secondary)
             }
             ModsSection(rewritten: mode == Settings.rewritten)
