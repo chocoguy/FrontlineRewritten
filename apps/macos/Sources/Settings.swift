@@ -27,6 +27,8 @@ struct SettingsView: View {
     @AppStorage(Settings.fullAutoSpringfield) private var fullAutoSpringfield = false
     @AppStorage(Settings.ironSights) private var ironSights = true
     @AppStorage(Settings.regenHealth) private var regenHealth = true
+    @AppStorage(Settings.showCompass) private var showCompass = true
+    @AppStorage(Settings.enemyGrenades) private var enemyGrenades = true
     @AppStorage(Settings.gameMode) private var mode = Settings.classic
     @AppStorage(Settings.widescreen) private var widescreen = false
     @State private var showingPadBindings = false
@@ -71,6 +73,22 @@ struct SettingsView: View {
                 Text(mode == Settings.rewritten
                      ? "Health refills after a few seconds without damage, and there are no health pickups. Pickups follow this from the next stage."
                      : "Classic keeps the original health pickups.")
+                    .foregroundStyle(.secondary)
+                Toggle("Compass and health meter",
+                       isOn: mode == Settings.rewritten ? $showCompass : .constant(true))
+                    .disabled(mode != Settings.rewritten)
+                Text(mode == Settings.rewritten
+                     ? "Off hides the compass and its health meter; hits then show as red arcs around the crosshair, pointing where they came from."
+                     : "Classic always shows the compass.")
+                    .foregroundStyle(.secondary)
+            }
+            Section("Enemies") {
+                Toggle("Enemy grenades",
+                       isOn: mode == Settings.rewritten ? $enemyGrenades : .constant(false))
+                    .disabled(mode != Settings.rewritten)
+                Text(mode == Settings.rewritten
+                     ? "Every enemy carries grenades and throws them often, blasts are wider, and a marker points at live grenades near you. Arming follows this from the next stage."
+                     : "Classic keeps the original grenadiers.")
                     .foregroundStyle(.secondary)
             }
             ModsSection(rewritten: mode == Settings.rewritten)

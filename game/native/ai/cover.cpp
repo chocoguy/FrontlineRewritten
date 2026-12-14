@@ -12,6 +12,7 @@
 // forward cover at least halfway to the threat.
 
 #include "ai_internal.h"
+#include "native/enemy_grenades.h"
 #include "game/CoverPoint.h"
 #include "game/ISceneNode.h"
 #include "game/PathNode.h"
@@ -361,7 +362,10 @@ bool NativeAIFindRunAwayPoint(CAIObject* ai, const ISceneNode* threat, float dis
         return false;
     }
     Vec3 danger;
-    if (!GrenadeLanding(threat, &danger)) {
+    if (GrenadeLanding(threat, &danger)) {
+        // Rewritten's enemy grenades blast wider (native/enemy_grenades.h).
+        dist *= NativeGrenadeRadiusScale();
+    } else {
         CVector3 tp;
         threat->GetPosition(tp);
         danger = Vec3(tp.x, tp.y, tp.z);

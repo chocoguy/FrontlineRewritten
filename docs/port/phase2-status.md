@@ -1164,7 +1164,79 @@ The final design, with the user's decisions, is [regen-health-plan.md](regen-hea
 
 **H4, the user's playtest (2026-12-13):** it plays as expected. The delays, rates and vignette were kept as first set.
 
-**H5 (2026-12-13):** [regen-health-plan.md](regen-health-plan.md) was rewritten as the final design, and ROADMAP's GP12 line is marked Done. The iOS/tvOS setup screen's toggle is still to be compiled in an Xcode build.
+**H5 (2026-12-13):** [regen-health-plan.md](regen-health-plan.md) was rewritten as the final design, and ROADMAP's GP12 line is marked Done. The iOS/tvOS setup screen's toggle compiled in the tvOS simulator build on 2026-12-13 (with GP13's G1).
+
+**Hiding the compass (2026-12-13, the user's request):**
+- A Rewritten setting, "Compass and health meter" (on by default; `FRONTLINE_COMPASS=0|1`). Off hides the compass with the health meter and hit markers around it, leaving the vignette as the health display. Classic always shows them.
+- Design: [regen-health-plan.md](regen-health-plan.md), "Hiding the compass".
+- **Checked:**
+  - `regress.py`: 0 dropped.
+  - Headless 1_1 at 720p after a 60-damage test hit, with `FRONTLINE_COMPASS=0`: Rewritten 16:9 showed no compass, meter or markers, only the vignette and the ammo count. Classic 4:3 still showed the compass and meter.
+  - The new iOS/tvOS toggle hasn't been compiled yet (no Xcode build this time).
+
+**Hit markers with the compass hidden (2026-12-13, the user's request):**
+- Red arcs around the crosshair point where each hit came from, kept as world points so they turn with the view. They replace the compass's four-way markers when the compass is hidden. Design: [regen-health-plan.md](regen-health-plan.md), "Hit markers".
+- **Checked:**
+  - `regress.py`: 0 dropped.
+  - Headless 1_1 at 720p 16:9 with `FRONTLINE_COMPASS=0`, using `FRONTLINE_HIT_TEST`: four arcs at the top, right, bottom and left, an even ring around the crosshair, faded out together. Hits 5° apart (45° and 50°) shared one arc.
+  - 6_1 on Hard, walking up the beach: three real bullet hits were caught, all about 20° right of the view. They were taken back along the bullets' paths, since the beach guns' bullets have no shooter.
+  - No crashes.
+  - The settings' description text was updated. The iOS/tvOS strings haven't been compiled.
+- **Not checked:** blasts, melee blows and the script's sides firing for real (they're the same `Add` path as the test hits).
+
+### Enemy grenades (Rewritten; GP13, done 2026-12-13)
+
+The final design, with the user's decisions, is [enemy-grenades-plan.md](enemy-grenades-plan.md): every enemy carries grenades and throws them World at War style (several at once, scaled by difficulty), hand grenades blast 1.5 times wider (the player's too), and a stick grenade marker points at live grenades nearby. Below is each milestone's history.
+
+**G1, every enemy armed (2026-12-13):**
+- **The setting:** `g_enemyGrenades` (on by default), `FRONTLINE_ENEMY_GRENADES=0|1`, `NativeEnemyGrenades()` (0 in Classic). It goes through `FrontlineSetEnemyGrenades` and the `enemyGrenades` key, sent live. Toggles: a new Enemies section in the Mac Settings window, and one in the iOS/tvOS setup screen's Game section.
+- **`native/enemy_grenades.h`, `game/native/enemy_grenades.cpp`:** `NativeGrenadesLevelStart` (in `Gameloop_Init`, beside the health hook) latches arming for the stage (Rewritten, single player, setting on). `NativeArmEnemyGrenade`, in `CreateGerman` after the placed weapons, gives an enemy (team 2) with no grenade the stick grenade in its first empty slot of 2, 1, 4–8. Slot 0 stays its gun, slot 3 stays free for caught grenades. `FRONTLINE_GRENADE_TRACE=1` logs `[grenades]` lines.
+- **The stage's grenade** is looked up at the first soldier, since `CWeaponFactory::Init` runs after the level-start hooks: the stick grenade, else the egg grenade, else none.
+- **The weapon pool** is 150 + 4 × `NATIVE_MAX_ACTORS` natively (790), so one more weapon per enemy fits. The hook still checks for an empty pool, since `TakeWeapon` doesn't.
+- **`tools/grenade_survey.py`:** per stage, enemies with a grenade already and the slot Rewritten arms. Over the 19 single-player stages, 221 of 1,381 enemies had one, and Rewritten arms the other 1,160 (all in slot 2 except one on 4_2, in slot 4).
+- **Checked:**
+  - `regress.py`: 0 dropped, 0 missing. Built: Mac debug and release, and the tvOS simulator (its setup screen's toggles, GP12's included, compiled for the first time).
+  - Headless, release, Hard. On 1_1 for 280 s, walking forward: 5 enemies were created and all 5 armed (none had a grenade), and they threw 4 grenades. With `FRONTLINE_ENEMY_GRENADES=0` on the same route: none armed, none thrown. No crash.
+  - 2_3 for 240 s: the stick grenade was found, and 4 enemies armed in slot 2 (768 of 790 weapons still free). 2_3 opens in disguise, so there was no fight. 3_1 and 2_1 didn't reach a fight in 200 s either (3_1 opens with an intro).
+  - `FRONTLINE_ENEMY_GRENADES=0` and Classic arm nobody.
+  - All 4 throws on 1_1 came from one soldier, about 25–45 s apart: the cooldown and the script's re-arm hold them back. That's G2's work.
+
+**G2, the spam (2026-12-13):** the design as built is in [enemy-grenades-plan.md](enemy-grenades-plan.md#g2-the-spam-built-2026-12-13).
+- **The gate:** `NativeAITestGrenadeShot` now allows up to the difficulty's cap of enemy grenades out at once (1/2/3/4), counting soldiers winding up a throw (they hold a place for up to 2.5 s), with a cooldown between enemy throws (6/4/2.5/1.5 s) and targets as close as 8 (originally 10). `NativeGrenadeSpam` gives these while the setting is on; off, the AI keeps one at a time and its profile's cooldown.
+- **The scripts:** `NativeGrenadeScriptRandom` (in `BIFunc_GetRandomInteger`, enemies only) pulls the throw roll (`t1:0x020C`) toward throwing (x1.5/x2/x2.5/always) and shortens the re-arm wait (`t1:0x03E4`, x0.75/0.6/0.45/0.35). Its sites match in all 27 level folders (`bsdis.py --check-sites game/native/enemy_grenades.cpp`).
+- **Tuning:** `kSpam` in `enemy_grenades.cpp`, or `FRONTLINE_GRENADE_TUNE=cap=,cooldown=,throw=,rearm=,range=`.
+- **Checked:**
+  - `regress.py`: 0 dropped, 0 missing. Built: Mac debug and release, tvOS simulator.
+  - 1_1, Hard, 280 s, the same route both times. With the setting on: 6 throws from 3 enemies, one of them 4 times in 28 s (re-arm waits of about 8 s: 1062 → 478 frames). With it off: none.
+  - The cap, on 1_1 with `cooldown=0.2,throw=0,rearm=0.1`. With `cap=3`, throws left with 1, 2 and 3 out, and 37 were held at 3 of 3; with `cap=1`, never more than 1. No crash.
+  - Headless walking didn't reach a fight on 3_2 or 4_1 in 280 s (7 enemies each, all armed), so several soldiers throwing in a real big fight is still to be seen in play.
+
+**G3, bigger blasts (2026-12-13):**
+- **The blast:** `Detonate` (`thrownbullet.cpp`) asks `NativeGrenadeRadius` for the radius. Hand grenades (thrown types 3 and 4, the egg and stick grenades) get 1.5 times their `weapbul_*.dat` radius, whoever threw them, the player included. Damage still falls from full at the centre to half at the edge (`CExplosion::Visit`), and the push reaches 80% of the radius. Other thrown bullets are unchanged.
+- **The soldiers keep up:** the AI's warning radius (`kWarnRadius`, 6) and the run-away distance the scripts ask for near a grenade (5, `AISetRunAwayMovepoint`) are scaled by `NativeGrenadeRadiusScale()`.
+- **Live:** with the setting off, the original radius and distances. `FRONTLINE_GRENADE_TUNE=radius=<x>` changes the scale.
+- **Checked:**
+  - `regress.py`: 0 dropped, 0 missing. Built: Mac debug and release, tvOS simulator.
+  - 1_1, Hard, 280 s: 4 enemy stick grenades went off at radius 4.00 → 6.00. The 8-unit minimum throw range from G2 stays outside that, so it's kept. A warning reached a soldier 9.0 from the landing spot (beyond the old 6), and warned soldiers ran 8.6–8.7 away (at least 7.5 now, was 5).
+  - Not seen headless: the egg grenade's radius, and the player's own grenades (the same code path).
+
+**G4, the danger indicator (2026-12-13):** `game/native/grenade_indicator.cpp`.
+- **What shows:** a marker for each live hand grenade (thrown types 3 and 4, anyone's) within its scaled blast radius plus 1 of the player. The glyph is a stick grenade, at the user's request: can-shaped head with a ring near its top, metal collar, wooden handle, end cap, lying diagonally, light colors with a dark outline. It sits on a ring around the crosshair (radius 74 of the 2D's 448) in the grenade's direction from the view, clockwise from straight ahead, with a chevron arrow 37 further out. It fades in over 0.15 s, pulses from about 1.3 to 4 times a second, and turns from white to red as the fuse runs down.
+- **How:** `NativeTrackGrenade` (in `CThrownBullet::CheckEnemies`, independent of the AI) notes live grenades; `NativeGrenadeIndicator` (in `UserInterface::Draw`, after the damage vignette) draws the ones updated since its last call, so gone grenades drop out. The glyph (64 px) and arrow (32 px) are textures made in memory from distance fields, drawn with `DrawPoly` at priority 0x6E (over the vignette, under the HUD), square on screen (2D units are 0.933 as wide as tall), centred in widescreen. The direction uses the camera's forward and right vectors.
+- **Test switches:** `FRONTLINE_GRENADE_INDICATOR_TEST=1` (four still markers: ahead, right, behind, left at fuse 100/70/40/10%); `FRONTLINE_GRENADE_DROP=<s>[:<degrees>]` (a live stick grenade 6.5 from the player); `FRONTLINE_GRENADE_TRACE=1` logs tracking, each marker's first showing, and how close each grenade came.
+- **Checked:**
+  - `regress.py`: 0 dropped, 0 missing. Built: Mac debug and release, tvOS simulator.
+  - Frame dumps at 1080p, 4:3 and 16:9: the four test markers sit on a round ring around the crosshair, with arrows pointing out.
+  - A real grenade: `FRONTLINE_GRENADE_DROP=22:45` on 1_1 was tracked, marked at 6.6 away, 45° clockwise, at fuse 100%, then went off (radius 6). The frames show it at the upper right, turning red.
+  - Enemy grenades on 1_1 never landed near the headless player: they aim where they last saw the player, and the walking player left that spot.
+- **Found while testing:** some enemy throws were duds that dropped at the thrower's feet with no velocity, with both stick and egg grenades (2 of 3, 1 of 6 and 1 of 1 in three runs). Fixed the same day; see the next entry.
+
+**Dud throws fixed (2026-12-13):**
+- **The cause:** the grenades were made with power 0. A thrown bullet's strength is power / 512 (`CThrownBullet::Init`), and power is the value the script hands to `AIFireAtCurrentTarget`. SoldierA_Roamer has 60 such calls: 47 fire guns with 0 (guns ignore it), 4 throw with the saved throw speed (script data word 46, from `SetupGrenadeShot`), and 7 throw back caught grenades with 128. When a gun's fire call came while the grenade was out for a throw, the grenade left with power 0 and lay live at the soldier's feet. It isn't cover, as first guessed: aim and the saved speed were both fine. Arming everyone and throwing often made it common; the original grenadiers have the same path.
+- **The fix:** `NativeAISkipDudThrow` (in `CAISoldierDoodad::FireAtCurrentTarget`, Rewritten's AI) skips a fire call that would throw a hand grenade (weapon bullet type 3 or 4) with a power under 16. The throw's own call still comes, and throw-backs are untouched. `FRONTLINE_AI_TRACE=1` logs each skip.
+- **Checked:** the stress route on 1_1 (`cooldown=0.5,throw=0,rearm=0.2`, 180 s), armed with stick grenades and then egg (`FRONTLINE_GRENADE_KIND=egg`, a test switch). Every grenade made had power 128–210 and none had 0; 5 gun calls were skipped. Skipped soldiers threw properly later, or used the grenade for a throw-back. `regress.py`: 0 dropped. Built: Mac debug and release, tvOS simulator.
+
+**G5–G6 (2026-12-13):** the user approved the build as it stands and asked for the final docs; the starting values are kept. [enemy-grenades-plan.md](enemy-grenades-plan.md) was rewritten as the final design, and ROADMAP's GP13 line is marked Done. Not yet seen in play: several soldiers throwing together in a big fight, a marker for an enemy grenade near the player, and the player's own and the egg grenade's wider blasts.
 
 ## Next
 

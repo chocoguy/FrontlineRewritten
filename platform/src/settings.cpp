@@ -37,6 +37,12 @@ std::atomic<bool> g_ironSights{true};
 // Rewritten regenerates the player's health unless the app's Settings turn
 // it off.
 std::atomic<bool> g_regenHealth{true};
+// Rewritten shows the compass and its health meter unless the app's Settings
+// hide them.
+std::atomic<bool> g_showCompass{true};
+// Rewritten arms every enemy with grenades (GP13) unless the app's Settings
+// turn it off.
+std::atomic<bool> g_enemyGrenades{true};
 // The setup screen's, or the level editor's while it runs.
 std::atomic<int> g_timeOfDay{frontline::kTimeOfDayOriginal};
 
@@ -68,11 +74,29 @@ int IronSightsOverride() {
     return on;
 }
 
+// FRONTLINE_COMPASS=0|1: 0 hidden, 1 shown, -1 when unset.
+int CompassOverride() {
+    static const int on = [] {
+        const char* compass = std::getenv("FRONTLINE_COMPASS");
+        return compass != nullptr ? (std::atoi(compass) != 0 ? 1 : 0) : -1;
+    }();
+    return on;
+}
+
 // FRONTLINE_REGEN_HEALTH=0|1: 0 off, 1 on, -1 when unset.
 int RegenHealthOverride() {
     static const int on = [] {
         const char* regen = std::getenv("FRONTLINE_REGEN_HEALTH");
         return regen != nullptr ? (std::atoi(regen) != 0 ? 1 : 0) : -1;
+    }();
+    return on;
+}
+
+// FRONTLINE_ENEMY_GRENADES=0|1: 0 off, 1 on, -1 when unset.
+int EnemyGrenadesOverride() {
+    static const int on = [] {
+        const char* grenades = std::getenv("FRONTLINE_ENEMY_GRENADES");
+        return grenades != nullptr ? (std::atoi(grenades) != 0 ? 1 : 0) : -1;
     }();
     return on;
 }
@@ -171,6 +195,8 @@ void frontline::SetFieldOfView(float degrees) { g_fieldOfView.store(degrees, std
 void frontline::SetFullAutoSpringfield(bool on) { g_fullAutoSpringfield.store(on, std::memory_order_relaxed); }
 void frontline::SetIronSights(bool on) { g_ironSights.store(on, std::memory_order_relaxed); }
 void frontline::SetRegenHealth(bool on) { g_regenHealth.store(on, std::memory_order_relaxed); }
+void frontline::SetShowCompass(bool on) { g_showCompass.store(on, std::memory_order_relaxed); }
+void frontline::SetEnemyGrenades(bool on) { g_enemyGrenades.store(on, std::memory_order_relaxed); }
 
 // The Modern renderer draws as the game does, at 60: it has no recorded
 // frames to draw between the game's.
@@ -243,6 +269,21 @@ extern "C" int NativeRegenHealth(void) {
         return 0;
     }
     return RegenHealthOverride() >= 0 ? RegenHealthOverride() : g_regenHealth.load(std::memory_order_relaxed) ? 1 : 0;
+}
+
+extern "C" int NativeShowCompass(void) {
+    if (!Rewritten()) {
+        return 1;
+    }
+    return CompassOverride() >= 0 ? CompassOverride() : g_showCompass.load(std::memory_order_relaxed) ? 1 : 0;
+}
+
+extern "C" int NativeEnemyGrenades(void) {
+    if (!Rewritten()) {
+        return 0;
+    }
+    return EnemyGrenadesOverride() >= 0 ? EnemyGrenadesOverride()
+                                        : g_enemyGrenades.load(std::memory_order_relaxed) ? 1 : 0;
 }
 
 extern "C" float NativeDrawDistance(void) {

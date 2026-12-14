@@ -11,17 +11,22 @@
 //   tests. Here 30, 45 and 20 degrees are tried along 8 segments each, and
 //   the throw leaves at the slope that was clear.
 // - Fairness: one enemy grenade at a time, with a cooldown between them.
+//   With Rewritten's enemy grenades on (GP13, native/enemy_grenades.h),
+//   several at once by difficulty, a shorter cooldown and a closer range.
 
 #include "ai_internal.h"
 #include "game/AIDoodad.h"
 #include "game/BSGO_Basic.h"
 #include "game/ISceneNode.h"
 #include "game/Soldier_object.h"
+#include "game/bsbifunc.h"
 #include "game/bsobject.h"
 #include "game/bstypes.h"
 #include "game/objcreate.h"
 #include "game/thrownbullet.h"
 #include "game/vector.h"
+#include "game/weapon.h"
+#include "native/enemy_grenades.h"
 
 namespace nai {
 namespace {
@@ -54,7 +59,65 @@ struct Watch {
 
 Watch s_watches[kMaxWatches];
 float s_nextEnemyGrenade;  // the cooldown
-float s_reservedUntil;     // a soldier who passed the throw test is winding up
+
+// Soldiers who passed the throw test and are winding up: each holds a place
+// under the cap until it throws, or for kWindUp.
+const int kMaxReserved = 8;
+const float kWindUp = 2.5f;
+struct Reserved {
+    const CAIObject* ai;
+    float until;
+};
+Reserved s_reserved[kMaxReserved];
+
+// The gate's limits: GP13's while enemy grenades are on, else one at a time
+// with the profile's cooldown.
+NativeGrenadeLimits Limits() {
+    NativeGrenadeLimits l;
+    if (!NativeGrenadeSpam(&l)) {
+        l.cap = 1;
+        l.cooldown = g_profile.grenadeCooldown;
+        l.minRange = 10.0f;
+    }
+    return l;
+}
+
+void Unreserve(const CAIObject* ai) {
+    for (int i = 0; i < kMaxReserved; i++) {
+        if (s_reserved[i].ai == ai) {
+            s_reserved[i].ai = NULL;
+        }
+    }
+}
+
+void Reserve(const CAIObject* ai, float until) {
+    Unreserve(ai);
+    int slot = 0;
+    for (int i = 0; i < kMaxReserved; i++) {
+        if (s_reserved[i].ai == NULL || s_reserved[i].until <= Now()) {
+            slot = i;
+            break;
+        }
+        if (s_reserved[i].until < s_reserved[slot].until) {
+            slot = i;
+        }
+    }
+    s_reserved[slot].ai = ai;
+    s_reserved[slot].until = until;
+}
+
+// Others winding up (not `ai`).
+int NumReserved(const CAIObject* ai) {
+    int n = 0;
+    for (int i = 0; i < kMaxReserved; i++) {
+        if (s_reserved[i].ai != NULL && s_reserved[i].ai != ai && s_reserved[i].until > Now()) {
+            n++;
+        }
+    }
+    return n;
+}
+
+int EnemyGrenadesLive();
 
 bool Live(const Watch& w) { return w.grenade != NULL && w.lastFrame + 2 >= Frame() && !w.grenade->m_dead; }
 
@@ -84,20 +147,26 @@ Watch* StartWatch(CThrownBullet* grenade) {
     State* thrower = FindByNode(grenade->m_pFiredBy);
     w->hostileThrower = thrower != NULL && thrower->hostile;
     if (w->hostileThrower) {
-        s_nextEnemyGrenade = Now() + g_profile.grenadeCooldown;
-        s_reservedUntil = 0.0f;
-        Trace("%p threw a grenade", thrower->ai);
+        s_nextEnemyGrenade = Now() + Limits().cooldown;
+        Unreserve(thrower->ai);
+        Trace("%p threw a grenade (%d enemy grenades out): type %d from (%.1f, %.1f, %.1f) velocity (%.2f, %.2f, %.2f) "
+              "at (%.1f, %.1f, %.1f)",
+              thrower->ai, EnemyGrenadesLive() + 1, grenade->m_type, grenade->m_position.x, grenade->m_position.y,
+              grenade->m_position.z, grenade->m_velocity.x, grenade->m_velocity.y, grenade->m_velocity.z,
+              thrower->ai->m_targetPosition.field_0x0, thrower->ai->m_targetPosition.field_0x4,
+              thrower->ai->m_targetPosition.field_0x8);
     }
     return w;
 }
 
-bool EnemyGrenadeLive() {
+int EnemyGrenadesLive() {
+    int n = 0;
     for (int i = 0; i < kMaxWatches; i++) {
         if (Live(s_watches[i]) && s_watches[i].hostileThrower) {
-            return true;
+            n++;
         }
     }
-    return false;
+    return n;
 }
 
 // Where the grenade will come down: its flight stepped as the game steps it,
@@ -158,7 +227,7 @@ void Warn(Watch* w) {
         }
         Vec3 p = ToVec(doodad->m_pFilter->m_pAIObject->m_position);
         float d = DistanceXY(p, w->landing);
-        if (d >= kWarnRadius || fabsf(p.z - w->landing.z) > 3.0f) {
+        if (d >= kWarnRadius * NativeGrenadeRadiusScale() || fabsf(p.z - w->landing.z) > 3.0f) {
             continue;
         }
         if (closest < 0 || d < dist[closest]) {
@@ -209,8 +278,8 @@ bool ArcClear(const Vec3& from, const Vec3& to, float slope, CAIFilterObject* ig
 
 void ResetGrenades() {
     memset(s_watches, 0, sizeof(s_watches));
+    memset(s_reserved, 0, sizeof(s_reserved));
     s_nextEnemyGrenade = 0.0f;
-    s_reservedUntil = 0.0f;
 }
 
 bool GrenadeLanding(const ISceneNode* node, Vec3* out) {
@@ -257,15 +326,21 @@ bool NativeAIGrenadeWarned(CThrownBullet* grenade) {
 float NativeAITestGrenadeShot(CAIObject* ai) {
     State* s = Find(ai);
     float now = Now();
-    if (s != NULL && s->hostile && (now < s_nextEnemyGrenade || now < s_reservedUntil || EnemyGrenadeLive())) {
-        Trace("%p holds its grenade (another is out or too recent)", ai);
-        return -1.0f;
+    NativeGrenadeLimits limits = Limits();
+    if (s != NULL && s->hostile) {
+        int out = EnemyGrenadesLive() + NumReserved(ai);
+        if (now < s_nextEnemyGrenade || out >= limits.cap) {
+            Trace("%p holds its grenade (%d of %d out, %.1f s to the cooldown)", ai, out, limits.cap,
+                  s_nextEnemyGrenade > now ? s_nextEnemyGrenade - now : 0.0f);
+            return -1.0f;
+        }
     }
     // The original's range and speed for 30 degrees.
     Vec3 me = ToVec(ai->m_position);
     Vec3 aim = ToVec(ai->m_targetPosition);
     float dist = DistanceXY(me, aim) + 3.464f * (aim.z - (0.5f + me.z));
-    if (dist < 10.0f) {
+    if (dist < (s != NULL && s->hostile ? limits.minRange : 10.0f)) {
+        Trace("%p can't throw: target %.1f away, too close", ai, dist);
         return -1.0f;
     }
     float t = sqrtf(0.95f * dist * 0.0062994817f);
@@ -280,21 +355,45 @@ float NativeAITestGrenadeShot(CAIObject* ai) {
         if (s != NULL) {
             s->grenadeTan = slope;
             if (s->hostile) {
-                s_reservedUntil = now + 2.5f;
+                Reserve(ai, now + kWindUp);
             }
         }
         Trace("%p can throw a grenade %.0f away at %d degrees", ai, dist, i == 0 ? 30 : i == 1 ? 45 : 20);
         return 600.0f * (speed + RandomSigned(0.0f, 0.05f * speed * ai->m_inaccuracy));
     }
+    Trace("%p can't throw: no clear arc to %.1f away", ai, dist);
     return -1.0f;
 }
 
 float NativeAIGrenadeLaunchTan(ISceneNode* thrower) {
     State* s = FindByNode(thrower);
+    BSObject* script = thrower != NULL ? thrower->GetScriptObject() : NULL;
+    if (script != NULL && script->m_gameObject != NULL) {
+        CSoldierObject* soldier = thrower->AsSoldierObject();
+        CWeapon* weapon = soldier != NULL ? soldier->m_pWeapons[soldier->m_curWeapon] : NULL;
+        Trace("%p throws with speed %.1f, aim (%.2f, %.2f, %.2f)", s != NULL ? s->ai : NULL,
+              ((BSAIScriptData*)script->m_gameObject->GetScriptData())->m_grenadeSpeed,
+              weapon != NULL ? weapon->m_aimDir.x : 0.0f, weapon != NULL ? weapon->m_aimDir.y : 0.0f,
+              weapon != NULL ? weapon->m_aimDir.z : 0.0f);
+    }
     if (s == NULL) {
         return kTan30;
     }
     float slope = s->grenadeTan;
     s->grenadeTan = kTan30;
     return slope;
+}
+
+bool NativeAISkipDudThrow(CAIObject* ai, CWeapon* weapon, float power) {
+    if (weapon == NULL || weapon->m_pProperties == NULL || weapon->m_pProperties->m_isProjectile != 0) {
+        return false;
+    }
+    int type = weapon->m_pProperties->m_bulletType;
+    // Thrown bullets get power / 512 of their strength; the scripts' throws
+    // pass about 100 to 400, throw-backs 128, gun fire 0.
+    if ((type != 3 && type != 4) || power >= 16.0f) {
+        return false;
+    }
+    Trace("%p: a gun's fire call (power %.1f) with the grenade in hand: skipped, no dud", ai, power);
+    return true;
 }

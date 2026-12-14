@@ -160,6 +160,17 @@ void SetIronSights(bool on);
 // it as each stage loads (FRONTLINE_REGEN_HEALTH=0|1 overrides it).
 void SetRegenHealth(bool on);
 
+// Rewritten's HUD: whether the compass, with the health meter and hit markers
+// around it, is drawn (shown unless turned off). It can change while the game
+// runs (FRONTLINE_COMPASS=0|1 overrides it).
+void SetShowCompass(bool on);
+
+// Rewritten's enemy grenades (GP13): every enemy carries grenades and throws
+// them often, blasts are wider, and a marker points at live grenades nearby
+// (on unless turned off). It can change while the game runs; arming follows
+// it as each stage loads (FRONTLINE_ENEMY_GRENADES=0|1 overrides it).
+void SetEnemyGrenades(bool on);
+
 // Rewritten's mods (native/mods.h, platform/src/mods.cpp): the catalog, by
 // NATIVE_MOD_* (a key the app keeps the choice under, a title and a
 // sentence), and which are on. The choice can change at any time; the game

@@ -45,6 +45,25 @@ enum Settings {
         defaults.object(forKey: regenHealth) == nil || defaults.bool(forKey: regenHealth)
     }
 
+    /// Rewritten's HUD: the compass, with the health meter and hit markers
+    /// around it (shown if unset). Hidden, hits show as arcs around the
+    /// crosshair instead. Applies while the game runs.
+    static let showCompass = "showCompass"
+
+    static func showCompass(_ defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: showCompass) == nil || defaults.bool(forKey: showCompass)
+    }
+
+    /// Rewritten's enemy grenades: every enemy carries grenades and throws
+    /// them often, blasts are wider, and live grenades nearby are marked (on
+    /// if unset). Throwing, blasts and the marker apply while the game runs;
+    /// arming from the next stage loaded.
+    static let enemyGrenades = "enemyGrenades"
+
+    static func enemyGrenades(_ defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: enemyGrenades) == nil || defaults.bool(forKey: enemyGrenades)
+    }
+
     /// Rewritten's mods: the game's catalog (platform/src/mods.cpp), each on
     /// or off under `defaultsKey`. They apply from the next level started.
     struct Mod: Identifiable {
@@ -235,6 +254,8 @@ enum Settings {
         FrontlineSetFullAutoSpringfield(defaults.bool(forKey: fullAutoSpringfield))
         FrontlineSetIronSights(ironSights(defaults))
         FrontlineSetRegenHealth(regenHealth(defaults))
+        FrontlineSetShowCompass(showCompass(defaults))
+        FrontlineSetEnemyGrenades(enemyGrenades(defaults))
         for mod in mods {
             FrontlineSetModOn(mod.index, defaults.bool(forKey: mod.defaultsKey))
         }

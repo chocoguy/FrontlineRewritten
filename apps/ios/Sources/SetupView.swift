@@ -33,6 +33,8 @@ struct SetupView: View {
     @AppStorage(Settings.fullAutoSpringfield) private var fullAutoSpringfield = false
     @AppStorage(Settings.ironSights) private var ironSights = true
     @AppStorage(Settings.regenHealth) private var regenHealth = true
+    @AppStorage(Settings.showCompass) private var showCompass = true
+    @AppStorage(Settings.enemyGrenades) private var enemyGrenades = true
     @AppStorage(Settings.pictureSize) private var pictureSize = 1.0
     @AppStorage(Settings.highFrameRate) private var highFrameRate = false
     @AppStorage(Settings.touchControls) private var touchControls = Settings.touchAuto
@@ -200,6 +202,14 @@ struct SetupView: View {
             Toggle(isOn: $regenHealth) {
                 Text("Regenerating health")
                 Text("Health refills after a few seconds without damage, and there are no health pickups.")
+            }
+            Toggle(isOn: $showCompass) {
+                Text("Compass and health meter")
+                Text("Off hides the compass and its health meter; hits then show as red arcs around the crosshair.")
+            }
+            Toggle(isOn: $enemyGrenades) {
+                Text("Enemy grenades")
+                Text("Every enemy carries grenades and throws them often, blasts are wider, and a marker points at live grenades near you.")
             }
             Toggle(isOn: $unfairAI) {
                 Text("Unfair AI")

@@ -88,20 +88,49 @@ Every single-player stage's maximum health is 100. Any hit restarts the delay, s
 - **Not shown** in Classic, with the setting off, or in multiplayer.
 - `CSprite::DrawPolyNoTex` can't be used for this: its bin's `Link` is empty, so it draws nothing.
 
+### Hiding the compass (added after GP12, 2026-12-13)
+- **What it does:** a separate Rewritten setting, "Compass and health meter" (on by default), at the user's request. Off hides the compass with the health meter and the hit-direction markers around it. The hit markers sit on the compass, so they go with it, and the screen-space hit markers below replace them.
+- **What's left:** the red vignette is the only health display. The low-health heartbeat rumble (`UserInterface::Update`) still runs.
+- **Wiring:** `g_showCompass` and `NativeShowCompass()` in `platform/src/settings.cpp`, always 1 in Classic. `FRONTLINE_COMPASS=0|1` overrides it.
+  - It goes through `FrontlineSetShowCompass` and the `showCompass` key, sent live.
+  - Toggles: in the Mac Settings window's Health section, and in the iOS/tvOS setup screen's Game section.
+- **The hook:** in `UserInterface::Draw`'s single-player branch, `DrawCompass` and `DrawHitStatus` run only when `NativeShowCompass()` is on. The original calls stay in the `#else`, for the GameCube build.
+
+### Hit markers (added 2026-12-13, the user's request)
+- **What it does:** with the compass hidden, its four-way hit markers go too, so screen-space ones take their place. Each hit leaves a red arc on a ring around the crosshair (132 of the 448-high 2D units out, outside the grenade markers' ring), pointing where the hit came from. The angle is clockwise from where the player looks, ahead at the top.
+- **Tracking the source:** it's kept as a point in the world, so the arc swings round as the player turns.
+- **Timing:** an arc holds for 0.6 s, then fades over 1.4 s. A hit within 0.35 rad (20°) of an arc's direction refreshes that arc, and there are at most 8.
+- **Where hits come from:** a hook next to each of the original's `AddHitDirection` calls.
+  - Bullets and thrown objects (`HandleBulletCollision`): from the shooter's position, else 20 units back along the bullet's path. D-Day's beach guns have no shooter, so they take the path.
+  - Blasts (`CExplosion::Visit`): from the blast's centre.
+  - Blows (`CImpact::DamageClosestObject`): from the striker, else the blow's centre.
+  - The scripts' `PlayerAddHitDirection`: from that side.
+  - Falls mark every side in the original, so they get no arc; the vignette's flash shows them.
+- **Drawing:** `NativeHitMarkers` is called from `UserInterface::Draw`, before the grenade indicator. The arc is a 128×32 texture made in memory (a tapered ring segment matching the ring's curve, red with a dark edge), drawn as rotated quads at priority 0x6E, like the grenade markers.
+- **When it's on:** Rewritten, single player, compass hidden (`game/native/hit_markers.cpp`, `include/native/hit_markers.h`). With the compass shown, the original's markers draw as before.
+
 ### Hooks in the shared source
 All are wholly inside `#ifdef FRONTLINE_NATIVE`, declared in `FrontlineDecompiled/include/native/health.h`:
 - **`player.cpp`:** `NativeHealthUpdate` at the top of `BeginUpdate`.
 - **`objcreate.cpp`:** `NativeStartHealth` in `CreatePlayer`, and `NativeSkipDumpObject` at the top of `CreateDumpObject`.
 - **`bsbifunc.cpp`:** `NativeSkipHealthChild` at the top of `BIFunc_CreateChild`.
 - **`mainloop.cpp`:** `NativeHealthLevelStart` in `Gameloop_Init`, beside the corpses' hook.
-- **`UserInterface.cpp`:** `NativeDamageVignette` in `Draw`, before the single-player HUD.
-- **`hooks.h`:** `NativeRegenHealth()`.
+- **`UserInterface.cpp`:** `NativeDamageVignette` in `Draw`, before the single-player HUD; the `NativeShowCompass()` check around `DrawCompass` and `DrawHitStatus`.
+- **`hooks.h`:** `NativeRegenHealth()`, `NativeShowCompass()`.
+- **Hit markers** (`include/native/hit_markers.h`):
+  - `NativeHitFromTravel` in `CPlayerObject::HandleBulletCollision`.
+  - `NativeHitFromPoint` in `CExplosion::Visit` and `CImpact::DamageClosestObject`.
+  - `NativeHitFromSide` in `BIFunc_PlayerAddHitDirection`.
+  - `NativeHitMarkers` in `UserInterface::Draw`.
 
 ## Development tools
 
 - **`tools/health_survey.py`:** each stage's placed packs (by class and parent) and health drops (soldiers and crates), from its `.bpd`.
 - **Switches:**
   - `FRONTLINE_REGEN_HEALTH=0|1`: the setting.
+  - `FRONTLINE_COMPASS=0|1`: the compass setting (Rewritten only).
+  - `FRONTLINE_HIT_TRACE=1`: `[hits]` lines for each hit marker's source and angle.
+  - `FRONTLINE_HIT_TEST=<s>:<degrees>,...`: a hit `s` seconds in, from `degrees` clockwise of the view (with the compass hidden).
   - `FRONTLINE_REGEN_TRACE=1`: `[regen]` lines for the stage's latch, the player, each hit, each refill, health rising for other reasons, and each pack or drop skipped or made.
   - `FRONTLINE_REGEN_DELAY=<s>`, `FRONTLINE_REGEN_RATE=<health/s>`: every difficulty's delay or rate. A very long delay holds health still, for pictures.
   - `FRONTLINE_REGEN_HURT=<s>:<amount>,...`: takes health off at set times after the player appears (never below 1), as a hit would.

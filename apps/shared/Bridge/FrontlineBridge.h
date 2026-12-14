@@ -67,6 +67,13 @@ void FrontlineSetIronSights(bool on);
 // Rewritten's regenerating health: health refills after a while without
 // damage, and health pickups are gone. It can change while the game runs.
 void FrontlineSetRegenHealth(bool on);
+// Rewritten's HUD: whether the compass and its health meter are drawn. It can
+// change while the game runs.
+void FrontlineSetShowCompass(bool on);
+// Rewritten's enemy grenades: every enemy carries grenades and throws them
+// often, blasts are wider, and live grenades nearby are marked. It can change
+// while the game runs; arming follows it from the next stage loaded.
+void FrontlineSetEnemyGrenades(bool on);
 // Rewritten's mods: the catalog, by index (a key to keep the choice under, a
 // title and a sentence), and which are on. The choice can change at any
 // time; the game takes it as each level starts.

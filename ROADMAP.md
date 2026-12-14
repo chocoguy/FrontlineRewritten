@@ -21,7 +21,7 @@ The idea is push the game to levels where it would have been impossible in origi
 - GP10: Co-Op Campaign
 - GP11: LAN PvP Multiplayer and ability to play against bots
 - ✅ GP12: Swap to a Regenerating health system instead of health pick ups. (Done: the Regenerating health setting; see docs/port/regen-health-plan.md)
-- GP13: Enemies grenade spam you like COD World at War, Grenades also have an increased blast radius 
+- ✅ GP13: Enemies grenade spam you like COD World at War, Grenades also have an increased blast radius (Done: the Enemy grenades setting; see docs/port/enemy-grenades-plan.md)
 - GP14: Allies added to more missions
 
 ### Graphics

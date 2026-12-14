@@ -72,6 +72,11 @@ target_sources(frontline_game PRIVATE
     native/ai/state.cpp
     # Rewritten's regenerating health (native/health.h)
     native/health.cpp
+    # Rewritten's hit markers, with the compass hidden (native/hit_markers.h)
+    native/hit_markers.cpp
+    # Rewritten's enemy grenades (native/enemy_grenades.h)
+    native/enemy_grenades.cpp
+    native/grenade_indicator.cpp
     # Rewritten keeps the bodies of the dead (native/corpses.h)
     native/corpses.cpp
     # The level editor's view of the game (native/editor.h; developer only)
