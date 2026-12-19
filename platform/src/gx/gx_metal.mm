@@ -42,8 +42,8 @@
 #include "gx_state.h"
 #include "gx_texture.h"
 #include "gx_vertex.h"
-#include "native/hooks.h"
-#include "native/render.h"
+#include "frontline/hooks.h"
+#include "frontline/render.h"
 #include "os/os_internal.h"
 #include "types.h"
 

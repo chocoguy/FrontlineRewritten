@@ -10,7 +10,7 @@
 #define BOOL FRONTLINE_GAME_BOOL
 #include "frontline/display.h"
 #include "frontline/platform.h"
-#include "native/hooks.h"
+#include "frontline/hooks.h"
 #undef BOOL
 
 namespace {

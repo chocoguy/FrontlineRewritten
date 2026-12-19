@@ -15,7 +15,7 @@
 #include <initializer_list>
 
 #include "frontline/platform.h"
-#include "native/hooks.h"
+#include "frontline/hooks.h"
 #include "types.h"
 
 namespace {

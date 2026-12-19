@@ -1,4 +1,4 @@
-// Checks the geometry of Rewritten's iron sights (game/native/sight_math.h)
+// Checks the geometry of Rewritten's iron sights (game/weapons/SightMath.h)
 // without the game:
 //   build/ninja/tests/sighttest/frontline_sighttest
 
@@ -6,7 +6,7 @@
 #include <cstdio>
 #include <initializer_list>
 
-#include "sight_math.h"
+#include "weapons/SightMath.h"
 
 namespace {
 

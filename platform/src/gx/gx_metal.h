@@ -19,7 +19,7 @@ void SetCopySource(uint16_t left, uint16_t top, uint16_t width, uint16_t height)
 void DrawDone();
 
 // FRONTLINE_PERF: the CPU time GXCallDisplayList takes in each render bin
-// (native/render.h), the vertex stage's work that the Modern renderer moves
+// (frontline/render.h), the vertex stage's work that the Modern renderer moves
 // to the GPU. PerfListStart is 0 with FRONTLINE_PERF off; PerfListEnd then
 // does nothing.
 uint64_t PerfListStart();

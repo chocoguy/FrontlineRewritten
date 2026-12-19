@@ -118,7 +118,7 @@ cmake --build --preset ios-sim
 xcrun simctl boot "iPhone 17 Pro"
 open -a Simulator
 xcrun simctl install booted build/ios-sim/apps/ios/Debug-iphonesimulator/Frontline.app
-SIMCTL_CHILD_FRONTLINE_DISC="$PWD/FrontlineDecompiled/orig/GMFE69/disc" xcrun simctl launch --console-pty booted com.vanillacoffeesoft.FrontlineRewritten
+SIMCTL_CHILD_FRONTLINE_DISC="$PWD/orig/GMFE69/disc" xcrun simctl launch --console-pty booted com.vanillacoffeesoft.FrontlineRewritten
 ```
 
 - [ ] The setup screen is one list, landscape; Play starts the game.

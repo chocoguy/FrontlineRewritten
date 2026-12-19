@@ -1,6 +1,6 @@
 // The user messages (chars.bum and its index binum.bum), as
 // CUserMessageTable::Load splits them, and their keyboard rewrites
-// (NativeKeyboardPrompt; the game swaps them in in game/native/prompts.cpp).
+// (NativeKeyboardPrompt; the game swaps them in in game/ui/Prompts.cpp).
 
 #include "messages.h"
 
@@ -9,7 +9,7 @@
 
 #include "check.h"
 #include "frontline/platform.h"
-#include "native/hooks.h"
+#include "frontline/hooks.h"
 
 namespace {
 

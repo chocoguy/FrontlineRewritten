@@ -133,8 +133,8 @@ The overlay now looks at the level. While the overlay shows, the game freezes, a
   - **For a live object:** script, record ("Its record" selects it), team, position, health, AI move mode and target, and each script thread's state.
 
 **How it works:**
-- **`native/editor.h`** (decomp) is the contract: a `NativeEditorFrame` the game fills, and the hooks.
-- **`game/native/editor_view.cpp`:**
+- **`frontline/editor.h`** (decomp) is the contract: a `NativeEditorFrame` the game fills, and the hooks.
+- **`game/editor/EditorView.cpp`:**
   - **`NativeEditorBeginDraw`**, before the single player's `g_scene.Draw` in `GameLoop`:
     - It takes a frame buffer (only while the overlay shows) and records the game's camera.
     - While the free camera flies, it moves whichever camera the scene draws with to the editor's rows, and rebuilds `m_worldToCamera` and `m_worldToClip`, and the camera's scene extents, as `AttemptUpdate` would.
@@ -210,7 +210,7 @@ The viewer now edits. Each stage's edits are an **overlay**: `content/levels/<m>
 - `"delete": true` removes the object.
 - `set` writes 1, 2 or 4 bytes. A 12.4 field's value is its s16.
 
-**How it applies** (`game/native/level_overlay.cpp`, from `LoadPropertyData` right after `PatchUpAllPropertyData`):
+**How it applies** (`game/editor/LevelOverlay.cpp`, from `LoadPropertyData` right after `PatchUpAllPropertyData`):
 - Once per load. A restart after death reuses the patched records, edits included.
 - **An edit is skipped and logged** if the record's class or position differs from `class`/`at`.
 - **Writes are refused** into:
@@ -245,7 +245,7 @@ The editor saves to `FRONTLINE_OVERLAYS`, else the source tree's folder. The Mac
 
 An overlay can now add placed objects (clones), and raise how many soldiers may be alive at once. The game's pools are larger natively, so a stage can hold far more soldiers than the GameCube's 25.
 
-**Clones** (overlay `"clone": <source>` edits; `game/native/level_overlay.cpp`):
+**Clones** (overlay `"clone": <source>` edits; `game/editor/LevelOverlay.cpp`):
 - **What one is:** a new placed object, made from a copy of its source record as the disc has it (before the source's own edits), at the clone's position, with its sets. It's appended to `g_pTriggerObjects` after the disc's records.
 - **Shared pointers:** the copy's pointers (script name, groups, message lists) still point into the source record, which stays loaded. So a clone has its source's script and groups, and appears when its source would: a `StartOnInitialize` soldier at once, a `StartById…` one when its ID fires.
 - **No proximity events:** clones aren't in the property BSP tree's leaves. That's fine for soldiers and pickups; a copy of a volume trigger wouldn't fire.
@@ -257,7 +257,7 @@ An overlay can now add placed objects (clones), and raise how many soldiers may 
 - `NativeMaxActiveSoldiers` reads it in `InitObjectCreators`, before the records load.
 - Classic and multiplayer keep the level's own number.
 
-**Raised limits** (native only, both modes; `FrontlineDecompiled/include/native/limits.h`). The GameCube build keeps its sizes through `GC_SIZE`:
+**Raised limits** (native only, both modes; `sdk/frontline/limits.h`). The GameCube build keeps its sizes through `GC_SIZE`:
 
 | Limit | Where | GameCube | Native |
 |---|---|---|---|

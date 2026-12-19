@@ -27,7 +27,7 @@ None at all: 1_2–1_4, 2_2, 4_1–4_3, 5_1–5_4.
 
 ## The retail buddy system
 
-`FrontlineDecompiled/src/game/buddy.cpp` is checkpoint-based, not a real follow:
+`game/ai/Buddy.cpp` is checkpoint-based, not a real follow:
 
 1. `BuddyManager` calls `CreateBuddyDataStructures(slots, ready)`, then `SetBuddyPathGroup(slot, base)` for each slot.
 2. Each buddy calls `AddBuddy(checkpoint)`. A buddy that doesn't get a slot waits on a ready list and replaces a slot buddy that dies.

@@ -19,14 +19,14 @@ A gun is named by its mesh or skeleton file without the extension
 (m1_weapon, colt_weapon). Pictures go to --out (default: the current folder).
 
 Formats, from the decomp:
-- levelfile.lfc (game/toilet.h): resources of type 0x13 are player guns. The
+- levelfile.lfc (world/LevelFile.h): resources of type 0x13 are player guns. The
   fields read here are in AnimObjFactory.cpp (AllocateObject and
   InitPlayerWeaponFromLevelContentsStruct).
-- .dmf (game/dmesh.h, version 6, big-endian): positions are s16 with 14
+- .dmf (render/DynamicMesh.h, version 6, big-endian): positions are s16 with 14
   fractional bits, in metres, each relative to the joint of the skin cluster
   its display list slot names (a list's matrices[] are cluster indices; slot
   i is PNMTXIDX i*3).
-- .skl (game/skeleton.h, little-endian): joint names, and attach points
+- .skl (anim/Skeleton.h, little-endian): joint names, and attach points
   (Fire, Casing) as offsets from a joint.
 
 Only the geometry on the gun's own joint ("Weapon", or "Weapon_01" on the

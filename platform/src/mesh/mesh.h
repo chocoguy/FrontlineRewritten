@@ -1,4 +1,4 @@
-// Rewritten's Modern renderer (native/render.h): the world, props and
+// Rewritten's Modern renderer (frontline/render.h): the world, props and
 // characters drawn natively from meshes kept on the GPU, with per-pixel
 // lighting. The render bins still set GX up as on the console; inside a bin's
 // scope (NativeMeshBin) the renderer takes over its display lists.

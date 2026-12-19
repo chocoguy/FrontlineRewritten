@@ -28,7 +28,7 @@ import bpd as B  # noqa: E402
 
 DIFFICULTIES = ("easy", "medium", "hard")
 
-# The types Rewritten keys on (game/native/weapons.cpp), by weapon name CRC,
+# The types Rewritten keys on (game/weapons/RewrittenWeapons.cpp), by weapon name CRC,
 # with the values it assumes: clip, rate, pellets, spread, bullet type.
 EXPECTED = {
     6: ("Colt .45", 0xC186CA3C),

@@ -1,4 +1,4 @@
-// UI screen files (.scr): the swap in game/uisswap.h, then the structure
+// UI screen files (.scr): the swap in ui/studio/UISSwap.h, then the structure
 // PatchScrData relocates and the plugin objects the screens hold.
 
 #include "scr.h"
@@ -8,7 +8,7 @@
 
 #include "check.h"
 #include "types.h"
-#include "game/uisswap.h"
+#include "ui/studio/UISSwap.h"
 
 namespace {
 

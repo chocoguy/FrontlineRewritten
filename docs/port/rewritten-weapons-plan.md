@@ -87,7 +87,7 @@ The M1 Garand and the Springfield keep their whole reload. The Winchester has no
 ## How it works
 
 ### The switch
-- **The flag:** `platform/src/settings.cpp` holds `g_rewrittenWeapons`, on by default, with `FRONTLINE_REWRITTEN_WEAPONS=0|1`. `NativeRewrittenWeapons()` (`native/hooks.h`) is 0 in Classic; the game side also keeps it out of multiplayer (`WeaponsOn()` in `game/native/weapons.cpp`).
+- **The flag:** `platform/src/settings.cpp` holds `g_rewrittenWeapons`, on by default, with `FRONTLINE_REWRITTEN_WEAPONS=0|1`. `NativeRewrittenWeapons()` (`frontline/hooks.h`) is 0 in Classic; the game side also keeps it out of multiplayer (`WeaponsOn()` in `game/weapons/RewrittenWeapons.cpp`).
 - **The apps:** it's sent live through `FrontlineSetRewrittenWeapons` (bridge) and the `rewrittenWeapons` key (`SettingsKeys.swift`). The Mac Settings window's Weapons section and the iOS/tvOS setup screen's Game section have the toggle.
 - **When it applies:** everything follows it live, except the Garand's reload rule (`script_patches.cpp`, a patch to the Player script as it loads), which follows it from the next stage.
 - **The older gun changes** (faster rates, semi-automatics) are in `RateOf()` / `NativeTriggerInput`. `NativeRefireRate` gives Full Auto Springfield its rate even with the switch off. It returns a float, so waits can be fractional.
@@ -112,7 +112,7 @@ The M1 Garand and the Springfield keep their whole reload. The Winchester has no
 
 ### Names
 - **The rule:** `NativeWeaponRename` swaps the names (`kRenames`) in any text, except "Shotgun Shells", which names the ammo.
-- **The tables:** `game/native/prompts.cpp` gives each message that changes up to four versions in its slot: original or renamed names, each for a controller or the keyboard. `NativePromptsUpdate` copies in the right one whenever the last device or the switch changes.
+- **The tables:** `game/ui/Prompts.cpp` gives each message that changes up to four versions in its slot: original or renamed names, each for a controller or the keyboard. `NativePromptsUpdate` copies in the right one whenever the last device or the switch changes.
 - **The HUD:** `NativeWeaponName` renames the gun's name as `UserInterface` draws it (single player).
 
 ### The Winchester
@@ -132,7 +132,7 @@ The M1 Garand and the Springfield keep their whole reload. The Winchester has no
 
 ## Hooks in the shared source
 
-All are wholly inside `#ifdef FRONTLINE_NATIVE`. Declared in `FrontlineDecompiled/include/native/weapons.h` unless noted:
+All are wholly inside `#ifdef FRONTLINE_NATIVE`. Declared in `game/weapons/RewrittenWeapons.h` unless noted:
 - **`weapon.cpp`:**
   - `Refill` takes the size;
   - `NativeClipSize` in `Init` and the ONCE path;
@@ -143,12 +143,12 @@ All are wholly inside `#ifdef FRONTLINE_NATIVE`. Declared in `FrontlineDecompile
 - **`bsbifunc.cpp`:** `NativeClipLimit` in `GetPlayerAmmo` (0x1000), `NativeWeaponScriptRandom` in `GetRandomInteger`. `PlayerGetWeaponRefireRate` casts the now-float rate.
 - **`Soldier_object.cpp`:** `NativeMMGFired` in `FireMMG`.
 - **`animchan.cpp`:** `NativeAnimChannelSpeed` and `NativeAnimChannelSkip` in `AnimChanProcess`.
-- **`animseq.cpp`:** `AnimSeqSkip` (declared in `game/animseq.h`).
+- **`animseq.cpp`:** `AnimSeqSkip` (declared in `anim/AnimSequence.h`).
 - **`player_weapon_object.cpp`:** `NativeWeaponPose` in `BeginUpdate`.
 - **`projectilebullet.cpp`:** `NativeBulletDamage` in `GetDamage`.
 - **`UserInterface.cpp`:** `NativeWeaponName` in `Draw` (single player).
 - **`hooks.h`:** `NativeRewrittenWeapons()`.
-- **Native only:** `game/native/weapons.cpp` (all of the above), `game/native/prompts.cpp` (the names) and `game/native/script_patches.cpp` (the Garand patch follows the switch).
+- **Native only:** `game/weapons/RewrittenWeapons.cpp` (all of the above), `game/ui/Prompts.cpp` (the names) and `game/script/ScriptPatches.cpp` (the Garand patch follows the switch).
 
 ## Development tools
 
@@ -156,7 +156,7 @@ All are wholly inside `#ifdef FRONTLINE_NATIVE`. Declared in `FrontlineDecompile
   - with no arguments, checks every table against the types and values Rewritten keys on;
   - `--table <stage>` lists one table;
   - `--names` lists the message strings naming the renamed guns.
-- **`tools/bsdis.py <level.viv> --check-sites game/native/weapons.cpp`:** checks the tank sites (they match on 1_1, 2_1, 3_2, 3_3 and 4_2).
+- **`tools/bsdis.py <level.viv> --check-sites game/weapons/RewrittenWeapons.cpp`:** checks the tank sites (they match on 1_1, 2_1, 3_2, 3_3 and 4_2).
 - **Switches:**
   - `FRONTLINE_REWRITTEN_WEAPONS=0|1`: the setting.
   - `FRONTLINE_WEAPON_TRACE=1`: `[weapons]` lines for each of the player's shots (clip, wait to the next), each reload (clip, size), the reload's tick every 6, each nest bullet and shot, each tank gap changed, each pellet hit, and each renamed message as a table loads.
@@ -167,7 +167,6 @@ All are wholly inside `#ifdef FRONTLINE_NATIVE`. Declared in `FrontlineDecompile
 
 ## Checking a change
 
-- **GameCube:** `ninja` in `FrontlineDecompiled`, then `tools/regress.py` (0 dropped) after any shared-source change.
 - **Native:** `ninja -C build/ninja`.
 - **Magazines and N+1:** headless `FRONTLINE_MODE=rewritten FRONTLINE_WEAPON_TRACE=1 FRONTLINE_GIVE_GUNS=1 FRONTLINE_WARP=2_3:easy`, with `NEXT_WEAPON`, `FIRE` and `RELOAD` presses in `FRONTLINE_INPUT`.
   - On 2_3 the guns come P38, High Standard, StG 44, Winchester, 4 s apart from 60 s.

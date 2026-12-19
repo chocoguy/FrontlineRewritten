@@ -34,7 +34,7 @@
 #include <cstring>
 
 #include "frontline/platform.h"
-#include "native/address.h"
+#include "frontline/address.h"
 #include "os_internal.h"
 
 namespace frontline {

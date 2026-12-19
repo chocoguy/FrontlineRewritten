@@ -28,7 +28,7 @@ In Rewritten, every enemy soldier carries grenades and throws them often, World 
 - Unfair is Hard with the setup screen's Unfair AI, as for the AI's profiles.
 - The stick grenade's radius is 4 in `weapbul_*.dat`, so 6 now. The closest target (8) stays outside it.
 - Soldiers' grenade warnings reach 9 from the landing spot (6 originally), and they run at least 7.5 from it (5).
-- The values are `kSpam` and `kRadiusScale` in `game/native/enemy_grenades.cpp`.
+- The values are `kSpam` and `kRadiusScale` in `game/weapons/EnemyGrenades.cpp`.
 
 ## Facts the design rests on
 
@@ -58,7 +58,7 @@ In Rewritten, every enemy soldier carries grenades and throws them often, World 
 - **The apps:** it's sent live through `FrontlineSetEnemyGrenades` (bridge) and the `enemyGrenades` key (`SettingsKeys.swift`). The Mac Settings window has an Enemies section, and the iOS/tvOS setup screen's Game section has a toggle.
 - **When it applies:** throwing, blasts and the marker follow the setting live. Arming follows it as each stage loads (`NativeGrenadesLevelStart` latches it).
 
-### Arming (`game/native/enemy_grenades.cpp`)
+### Arming (`game/weapons/EnemyGrenades.cpp`)
 - `NativeArmEnemyGrenade` runs in `CreateGerman` after the three placed weapons, for enemies (team 2) only. Queued soldiers come back through `CreateGerman`, so they're armed too.
 - If no slot already holds a grenade, it adds one in the first empty slot of 2, 1, then 4–8. In practice that's slot 2, except one soldier on 4_2 (slot 4).
 - **Which grenade:** the stick grenade, or the egg grenade on a stage whose weapon table lacks it. It's looked up at the first soldier, because `CWeaponFactory::Init` runs after the level-start hooks.
@@ -66,7 +66,7 @@ In Rewritten, every enemy soldier carries grenades and throws them often, World 
 - Scripts that never throw (machine-gun posts, snipers, balcony soldiers) carry a grenade but don't use it.
 
 ### The spam
-- **The gate** (`NativeAITestGrenadeShot`, `game/native/ai/grenades.cpp`):
+- **The gate** (`NativeAITestGrenadeShot`, `game/ai/enhanced/Grenades.cpp`):
   - It caps the enemy grenades out: in flight or lying live, plus soldiers who passed the test and are winding up (each holds a place until it throws, or for 2.5 s).
   - It also keeps the cooldown between enemy throws and the closest target.
   - `NativeGrenadeSpam` gives these while the setting is on. Off, the AI keeps its own: one at a time, its profile's cooldown (12/9/7 s, 3 on Unfair), and 10.
@@ -82,7 +82,7 @@ In Rewritten, every enemy soldier carries grenades and throws them often, World 
 - **The blast:** `NativeGrenadeRadius` in `Detonate` multiplies the radius of thrown types 3 and 4 by 1.5, whoever threw them. Other thrown bullets are unchanged.
 - **Soldiers keep up:** `NativeGrenadeRadiusScale()` also scales the AI's warning radius (`kWarnRadius`, 6) and the run-away distance near a grenade (`NativeAIFindRunAwayPoint` in `ai/cover.cpp`; the script asks 5).
 
-### The danger indicator (`game/native/grenade_indicator.cpp`)
+### The danger indicator (`game/ui/GrenadeIndicator.cpp`)
 - **Tracking:** `NativeTrackGrenade`, in `CThrownBullet::CheckEnemies` (each frame of a thrown bullet's update, whether or not the AI is on), notes live hand grenades. The indicator draws the ones updated since its last call, so a grenade that went off drops out by itself.
 - **When it draws:** `NativeGrenadeIndicator` is called from `UserInterface::Draw` after the damage vignette, so only while the HUD shows. A marker appears for a grenade within its scaled blast radius plus 1 of the player.
 - **The glyph:** a stick grenade lying diagonally, cap at the bottom left and head at the top right. It has a can-shaped head with a darker ring near its top, a metal collar, a wooden handle and an end cap.
@@ -101,20 +101,20 @@ In Rewritten, every enemy soldier carries grenades and throws them often, World 
 - Any thrower's grenades are marked, the player's included.
 
 ### Hooks in the shared source
-All are wholly inside `#ifdef FRONTLINE_NATIVE`. Declared in `FrontlineDecompiled/include/native/enemy_grenades.h` unless noted:
+All are wholly inside `#ifdef FRONTLINE_NATIVE`. Declared in `game/weapons/EnemyGrenades.h` unless noted:
 - **`objcreate.cpp`:** `NativeArmEnemyGrenade` in `CreateGerman`.
 - **`mainloop.cpp`:** `NativeGrenadesLevelStart` in `Gameloop_Init`, beside the health hook.
 - **`bsbifunc.cpp`:** `NativeGrenadeScriptRandom` in `BIFunc_GetRandomInteger`.
 - **`thrownbullet.cpp`:** `NativeGrenadeRadius` in `Detonate`, and `NativeTrackGrenade` in `CheckEnemies`.
 - **`UserInterface.cpp`:** `NativeGrenadeIndicator` in `Draw`, after `NativeDamageVignette`.
-- **`AISoldierDoodad.cpp`:** `NativeAISkipDudThrow` in `FireAtCurrentTarget` (`native/ai.h`).
+- **`AISoldierDoodad.cpp`:** `NativeAISkipDudThrow` in `FireAtCurrentTarget` (`ai/enhanced/EnhancedAI.h`).
 - **`hooks.h`:** `NativeEnemyGrenades()`.
-- The AI's own files changed too: `game/native/ai/grenades.cpp` (the gate, the warning radius, the dud check) and `ai/cover.cpp` (the run-away distance).
+- The AI's own files changed too: `game/ai/enhanced/Grenades.cpp` (the gate, the warning radius, the dud check) and `ai/cover.cpp` (the run-away distance).
 
 ## Development tools
 
 - **`tools/grenade_survey.py`:** per stage, the enemies that already have a grenade and the slot Rewritten arms for the rest, from its `.bpd`.
-- **`tools/bsdis.py <level.viv> --check-sites game/native/enemy_grenades.cpp`:** checks the two script sites. They match in all 27 level folders.
+- **`tools/bsdis.py <level.viv> --check-sites game/weapons/EnemyGrenades.cpp`:** checks the two script sites. They match in all 27 level folders.
 - **Switches:**
   - `FRONTLINE_ENEMY_GRENADES=0|1`: the setting.
   - `FRONTLINE_GRENADE_TRACE=1`: `[grenades]` lines for the stage's latch and values, each enemy armed, each script roll changed, each blast's radius, each grenade tracked, each marker's first showing, and how close each grenade came.
@@ -126,7 +126,6 @@ All are wholly inside `#ifdef FRONTLINE_NATIVE`. Declared in `FrontlineDecompile
 
 ## Checking a change
 
-- **GameCube:** `ninja` in `FrontlineDecompiled`, then `tools/regress.py` (0 dropped) after any shared-source change.
 - **Native:** `ninja -C build/ninja`. After adding or removing a file, regenerate the tvOS project (`cmake build/tvos-sim`).
 - **A fight:** headless `FRONTLINE_WARP=1_1:hard FRONTLINE_MODE=rewritten FRONTLINE_GRENADE_TRACE=1 FRONTLINE_AI_TRACE=1 FRONTLINE_INPUT="20:SUP+30,60:SUP+30"`. 1_1 reaches a fight quickly: 2_3 opens in disguise, 3_1 with an intro, and 2_1, 3_2 and 4_1 didn't reach one by walking.
 - **The cap and duds:** add `FRONTLINE_GRENADE_TUNE=cooldown=0.2,throw=0,rearm=0.1`.

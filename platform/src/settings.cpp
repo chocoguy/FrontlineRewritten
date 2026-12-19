@@ -14,7 +14,7 @@
 #include <cstring>
 
 #include "frontline/platform.h"
-#include "native/hooks.h"
+#include "frontline/hooks.h"
 
 namespace {
 
@@ -195,7 +195,7 @@ extern "C" int NativeShowCompass(void) {
 
 // Enemy grenades (GP13) are parked for now: every enemy keeps the original
 // grenade behavior, the blast radius is the original's and the danger
-// indicator stays hidden. The code is kept (game/native/enemy_grenades.cpp,
+// indicator stays hidden. The code is kept (game/weapons/EnemyGrenades.cpp,
 // grenade_indicator.cpp); return 1 here to bring it back.
 extern "C" int NativeEnemyGrenades(void) { return 0; }
 

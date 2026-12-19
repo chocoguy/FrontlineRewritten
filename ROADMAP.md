@@ -8,37 +8,32 @@ The idea is push the game to levels where it would have been impossible in origi
 
 
 
-### Alpha version
-
-An Alpha build of the game exists, I want to port this over
-
-
 ### Gameplay
 
 - GP1: Quicksave feature (Mac Exclusive)
 - GP2: Increased enemy/allied count in scenes (Most notably the D-Day mission)
 - GP3: Unlimited bullet holes, Corpses don't disappear like the original
-- ✅ GP4: Aim down real iron sights instead of zoom on crosshairs (Done: the Iron sights setting; see docs/port/iron-sights-plan.md)
+- ✅ GP4: Aim down real iron sights instead of zoom on crosshairs (Done, always on in single player; see docs/port/iron-sights-plan.md)
 - GP5: Mission loadout selector, Like BO2 you get to pick your weapons before you start the level, unlock more as you progress through the game
 - GP6: No transition between 2 part missions
 - GP7: A Trainer, and Free flying camera for picture mode
 - GP8: Play in Day/Night options for missions
-- ✅ GP9: Squad AI, Enemies are smarter and manuever properly (Done: the Squad AI setting; see docs/port/squad-ai-plan.md)
+- ✅ GP9: Squad AI, Enemies are smarter and manuever properly (Done, always on in single player; see docs/port/squad-ai-plan.md)
 - GP10: Co-Op Campaign
 - GP11: LAN PvP Multiplayer and ability to play against bots
-- ✅ GP12: Swap to a Regenerating health system instead of health pick ups. (Done: the Regenerating health setting; see docs/port/regen-health-plan.md)
-- ✅ GP13: Enemies grenade spam you like COD World at War, Grenades also have an increased blast radius (Done: the Enemy grenades setting; see docs/port/enemy-grenades-plan.md)
+- ✅ GP12: Swap to a Regenerating health system instead of health pick ups. (Done, always on in single player; see docs/port/regen-health-plan.md)
+- ⏸ GP13: Enemies grenade spam you like COD World at War, Grenades also have an increased blast radius (Built, then parked in the restructure: the code is kept, switched off in `NativeEnemyGrenades()`; see docs/port/enemy-grenades-plan.md)
 - GP14: Allies added to more missions
 
 
 ### Weapons
 
-- ✅ GPM1: SMG Adjustments: swap the Thompson to a 30 round clip instead of 20, Slower fire rate on the MP40 (Done: the Rewritten weapons setting; see docs/port/rewritten-weapons-plan.md)
-- ✅ GPM2: Machine gun Adjustments: Faster fire rate on MG42 Machine gun emplacements, Slower fire rate on the Browning Machine gun emplacement, Slower fire rate on the enemy tank machine guns (Done: the Rewritten weapons setting; see docs/port/rewritten-weapons-plan.md)
-- ✅ GPM3: Silenced pistol adjustments: swap to a 10 round clip instead of 7, Rename to "High Standard HDM" (Done: the Rewritten weapons setting; see docs/port/rewritten-weapons-plan.md)
-- ✅ GPM4: Shotgun: Swap to 5 round max capacity load instead of 8, Rename to "Winchester 1897", Shotgun hammer is broken, it moves up and down simply by walking around, Increased damage range more functional similar to how shotguns work in a real world scenario (Done: the Rewritten weapons setting; see docs/port/rewritten-weapons-plan.md)
-- ✅ GPM5: Different reload animation for weapons when magazine is not empty (Done: the Rewritten weapons setting; see docs/port/rewritten-weapons-plan.md)
-- ✅ GPM6: Reloading a weapon when the magazine is not empty will show a N + 1 ammo count, to account for the round in the chamber (Done: the Rewritten weapons setting; see docs/port/rewritten-weapons-plan.md)
+- ✅ GPM1: SMG Adjustments: swap the Thompson to a 30 round clip instead of 20, Slower fire rate on the MP40 (Done, always on in single player; see docs/port/rewritten-weapons-plan.md)
+- ✅ GPM2: Machine gun Adjustments: Faster fire rate on MG42 Machine gun emplacements, Slower fire rate on the Browning Machine gun emplacement, Slower fire rate on the enemy tank machine guns (Done, always on in single player; see docs/port/rewritten-weapons-plan.md)
+- ✅ GPM3: Silenced pistol adjustments: swap to a 10 round clip instead of 7, Rename to "High Standard HDM" (Done, always on in single player; see docs/port/rewritten-weapons-plan.md)
+- ✅ GPM4: Shotgun: Swap to 5 round max capacity load instead of 8, Rename to "Winchester 1897", Shotgun hammer is broken, it moves up and down simply by walking around, Increased damage range more functional similar to how shotguns work in a real world scenario (Done, always on in single player; see docs/port/rewritten-weapons-plan.md)
+- ✅ GPM5: Different reload animation for weapons when magazine is not empty (Done, always on in single player; see docs/port/rewritten-weapons-plan.md)
+- ✅ GPM6: Reloading a weapon when the magazine is not empty will show a N + 1 ammo count, to account for the round in the chamber (Done, always on in single player; see docs/port/rewritten-weapons-plan.md)
 
 ### Graphics
 
@@ -48,7 +43,7 @@ An Alpha build of the game exists, I want to port this over
 - GR4: Shadow Maps
 - GR5: Volumetric smoke and fog, better looking water
 - GR6: Spacial audio with Airpods
-- ✅ GR7: A brighter more saturated color palette (Applies outside of the D-Day mission) (Done: the Color palette setting; see docs/port/color-palette-plan.md)
+- ✅ GR7: A brighter more saturated color palette (Applies outside of the D-Day mission) (Done, always on; see docs/port/color-palette-plan.md)
 
 
 

@@ -9,9 +9,9 @@
 
 #include "check.h"
 #include "types.h"
-#include "game/bstypes.h"
-#include "game/offsetptr.h"
-#include "game/propdat.h"
+#include "script/ScriptTypes.h"
+#include "core/OffsetPtr.h"
+#include "world/PropertyData.h"
 
 namespace {
 

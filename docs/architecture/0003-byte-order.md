@@ -6,12 +6,12 @@
 
 The GameCube is big-endian and Apple silicon is little-endian. The game's data doesn't have one byte order:
 
-- **Data files shared with the PS2 version are little-endian.** The GameCube build swaps them after loading with `EndianSwap()` from [endian.h](../../FrontlineDecompiled/include/game/endian.h), which it always does.
+- **Data files shared with the PS2 version are little-endian.** The GameCube build swaps them after loading with `EndianSwap()` from [endian.h](../../game/core/Endian.h), which it always does.
 - **Memory the graphics chip reads is big-endian.** That covers:
   - vertex, normal, texture-coordinate and matrix arrays (`GXSetArray`);
   - display lists (`GXCallDisplayList`);
   - textures and palettes (`GXInitTexObj`, `GXInitTlutObj`).
-- **Some of that GPU memory comes from disc, and some is filled by the CPU at runtime.** In [dmesh.cpp](../../FrontlineDecompiled/src/game/dmesh.cpp:118), the positions come from the file but the skinning matrices are computed every frame. The movie player's swizzlers build textures and palettes on the fly. On the GameCube a CPU store is big-endian, so the two match. On a Mac they wouldn't.
+- **Some of that GPU memory comes from disc, and some is filled by the CPU at runtime.** In [dmesh.cpp](../../game/render/DynamicMesh.cpp:118), the positions come from the file but the skinning matrices are computed every frame. The movie player's swizzlers build textures and palettes on the fly. On the GameCube a CPU store is big-endian, so the two match. On a Mac they wouldn't.
 - **Some GameCube-only formats are read by the CPU without a swap**, so they're big-endian too.
 
 ## Decision
@@ -65,7 +65,7 @@ How it's handled:
 - **Swap passes.** Each big-endian loader gets a native swap pass (`CDBFromBigEndian`, `CPTFromBigEndian`, `StaticMeshFromBigEndian`, `DMeshFromBigEndian`, `TexturePackFromBigEndian`, `ShapeFileFromBigEndian`, …) that runs before relocation. It swaps exactly the fields the CPU reads; GPU payloads stay big-endian.
 - **Shared records are swapped once.** Files that can be loaded more than once mark themselves as swapped (`SHPG` → `SHPN`, `DMF` → `DMN`), and shared records go through `NativeSwapOnce`.
 - **Bitfields in file structs** are declared in reverse natively, because clang allocates from the low bit and CodeWarrior from the high bit.
-- **CPU code that reads or writes GPU-format data** uses `GX_LOAD16` and `GX_STORE16/32` from `game/gxstore.h`. That covers the display-list setup commands written by the compartment and mesh loaders, and the morph code.
+- **CPU code that reads or writes GPU-format data** uses `GX_LOAD16` and `GX_STORE16/32` from `render/GXStore.h`. That covers the display-list setup commands written by the compartment and mesh loaders, and the morph code.
 - **Exception:** indexed matrix arrays (`GXSetArray(21..24)`) are always CPU-built skinning matrices, so the GX layer reads them in host order.
 
 **Swaps that follow how the code reads the data.** A few formats mix word, half-word and byte fields in ways only the reading code shows, so the swap pass mirrors it:
@@ -81,3 +81,7 @@ How it's handled:
 - One sound bank's random-weight table runs 8 bytes into its sample data. The game stops reading once its running sum passes its roll.
 
 `tests/datacheck` loads every file of the converted formats from the user's disc through the native swaps and relocation, and validates the results.
+
+## Revisions from the restructure (2026-12-19)
+
+The table's "GameCube build" column is history: that build is gone, and only the native handling remains. The swap helpers live in `sdk/frontline/swap.h`; the game's own byte-order helpers in `game/core/Endian.h`. Converting assets to native byte order at install time, so the load-time swaps can go, is a later phase of the restructure plan.

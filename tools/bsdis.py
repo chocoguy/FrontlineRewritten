@@ -15,7 +15,7 @@ level archive, read-only. The formats are those of the decomp's bsfile.cpp
     tools/bsdis.py <level.viv> <Class> --thread 0 --summary
                                                        per state: debug strings, built-ins,
                                                        the states it moves to, rolls and timers
-    tools/bsdis.py <level.viv> --check-sites game/native/ai/script_bias.cpp
+    tools/bsdis.py <level.viv> --check-sites game/ai/enhanced/ScriptBias.cpp
                                                        checks each listed call site: the
                                                        built-in and its constant arguments
     tools/bsdis.py <level.viv> --classes               the script classes in it
@@ -23,7 +23,7 @@ level archive, read-only. The formats are those of the decomp's bsfile.cpp
 Code addresses print as t<thread>:<segment>:<word>. Segment 0..n-1 of a
 derived class are its base's code (n = inherited segments), segment n its
 own; a call site's word offset within its own class's code is what
-game/native/ai/script_bias.cpp keys on. Built-in names come from the decomp's
+game/ai/enhanced/ScriptBias.cpp keys on. Built-in names come from the decomp's
 g_BIFCRCArray (bsbifunc.cpp), matched by the CRCs in the level's bsbifunc.dat.
 """
 
@@ -34,7 +34,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BIF_SOURCE = ROOT / "game/decomp/src/game/bsbifunc.cpp"
+BIF_SOURCE = ROOT / "game/script/BuiltIns.cpp"
 
 OPCODES = {
     0: "BNE", 1: "JMP", 2: "ADD", 3: "SUB", 4: "DIV", 5: "MULT", 6: "NEG", 7: "EQ", 8: "LT", 9: "GT",

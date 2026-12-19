@@ -14,7 +14,7 @@
 #include <cstring>
 #include <initializer_list>
 
-#include "native/address.h"
+#include "frontline/address.h"
 #include "os/os_internal.h"
 
 namespace {

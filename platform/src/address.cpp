@@ -1,6 +1,6 @@
 // The game's 32-bit address map (docs/architecture/0001-pointers-and-memory.md):
 // the arena that holds every game heap, plus two images: the game's
-// (FrontlineGame.so, at NATIVE_IMAGE_ADDR, which native/address.h's fast paths
+// (FrontlineGame.so, at NATIVE_IMAGE_ADDR, which frontline/address.h's fast paths
 // cover) and then the one holding this platform layer, whose statics the game
 // keeps pointers to too (the default thread's OSThread). Run without a game
 // image (the tests link the platform alone), the map has only the second.
@@ -162,7 +162,7 @@ void* ArenaInit(uint32_t size) {
         std::fprintf(stderr, "frontline: arena size %#x is too large\n", size);
         std::abort();
     }
-    // Reserve the 4 GB window (native/address.h), then open up the arena at
+    // Reserve the 4 GB window (frontline/address.h), then open up the arena at
     // its bottom; pages are only committed when touched.
     void* base = mmap(nullptr, NATIVE_WINDOW_SIZE, PROT_NONE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);
     if (base == MAP_FAILED) {

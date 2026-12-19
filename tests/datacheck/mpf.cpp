@@ -1,11 +1,11 @@
-// Interactive music maps (.mpf): game/path.h's swap, then the structure
+// Interactive music maps (.mpf): audio/MusicPath.h's swap, then the structure
 // PATH_addmapfile and the player walk.
 
 #include "mpf.h"
 
 #include "check.h"
 #include "types.h"
-#include "game/path.h"
+#include "audio/MusicPath.h"
 
 bool CheckMPF(const std::vector<uint8_t>& file, MpfStats& stats) {
     auto* map = static_cast<PATHMAP*>(ArenaCopy(file));

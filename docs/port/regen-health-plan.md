@@ -45,7 +45,7 @@ Every single-player stage's maximum health is 100. Any hit restarts the delay, s
 **Drops:**
 - 168 soldiers (dump ID at word 0x90) and 7 crates on 3_1 (word 0x74) drop health.
 - **The IDs:** they use the four health pack IDs `CPlayerObject::OnCollision` heals for: `0x598E4105` and `0x72441AA1` (10), `0x10EFEBA2` (25), `0xF7BADDB9` (50).
-- All of them go through `CreateDumpObject`: the script's drop, Rewritten's early drop (`game/native/ai/drops.cpp`) and crates. Its callers cope with NULL.
+- All of them go through `CreateDumpObject`: the script's drop, Rewritten's early drop (`game/ai/enhanced/Drops.cpp`) and crates. Its callers cope with NULL.
 
 **The HUD:**
 - `UserInterface::Update` shows the meter for 4.5 s after any change.
@@ -59,7 +59,7 @@ Every single-player stage's maximum health is 100. Any hit restarts the delay, s
 - **The apps:** it's sent live through `FrontlineSetRegenHealth` (bridge) and the `regenHealth` key (`SettingsKeys.swift`). The Mac Settings window has a Health section, and the iOS/tvOS setup screen's Game section has a toggle.
 - **When it applies:** regen and the vignette follow the setting live. The pickups follow it as each stage loads: `NativeHealthLevelStart` latches `g_nativeNoHealthPickups`.
 
-### The regen (`game/native/health.cpp`)
+### The regen (`game/player/RegenHealth.cpp`)
 - `NativeHealthUpdate`, at the top of `CPlayerObject::BeginUpdate`, compares the health word with last frame's. A drop is a hit: it restarts the delay and lights the vignette's flash.
 - Once the delay has passed, health rises at the rate. Fractions of a point carry from frame to frame, and it never goes past the maximum.
 - Health raised by anything else (a restart, a script) is taken as the new value.
@@ -77,7 +77,7 @@ Every single-player stage's maximum health is 100. Any hit restarts the delay, s
 
 ### The damage vignette
 - **When it draws:** `NativeDamageVignette` is called from `UserInterface::Draw`'s single-player branch, which runs only while the HUD shows. So nothing appears in letterboxed cutscenes, or with the weapon hidden.
-- **The texture:** made once per level in memory, 128×128 (`NativeMakeShapeFile`, `game/native/shape_file.h`, shared with `hint_icons.cpp`).
+- **The texture:** made once per level in memory, 128×128 (`NativeMakeShapeFile`, `game/render/MakeShapeFile.h`, shared with `hint_icons.cpp`).
   - Its color is dark red (110, 4, 4).
   - Its alpha is smoothstep(0.62, 1.38) of the distance from the middle (1 at the edges' middles), so the middle stays clear and the corners are solid.
 - **Drawing:** a `CSprite` at render priority 0x6D, drawn as one quad over the whole screen, widescreen margins included. It sits over the world, the gun and the scope overlays (0xA), under the pause menu (0x6E) and the HUD (0x6F).
@@ -107,10 +107,10 @@ Every single-player stage's maximum health is 100. Any hit restarts the delay, s
   - The scripts' `PlayerAddHitDirection`: from that side.
   - Falls mark every side in the original, so they get no arc; the vignette's flash shows them.
 - **Drawing:** `NativeHitMarkers` is called from `UserInterface::Draw`, before the grenade indicator. The arc is a 128×32 texture made in memory (a tapered ring segment matching the ring's curve, red with a dark edge), drawn as rotated quads at priority 0x6E, like the grenade markers.
-- **When it's on:** Rewritten, single player, compass hidden (`game/native/hit_markers.cpp`, `include/native/hit_markers.h`). With the compass shown, the original's markers draw as before.
+- **When it's on:** Rewritten, single player, compass hidden (`game/ui/HitMarkers.cpp`, `include/native/hit_markers.h`). With the compass shown, the original's markers draw as before.
 
 ### Hooks in the shared source
-All are wholly inside `#ifdef FRONTLINE_NATIVE`, declared in `FrontlineDecompiled/include/native/health.h`:
+All are wholly inside `#ifdef FRONTLINE_NATIVE`, declared in `game/player/RegenHealth.h`:
 - **`player.cpp`:** `NativeHealthUpdate` at the top of `BeginUpdate`.
 - **`objcreate.cpp`:** `NativeStartHealth` in `CreatePlayer`, and `NativeSkipDumpObject` at the top of `CreateDumpObject`.
 - **`bsbifunc.cpp`:** `NativeSkipHealthChild` at the top of `BIFunc_CreateChild`.
@@ -138,7 +138,6 @@ All are wholly inside `#ifdef FRONTLINE_NATIVE`, declared in `FrontlineDecompile
 
 ## Checking a change
 
-- **GameCube:** `ninja` in `FrontlineDecompiled`, then `tools/regress.py` (0 dropped) after any shared-source change.
 - **Native:** `ninja -C build/ninja`.
 - **Regen timing:** headless `FRONTLINE_WARP=1_1:hard FRONTLINE_MODE=rewritten FRONTLINE_REGEN_TRACE=1 FRONTLINE_REGEN_HURT=20:60,23:20`. The refill should start the difficulty's delay after the last hit and take 80 ÷ rate.
 - **Real fire:** a warped player standing still is rarely shot. On `6_1:hard`, walk up the beach with `FRONTLINE_INPUT="75:SUP+70"`; on `5_4:hard`, standing still gets the player killed.

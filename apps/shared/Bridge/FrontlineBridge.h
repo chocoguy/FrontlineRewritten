@@ -127,7 +127,7 @@ void FrontlineSetPad(int port, FrontlinePad pad);
 bool FrontlineRumble(int port);
 
 // Keyboard and mouse actions: what the player does, rather than controller
-// buttons (NATIVE_ACTION_* in the game's native/hooks.h). The game picks the
+// buttons (NATIVE_ACTION_* in the game's frontline/hooks.h). The game picks the
 // playing or the menu actions by what's on screen.
 enum {
     FrontlineActionForward = 1u << 0,
@@ -184,7 +184,7 @@ void FrontlineSetPadActions(int port, uint32_t actions);
 // up): the mouse looks around then.
 bool FrontlineIsPlaying(void);
 
-// The keys prompts and menu icons name (NATIVE_LABEL_* in native/hooks.h).
+// The keys prompts and menu icons name (NATIVE_LABEL_* in frontline/hooks.h).
 enum {
     FrontlineLabelUse,
     FrontlineLabelCrouch,

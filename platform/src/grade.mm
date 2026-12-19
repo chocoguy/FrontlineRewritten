@@ -11,7 +11,7 @@
 // The game's headers define BOOL as int; Objective-C's is bool.
 #define BOOL FRONTLINE_GAME_BOOL
 #include "frontline/platform.h"
-#include "native/hooks.h"
+#include "frontline/hooks.h"
 #undef BOOL
 
 namespace frontline::grade {

@@ -12,7 +12,7 @@
 #include "gx_state.h"
 #include "gx_vertex.h"
 #include "mesh/mesh.h"
-#include "native/render.h"
+#include "frontline/render.h"
 #include "os/os_internal.h"
 
 namespace frontline::gx {
@@ -726,8 +726,8 @@ void GXCallDisplayList(void* list, u32 nbytes) {
 
 }  // extern "C"
 
-// The blob shadows' bin (game/native/render/blob_shadows.cpp) sets GX up its
-// own way and leaves it as it found it (native/render.h).
+// The blob shadows' bin (game/render/BlobShadows.cpp) sets GX up its
+// own way and leaves it as it found it (frontline/render.h).
 static frontline::gx::State g_savedState;
 extern "C" void NativeGxSaveState(void) { g_savedState = frontline::gx::g_state; }
 extern "C" void NativeGxRestoreState(void) {

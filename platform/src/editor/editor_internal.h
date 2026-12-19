@@ -2,7 +2,7 @@
 // and its panels (editor_ui.mm). FRONTLINE_EDITOR builds only.
 #pragma once
 
-#include "native/editor.h"
+#include "frontline/editor.h"
 
 namespace frontline::editor {
 
@@ -37,7 +37,7 @@ void PreviewLighting(const NativeLevelLighting& lighting);
 
 // The Viewmodel panel: a sight entry for the game to use for the gun in
 // hand from its next drawn frame, and the panel's NATIVE_EDITOR_SIGHTS_*
-// switches (native/editor.h).
+// switches (frontline/editor.h).
 void PreviewSights(const NativeEditorSights& sights);
 void SetSightsFlags(int flags);
 

@@ -1,4 +1,4 @@
-// Checks the geometry of Rewritten's enemy AI (game/native/ai/ai_math.h)
+// Checks the geometry of Rewritten's enemy AI (game/ai/enhanced/AIMath.h)
 // without the game:
 //   build/ninja/tests/aitest/frontline_aitest
 
@@ -6,7 +6,7 @@
 #include <cstdio>
 #include <cstring>
 
-#include "ai_math.h"
+#include "ai/enhanced/AIMath.h"
 
 namespace {
 

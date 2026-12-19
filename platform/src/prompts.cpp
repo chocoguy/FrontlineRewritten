@@ -1,7 +1,7 @@
 // The game's messages that name controller buttons, rewritten for the
-// keyboard and mouse (NativeKeyboardPrompt in native/hooks.h). The game swaps
+// keyboard and mouse (NativeKeyboardPrompt in frontline/hooks.h). The game swaps
 // them in and out of its message table as the device in use changes
-// (game/native/prompts.cpp).
+// (game/ui/Prompts.cpp).
 //
 // Placeholders in the rewrites are the keys' names (NativeKeyLabel): {use}
 // {crouch} {aim} {pause} {hint} {zoom}, and {a} {b} for the menus' A and B.
@@ -12,7 +12,7 @@
 #include <cstdio>
 #include <cstring>
 
-#include "native/hooks.h"
+#include "frontline/hooks.h"
 
 namespace {
 

@@ -57,12 +57,12 @@ Pistols follow with a 0.07 s lag and hold half the animation still; long guns 0.
 - `FrontlineSetIronSights` in the bridge; the `ironSights` key in `SettingsKeys.swift`, sent live. Toggles in the Mac Settings window and the iOS/tvOS setup screen.
 - A change mid-aim takes effect on the next frame. Turned off, the gun goes straight back to the hip and the original zoom carries on; turned on, the gun starts to rise.
 
-### The sight table (`game/native/ironsights.cpp`)
+### The sight table (`game/weapons/IronSights.cpp`)
 - It is keyed by weapon type. Each entry holds the joint, the rear and front sight points and the gun's up (in the joint's space), the eye relief, the raise time, the follow lag, how much animation is held still, a near clip while raised, and the mode (iron sight, raise then overlay, or original).
 - A gun acts only when its mode agrees with the resource: an iron sight needs mode 2; raise-then-overlay needs mode 3, or mode 2 with an overlay sprite. The scope cheat (every gun a scope) keeps the original's.
 - The editor's Viewmodel panel can override an entry live (until the stage restarts).
 
-### Lining up the sights (`game/native/sight_math.h`)
+### Lining up the sights (`game/weapons/SightMath.h`)
 - Each frame the bones are posed, and the sight points are taken through the joint and `local` into the eye's space.
 - `SolveAlignment(rear, front, up, relief)` gives the rigid correction that turns the rear-to-front line onto the eye's forward axis, with the gun's up kept up, and puts the rear point `relief` metres in front of the eye.
 - `NativeSightLocal` inserts the correction into `local`, so the muzzle particles, shell casings and flash all use the aimed placement.
@@ -89,7 +89,7 @@ Pistols follow with a 0.07 s lag and hold half the animation still; long guns 0.
 - **Leaning and crouch-peeking** move the eye; the gun follows, since it's placed in eye space. A lean drifts the sights 4–6 px for a moment.
 
 ### Hooks in the shared source
-All are wholly inside `#ifdef FRONTLINE_NATIVE`, declared in `FrontlineDecompiled/include/native/ironsights.h`:
+All are wholly inside `#ifdef FRONTLINE_NATIVE`, declared in `game/weapons/IronSights.h`:
 - **`player_weapon_object.cpp`:** `NativeSightUpdate` in `BeginUpdate`; `NativeSightLocal` in `UpdateWeaponTransforms`; in `Draw`, the gun FOV, near clip, flash projection and size, `NativeSightDrawCheck`, and the overlay wait for hiding the gun.
 - **`player.cpp`:** `NativeAimView` after the FOV choice in `BeginUpdate`; in `Draw`, the overlay wait and the crosshair condition.
 - **`hooks.h`:** `NativeIronSights()`.
@@ -111,7 +111,6 @@ An expression outside the `#ifdef` changes the GameCube code: `regress.py` once 
 
 ## Checking a change
 
-- **GameCube:** `ninja` in `FrontlineDecompiled`, then `tools/regress.py` (0 dropped) after any shared-source change.
 - **Native:** `ninja -C build/ninja`, then `build/ninja/tests/sighttest/frontline_sighttest`.
 - **Alignment:** headless with `FRONTLINE_SIGHT_LAG=0 FRONTLINE_SIGHT_CHECK=1` and the input script holding `@AIM`. It should read about 0 px. `SIGHT_CHECK` measures the chosen points themselves, so it can't catch wrong points: check 1080p centre crops by eye.
 - **Stages with each gun:** 1_1 (Colt, M1), 1_2 (MP-40), 1_3 (Springfield), 2_1 (Thompson), 2_3 (StG 44, Shotgun, P38, Silenced Pistol), 3_1 (G43), 3_3 (B.A.R.), 5_1 (Bazooka).

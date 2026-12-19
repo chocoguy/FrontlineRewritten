@@ -3,7 +3,7 @@
 #include "gx_tint.h"
 
 #include "mesh/mesh.h"
-#include "native/render.h"
+#include "frontline/render.h"
 
 namespace frontline::gx {
 

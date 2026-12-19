@@ -30,7 +30,7 @@ functions the game calls, which the platform layer and renderer provide.
 | [AI/AR/ARQ/AX/DSP: audio and audio RAM](#link-audio) | 19 |
 | [DC/PPC: caches and CPU](#link-cache) | 6 |
 | [MTX: matrix library](#link-mtx) | 5 |
-| [Native hooks (native/address.h, native/hooks.h)](#link-hooks) | 8 |
+| [Native hooks (frontline/address.h, frontline/hooks.h)](#link-hooks) | 8 |
 | [Units left out of the native build (gen_sources.py)](#link-excluded) | 3 |
 
 <a id="link-gx"></a>
@@ -89,7 +89,7 @@ functions the game calls, which the platform layer and renderer provide.
 
 <a id="link-hooks"></a>
 
-### Native hooks (native/address.h, native/hooks.h)
+### Native hooks (frontline/address.h, frontline/hooks.h)
 
 `NativeAddrToPtrSlow`, `NativeFreeLater`, `NativeOnGameThread`, `NativePtrToAddrSlow`, `g_nativeArenaBase`, `g_nativeArenaSize`, `g_nativeImageBase`, `g_nativeImageSize`
 

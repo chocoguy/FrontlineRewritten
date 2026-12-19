@@ -72,7 +72,10 @@ def snapshot(build: str, out: str) -> None:
             for name, lines in funcs.items():
                 if name.startswith("ltmp"):  # section start labels
                     continue
-                digest = hashlib.sha1("\n".join(lines).encode()).hexdigest()
+                # A function's references to itself use its name, which for a
+                # file's static initializer (__GLOBAL__sub_I_<file>) follows the file's.
+                body = "\n".join(lines).replace(f"<{name}+", "<self+").replace(f"<{name}>", "<self>")
+                digest = hashlib.sha1(body.encode()).hexdigest()
                 # Inline functions come in many units, the same each time; static
                 # functions of one name in several units are told apart by code.
                 entry = snap.setdefault(name, {"hashes": [], "unit": unit, "lines": lines})
@@ -89,6 +92,16 @@ def compare(a: str, b: str, show: int) -> int:
     new = sorted(set(after) - set(before))
     changed = sorted(n for n in set(before) & set(after)
                      if sorted(before[n]["hashes"]) != sorted(after[n]["hashes"]))
+    # Renamed with the same code (static initializers follow their file's name).
+    renamed = []
+    for g in list(gone):
+        match = next((n for n in new if sorted(after[n]["hashes"]) == sorted(before[g]["hashes"])), None)
+        if match:
+            gone.remove(g)
+            new.remove(match)
+            renamed.append((g, match))
+    for g, n in renamed:
+        print(f"  renamed, same code: {g} -> {n}")
     same = len(set(before) & set(after)) - len(changed)
     print(f"{same} functions the same, {len(changed)} changed, {len(gone)} gone, {len(new)} new")
     for title, names in (("changed", changed), ("gone", gone), ("new", new)):

@@ -12,7 +12,7 @@ numbers are not the in-game mission order.
     tools/bpd.py --check             parse every stage; exit 1 on a problem
 
 The .bpd is little-endian on the disc (the GameCube build swaps it at load).
-The layout follows game/decomp/src/game/propdat.cpp (PatchUpCore,
+The layout follows game/world/PropertyData.cpp (PatchUpCore,
 the EndianSwap overloads) and bsmachin.cpp (_LoadPropertyData: the numbered
 properties scripts read with GP).
 """

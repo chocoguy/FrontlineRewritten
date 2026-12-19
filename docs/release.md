@@ -37,7 +37,7 @@ An installer builds only the releases of its own major version. Everything it ma
 
 ## Each release
 
-From a clean `main` that's pushed, with `FrontlineDecompiled`'s commit pushed too:
+From a clean `main` that's pushed:
 
 ```sh
 tools/release.sh 2.0.0

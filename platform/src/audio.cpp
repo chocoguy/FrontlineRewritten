@@ -29,7 +29,7 @@
 #include "dolphin/ax.h"
 #include "audio_limiter.h"
 #include "audio_out.h"
-#include "native/hooks.h"
+#include "frontline/hooks.h"
 #include "os/os_internal.h"
 
 namespace {

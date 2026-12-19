@@ -1,5 +1,5 @@
 // Keyboard keys drawn as the menus' button icons (NativeRenderKeyIcon in
-// native/hooks.h), for game/native/hint_icons.cpp. Drawn with Core Graphics
+// frontline/hooks.h), for game/ui/HintIcons.cpp. Drawn with Core Graphics
 // and Core Text, which iOS has too. Runs on a game thread, so no operator new
 // here (the game replaces it).
 
@@ -8,7 +8,7 @@
 
 #include <cstring>
 
-#include "native/hooks.h"
+#include "frontline/hooks.h"
 
 namespace {
 

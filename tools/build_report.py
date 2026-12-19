@@ -20,7 +20,7 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DECOMP = ROOT / "game" / "decomp"
+GAME = ROOT / "game"
 BUILD = ROOT / "build" / "ninja"
 REPORT = ROOT / "docs" / "port" / "build-errors.md"
 
@@ -76,7 +76,7 @@ def build(log: Path) -> None:
 
 def rel(path: str) -> str:
     p = Path(path).resolve()
-    for base in (DECOMP, ROOT):
+    for base in (GAME, ROOT):
         try:
             return str(p.relative_to(base))
         except ValueError:
@@ -96,8 +96,8 @@ SDK_LIBS = [
     ("audio", "AI/AR/ARQ/AX/DSP: audio and audio RAM", r"^(AI|AR|ARQ|AX|DSP)[A-Z]"),
     ("cache", "DC/PPC: caches and CPU", r"^(DC|IC|PPC|LC)"),
     ("mtx", "MTX: matrix library", r"^(PSMTX|C_MTX|PSVEC|C_VEC|MTX)"),
-    ("hooks", "Native hooks (native/address.h, native/hooks.h)", r"^(Native|g_native)"),
-    ("excluded", "Units left out of the native build (game/decomp/Sources.cmake)", r"^(LoadElf::|DEBUG_)"),
+    ("hooks", "Native hooks (frontline/address.h, frontline/hooks.h)", r"^(Native|g_native)"),
+    ("excluded", "Units left out of the native build (game/Sources.cmake)", r"^(LoadElf::|DEBUG_)"),
 ]
 
 
@@ -122,7 +122,7 @@ def undefined_symbols(lib: Path) -> dict:
 
 
 def unit_count() -> int:
-    text = (DECOMP / "Sources.cmake").read_text()
+    text = (GAME / "Sources.cmake").read_text()
     block = text.split("set(FRONTLINE_GAME_SOURCES", 1)[1].split(")", 1)[0]
     return sum(1 for line in block.splitlines() if line.strip())
 

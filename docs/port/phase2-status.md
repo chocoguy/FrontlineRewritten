@@ -8,7 +8,7 @@ Hand-maintained. Phase 2 is the enhancements phase ([ROADMAP](../../ROADMAP.md#p
 
 The keyboard and mouse drive controller 1 as **game actions**, not GameCube buttons. The old keyboard mapping pretended to be a controller, so what a key did depended on the controller layout picked in the game's options, and the mouse could only have faked a stick. Now:
 
-- **The app** (`apps/macos/Sources/Input.swift`) maps keys and mouse buttons to actions (`NATIVE_ACTION_*` in `FrontlineDecompiled/include/native/hooks.h`) and measures the mouse: raw movement from `GCMouse` (no pointer acceleration), with the view's pointer events as a fallback for devices `GCMouse` doesn't report, and the wheel from scroll events. Sensitivity and inverted look are app settings (`mouseSensitivity`, `invertMouse`; the Settings window).
+- **The app** (`apps/macos/Sources/Input.swift`) maps keys and mouse buttons to actions (`NATIVE_ACTION_*` in `sdk/frontline/hooks.h`) and measures the mouse: raw movement from `GCMouse` (no pointer acceleration), with the view's pointer events as a fallback for devices `GCMouse` doesn't report, and the wheel from scroll events. Sensitivity and inverted look are app settings (`mouseSensitivity`, `invertMouse`; the Settings window).
 - **The platform** (`platform/src/pad.cpp`) keeps what's held, the presses since the game's last look (so taps shorter than a frame count), and the mouse movement and wheel notches since then.
 - **The game** takes it once a frame in `CInputManager::Update` (`input.cpp`, native only) and sets input events on top of what the controller's keymap produced:
   - The configurable actions (move, jump, crouch, aim, fire, reload, next and previous weapon, melee, action) set the same events the controller config screen binds, so the rest of the game can't tell them apart from a controller. The edge-triggered events (`INPUTEVENT_PRESS`) get presses; the held ones get the held state.
@@ -22,14 +22,14 @@ Controllers work as before and can be used at the same time.
 
 ### On-screen controls (both modes)
 
-Prompts and menu button icons show the keyboard's keys while the keyboard and mouse were used last, and the original GameCube text and icons once a controller is used. They switch live. The platform tracks the device (`NativePromptDevice` in `native/hooks.h`: keys, mouse movement and the wheel count for the keyboard; buttons, or sticks and triggers past 30%, for a controller) and takes the keys' names from the app's bindings (`SetKeyLabel`), so they follow key remapping later.
+Prompts and menu button icons show the keyboard's keys while the keyboard and mouse were used last, and the original GameCube text and icons once a controller is used. They switch live. The platform tracks the device (`NativePromptDevice` in `frontline/hooks.h`: keys, mouse movement and the wheel count for the keyboard; buttons, or sticks and triggers past 30%, for a controller) and takes the keys' names from the app's bindings (`SetKeyLabel`), so they follow key remapping later.
 
-- **Prompts** (`game/native/prompts.cpp`, rules in `platform/src/prompts.cpp`): all of them are in one table, `DATA/chars.bum`, loaded by `CUserMessageTable::Load` for the shell and for each level. After a load, the table moves to a new buffer where each rewritten message has room for both versions, and a device change copies the right one in. The game keeps pointers into the table (hints, objectives) and copies a prompt only when it shows it, so nothing holds stale text. 71 messages are rewritten:
+- **Prompts** (`game/ui/Prompts.cpp`, rules in `platform/src/prompts.cpp`): all of them are in one table, `DATA/chars.bum`, loaded by `CUserMessageTable::Load` for the shell and for each level. After a load, the table moves to a new buffer where each rewritten message has room for both versions, and a device change copies the right one in. The game keeps pointers into the table (hints, objectives) and copies a prompt only when it shows it, so nothing holds stale text. 71 messages are rewritten:
   - the 48 "Press ACTION to ..." prompts, "Press CROUCH", "Press START" (Esc), "Use AIM" (Right Mouse Button), "Use +Control Pad to Zoom" (Mouse Wheel), "Press +Control Pad Right to call HQ" (H);
   - 18 memory card dialog lines ("press the A Button" becomes "press Return"; the sentences that break across lines are rewritten line by line, keeping their `%c`).
   - The controller configuration screen's labels (0x2E5-0x2F3, 0x2F7, 0x2F8, 0x2FA) are left alone: they name actions, and the screen copies them.
   - Limits: prompts at the top of the screen are cut at 49 characters and objectives over 49 aren't drawn. `tests/datacheck` checks every rewrite against the disc's table (length, `%` conversions, nothing still naming a button).
-- **Menu icons** (`game/native/hint_icons.cpp`, drawing in `platform/src/key_icons.mm`): the hint bars' icons are small textures (`X_button.gsh` is the A button, `Tri_button.gsh` B, `Cir_button.gsh` X, `Squ_button.gsh` Y, `DPad_blank.gsh` and its lit `DPad_*HL.gsh` arrows, named after the PS2's buttons), in the shell and in every level's pause menu. When a screen loads one, it gets a keyboard twin: a key drawn with Core Graphics and Core Text at about 4x its size on screen (return, esc, X, Y; the four arrow keys in a plus for the D-pad, lit ones over it), made into a GX RGBA8 shape file. `TibPolyDraw` draws the twin while the keyboard is in use. The words next to the icons ("SELECT", "GO BACK") name actions and stay.
+- **Menu icons** (`game/ui/HintIcons.cpp`, drawing in `platform/src/key_icons.mm`): the hint bars' icons are small textures (`X_button.gsh` is the A button, `Tri_button.gsh` B, `Cir_button.gsh` X, `Squ_button.gsh` Y, `DPad_blank.gsh` and its lit `DPad_*HL.gsh` arrows, named after the PS2's buttons), in the shell and in every level's pause menu. When a screen loads one, it gets a keyboard twin: a key drawn with Core Graphics and Core Text at about 4x its size on screen (return, esc, X, Y; the four arrow keys in a plus for the D-pad, lit ones over it), made into a GX RGBA8 shape file. `TibPolyDraw` draws the twin while the keyboard is in use. The words next to the icons ("SELECT", "GO BACK") name actions and stay.
 - **Left alone:** the controller configuration screens, which picture the GameCube controller (they set up the gamepad), and the loading and briefing screens (no controls on them).
 
 ### The setup screen and the mode switch
@@ -43,7 +43,7 @@ Each launch opens a setup screen in the game window (`apps/macos/Sources/SetupVi
 Play saves the choices (user defaults `gameMode`, `renderLines`, `widescreen`, `highFrameRate`, `msaa`, `bicubicTextures`, `ambientOcclusion`, `flashLights`, `drawDistance`) and starts the game; they hold for the whole run. The game relaunches the app between levels (`LoadElf`), and the app then skips the setup screen (`FRONTLINE_RESTART` is set) and starts with the saved settings. Headless runs use `FRONTLINE_MODE=rewritten`, `FRONTLINE_RESOLUTION=<lines>`, `FRONTLINE_WIDESCREEN=<w>:<h>`, `FRONTLINE_HFR=1`, `FRONTLINE_MSAA=4` and `FRONTLINE_DRAW_DISTANCE=<times>`.
 
 - **Where the settings live:** the platform (`platform/src/settings.cpp`). In Classic it reports the original picture (scale 1, 640 wide) whatever the app set.
-- **What the game reads:** `NativeGameMode()` and `NativeRenderWidth()` (`native/hooks.h`). This is the ROADMAP's run-time mode switch; Classic is the default path.
+- **What the game reads:** `NativeGameMode()` and `NativeRenderWidth()` (`frontline/hooks.h`). This is the ROADMAP's run-time mode switch; Classic is the default path.
 
 ### Render resolution (Rewritten)
 
@@ -127,7 +127,7 @@ Done 2026-10-27. Anti-aliasing, better texture filtering, smooth movies and a lo
 
 **Flash lighting** (done 2026-11-16; setup screen "Flash lighting: Off (original) / On", Off unless set; `FRONTLINE_FLASH_LIGHTS=0|1`): gunfire and explosions light what's around them for a moment.
 - **The game already has the lights** (`CLight`): the world bin lights each compartment node with up to three, over its baked color; characters and props take the strongest, or with Corrected lighting all of them per pixel. Levels place a few; nothing made one for a shot or a blast.
-- **What's new** (`game/native/render/flash_lights.cpp`): each shot and blast gets one of the game's instanced animated lights, playing an animation that fades and ends it (`CLight::CreateFlash`, native only, beside `Create`). They come from the instanced pool of 10, so the scene's light list (20) can't overflow; with the pool full a flash has no light.
+- **What's new** (`game/render/FlashLights.cpp`): each shot and blast gets one of the game's instanced animated lights, playing an animation that fades and ends it (`CLight::CreateFlash`, native only, beside `Create`). They come from the instanced pool of 10, so the scene's light list (20) can't overflow; with the pool full a flash has no light.
   - **A shot** (`CWeapon::FireBullet`, for weapons with a muzzle flash): warm white, 7 units, 4 frames, a little ahead of the muzzle (1.6 units for the player, whose shots leave from the eye).
   - **A blast** (`CExplosion`): white-hot for two frames, then orange dying to red over 26 frames; three times the blast's radius, between 10 and 36 units.
 - **Per renderer:** GX lights the world per vertex and gives characters and props the strongest light. Modern lights the world per pixel, and with Corrected lighting characters and props too.
@@ -271,7 +271,7 @@ So the GX layer records each frame's draws, and the display draws them again wit
   - and through the projection again, with its scales zoomed.
 
   Mode 0 is today's pass-through, so Classic's output is untouched.
-- **Draw classes** (`NativeDrawClass` in `native/hooks.h`):
+- **Draw classes** (`NativeDrawClass` in `frontline/hooks.h`):
   - **world:** the default;
   - **sky:** the sky bin, turned but not moved;
   - **viewmodel:** the weapon bin, after its depth clear; it isn't moved;
@@ -355,7 +355,7 @@ So the GX layer records each frame's draws, and the display draws them again wit
 
 **What Rewritten changes.** The scripts stay as they are; their services change.
 - **Where:**
-  - hooks in `FrontlineDecompiled/include/native/ai.h`, each call inside `#ifdef FRONTLINE_NATIVE` and gated by `NativeAIOn()`;
+  - hooks in `game/ai/enhanced/EnhancedAI.h`, each call inside `#ifdef FRONTLINE_NATIVE` and gated by `NativeAIOn()`;
   - the code in `game/native/ai/`: `state.cpp` (profiles, the per-object table, its own random numbers, tracing), `aim.cpp`, `cover.cpp`, `grenades.cpp`, `director.cpp`, and `ai_math.h` (geometry, tested without the game).
 - **When:** Rewritten, single player. `NativeAILevelStart` (`mainloop.cpp`) picks the profile from the difficulty when the level loads.
 - **Its own random numbers.** It draws from its own generator, seeded per level, so the scripts' rolls use the game's sequence as before.
@@ -419,7 +419,7 @@ So the GX layer records each frame's draws, and the display draws them again wit
   - Classic on the same route: no AI lines, no crash.
   - Not measured yet: hits on the player and other numbers against Classic. That needs a fixed fight to compare.
 
-**The scripts' own decisions** (`game/native/ai/script_bias.cpp`):
+**The scripts' own decisions** (`game/ai/enhanced/ScriptBias.cpp`):
 - **The disassembler.** `tools/bsdis.py` reads a class's `.sin` and `.cbs` from a level archive, read-only. It's also groundwork for Phase 4's script tools.
   - It prints states (level, parent, entry, event and message handlers), code with built-in names, strings and labels, the callers of a function, and a summary per state: its debug strings, the built-ins it calls, the states it moves to, and its rolls and timers.
   - `--check-sites` checks the bias table against a level; all 20 sites match in all 27 level folders.
@@ -458,7 +458,7 @@ The ammo or health an enemy drops now appears the moment it dies. In the origina
 - **How the original does it.** The soldier scripts mark the soldier dead (`AISetStatusVar(13, 15)`) as they enter a death state. The drop is `CreateDumpObject`, called once the animation is over.
   - In SoldierA_Roamer (and the subclasses that run its code): death states 26, 67 and 70, which drop in 28, 68 and 72.
   - In SoldierA_MachineGunNest: states 94, 104 and 115.
-- **What changes** (`game/native/ai/drops.cpp`). At those call sites, for enemies (trigger team 2), the drop is made right away, at the soldier's position. The script's later `CreateDumpObject` for that soldier is skipped.
+- **What changes** (`game/ai/enhanced/Drops.cpp`). At those call sites, for enemies (trigger team 2), the drop is made right away, at the soldier's position. The script's later `CreateDumpObject` for that soldier is skipped.
 - **Left as they were:** deaths that never drop (a scripted kill by message goes to state 73, which removes the body without a drop), and everything else that drops things (crates, barrels, bottles).
 - **Mode:** Rewritten, single player. It doesn't depend on `FRONTLINE_AI`.
 - **Trace:** `FRONTLINE_AI_TRACE=1` logs each early drop and how long after it the animation's drop was skipped.
@@ -468,7 +468,7 @@ The ammo or health an enemy drops now appears the moment it dies. In the origina
 The dead no longer fade away after a few seconds; their bodies stay where they fell for a minute and a half, then fade out.
 
 - **How the original does it.** A dying soldier's script calls `FadeOut` (6–8 s in SoldierA_Roamer's state 76), then `DestroyObject` once the fade is over. `BSGO_Soldier::Destroy` gives back the soldier's slots: the live-soldier count that spawners wait on (`commondata.crp`'s limit), its animated object (the factory has 26 slots in single player), its script, AI, weapons and volumes. The D-Day beach GIs and many other scripts fade the same way.
-- **What changes** (`native/corpses.h`, `game/native/corpses.cpp`).
+- **What changes** (`world/Corpses.h`, `game/world/Corpses.cpp`).
   - `FadeOut` still stops the body, but it doesn't fade yet (`NativeCorpseFadeOut`).
   - At `Destroy`, a soldier that was fading is kept as a body. The count, script, AI, weapons, hit volumes and the helmet object are freed as before (the helmet's mesh stays on the head as a bare mesh). Only the animated object is kept, with copies of its two bounding boxes. It is drawn after the scene's nodes, frozen on the death animation's last frame, with no collision.
   - 90 s after `FadeOut`, the body fades over 4 s, using the original's fade in `CSoldierObject::Draw` (run by `NativeCorpsesUpdate` from `CScene::Update`, so it pauses with the game). Then its slot is released.
@@ -486,7 +486,7 @@ The dead no longer fade away after a few seconds; their bodies stay where they f
 The Garand can be reloaded with rounds still in the clip, like the other guns. In the original it reloads only once the clip is empty.
 
 - **How the original does it.** On the reload button (the Player script, thread 0, state 0 on event 0x11, word 0xAE, the same in every level), the script reloads (state 10) when there's ammo in reserve and the clip isn't full, except for weapon 14, the Garand, which also needs an empty clip.
-- **What changes** (`game/native/script_patches.cpp`, called by `NativeScriptClassLoaded` at the end of `BSFileReadClass`). As the class loads, the 14 in that check becomes a weapon no gun is, so every gun takes the same path. A patch applies only when the words around it are the ones expected. The rounds left in the clip are kept (`CWeapon::DoneReloading` tops it up from the reserve). The reload animation is the original one.
+- **What changes** (`game/script/ScriptPatches.cpp`, called by `NativeScriptClassLoaded` at the end of `BSFileReadClass`). As the class loads, the 14 in that check becomes a weapon no gun is, so every gun takes the same path. A patch applies only when the words around it are the ones expected. The rounds left in the clip are kept (`CWeapon::DoneReloading` tops it up from the reserve). The reload animation is the original one.
 - **Mode:** Rewritten. Classic loads the script as it is.
 - **Checked** headless on D-Day (Easy): Rewritten reloaded the Garand at 6 and 5 rounds of 8; Classic refused the same presses. GameCube build unchanged (`regress.py`: 0 dropped).
 
@@ -496,7 +496,7 @@ The player's guns fire faster. The semi-automatics fire a shot for each trigger 
 
 - **How the original does it.** Every gun fires for as long as the trigger is held, a shot each `m_refireRate` frames from the level's weapon table (`weapbul_easy/medium/hard/mp.dat`; the player's guns have the same rates in every level and single-player difficulty). So the Garand and the pistols are slow automatics, and tapping faster gains nothing.
   - The fire button sends the Player script event 0x10 each frame it's held, and 0x94 once released. The script (state 8) plays the firing animation, whose event 0x7D calls `PlayerFireMyWeapon` and sets the weapon shooting. `CWeapon::Update` fires once the refire wait is over and sends 0x15. On 0x15 the script fires again if the button is still held; otherwise it stays in state 8 until the animation ends (about half a second for the Garand). A press during that time is lost.
-- **What changes** (`native/weapons.h`, `game/native/weapons.cpp`). The rates, in frames between shots at 60 a second:
+- **What changes** (`weapons/RewrittenWeapons.h`, `game/weapons/RewrittenWeapons.cpp`). The rates, in frames between shots at 60 a second:
 
   | Weapon (type) | Original | Rewritten |
   |---|---|---|
@@ -528,7 +528,7 @@ The player's guns fire faster. The semi-automatics fire a shot for each trigger 
 
 The Springfield (15) and the Gewehr 43 (16) had no crosshair until they zoomed into the scope: their weapon entries in `level.viv` name only the scope overlay (`allied_`/`german_sniperoverlay.gsh`), with no crosshair sprite (field 5, `m_pSprite2`), so `CPlayerObject::Draw` skipped them.
 
-- `NativeLoadRifleCrosshair` (in `CPlayerObject::Init`, beside the mounted gun's crosshair) builds a sprite of `crosshair1.gsh`, the other guns' crosshair, which is in every level. `NativeRifleCrosshair` hands it to `Draw` for those two rifles when the weapon has none of its own (`native/weapons.h`, `game/native/weapons.cpp`).
+- `NativeLoadRifleCrosshair` (in `CPlayerObject::Init`, beside the mounted gun's crosshair) builds a sprite of `crosshair1.gsh`, the other guns' crosshair, which is in every level. `NativeRifleCrosshair` hands it to `Draw` for those two rifles when the weapon has none of its own (`weapons/RewrittenWeapons.h`, `game/weapons/RewrittenWeapons.cpp`).
 - It shows when the other guns' does (the crosshair option, on by default on Easy), and the scope still replaces it when zoomed. Single player and multiplayer.
 - **Mode:** Rewritten. Classic is unchanged.
 - **Checked** headless on D-Day (Easy) with a temporary override that drew the borrowed sprite for the Garand: it loaded and drew at the centre of the view. GameCube build unchanged (`regress.py`: 0 dropped). Not checked with the rifles themselves, which the D-Day route doesn't reach.
@@ -591,7 +591,7 @@ The game no longer relaunches the app between levels. The window, fullscreen and
 
 **The game image.** The game (the decomp's units and `game/native/`) is now its own Mach-O bundle, `FrontlineGame.so` (`game/CMakeLists.txt`):
 - The app loads it from `Contents/Frameworks` and headless from the build tree (`frontline::LoadGame`; `FRONTLINE_GAME_IMAGE=<path>` overrides). Its static initializers run there, on the main thread, as before main() used to.
-- It calls the platform layer in the executable, which links all of it and exports it (`frontline_game_host`). The platform calls only two functions in the image, `FrontlineGameEntry` and `FrontlineGameFree` (`game/native/entry.cpp`).
+- It calls the platform layer in the executable, which links all of it and exports it (`frontline_game_host`). The platform calls only two functions in the image, `FrontlineGameEntry` and `FrontlineGameFree` (`game/entry/Entry.cpp`).
 - Its `operator new` and `delete` stay its own: the platform layer and the app use the system allocator everywhere now.
 - The 32-bit address map covers both images: the game's at `0x80000000`, then the executable's (the game keeps pointers to platform statics such as the default thread's `OSThread`). See ADR 0001.
 - The Xcode build's hardened runtime needs `com.apple.security.cs.disable-library-validation` (`FrontlineMac.entitlements`) to load an ad-hoc signed image.
@@ -620,7 +620,7 @@ Started 2026-10-30. A second renderer for Rewritten draws the world, props and c
 - **60 fps only:** the Modern renderer turns the high frame rate off.
 
 **How it fits in.** The three lit bins (`CCPTMatBin` world, `CMSHMatBin` static meshes, `CPartBin` characters and the weapon in hand) keep making their GX state calls.
-- Inside a bin's scope (`NativeMeshBin`, `native/render.h`), the renderer takes over `GXCallDisplayList`. It draws the list from a cached GPU mesh, with the GX state of the moment as its material, into the same EFB pass. Anything it can't draw falls back to GX for that call.
+- Inside a bin's scope (`NativeMeshBin`, `frontline/render.h`), the renderer takes over `GXCallDisplayList`. It draws the list from a cached GPU mesh, with the GX state of the moment as its material, into the same EFB pass. Anything it can't draw falls back to GX for that call.
 - This keeps exact what later bins inherit from the GX state (decals and particles draw on it), and the bins' quirks: an untextured static mesh keeps the last texture, and `CCPTMatBin` keeps its last vertex format in a static.
 
 **Milestones:**
@@ -827,7 +827,7 @@ Their lists set their own arrays as the compartments' do. Everything else comes 
   - The world's lights are true point lights already, so the world bin keeps GX's equation (per pixel).
 - **Point lights.** The original folds the strongest dynamic light near an object into one of its directional slots, as a direction. With Corrected that fold is skipped (`CAnimated::Draw`, `UpdateLightingParams`), and every visible scene light lights characters and props per pixel from where it is.
   - The falloff, 1 − d²/r², is the game's own weighting when it picks one.
-  - `CScene::Draw` hands the lights over in eye space: `NativeGatherSceneLights` in `game/native/render/scene_lights.cpp`, then `NativeSceneLights`. That's up to 16.
+  - `CScene::Draw` hands the lights over in eye space: `NativeGatherSceneLights` in `game/render/SceneLights.cpp`, then `NativeSceneLights`. That's up to 16.
   - `FRONTLINE_PERF` counts them.
 - **Unchanged:** Classic and Rewritten's GX renderer, and Modern's Original lighting. Corrected needs per-pixel lighting; with `FRONTLINE_NATIVE_LIGHTING=vertex` only the skipped fold applies.
 
@@ -849,7 +849,7 @@ Their lists set their own arrays as the compartments' do. Everything else comes 
   - `CCompartment::DrawShadows` queues each shadow with each visible compartment node its slab reaches, into the shadow bin (`CCptShadowBin`, render type 5).
   - On the GameCube, `g_config.noCharacterShadows` is set and the bin's `Render` and `Link` are empty.
 - **Turning them on:** `NativeBlobShadowLevelStart` (end of `LoadLevelSettings`) clears `noCharacterShadows` when shadows are on.
-- **Drawing them** (`game/native/render/blob_shadows.cpp`, with plain GX calls):
+- **Drawing them** (`game/render/BlobShadows.cpp`, with plain GX calls):
   - `Render` queues the (shadow, node) pairs (`NativeBlobShadowRender`).
   - `Link` draws each node's chunks again over themselves (`NativeBlobShadowLink`). The blend multiplies what's there by 1 − strength, and the depth test is less-or-equal with no depth write.
 - **The strength at a pixel** is the product of four things:
@@ -1072,8 +1072,8 @@ GP4: aiming raises the gun to the eye and looks down its sights instead of zoomi
 
 **Built:**
 - **The setting:** Iron sights, on by default in Rewritten, in the Mac Settings window and the iOS/tvOS setup screen. Live (`ironSights`, `FRONTLINE_IRON_SIGHTS=0|1`, `NativeIronSights()`).
-- **The hooks:** `native/ironsights.h`, called from `player_weapon_object.cpp` in `BeginUpdate`, `UpdateWeaponTransforms` and `Draw`. The code is in `game/native/ironsights.cpp`.
-- **The math:** `game/native/sight_math.h`, checked by `tests/sighttest`.
+- **The hooks:** `weapons/IronSights.h`, called from `player_weapon_object.cpp` in `BeginUpdate`, `UpdateWeaponTransforms` and `Draw`. The code is in `game/weapons/IronSights.cpp`.
+- **The math:** `game/weapons/SightMath.h`, checked by `tests/sighttest`.
 - **The tool:** `tools/viewmodel.py` (list, views, sight, suggest).
 - **The editor panel:** Viewmodel (hold raised, live tuning, markers, copy table line).
 
@@ -1105,7 +1105,7 @@ The final design, with the user's decisions, is [regen-health-plan.md](regen-hea
 
 **H0, groundwork (2026-12-13):**
 - **The setting:** `g_regenHealth` (on by default), `FRONTLINE_REGEN_HEALTH=0|1`, `NativeRegenHealth()` (0 in Classic). It goes through `FrontlineSetRegenHealth` and the `regenHealth` key, sent live. Toggles: the Mac Settings window has a new Health section, and the iOS/tvOS setup screen's Game section has one too.
-- **`native/health.h`, `game/native/health.cpp`:** `NativeHealthLevelStart` (called in `Gameloop_Init` beside the corpses' hook) latches `g_nativeNoHealthPickups` for the stage (Rewritten, single player, setting on) and keeps the difficulty. `FRONTLINE_REGEN_TRACE=1` logs `[regen]` lines.
+- **`player/RegenHealth.h`, `game/player/RegenHealth.cpp`:** `NativeHealthLevelStart` (called in `Gameloop_Init` beside the corpses' hook) latches `g_nativeNoHealthPickups` for the stage (Rewritten, single player, setting on) and keeps the difficulty. `FRONTLINE_REGEN_TRACE=1` logs `[regen]` lines.
 - **Checked:**
   - `regress.py`: 0 dropped.
   - Headless warps to 1_1 latched as expected: Rewritten Hard removed the pickups; Classic and Rewritten with `FRONTLINE_REGEN_HEALTH=0` kept them.
@@ -1153,7 +1153,7 @@ The final design, with the user's decisions, is [regen-health-plan.md](regen-hea
 - **The picture:** a 128×128 texture made in memory (dark red 110/4/4; alpha a smoothstep from 0.62 to 1.38 of the radius, so the middle stays clear and the corners are solid). It's stretched over the whole screen, widescreen margins included, as one quad.
   - It's a `CSprite` at render priority 0x6D: over the world, the gun and the scope overlays (0xA), under the pause menu (0x6E) and the HUD (0x6F).
   - `CSprite::DrawPolyNoTex` can't be used: its bin's `Link` is empty, so it draws nothing.
-  - The texture builder from `hint_icons.cpp` is now shared as `NativeMakeShapeFile` (`game/native/shape_file.h`).
+  - The texture builder from `hint_icons.cpp` is now shared as `NativeMakeShapeFile` (`game/render/MakeShapeFile.h`).
 - **Strength** (vertex alpha): 0.8 × smoothstep(0.2, 1.0, the share of health missing). That's about 0.12 at 60 health, 0.64 at 25 and 0.79 at 5. Each hit adds a flash, 0.35 × f², with f falling from 1 to 0 over 0.4 s. Below 25 health it pulses ±12% at 1 Hz, with the meter. The flash and pulse stop while paused.
 - **Checked:**
   - `regress.py`: 0 dropped.
@@ -1190,7 +1190,7 @@ The final design, with the user's decisions, is [enemy-grenades-plan.md](enemy-g
 
 **G1, every enemy armed (2026-12-13):**
 - **The setting:** `g_enemyGrenades` (on by default), `FRONTLINE_ENEMY_GRENADES=0|1`, `NativeEnemyGrenades()` (0 in Classic). It goes through `FrontlineSetEnemyGrenades` and the `enemyGrenades` key, sent live. Toggles: a new Enemies section in the Mac Settings window, and one in the iOS/tvOS setup screen's Game section.
-- **`native/enemy_grenades.h`, `game/native/enemy_grenades.cpp`:** `NativeGrenadesLevelStart` (in `Gameloop_Init`, beside the health hook) latches arming for the stage (Rewritten, single player, setting on). `NativeArmEnemyGrenade`, in `CreateGerman` after the placed weapons, gives an enemy (team 2) with no grenade the stick grenade in its first empty slot of 2, 1, 4–8. Slot 0 stays its gun, slot 3 stays free for caught grenades. `FRONTLINE_GRENADE_TRACE=1` logs `[grenades]` lines.
+- **`weapons/EnemyGrenades.h`, `game/weapons/EnemyGrenades.cpp`:** `NativeGrenadesLevelStart` (in `Gameloop_Init`, beside the health hook) latches arming for the stage (Rewritten, single player, setting on). `NativeArmEnemyGrenade`, in `CreateGerman` after the placed weapons, gives an enemy (team 2) with no grenade the stick grenade in its first empty slot of 2, 1, 4–8. Slot 0 stays its gun, slot 3 stays free for caught grenades. `FRONTLINE_GRENADE_TRACE=1` logs `[grenades]` lines.
 - **The stage's grenade** is looked up at the first soldier, since `CWeaponFactory::Init` runs after the level-start hooks: the stick grenade, else the egg grenade, else none.
 - **The weapon pool** is 150 + 4 × `NATIVE_MAX_ACTORS` natively (790), so one more weapon per enemy fits. The hook still checks for an empty pool, since `TakeWeapon` doesn't.
 - **`tools/grenade_survey.py`:** per stage, enemies with a grenade already and the slot Rewritten arms. Over the 19 single-player stages, 221 of 1,381 enemies had one, and Rewritten arms the other 1,160 (all in slot 2 except one on 4_2, in slot 4).
@@ -1203,7 +1203,7 @@ The final design, with the user's decisions, is [enemy-grenades-plan.md](enemy-g
 
 **G2, the spam (2026-12-13):** the design as built is in [enemy-grenades-plan.md](enemy-grenades-plan.md#g2-the-spam-built-2026-12-13).
 - **The gate:** `NativeAITestGrenadeShot` now allows up to the difficulty's cap of enemy grenades out at once (1/2/3/4), counting soldiers winding up a throw (they hold a place for up to 2.5 s), with a cooldown between enemy throws (6/4/2.5/1.5 s) and targets as close as 8 (originally 10). `NativeGrenadeSpam` gives these while the setting is on; off, the AI keeps one at a time and its profile's cooldown.
-- **The scripts:** `NativeGrenadeScriptRandom` (in `BIFunc_GetRandomInteger`, enemies only) pulls the throw roll (`t1:0x020C`) toward throwing (x1.5/x2/x2.5/always) and shortens the re-arm wait (`t1:0x03E4`, x0.75/0.6/0.45/0.35). Its sites match in all 27 level folders (`bsdis.py --check-sites game/native/enemy_grenades.cpp`).
+- **The scripts:** `NativeGrenadeScriptRandom` (in `BIFunc_GetRandomInteger`, enemies only) pulls the throw roll (`t1:0x020C`) toward throwing (x1.5/x2/x2.5/always) and shortens the re-arm wait (`t1:0x03E4`, x0.75/0.6/0.45/0.35). Its sites match in all 27 level folders (`bsdis.py --check-sites game/weapons/EnemyGrenades.cpp`).
 - **Tuning:** `kSpam` in `enemy_grenades.cpp`, or `FRONTLINE_GRENADE_TUNE=cap=,cooldown=,throw=,rearm=,range=`.
 - **Checked:**
   - `regress.py`: 0 dropped, 0 missing. Built: Mac debug and release, tvOS simulator.
@@ -1220,7 +1220,7 @@ The final design, with the user's decisions, is [enemy-grenades-plan.md](enemy-g
   - 1_1, Hard, 280 s: 4 enemy stick grenades went off at radius 4.00 → 6.00. The 8-unit minimum throw range from G2 stays outside that, so it's kept. A warning reached a soldier 9.0 from the landing spot (beyond the old 6), and warned soldiers ran 8.6–8.7 away (at least 7.5 now, was 5).
   - Not seen headless: the egg grenade's radius, and the player's own grenades (the same code path).
 
-**G4, the danger indicator (2026-12-13):** `game/native/grenade_indicator.cpp`.
+**G4, the danger indicator (2026-12-13):** `game/ui/GrenadeIndicator.cpp`.
 - **What shows:** a marker for each live hand grenade (thrown types 3 and 4, anyone's) within its scaled blast radius plus 1 of the player. The glyph is a stick grenade, at the user's request: can-shaped head with a ring near its top, metal collar, wooden handle, end cap, lying diagonally, light colors with a dark outline. It sits on a ring around the crosshair (radius 74 of the 2D's 448) in the grenade's direction from the view, clockwise from straight ahead, with a chevron arrow 37 further out. It fades in over 0.15 s, pulses from about 1.3 to 4 times a second, and turns from white to red as the fuse runs down.
 - **How:** `NativeTrackGrenade` (in `CThrownBullet::CheckEnemies`, independent of the AI) notes live grenades; `NativeGrenadeIndicator` (in `UserInterface::Draw`, after the damage vignette) draws the ones updated since its last call, so gone grenades drop out. The glyph (64 px) and arrow (32 px) are textures made in memory from distance fields, drawn with `DrawPoly` at priority 0x6E (over the vignette, under the HUD), square on screen (2D units are 0.933 as wide as tall), centred in widescreen. The direction uses the camera's forward and right vectors.
 - **Test switches:** `FRONTLINE_GRENADE_INDICATOR_TEST=1` (four still markers: ahead, right, behind, left at fuse 100/70/40/10%); `FRONTLINE_GRENADE_DROP=<s>[:<degrees>]` (a live stick grenade 6.5 from the player); `FRONTLINE_GRENADE_TRACE=1` logs tracking, each marker's first showing, and how close each grenade came.
@@ -1244,7 +1244,7 @@ The final design, with the user's decisions, is [squad-ai-plan.md](squad-ai-plan
 
 **Q0, groundwork (2026-12-13):**
 - **The setting:** `g_squadAI` (on by default), `FRONTLINE_SQUAD_AI=0|1`, `NativeSquadAI()` (0 in Classic; the AI keeps it out of multiplayer). It goes through `FrontlineSetSquadAI` and the `squadAI` key, sent live. Toggles: the Mac Settings window's Enemies section, and the iOS/tvOS setup screen's Game section. In the AI, `nai::SquadOn()` is the enhanced AI plus the setting. Nothing acts on it yet.
-- **New parts:** `game/native/ai/navgraph.cpp` (the world model) and `squad.cpp` (the squads; empty for now). `NavUpdate` builds the level's graph at the first director update: path nodes, links, pockets (union-find over links both ways) and cover points with their nearest node. `CAIFilterGlobal::CheckVisionLineToWorld` (native only) is the vision test against the static world, without mechanics.
+- **New parts:** `game/ai/enhanced/NavGraph.cpp` (the world model) and `squad.cpp` (the squads; empty for now). `NavUpdate` builds the level's graph at the first director update: path nodes, links, pockets (union-find over links both ways) and cover points with their nearest node. `CAIFilterGlobal::CheckVisionLineToWorld` (native only) is the vision test against the static world, without mechanics.
 - **`tools/nav_survey.py`:** per stage, path nodes, links, pockets, cover points (and those more than 5 from any node), node pairs within 60, enemies and allies. `--json` for tools; a stage name lists its pockets.
 
 | Stage | Nodes | Pockets (biggest) | Cover | Pairs within 60 |
@@ -1304,7 +1304,7 @@ The final design, with the user's decisions, is [squad-ai-plan.md](squad-ai-plan
 - **Not done here:** unit tests in `tests/aitest`. The parts are game-bound (the collision tree, the graph), so the probe checks them against the game itself on real data instead. Memory: on 4_3 the cache takes about 21 MB of the game's arena (row indices and bits) plus the compartment copies; fine on the Mac's 200 MB arena, not yet tried on a device.
 - **Pitfall:** the game thread mustn't run long without safe points: the interrupt queue (256) overflows in about a second. Loading and laying out the cache call `NativeSpinWait` as they go.
 
-**Q2, squads (2026-12-13):** `game/native/ai/squad.cpp`, while the Squad AI setting is on. With it off, the director's old flanking roles come back, and the squads let their soldiers go (`SquadOff`).
+**Q2, squads (2026-12-13):** `game/ai/enhanced/Squad.cpp`, while the Squad AI setting is on. With it off, the director's old flanking roles come back, and the squads let their soldiers go (`SquadOff`).
 - **Fireteams:** every `squadThink` (1 / 0.6 / 0.35 / 0.2 s for easy / medium / hard / unfair), enemy soldiers are grouped within one pocket of the path graph.
   - **Joining:** a loner joins the nearest team with room whose middle is within 15, or starts one; a team of one merges into a neighbour within 25. Teams hold up to `teamSize` (2 / 3 / 4 / 4).
   - **Leaving:** past 25 from the team's middle, or in another pocket. On stages with no path nodes (6_1) every soldier counts as one pocket.
@@ -1423,7 +1423,7 @@ The final design is [rewritten-weapons-plan.md](rewritten-weapons-plan.md). Thes
 
 **The switch (W0).**
 - The "Rewritten weapons" switch is on by default in Rewritten. It lives in the Mac Settings window's Weapons section and the iOS/tvOS setup screen.
-- **Plumbing:** `g_rewrittenWeapons` in `platform/src/settings.cpp`, `FRONTLINE_REWRITTEN_WEAPONS=0|1`, `NativeRewrittenWeapons()` (`native/hooks.h`), `FrontlineSetRewrittenWeapons` (bridge), and the `rewrittenWeapons` key.
+- **Plumbing:** `g_rewrittenWeapons` in `platform/src/settings.cpp`, `FRONTLINE_REWRITTEN_WEAPONS=0|1`, `NativeRewrittenWeapons()` (`frontline/hooks.h`), `FrontlineSetRewrittenWeapons` (bridge), and the `rewrittenWeapons` key.
 - **What it covers:** the older gun changes too, by your choice. Off restores the original rates, the held-trigger semi-automatics and the Garand's empty-only reload.
   - The Garand's script patch (`script_patches.cpp`) follows the switch from the next stage loaded. The rest is live.
   - Full Auto Springfield and the scoped rifles' crosshair keep working whatever the switch says.
@@ -1468,7 +1468,7 @@ The final design is [rewritten-weapons-plan.md](rewritten-weapons-plan.md). Thes
 **Tank MGs.** `GunVehicle` thread 3 has `GetRandomInteger(1, 3)` at t3:0x0148 (state 7 entry) and t3:0x0160 (state 7 on 0xF1). These are the frames between shots, and they're the same on all five tank stages (1_1, 2_1, 3_2, 3_3, 4_2).
 
 **W1: magazines and N+1 (done 2026-12-14).**
-- **Clip sizes:** `NativeClipSize` (`native/weapons.h`, `game/native/weapons.cpp`, `kClips`) gives each type its size, whoever holds it:
+- **Clip sizes:** `NativeClipSize` (`weapons/RewrittenWeapons.h`, `game/weapons/RewrittenWeapons.cpp`, `kClips`) gives each type its size, whoever holds it:
   - the Thompson (20, and the allies' 18): 30;
   - the silenced pistol (8): 10;
   - the shotgun (29, and the enemies' 28): 5.
@@ -1514,14 +1514,14 @@ The final design is [rewritten-weapons-plan.md](rewritten-weapons-plan.md). Thes
   - **Measured on 5_3:** 1.2 gave 990 rpm, and 1.25 gave 1023–1039 (the gaps became 1, 3 and 6 frames). 1.215 sits between them, at about 1000 rpm.
   - **Rejected:** the first W2 version added fill shots between the script's. When a burst ended, its last fill trailed after it and stretched the burst, so a fill rate of 1.3–1.8 gave only 886–925 rpm.
 - **Enemy tank MGs (GPM2):** `NativeWeaponScriptRandom` (in `BIFunc_GetRandomInteger`). `GunVehicle` t3:0x0148 and t3:0x0160 roll 1–3 frames between shots; Rewritten adds 2, so 3–5 (about 900 rpm). Burst lengths are unchanged.
-  - `tools/bsdis.py --check-sites game/native/weapons.cpp` passes on all five tank stages: 1_1, 2_1, 3_2, 3_3 and 4_2 (the table uses its layout).
+  - `tools/bsdis.py --check-sites game/weapons/RewrittenWeapons.cpp` passes on all five tank stages: 1_1, 2_1, 3_2, 3_3 and 4_2 (the table uses its layout).
   - **Not seen firing:** tanks are made by triggers mid-stage, and none came up headless in 4 minutes on 3_2 or 3_3.
 - GameCube build unchanged (`regress.py`: 0 dropped).
 
 **W3: names (done 2026-12-14).** With the switch on, the silenced pistol is the **High Standard HDM** and the shotgun the **Winchester 1897**.
-- **The rule:** `NativeWeaponRename` (`kRenames` in `game/native/weapons.cpp`) swaps the names in any text, except "Shotgun Shells", which names the ammo.
+- **The rule:** `NativeWeaponRename` (`kRenames` in `game/weapons/RewrittenWeapons.cpp`) swaps the names in any text, except "Shotgun Shells", which names the ammo.
 - **Message tables** (`chars.bum`, `shell.viv`):
-  - `game/native/prompts.cpp` now gives each rewritten message up to four versions: original or renamed names, each in a controller and a keyboard version. The slot is sized for the longest.
+  - `game/ui/Prompts.cpp` now gives each rewritten message up to four versions: original or renamed names, each in a controller and a keyboard version. The slot is sized for the longest.
   - `NativePromptsUpdate` shows the right one whenever the device or the switch changes, so it follows the switch live.
   - **The six messages:** "Shotgun Found", "Silenced Pistol Found", "Silenced Pistol" (415), "Shotgun" (435, 436) and "Silenced Pistol Bullets Found". "Shotgun Shells Found" stays.
 - **The HUD's gun name**, shown as you switch guns, comes from each gun's `levelfile.lfc` entry (`CPlayerWeaponObject::m_name`), not the tables. `NativeWeaponName` renames it at draw time (`UserInterface`, single player).
@@ -1558,7 +1558,7 @@ The final design is [rewritten-weapons-plan.md](rewritten-weapons-plan.md). Thes
   - `NativeAnimChannelSkip` sits in `AnimChanProcess`, where each channel advances.
   - It passes the segment with `AnimSeqSkip`, a native copy of `AnimSeqGrow` (`animseq.cpp`) that runs the program in the parser's skip mode, so that segment's events (the bolt sound) don't happen.
   - Each segment ends before the finish (0xC900, which refills).
-  - The table is `kTacticalReloads` in `game/native/weapons.cpp`; the speed is `kSkipSpeed` 8 (0 makes it a hard cut).
+  - The table is `kTacticalReloads` in `game/weapons/RewrittenWeapons.cpp`; the speed is `kSkipSpeed` 8 (0 makes it a hard cut).
 - **Picking the segments:**
   - `FRONTLINE_RELOAD_SPEED=0.1` plays the player's reload ten times slower, so a dump each second lands about every 6 ticks. The trace logs the reload's tick.
   - A dump's game time is its display retrace count ÷ 59.94. The headless loop's second count runs several seconds behind the game clock.

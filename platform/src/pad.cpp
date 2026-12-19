@@ -4,7 +4,7 @@
 // PadSample), where EA's pad layer reads. PADClamp is the SDK's dead zone and
 // octagon clamp, so sticks behave as on the console.
 //
-// The keyboard and mouse reach the game as game actions (native/hooks.h), not
+// The keyboard and mouse reach the game as game actions (frontline/hooks.h), not
 // as controller buttons: the app sets what's held and how far the mouse moved
 // (SetKeyboardMouse), and CInputManager takes it once a frame (NativeTakeInput).
 // Controller buttons bound to game actions (SetPadActions) arrive the same way.
@@ -32,7 +32,7 @@
 
 #include "dolphin/pad.h"
 #include "frontline/platform.h"
-#include "native/hooks.h"
+#include "frontline/hooks.h"
 #include "os/os_internal.h"
 
 namespace {

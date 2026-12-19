@@ -247,7 +247,7 @@ cmake --preset tvos-sim
 cmake --build --preset tvos-sim -- -sdk appletvsimulator
 xcrun simctl boot BEF1BE80-352F-45F1-9252-ACEBCB79CD10
 xcrun simctl install BEF1BE80-352F-45F1-9252-ACEBCB79CD10 build/tvos-sim/apps/ios/Debug-appletvsimulator/FrontlineTV.app
-SIMCTL_CHILD_FRONTLINE_DISC="$PWD/FrontlineDecompiled/orig/GMFE69/disc" \
+SIMCTL_CHILD_FRONTLINE_DISC="$PWD/orig/GMFE69/disc" \
   xcrun simctl launch --console-pty BEF1BE80-352F-45F1-9252-ACEBCB79CD10 com.vanillacoffeesoft.FrontlineRewritten
 ```
 
@@ -281,7 +281,7 @@ open "$(xcrun simctl get_app_container BEF1BE80-352F-45F1-9252-ACEBCB79CD10 com.
 **Built (2026-11-02), ahead of T4 so the app can be tested on Guest Room.**
 
 - **Options:**
-  - `FRONTLINE_DISC_DIR` names the disc. The default is `FrontlineDecompiled/orig/GMFE69/disc`.
+  - `FRONTLINE_DISC_DIR` names the disc. The default is `orig/GMFE69/disc`.
   - `FRONTLINE_DISC_IN_BUNDLE` is ON by default. The `tvos-sim` preset turns it OFF, because the simulator reads the disc from the Mac through `FRONTLINE_DISC`.
 - **Configure-time check:** `sys/boot.bin` and `files/` exist, and `boot.bin` starts with `GMFE69`.
 - **The copy:** `apps/ios/embed_disc.sh` runs after the game image is embedded and before Xcode signs the app. It `rsync`s `sys/` and `files/` into `FrontlineTV.app/Disc`, skipping `.DS_Store`.
@@ -534,7 +534,7 @@ The tvOS app, made ready for a first release.
 **App icon** (`apps/ios/Assets.xcassets`): the user's layered tvOS icon (front, middle and back layers at 400×240, plus the 1280×768 App Store icon) and the Top Shelf images (1920×720 and wide 2320×720), as brand assets. The catalog is the target's `RESOURCE`, which is what has Xcode compile it into `Assets.car`; as a plain source it was left out. The set's 1024 iPhone/iPad icon wasn't brought in yet: it's also named AppIcon, and belongs with the iPhone and iPad phase.
 
 **Exit Game:** "B EXIT GAME" on the game's main menu, under BROWSE and SELECT, in both modes. B there asks "Exit Game?" in a system dialog. Exit stops the game and shows the setup screen. Play then starts it again from a cold boot (the memory card check, the logos), with the settings as they are now.
-- **The game** (`game/native/exit_game.cpp`): the main menu is Master_Main (shell screen 0/0) as the active screen, with one of its five entries taking input. Its button hints are control 16, laid out a row apart, with SELECT at the bottom of the screen. So while the menu is up, the control moves up a row, and a copy of SELECT's row is drawn under it with the B button and "EXIT GAME". The screen file's layout is checked first; another version of the disc goes without the hint. The decomp's hooks: `NativeExitGameUpdate` (input.cpp), `NativeUiTransformBegin`/`End` (IStudioFuncs.cpp), `NativeExitGameOffered`/`NativeAtExitMenu` (native/hooks.h).
+- **The game** (`game/entry/ExitGame.cpp`): the main menu is Master_Main (shell screen 0/0) as the active screen, with one of its five entries taking input. Its button hints are control 16, laid out a row apart, with SELECT at the bottom of the screen. So while the menu is up, the control moves up a row, and a copy of SELECT's row is drawn under it with the B button and "EXIT GAME". The screen file's layout is checked first; another version of the disc goes without the hint. The decomp's hooks: `NativeExitGameUpdate` (input.cpp), `NativeUiTransformBegin`/`End` (IStudioFuncs.cpp), `NativeExitGameOffered`/`NativeAtExitMenu` (frontline/hooks.h).
 - **The platform:** B pressed on the main menu (`PADRead`) sets a request the app takes (`TakeExitGameRequest`). `StopGame` has the game thread halt at its next input update (`NativeTakeInput`; `PADRead` runs in the retrace interrupt). The halt is the in-place reboot without starting main() again (`os/reboot.cpp`). While halted, interrupts are dropped: the retrace and audio clocks keep ticking, and nothing would take them. `StartGame` then clears the loader block (a cold boot) and resumes.
 - **Changed settings:** the GX backend made its EFB and pipelines once, for the first run's settings. On a restart with others (mode, resolution, widescreen, MSAA, renderer, smoke), `ForgetGxRunSettings` drops the EFB's textures, the particle buffer, the frame copies, and the pipelines and samplers, to be made again. The high frame rate's recorder isn't covered; no app offers Exit Game with it (the Mac doesn't offer Exit Game yet).
 - **The app:** while the dialog is up, UIKit gets the controllers, and the game gets no input. After it, the game gets none until everything is let go, so the press that answered the dialog doesn't reach the game too.

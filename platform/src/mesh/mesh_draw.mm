@@ -22,8 +22,8 @@
 #include "mesh.h"
 #include "mesh_cache.h"
 #include "mesh_shader.h"
-#include "native/hooks.h"
-#include "native/render.h"
+#include "frontline/hooks.h"
+#include "frontline/render.h"
 #include "os/os_internal.h"
 #undef BOOL
 

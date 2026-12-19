@@ -6,7 +6,7 @@
 
 The game was written for a 32-bit machine, and it shows in three places:
 
-- **Pointers inside loaded files.** Loaders read a file into a heap buffer and turn 4-byte offsets into pointers in place: `RELOCATE` in [animemot.cpp](../../FrontlineDecompiled/src/game/animemot.cpp), `offsetPtr` in [offsetptr.h](../../FrontlineDecompiled/include/game/offsetptr.h) (casts through `int`), plus the skeleton, sound-bank and script loaders. A native pointer is 8 bytes and doesn't fit.
+- **Pointers inside loaded files.** Loaders read a file into a heap buffer and turn 4-byte offsets into pointers in place: `RELOCATE` in [animemot.cpp](../../game/anim/AnimEmotion.cpp), `offsetPtr` in [offsetptr.h](../../game/core/OffsetPtr.h) (casts through `int`), plus the skeleton, sound-bank and script loaders. A native pointer is 8 bytes and doesn't fit.
 - **Pointers in integers.** There are about 330 `(u32)` casts and a script VM whose stack slots are 32 bits wide.
 - **Layout checks.** 268 `SIZE_ASSERT`/`OFFSET_ASSERT`s pin struct layouts to the GameCube's sizes.
 
@@ -72,7 +72,7 @@ The plan above held up. Implementing it changed four details:
   - `[0x10000, arena size)` is the arena.
   - `[0x80000000, …)` is the executable image (statics, string literals, functions), like the real console's address map.
   - So `(u32)ptr` round-trips for heap and static data alike, and alignment tests still work.
-  - The helpers are `PTR_TO_ADDR(p)` and `ADDR_TO_PTR(T, a)` (plain casts on GameCube), plus `PTR32_RAW(f)` for a field's stored value. They're in `types.h` and `native/address.h`, and implemented in `platform/src/address.cpp`.
+  - The helpers are `PTR_TO_ADDR(p)` and `ADDR_TO_PTR(T, a)` (plain casts on GameCube), plus `PTR32_RAW(f)` for a field's stored value. They're in `types.h` and `frontline/address.h`, and implemented in `platform/src/address.cpp`.
 - **Sometimes the slot is widened instead.** A runtime struct's 32-bit slot that only ever holds a pointer becomes `uptr` (still `unsigned long` on GameCube). Example: the draw context's fog pointer, which points at a stack object.
 - **Objects built inside file data get native side objects.** Some loaders construct C++ objects with vtables over file records: compartment and static-mesh materials, and skinned-mesh parts. Natively those objects are bigger than the records, so the native loader builds them separately from the record fields and points the file's references at them.
 - **The game's `operator new`/`delete` stay inside the game.** They're unexported at link time, so Apple's frameworks keep the system allocator. Non-game threads get `calloc`/`free`.
@@ -89,8 +89,15 @@ The plan above held up. Implementing it changed four details:
 ## Revisions from Phase 2
 
 - **The game is an image of its own, and the map has two images (2026-10-30).** The game (the decomp's units and `game/native/`) is built as `FrontlineGame.so`, a Mach-O bundle the executable loads at start (`frontline::LoadGame`), so it can be rebooted in place between levels (0002). So the image range is two:
-  - `[0x80000000, +game image)`: the game's image, which `native/address.h`'s fast paths cover;
+  - `[0x80000000, +game image)`: the game's image, which `frontline/address.h`'s fast paths cover;
   - then, 64 KB aligned, the image holding the platform layer: the game keeps pointers to its statics too (the default thread's `OSThread`, for one). Only the slow paths look there.
   - The map finds the game image by its path as its static initializers run, since they already store pointers.
 - **The game's `operator new` and `delete` are the game image's alone.** The platform layer, the app and Apple's frameworks keep the system allocator on every thread (before, platform code on a game thread got the game's heap). Game memory freed on a host thread goes back through the image's own delete (`FrontlineGameFree`).
 
+
+## Revisions from the restructure (2026-12-19)
+
+- **There's no GameCube build any more.** The decomp's code moved into this repo (`game/`, `sdk/`) and its GameCube-only side was removed, so "plain casts on GameCube" above is history. `PTR32`, `PTR_TO_ADDR`, `ADDR_TO_PTR` and the 4 GB arena stay as they are.
+- **`GC_SIZE(gc, native)` is gone:** every use became its native expression.
+- **`FILE_SIZE_ASSERT`/`FILE_OFFSET_ASSERT` still hold** for structs laid over file data. `SIZE_ASSERT`/`OFFSET_ASSERT` record the GameCube layout of runtime structs and check nothing unless `FRONTLINE_AUDIT_SIZES` is set (`tools/build_report.py --sizes`).
+- Dropping the arena where data isn't file-backed is a later phase of the restructure plan.

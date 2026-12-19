@@ -1,4 +1,4 @@
-// Rewritten's mods (native/mods.h): the catalog the app's Mods list shows,
+// Rewritten's mods (frontline/mods.h): the catalog the app's Mods list shows,
 // and which the player has on. The app's choice can change at any time; the
 // game takes it as each level boots. FRONTLINE_MODS=<key>,<key> (or "none")
 // overrides it, for headless runs.
@@ -8,8 +8,8 @@
 #include <cstring>
 
 #include "frontline/platform.h"
-#include "native/hooks.h"
-#include "native/mods.h"
+#include "frontline/hooks.h"
+#include "frontline/mods.h"
 
 namespace {
 

@@ -4,7 +4,7 @@
 #include <cstdint>
 
 #include "dolphin/pad.h"
-#include "native/address.h"
+#include "frontline/address.h"
 
 namespace frontline {
 
@@ -104,7 +104,7 @@ void SetCardChangeCallback(CardChangeCallback callback);
 //     from the picture's depth (gx_metal.mm OccludeScene); off unless set.
 //     FRONTLINE_AO=0|1 overrides it.
 //   flash lights: gunfire and explosions light what's around them for a
-//     moment (game/native/render/flash_lights.cpp); off unless set.
+//     moment (game/render/FlashLights.cpp); off unless set.
 //     FRONTLINE_FLASH_LIGHTS=0|1 overrides it.
 //   Unfair AI: Hard's enemies aim perfectly, sense everything, press the
 //     attack and take a third of the damage (game/native/ai/)
@@ -147,7 +147,7 @@ void SetFullAutoSpringfield(bool on);
 // (FRONTLINE_COMPASS=0|1 overrides it).
 void SetShowCompass(bool on);
 
-// Mods (native/mods.h, platform/src/mods.cpp): the catalog, by NATIVE_MOD_*
+// Mods (frontline/mods.h, platform/src/mods.cpp): the catalog, by NATIVE_MOD_*
 // (a key the app keeps the choice under, a title and a sentence), and which
 // are on. The choice can change at any time; the game takes it as each level
 // starts (FRONTLINE_MODS=<key>,<key> overrides it).
@@ -182,7 +182,7 @@ void SetPadState(int port, const PADStatus& status);
 uint32_t GetPadMotor(int port);
 
 // The keyboard and mouse driving a port, as game actions (NATIVE_ACTION_* in
-// native/hooks.h): what's held now, and the mouse movement (radians, right
+// frontline/hooks.h): what's held now, and the mouse movement (radians, right
 // and up positive) and wheel notches (up positive) since the last call.
 void SetKeyboardMouse(int port, uint32_t held, float lookRight, float lookUp, int wheel);
 // More mouse movement since the last take, as it comes.
@@ -199,7 +199,7 @@ void PressAction(int port, uint32_t action);
 void SetPadActions(int port, uint32_t held);
 
 // What the keys bound to an action are called (NATIVE_LABEL_* in
-// native/hooks.h), for the on-screen controls. Set before the game starts.
+// frontline/hooks.h), for the on-screen controls. Set before the game starts.
 void SetKeyLabel(int label, const char* text);
 
 // Whether controller 1's player is playing now (in a level, not paused, past

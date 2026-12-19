@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-#include "native/editor.h"
+#include "frontline/editor.h"
 #include "overlay.h"
 
 namespace frontline::editor {

@@ -21,7 +21,7 @@
 #include <cstring>
 
 #include "frontline/platform.h"
-#include "game/loadelf.h"
+#include "core/LoadElf.h"
 #include "os/os_internal.h"
 
 namespace frontline {

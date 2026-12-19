@@ -43,12 +43,15 @@ add_library(frontline_platform STATIC
 
 target_include_directories(frontline_platform PUBLIC include)
 
-# native/address.h and the other shared game headers. -idirafter, as for the
-# game itself, so the decomp's own C library headers never shadow Apple's.
+# sdk/ (frontline/hooks.h and the other shared headers) and the game headers
+# the platform reads (game/). -idirafter, as for the game itself, so the game's
+# own C library headers (game/msl/include) never shadow Apple's.
 # (Not for Swift, whose compiler doesn't take the flag; the app's Swift reaches
 # the game only through its bridging header.)
 target_compile_options(frontline_platform PUBLIC
-    "$<$<COMPILE_LANGUAGE:C,CXX,OBJCXX>:SHELL:-idirafter \"${FRONTLINE_DECOMP_DIR}/include\">")
+    "$<$<COMPILE_LANGUAGE:C,CXX,OBJCXX>:SHELL:-idirafter \"${PROJECT_SOURCE_DIR}/game\">"
+    "$<$<COMPILE_LANGUAGE:C,CXX,OBJCXX>:SHELL:-idirafter \"${PROJECT_SOURCE_DIR}/sdk\">"
+    "$<$<COMPILE_LANGUAGE:C,CXX,OBJCXX>:SHELL:-idirafter \"${PROJECT_SOURCE_DIR}/game/msl/include\">")
 
 target_compile_features(frontline_platform PUBLIC cxx_std_20)
 target_include_directories(frontline_platform PRIVATE src)

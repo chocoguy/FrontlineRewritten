@@ -63,11 +63,9 @@ if(FRONTLINE_UIKIT)
     set(CMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM "${FRONTLINE_DEVELOPMENT_TEAM}")
 endif()
 
-# The game code that came from the decomp (game/decomp/: its src/ and
-# include/). It was a submodule until 2026-12-19; drop the old cache entry
-# that pointed at it.
+# The decomp was a submodule until 2026-12-19, then game/decomp/ until the
+# restructure spread it over game/ and sdk/: drop the old cache entry.
 unset(FRONTLINE_DECOMP_DIR CACHE)
-set(FRONTLINE_DECOMP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/game/decomp")
 
 add_subdirectory(platform)
 add_subdirectory(game)

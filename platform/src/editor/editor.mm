@@ -8,7 +8,7 @@
 // frame. While the overlay shows, the app sends the keyboard and mouse here
 // instead of to the game.
 //
-// The game's frames (native/editor.h): while the overlay shows, the game
+// The game's frames (frontline/editor.h): while the overlay shows, the game
 // thread fills one each drawn frame (NativeEditorBeginFrame, then
 // NativeEditorPublish) and the display thread reads the latest. There are
 // three, so the game never writes the one being read or the latest.
@@ -18,7 +18,7 @@
 
 #include "editor/editor.h"
 
-#include "native/editor.h"
+#include "frontline/editor.h"
 
 #include "frontline/display.h"
 // The game's headers define BOOL as int; Objective-C's is bool.

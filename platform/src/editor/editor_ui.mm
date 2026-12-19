@@ -1,6 +1,6 @@
 // The level editor's panels and markers: E1, the viewer (developer only;
 // docs/port/editor-status.md). On the display thread, from the game's latest
-// frame (native/editor.h):
+// frame (frontline/editor.h):
 // - the free camera: right-drag to look, WASD to move, E/Q up and down,
 //   Shift faster, the wheel for speed. It starts where the game's camera is;
 //   the game draws from it (NativeEditorCamera) while the game is frozen
@@ -49,7 +49,7 @@
 #include "gx/gx_grade.h"
 #include "gx/gx_tint.h"
 #include "imgui.h"
-#include "native/limits.h"
+#include "frontline/limits.h"
 // The game's headers define BOOL as int; Objective-C's is bool.
 #define BOOL FRONTLINE_GAME_BOOL
 #include "frontline/platform.h"
@@ -1979,7 +1979,7 @@ void GradeControls(const NativeEditorFrame* f) {
 
 // The Viewmodel window: Rewritten's iron sights for the gun in the player's
 // hand (docs/port/iron-sights-plan.md). It holds the gun raised, tunes the gun's sight entry live, and copies it as a line for
-// game/native/ironsights.cpp's table. Edits are kept per gun here and sent
+// game/weapons/IronSights.cpp's table. Edits are kept per gun here and sent
 // again whenever the game's entry differs (a stage restart forgets them).
 struct SightEdit {
     bool used = false;

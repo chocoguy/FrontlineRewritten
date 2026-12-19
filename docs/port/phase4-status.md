@@ -13,7 +13,7 @@ Hand-maintained. Phase 4 is mods and the sandbox ([ROADMAP](../../ROADMAP.md#pha
 
 | Part | File | What |
 |---|---|---|
-| Shared header | `FrontlineDecompiled/include/native/mods.h` | the mod list (`NATIVE_MOD_*`), `NativeMods`, and the game's hooks |
+| Shared header | `sdk/frontline/mods.h` | the mod list (`NATIVE_MOD_*`), `NativeMods`, and the game's hooks |
 | Catalog | `platform/src/mods.cpp` | each mod's key, title and sentence; which are on; `FRONTLINE_MODS` |
 | The mods | `game/native/mods/` | `mods.cpp`: the per-level latch, shared helpers, and the hooks passed on to the mods; one file per mod |
 | App | `apps/shared/ModsSection.swift`, `SettingsKeys.swift` | the toggles, kept in user defaults as `mod.<key>` |
@@ -32,7 +32,7 @@ The app lists the catalog by itself; there's no Swift to write.
 
 ### Knife Throwers (`enemy-knives`, 2026-11-02)
 
-Enemy soldiers throw knives at the player instead of shooting: rapidly, and from any distance (`game/native/mods/enemy_knives.cpp`).
+Enemy soldiers throw knives at the player instead of shooting: rapidly, and from any distance (`game/mods/EnemyKnives.cpp`).
 
 **How it works:**
 - **No bullets.** `CAISoldierDoodad::FireAtCurrentTarget` and `FireMMGAtCurrentTarget` are the only ways a soldier fires at its target. For an enemy (AI team 2) with the mod on, a shot that fires bullets is dropped (`NativeModHoldFire`).
@@ -65,7 +65,7 @@ Enemy soldiers throw knives at the player instead of shooting: rapidly, and from
 
 ### Fist Fighters (`enemy-fists`, 2026-11-02)
 
-Enemy soldiers never fire. They run at the player and, once in reach, punch at a very fast rate, yelling with every swing (`game/native/mods/enemy_fists.cpp`). The punches are also Unfair AI's (below).
+Enemy soldiers never fire. They run at the player and, once in reach, punch at a very fast rate, yelling with every swing (`game/mods/EnemyFists.cpp`). The punches are also Unfair AI's (below).
 
 **How it works:**
 - **No fire at all.** Gun, mounted-gun and grenade throws at the target are all dropped (`NativeModHoldFire`).
@@ -78,7 +78,7 @@ Enemy soldiers never fire. They run at the player and, once in reach, punch at a
     - word 8 is kept at 1 and word 21 at 1.5, so a charge comes right up to the player;
     - the script is sent 0x7A every 0.5 s while the soldier is out of reach. Only states 39 and 45 handle that event (both by charging), so in any other state nothing happens.
   - **No cover.** `CAIFilterGlobal::ChooseCoverPointByType` and `GetClosestUsableCoverPoint` find none (`NativeModNoCover`), so a soldier attacks in the open instead of holding cover.
-  - **Script decisions** (`kSites`, checked against all 19 levels with `tools/bsdis.py --check-sites game/native/mods/enemy_fists.cpp`; new hooks `NativeModScriptRandom` and `NativeModScriptTimer` sit beside the AI's and work whether or not Rewritten's AI is on):
+  - **Script decisions** (`kSites`, checked against all 19 levels with `tools/bsdis.py --check-sites game/mods/EnemyFists.cpp`; new hooks `NativeModScriptRandom` and `NativeModScriptTimer` sit beside the AI's and work whether or not Rewritten's AI is on):
     - `0x030B`: the charge roll (1–100, low charges) always charges. It's rolled on entering an attack.
     - `0x220F`: no wait at cover with the target out of sight.
     - `0x24C3`, `0x25C7`: the "can't reach the target: stop charging for 10 s" timers end after a frame.
@@ -118,7 +118,7 @@ Enemy soldiers never fire. They run at the player and, once in reach, punch at a
 
 ### Flying (`flying`, 2026-11-13)
 
-The player flies (`game/native/mods/flying.cpp`).
+The player flies (`game/mods/Flying.cpp`).
 
 **Controls:**
 - **Take off:** jump, then press Jump again in the air.
@@ -153,7 +153,7 @@ The player flies (`game/native/mods/flying.cpp`).
 
 ### Enemies Ignore You (`ignore-player`, 2026-11-13)
 
-Enemies never notice the player. They don't see or hear you, and they won't target you even when you shoot them. They still fight your allies, and your allies them. The mod is all hooks; its rule is `NativeModIgnores` in `game/native/mods/mods.cpp`.
+Enemies never notice the player. They don't see or hear you, and they won't target you even when you shoot them. They still fight your allies, and your allies them. The mod is all hooks; its rule is `NativeModIgnores` in `game/mods/Mods.cpp`.
 
 **How it works:** an enemy (AI team 2), soldier or tank, ignores the player's AI object (`IsPlayer()`):
 - **Never a target.** `CAIObject::SetTarget` turns the player into no target, which covers scripts that set targets themselves (`AIChooseTargetByID`, as a script does when shot). `CAISoldierObject::ChooseTarget` and `CAITankObject::ChooseTarget` skip the player, so an enemy picks an ally in sight instead, or nothing.

@@ -25,7 +25,7 @@
 #include <new>
 
 #include "frontline/platform.h"
-#include "native/hooks.h"
+#include "frontline/hooks.h"
 #include "os_internal.h"
 
 namespace frontline::os {

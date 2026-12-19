@@ -1,4 +1,4 @@
-// Level overlay files (native/overlay.h): reading, for the game's loader and
+// Level overlay files (frontline/overlay.h): reading, for the game's loader and
 // the editor, and writing, for the editor. Platform-internal.
 //
 // content/levels/<mission>_<stage>.json:
@@ -52,7 +52,7 @@
 #include <string>
 #include <vector>
 
-#include "native/overlay.h"
+#include "frontline/overlay.h"
 
 namespace frontline::overlay {
 

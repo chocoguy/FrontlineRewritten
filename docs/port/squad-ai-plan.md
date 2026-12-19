@@ -24,7 +24,7 @@ The brain runs on a world model a GameCube couldn't afford: which path nodes can
 
 ## The numbers
 
-`kProfiles` in `game/native/ai/state.cpp`; tune names in brackets (`FRONTLINE_AI_TUNE=<name>=<value>`).
+`kProfiles` in `game/ai/enhanced/State.cpp`; tune names in brackets (`FRONTLINE_AI_TUNE=<name>=<value>`).
 
 | | Easy | Medium | Hard | Unfair |
 |---|---|---|---|---|
@@ -75,7 +75,7 @@ The brain runs on a world model a GameCube couldn't afford: which path nodes can
 - **Off:** `SquadOff` lets every soldier go (charge words put back, orders dropped), and the director's roles take over again.
 
 ### The world model
-- **The graph** (`game/native/ai/navgraph.cpp`): path nodes and links from the level, pockets (union-find over links), and cover points with their nearest node. Built at the director's first update in a stage.
+- **The graph** (`game/ai/enhanced/NavGraph.cpp`): path nodes and links from the level, pockets (union-find over links), and cover points with their nearest node. Built at the director's first update in a stage.
 - **The AI's own collision** (`sightcache.cpp`): every compartment's `.cdb` is read into the game's memory (`DWI_allocalign`, which a reboot reclaims) and set up with `CCDBObject::Init`. No game code touches these copies. `CCDBObject::LineBlocked` (native only) walks the collision tree without visited marks, so any thread can use it. It agreed with the game's test on all 16,000 tests on 1_1 and on 4_3, and runs in 1.3–1.5 µs against the game's 3.5–5.6.
 - **The sight cache:** for every node, the nodes within 60 and whether each is in sight at standing (1.5) and crouching (1.0) eye height.
   - **Building:** pthreads (the CPUs less one, at most 16) build it while the game thread waits at safe points (`NativeSpinWait`).
@@ -149,7 +149,7 @@ The brain runs on a world model a GameCube couldn't afford: which path nodes can
 
 ### Hooks in the shared source
 All are wholly inside `#ifdef FRONTLINE_NATIVE`, and the AI's run only with `NativeAIOn()`:
-- **`AIObject.cpp`:** `NativeAIPathBegin` and `NativeAIPathEnd` around `ComputeAStarPath`; the search heap's own 32,768 slots in `GetNextPathNode`; `NativeAISuppressing` at the top of `CheckLineOfSightModeObject` (`native/ai.h`).
+- **`AIObject.cpp`:** `NativeAIPathBegin` and `NativeAIPathEnd` around `ComputeAStarPath`; the search heap's own 32,768 slots in `GetNextPathNode`; `NativeAISuppressing` at the top of `CheckLineOfSightModeObject` (`ai/enhanced/EnhancedAI.h`).
 - **`SearchNode.cpp`:** `NativeAIStepCost` in `CSearchNode::Setup`; the pool of 32,768.
 - **`cdbobject.cpp` / `cdbobject.h`:** `CCDBObject::LineBlocked`.
 - **`AIFilter.cpp` / `AIFilter.h`:** `CAIFilterGlobal::CheckVisionLineToWorld`, the vision test against the static world (the probe's reference; game thread only).
@@ -175,7 +175,6 @@ All are wholly inside `#ifdef FRONTLINE_NATIVE`, and the AI's run only with `Nat
 
 ## Checking a change
 
-- **GameCube:** after any shared-source change, `ninja` in `FrontlineDecompiled`, then `tools/regress.py` (0 dropped).
 - **Native:** `ninja -C build/ninja` and `-C build/release`. After adding or removing a file, or changing per-file options, regenerate the tvOS project (`cmake build/tvos-sim`). The Xcode generator takes no per-configuration options on a single file.
 - **A fight:** headless `FRONTLINE_MODE=rewritten FRONTLINE_AI_TRACE=1 FRONTLINE_WARP=2_2:hard`, walking in with `FRONTLINE_INPUT="60:SUP+10,72:SUP+10,84:SUP+10,..."`.
   - **Stages:** 2_2 and 5_1 reach a fight at about 60 s. 1_1's opening fight doesn't always come, and its enemies fight the Allies first.

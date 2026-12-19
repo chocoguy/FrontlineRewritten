@@ -23,7 +23,7 @@
 
 #include "dolphin/dvd.h"
 #include "frontline/platform.h"
-#include "native/hooks.h"
+#include "frontline/hooks.h"
 #include "os/os_internal.h"
 
 namespace {

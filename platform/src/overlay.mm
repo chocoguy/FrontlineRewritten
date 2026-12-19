@@ -1,5 +1,5 @@
 // Level overlay files: see overlay.h for the format and where they live, and
-// native/overlay.h for what the game does with them.
+// frontline/overlay.h for what the game does with them.
 
 #include "overlay.h"
 
@@ -13,13 +13,13 @@
 
 #include "grade.h"
 #include "gx/gx_tint.h"
-#include "native/limits.h"
-#include "native/overlay.h"
+#include "frontline/limits.h"
+#include "frontline/overlay.h"
 
 // The game's headers define BOOL as int; Objective-C's is bool.
 #define BOOL FRONTLINE_GAME_BOOL
 #include "frontline/platform.h"
-#include "native/hooks.h"
+#include "frontline/hooks.h"
 #undef BOOL
 
 namespace {

@@ -6,10 +6,10 @@
 
 The GameCube has one CPU core and a strict priority scheduler. The game code relies on that:
 
-- **Threads.** Besides the main thread, EA's code starts three: the timer thread ([timerthread.cpp](../../FrontlineDecompiled/src/ea/sys/timerthread.cpp)), the file-read thread ([filedev.cpp](../../FrontlineDecompiled/src/ea/sys/filedev.cpp)) and the sound driver ([snddrv.c](../../FrontlineDecompiled/src/ea/snd/snddrv.c)). They talk through message queues and `OSLockMutex`.
+- **Threads.** Besides the main thread, EA's code starts three: the timer thread ([timerthread.cpp](../../game/ea/sys/timerthread.cpp)), the file-read thread ([filedev.cpp](../../game/ea/sys/filedev.cpp)) and the sound driver ([snddrv.c](../../game/ea/snd/snddrv.c)). They talk through message queues and `OSLockMutex`.
 - **Interrupt callbacks.** These run in between the game's own code: the video retrace (`VISetPreRetraceCallback`), alarms, the audio DSP's frame callback (where EA's mixer runs), and disc-read completion.
 - **"Disable interrupts" is the lock.** `OSDisableInterrupts`/`OSRestoreInterrupts` guard shared state in 6 places.
-- **Spin-waits.** [Screen.cpp:172](../../FrontlineDecompiled/src/game/Screen.cpp:172) spins on `g_bSwap` until the retrace callback clears it. That only works because an interrupt can preempt the loop.
+- **Spin-waits.** [Screen.cpp:172](../../game/render/Screen.cpp:172) spins on `g_bSwap` until the retrace callback clears it. That only works because an interrupt can preempt the loop.
 - **Game time.** It's counted in whole retraces, and the simulation scales by the count `CScreen::Wait()` returns.
 
 On a multi-core Mac, real threads running freely would turn all of this into data races.
@@ -79,3 +79,8 @@ Implemented in `platform/src/os/` as planned, with these details:
 - Scheduling is deterministic: the same inputs give the same thread interleaving. Input replays and lockstep (Phase 5) depend on that.
 - Ordinary tools (Xcode's thread view, TSan, Instruments) work on game threads.
 - Code that waits by spinning needs an edit. Hangs make these easy to find, and the macro keeps the GameCube build unchanged.
+
+## Revisions from the restructure (2026-12-19)
+
+- **The high frame rate is gone.** The display still presents from its own `CAMetalDisplayLink` at the screen's rate, but it shows the frame GX copied; nothing is recorded or replayed (`gx_record`, `frame_motion` and the camera hooks were removed with Classic mode).
+- **There's no GameCube build to keep unchanged.** `SPIN_WAIT()` (`sdk/types.h`) stays: it's still how a spin-wait reaches a safe point.
