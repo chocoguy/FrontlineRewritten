@@ -34,11 +34,16 @@ import re
 import shutil
 import subprocess
 import sys
+import urllib.request
 from pathlib import Path
 from typing import List, Optional
 
 ROOT = Path(__file__).resolve().parents[2]
-DECOMP = ROOT / 'FrontlineDecompiled'
+sys.path.insert(0, str(ROOT / 'tools'))
+import extract_dol  # noqa: E402  (tools/extract_dol.py: the pieces of the executable the build compiles in)
+
+# decomp-toolkit, for reading disc images and converting the game's ELF to a DOL.
+DTK_TAG = 'v1.8.3'
 GAME_ID = 'GMFE69'
 IMAGE_TYPES = {'.iso', '.gcm', '.ciso', '.gcz', '.rvz', '.wia', '.tgc'}
 CONFIGURATION = 'RelWithDebInfo'
@@ -174,30 +179,22 @@ def xcode_teams() -> List[dict]:
 
 # The disc ------------------------------------------------------------------------------------------
 
-def decomp_setting(pattern: str, path: Path) -> str:
-    found = re.search(pattern, path.read_text(), re.MULTILINE)
-    if not found:
-        raise Failure('decomp-missing', f"Can't read {path.relative_to(ROOT)}.", 'git submodule update --init')
-    return found.group(1)
-
-
-def require_decomp() -> None:
-    if not (DECOMP / 'configure.py').is_file():
-        raise Failure('decomp-missing', 'The FrontlineDecompiled submodule is missing.',
-                      'git submodule update --init')
-
-
 def dtk(ctx: Context) -> Path:
-    """decomp-toolkit, at the version the decomp builds with, downloaded once."""
-    require_decomp()
-    tag = decomp_setting(r'config\.dtk_tag\s*=\s*"([^"]+)"', DECOMP / 'configure.py')
-    tool = ctx.work / 'tools' / f'dtk-{tag}'
+    """decomp-toolkit, downloaded once from its GitHub release."""
+    tool = ctx.work / 'tools' / f'dtk-{DTK_TAG}'
     if not tool.is_file():
         tool.parent.mkdir(parents=True, exist_ok=True)
-        if stream([sys.executable, '-I', DECOMP / 'tools/download_tool.py', 'dtk', tool, '--tag', tag]) != 0:
-            raise Failure('download-failed', f"Couldn't download decomp-toolkit {tag} from GitHub.",
+        url = f'https://github.com/encounter/decomp-toolkit/releases/download/{DTK_TAG}/dtk-macos-{platform.machine().lower()}'
+        partial = tool.parent / (tool.name + '.partial')
+        try:
+            with urllib.request.urlopen(url) as response, open(partial, 'wb') as out:
+                shutil.copyfileobj(response, out)
+        except OSError:
+            partial.unlink(missing_ok=True)
+            raise Failure('download-failed', f"Couldn't download decomp-toolkit {DTK_TAG} from GitHub.",
                           'Check the internet connection and try again.')
-        tool.chmod(0o755)
+        partial.chmod(0o755)
+        partial.rename(tool)
     return tool
 
 
@@ -288,27 +285,24 @@ def prepare(ctx: Context) -> dict:
         raise Failure('wrong-version', "The disc has no files/Moh2RelGC.elf, so it isn't the release the port is made from.")
 
     stage('executable', "Checking the game's version")
-    config = DECOMP / 'config' / GAME_ID / 'config.yml'
-    wanted = decomp_setting(r'^hash:\s*([0-9a-f]{40})', config)
     split = ctx.work / 'split'
     shutil.rmtree(split, ignore_errors=True)
-    (split / 'orig' / GAME_ID).mkdir(parents=True)
-    dol = split / 'orig' / GAME_ID / 'Moh2RelGC.dol'
+    split.mkdir(parents=True)
+    dol = split / 'Moh2RelGC.dol'
     if stream([tool, 'elf2dol', elf, dol]) != 0:
         raise Failure('wrong-version', "Couldn't convert the game's executable.")
     got = hashlib.sha1(dol.read_bytes()).hexdigest()
-    if got != wanted:
+    if got != extract_dol.DOL_SHA1:
         raise Failure('wrong-version', f"Your disc's game is a different version (its executable's SHA-1 is {got}).",
                       'The port needs Medal of Honor: Frontline, USA (GMFE69), revision 0.')
 
     stage('extract', 'Extracting the font and memory card icon')
-    # dtk reads config.yml's paths from its working folder: the DOL here, the decomp's config beside it.
-    (split / 'config').symlink_to(DECOMP / 'config', target_is_directory=True)
-    if stream([tool, '-C', split, 'dol', 'split', '--no-update', f'config/{GAME_ID}/config.yml', 'out']) != 0:
-        raise Failure('extract-failed', "Couldn't extract the pieces of the executable the build needs.")
     include = ctx.work / 'include'
     shutil.rmtree(include, ignore_errors=True)
-    (split / 'out' / 'include').rename(include)
+    try:
+        extract_dol.extract(dol, include)
+    except (OSError, extract_dol.ExtractError):
+        raise Failure('extract-failed', "Couldn't extract the pieces of the executable the build needs.")
     shutil.rmtree(split)
     if not (include / 'game' / 'Moh2_InternalFont.inc').is_file():
         raise Failure('extract-failed', "The extracted pieces are missing the game's font.")
@@ -367,9 +361,6 @@ def cmd_check(ctx: Context) -> int:
     cmake_line = cmake.stdout.splitlines()[0] if cmake and cmake.returncode == 0 else ''
     check('cmake', 'CMake 3.31 or later', version_of(cmake_line) >= MIN_CMAKE, cmake_line or 'not found',
           'Download CMake from cmake.org and drag CMake.app to Applications, or: brew install cmake')
-
-    check('submodule', 'The decomp submodule', (DECOMP / 'configure.py').is_file(),
-          'present' if (DECOMP / 'configure.py').is_file() else 'missing', 'git submodule update --init')
 
     teams = xcode_teams() if ctx.platform != 'macos' else []
     paid = [t for t in teams if not t['free']]
@@ -481,7 +472,6 @@ def remove_try_compiles(since: float) -> None:
 
 
 def cmd_build(ctx: Context) -> int:
-    require_decomp()
     mac = ctx.platform == 'macos'
     if not mac:
         ctx.signing()

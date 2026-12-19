@@ -9,7 +9,7 @@ with no links between them), the cover points, and the soldiers.
 
 Read-only. The .bpd is little-endian on the disc. Path nodes are
 BPDPathFindingNode records of 0x18 bytes at the header's path node offset
-(FrontlineDecompiled/include/game/PathNode.h): position at 0x0, link count at
+(game/decomp/include/game/PathNode.h): position at 0x0, link count at
 0x10, and at 0x14 the file offset of the linked nodes' s16 indices
 (CPathNodeList fixes it up at load). Cover points are waypoint records (type
 5) whose kind (word 0x48) is COVERPOINT_CRC (AIFilter.cpp); their peek

@@ -63,13 +63,11 @@ if(FRONTLINE_UIKIT)
     set(CMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM "${FRONTLINE_DEVELOPMENT_TEAM}")
 endif()
 
-set(FRONTLINE_DECOMP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/FrontlineDecompiled"
-    CACHE PATH "The decomp checkout that supplies the game code")
-
-if(NOT EXISTS "${FRONTLINE_DECOMP_DIR}/configure.py")
-    message(FATAL_ERROR
-        "No decomp at ${FRONTLINE_DECOMP_DIR}. Run: git submodule update --init")
-endif()
+# The game code that came from the decomp (game/decomp/: its src/ and
+# include/). It was a submodule until 2026-12-19; drop the old cache entry
+# that pointed at it.
+unset(FRONTLINE_DECOMP_DIR CACHE)
+set(FRONTLINE_DECOMP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/game/decomp")
 
 add_subdirectory(platform)
 add_subdirectory(game)

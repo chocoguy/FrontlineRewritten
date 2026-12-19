@@ -20,7 +20,7 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DECOMP = ROOT / "FrontlineDecompiled"
+DECOMP = ROOT / "game" / "decomp"
 BUILD = ROOT / "build" / "ninja"
 REPORT = ROOT / "docs" / "port" / "build-errors.md"
 
@@ -97,7 +97,7 @@ SDK_LIBS = [
     ("cache", "DC/PPC: caches and CPU", r"^(DC|IC|PPC|LC)"),
     ("mtx", "MTX: matrix library", r"^(PSMTX|C_MTX|PSVEC|C_VEC|MTX)"),
     ("hooks", "Native hooks (native/address.h, native/hooks.h)", r"^(Native|g_native)"),
-    ("excluded", "Units left out of the native build (gen_sources.py)", r"^(LoadElf::|DEBUG_)"),
+    ("excluded", "Units left out of the native build (game/decomp/Sources.cmake)", r"^(LoadElf::|DEBUG_)"),
 ]
 
 
@@ -122,7 +122,7 @@ def undefined_symbols(lib: Path) -> dict:
 
 
 def unit_count() -> int:
-    text = (BUILD / "game" / "GameSources.cmake").read_text()
+    text = (DECOMP / "Sources.cmake").read_text()
     block = text.split("set(FRONTLINE_GAME_SOURCES", 1)[1].split(")", 1)[0]
     return sum(1 for line in block.splitlines() if line.strip())
 

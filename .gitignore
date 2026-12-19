@@ -1,9 +1,13 @@
 # Build output (CMake presets write to build/xcode and build/ninja)
 /build/
 
-# Game data: never commit it. The disc belongs in the submodule's ignored
-# FrontlineDecompiled/orig/ folder; these catch a copy that lands anywhere else.
+# Game data: never commit it. The disc belongs in orig/GMFE69/disc; these
+# catch a copy that lands anywhere else.
 /orig/
+
+# The old decomp submodule's checkout, left on disk when the code moved into
+# game/decomp/ (2026-12-19). Nothing reads it.
+/FrontlineDecompiled/
 *.iso
 *.gcm
 *.rvz

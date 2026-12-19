@@ -46,7 +46,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bsdis import read_viv  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / "FrontlineDecompiled/orig/GMFE69/disc/files/DATA"
+DATA = ROOT / "orig/GMFE69/disc/files/DATA"
 RES_PLAYER_WEAPON = 0x13
 
 

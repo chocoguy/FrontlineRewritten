@@ -1,34 +1,28 @@
-# The decomp's game code (Game, Movie, EA System and EA Sound libraries),
-# compiled with clang for arm64, plus this repo's own game-side code
-# (game/native/), as the game image FrontlineGame.so.
-
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
+# The game code from the decomp (game/decomp/: the Game, Movie, EA System and
+# EA Sound libraries), compiled with clang for arm64, plus this repo's own
+# game-side code (game/native/), as the game image FrontlineGame.so.
 
 set(_decomp "${FRONTLINE_DECOMP_DIR}")
-set(_sources_cmake "${CMAKE_CURRENT_BINARY_DIR}/GameSources.cmake")
-
-execute_process(
-    COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/gen_sources.py"
-            "${_decomp}" "${_sources_cmake}"
-    COMMAND_ERROR_IS_FATAL ANY)
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-    "${_decomp}/configure.py" "${PROJECT_SOURCE_DIR}/tools/gen_sources.py")
-include("${_sources_cmake}")
+include("${_decomp}/Sources.cmake")
 
 list(TRANSFORM FRONTLINE_GAME_SOURCES PREPEND "${_decomp}/")
 list(TRANSFORM FRONTLINE_GAME_CXX_C_SOURCES PREPEND "${_decomp}/")
 set_source_files_properties(${FRONTLINE_GAME_CXX_C_SOURCES} PROPERTIES LANGUAGE CXX)
 
 # A few units include data extracted from the user's DOL (the memory card icon
-# and the built-in font): by the GameCube build, or by tools/tvos/port prepare,
-# which passes its own folder.
-set(FRONTLINE_EXTRACTED_DIR "${_decomp}/build/GMFE69/include"
-    CACHE PATH "Headers extracted from the game's DOL (dtk dol split's include/)")
+# and the built-in font): by tools/extract_dol.py into build/extracted, or by
+# tools/tvos/port prepare, which passes its own folder.
+if(FRONTLINE_EXTRACTED_DIR MATCHES "FrontlineDecompiled")
+    # A cache from before the decomp moved in: it pointed at the GameCube build.
+    unset(FRONTLINE_EXTRACTED_DIR CACHE)
+endif()
+set(FRONTLINE_EXTRACTED_DIR "${PROJECT_SOURCE_DIR}/build/extracted"
+    CACHE PATH "Headers extracted from the game's DOL (tools/extract_dol.py)")
 set(_extracted "${FRONTLINE_EXTRACTED_DIR}")
 if(NOT EXISTS "${_extracted}/game/Moh2_InternalFont.inc")
     message(WARNING
-        "${_extracted} is missing. Run tools/tvos/port prepare, or build the GameCube "
-        "reference (see FrontlineDecompiled/README.md); Moh2.cpp and MemoryCardGC.cpp need it.")
+        "${_extracted} is missing. Run python3 tools/extract_dol.py (or tools/tvos/port prepare); "
+        "Moh2.cpp and MemoryCardGC.cpp need it.")
 endif()
 
 # The game is an image of its own (a Mach-O bundle the platform loads at

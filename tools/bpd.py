@@ -12,7 +12,7 @@ numbers are not the in-game mission order.
     tools/bpd.py --check             parse every stage; exit 1 on a problem
 
 The .bpd is little-endian on the disc (the GameCube build swaps it at load).
-The layout follows FrontlineDecompiled/src/game/propdat.cpp (PatchUpCore,
+The layout follows game/decomp/src/game/propdat.cpp (PatchUpCore,
 the EndianSwap overloads) and bsmachin.cpp (_LoadPropertyData: the numbered
 properties scripts read with GP).
 """
@@ -29,7 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bsdis import read_viv  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_DISC = ROOT / "FrontlineDecompiled/orig/GMFE69/disc"
+DEFAULT_DISC = ROOT / "orig/GMFE69/disc"
 
 # xyzProperty_Struct::m_type (LoadPropertyData in bsmachin.cpp).
 TYPES = {

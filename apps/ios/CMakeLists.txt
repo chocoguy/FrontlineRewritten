@@ -117,7 +117,11 @@ add_custom_command(TARGET ${FRONTLINE_APP} POST_BUILD
 # FRONTLINE_DISC_IN_BUNDLE=OFF leaves it out, for an app that installs
 # quickly: the disc is then pushed once into the app's Caches, or (simulator)
 # named by FRONTLINE_DISC.
-set(FRONTLINE_DISC_DIR "${FRONTLINE_DECOMP_DIR}/orig/GMFE69/disc"
+if(FRONTLINE_DISC_DIR MATCHES "FrontlineDecompiled/orig")
+    # A cache from when the disc lived in the decomp submodule.
+    unset(FRONTLINE_DISC_DIR CACHE)
+endif()
+set(FRONTLINE_DISC_DIR "${PROJECT_SOURCE_DIR}/orig/GMFE69/disc"
     CACHE PATH "The extracted GMFE69 disc (sys/ and files/) bundled into the app")
 option(FRONTLINE_DISC_IN_BUNDLE "Copy the disc into the app" ON)
 if(FRONTLINE_DISC_IN_BUNDLE)

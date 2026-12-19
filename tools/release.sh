@@ -75,10 +75,6 @@ git fetch --quiet origin main --tags
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || need "main differs from origin/main: pull or push first"
 ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null || fail "$tag already exists here"
 [ -z "$(git ls-remote --tags origin "refs/tags/$tag")" ] || fail "$tag already exists on origin"
-# Players clone the decomp at the commit main points to: it has to be on GitHub.
-sub="$(git -C FrontlineDecompiled rev-parse HEAD)"
-git -C FrontlineDecompiled fetch --quiet origin
-[ -n "$(git -C FrontlineDecompiled branch -r --contains "$sub" 2>/dev/null)" ] || need "push FrontlineDecompiled's $sub first"
 identity="$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: .*\)".*/\1/p' | head -1)"
 if [ -z "$identity" ] && [ "$new_installer" = 1 ]; then
     [ "$dry" = 1 ] || fail "no Developer ID Application certificate in the keychain (docs/release.md)"

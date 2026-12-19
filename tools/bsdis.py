@@ -34,7 +34,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BIF_SOURCE = ROOT / "FrontlineDecompiled/src/game/bsbifunc.cpp"
+BIF_SOURCE = ROOT / "game/decomp/src/game/bsbifunc.cpp"
 
 OPCODES = {
     0: "BNE", 1: "JMP", 2: "ADD", 3: "SUB", 4: "DIV", 5: "MULT", 6: "NEG", 7: "EQ", 8: "LT", 9: "GT",
