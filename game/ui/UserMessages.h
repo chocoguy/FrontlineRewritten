@@ -40,6 +40,9 @@ extern CUserMessageTable umTable;  // 0x801EF3EC
 // The prompts that name controller buttons, shown for the device in use (the
 // keyboard's keys or the original text; game/ui/Prompts.cpp). Update runs once a frame.
 void NativePromptsLoaded(CUserMessageTable* table);
+// Rewritten's text overrides (content/text/strings.json; game/ui/TextOverrides.cpp),
+// put in as a table loads, before NativePromptsLoaded.
+void NativeTextApply(CUserMessageTable* table);
 void NativePromptsUnloaded(CUserMessageTable* table);
 void NativePromptsUpdate();
 

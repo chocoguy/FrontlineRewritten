@@ -205,6 +205,20 @@ enum {
 // rows from the top, alpha not premultiplied.
 void NativeRenderKeyIcon(int icon, const char* label, int width, int height, unsigned char* rgba);
 
+// Rewritten's text overrides (content/text, platform/src/text.mm), in the
+// game's Latin-1. NativeTextReload reads the files again (as a message table
+// loads) and returns one past the highest message number strings.json sets,
+// or 0: the table grows to it. NativeTextString is message `index`'s
+// replacement, or NULL to keep it. NativeTextSubtitle is a subtitle line's
+// replacement on stage `mission`_`stage` (the disc folder's numbers), or NULL;
+// "" hides it.
+int NativeTextReload(void);
+const char* NativeTextString(int index);
+const char* NativeTextSubtitle(int mission, int stage, const char* text);
+// FRONTLINE_TEXT_TRACE=1 logs message `index` replaced (`original` NULL for
+// a new one).
+void NativeTextTraceString(int index, const char* original, const char* text);
+
 #ifdef __cplusplus
 }
 #endif

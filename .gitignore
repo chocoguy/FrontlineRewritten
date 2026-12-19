@@ -41,3 +41,8 @@
 # Python
 __pycache__/
 *.pyc
+
+# Upscaling models for tools/upscale_textures.py (large; fetched by hand)
+/tools/upscale/*.pth
+/tools/upscale/*.safetensors
+/tools/upscale/*.onnx

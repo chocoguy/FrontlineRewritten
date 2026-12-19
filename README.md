@@ -123,24 +123,17 @@ Self explanatory, only shows up in iOS or iPadOS, Can also connect a gamepad and
 ## Developer Setup 
 If you just want to play the game, you can ignore all that follows.
 
-1. **Clone with the decomp submodule:**
+**For now, development is macOS only:** no tvOS or iOS builds until the project is in a good state (see [docs/development.md](docs/development.md)).
+
+1. **Clone the repository.** The game code is all in it (`game/`, `sdk/`); there's no submodule any more.
+
+2. **Put your disc in place:** extract your disc (in Dolphin: Properties → Filesystem → Extract Entire Disc) into `orig/GMFE69/disc`, and put the game's executable, converted to a DOL, at `orig/GMFE69/Moh2RelGC.dol`. Then extract the few pieces of it the build compiles in (the built-in font, the memory card icon):
 
    ```sh
-   git clone --recursive <this repo>
+   python3 tools/extract_dol.py
    ```
 
-   (or `git submodule update --init` in an existing clone)
-
-2. **Build the GameCube reference** by following [FrontlineDecompiled/README.md](FrontlineDecompiled/README.md). All of it runs inside `FrontlineDecompiled/`, and it needs [Dolphin](https://dolphin-emu.org/) to extract the disc:
-   1. In Dolphin, extract the whole disc into `orig/GMFE69/disc`.
-   2. Convert the game's ELF to a DOL with decomp-toolkit (the README's step 2).
-   3. Run `python3 configure.py --non-matching --map`, then `ninja`.
-
-   This matters for two reasons:
-   - It's the correctness check for every edit to the shared game code (`FrontlineDecompiled/tools/regress.py`).
-   - It extracts a few binary pieces (the built-in font, the memory card icon) into `FrontlineDecompiled/build/GMFE69/include`, which the native build also compiles in.
-
-   **Just building the apps, not editing the game code?** Skip this step. Run `tools/tvos/port prepare --disc <your disc image>` instead, which extracts the same pieces into `build/port/include`. Then add `-DFRONTLINE_EXTRACTED_DIR="$PWD/build/port/include"` when you configure a preset below.
+   They go into `build/extracted`, where the build looks for them. (`tools/tvos/port prepare --disc <your disc image>` does the same from a disc image, into `build/port/include`; pass `-DFRONTLINE_EXTRACTED_DIR="$PWD/build/port/include"` when you configure to use that.) `orig/` is gitignored: never commit anything from it.
 
 3. **For the iOS and tvOS builds,** add those platforms in Xcode → Settings → Components.
 
@@ -170,21 +163,27 @@ In Xcode, `cmake --build --preset xcode-release` builds the same configuration (
 
 ```sh
 cmake --build --preset ninja --target frontline_datacheck
-build/ninja/tests/datacheck/frontline_datacheck FrontlineDecompiled/orig/GMFE69/disc
+build/ninja/tests/datacheck/frontline_datacheck orig/GMFE69/disc
 ```
 
 **Headless run:** boots the game with no window or sound for a number of seconds (a smoke test), optionally saving the displayed frame each second (and, with `FRONTLINE_AUDIO_DUMP=<file.wav>`, the sound):
 
 ```sh
 cmake --build --preset ninja --target frontline_headless
-build/ninja/apps/headless/frontline_headless FrontlineDecompiled/orig/GMFE69/disc 10
+build/ninja/apps/headless/frontline_headless orig/GMFE69/disc 10
 ```
 
-**High frame rate test:** checks how frames drawn between the game's move the camera:
+**Smoke test:** boots through the menus, then warps into every stage of missions 1–6 on Hard for 75 seconds each, headless, and reports any crash or hang (about 7 minutes, release build):
 
 ```sh
-cmake --build --preset ninja --target frontline_hfrtest
-build/ninja/tests/hfrtest/frontline_hfrtest
+python3 tools/smoke.py
+```
+
+**Code check:** for a change meant to leave the program alone (moving, renaming, removing dead code), snapshot the game's compiled code before and after and compare; every function should come out the same:
+
+```sh
+python3 tools/codecheck.py snapshot build/release build/codecheck/before.json
+python3 tools/codecheck.py compare build/codecheck/before.json build/codecheck/after.json
 ```
 
 **OS test:** checks the platform's threads, interrupts, alarms and heaps against the console's rules:
@@ -213,12 +212,11 @@ open "build/xcode/apps/installer/Debug/Frontline Installer.app"
 
 ### Editing the game code (Nerd Stuff)
 
-The game code lives only in the `FrontlineDecompiled` submodule, and the GameCube build has to keep working. The full rules are in [0004](docs/architecture/0004-compiler-rules.md). In short:
+The game code is this repo's own: there's no GameCube build to keep matching. The conventions are in [0004](docs/architecture/0004-compiler-rules.md), and the day-to-day workflow in [docs/development.md](docs/development.md). In short:
 
-1. Make the edit in `FrontlineDecompiled/`. Put native-only code under `FRONTLINE_NATIVE`, preferably behind a helper in a header.
-2. Rebuild the GameCube version (`ninja` in the submodule), and run `python3 tools/regress.py` there too. It must report 0 dropped and 0 missing.
-3. Rerun `python3 tools/build_report.py` to see the native error count fall.
-4. Commit in the submodule, push it, then commit the new submodule pointer here.
+1. Edit the code in `game/<area>/` (or `sdk/` for what the game and the platform share). Headers sit beside their source; includes are relative to `game/` or `sdk/` (`#include "render/DynamicMesh.h"`, `#include "frontline/hooks.h"`).
+2. Add new source files to `game/Sources.cmake`, under their folder.
+3. Build, run the tests, and run `python3 tools/smoke.py`. For changes meant to do nothing, compare with `tools/codecheck.py`. Then play it.
 
 ### Apple TV (Manual/Dev install)
 
@@ -274,7 +272,7 @@ The tool and the script agree on [port.json](port.json), which describes what th
 cmake --preset tvos-sim
 cmake --build --preset tvos-sim -- -sdk appletvsimulator
 xcrun simctl install booted build/tvos-sim/apps/ios/Debug-appletvsimulator/FrontlineTV.app
-SIMCTL_CHILD_FRONTLINE_DISC="$PWD/FrontlineDecompiled/orig/GMFE69/disc" xcrun simctl launch --console-pty booted <bundle ID>
+SIMCTL_CHILD_FRONTLINE_DISC="$PWD/orig/GMFE69/disc" xcrun simctl launch --console-pty booted <bundle ID>
 ```
 
 ### iPhone and iPad (Manual/Dev install)
@@ -310,7 +308,7 @@ The script is the Apple TV's, with the iOS SDK. The App ID is the same one, so t
 cmake --preset ios-sim
 cmake --build --preset ios-sim
 xcrun simctl install booted build/ios-sim/apps/ios/Debug-iphonesimulator/Frontline.app
-SIMCTL_CHILD_FRONTLINE_DISC="$PWD/FrontlineDecompiled/orig/GMFE69/disc" xcrun simctl launch --console-pty booted <bundle ID>
+SIMCTL_CHILD_FRONTLINE_DISC="$PWD/orig/GMFE69/disc" xcrun simctl launch --console-pty booted <bundle ID>
 ```
 
 
@@ -318,17 +316,19 @@ SIMCTL_CHILD_FRONTLINE_DISC="$PWD/FrontlineDecompiled/orig/GMFE69/disc" xcrun si
 
 | Path | Contents |
 |---|---|
-| `FrontlineDecompiled/` | Submodule: the decompiled game, the only copy of the game code |
-| `game/` | CMake target that compiles the decomp's Game, Movie, EA System and EA Sound units with clang |
-| `platform/` | The GameCube system libraries, natively: OS, DVD, VI, PAD, CARD, audio, GX |
+| `game/` | The game image (`FrontlineGame.so`), by area: `core/`, `math/`, `script/`, `world/`, `collision/`, `anim/`, `render/`, `ai/` (Rewritten's AI in `ai/enhanced/`), `player/`, `weapons/`, `audio/`, `ui/`, `editor/`, `mods/`, `entry/`; EA's libraries in `ea/`, the movie player in `movie/` |
+| `sdk/` | What the game and the platform share: `types.h`, the GameCube SDK headers (`dolphin/`), the hooks between them (`frontline/`) |
+| `platform/` | The GameCube system libraries, natively: OS, DVD, VI, PAD, CARD, audio, GX on Metal |
 | `apps/macos/` | SwiftUI + Metal app shell |
 | `apps/ios/` | The iOS and tvOS app: UIKit scene, SwiftUI setup screen, game controllers, touch controls (iOS), the card backup (tvOS) |
 | `apps/shared/` | What the apps share: the bridge to the game, settings, the display thread, controllers |
 | `apps/headless/` | The game without a window, for smoke tests |
-| `tests/` | `datacheck` (file formats on your disc), `ostest` (the OS layer), `aitest`, `hfrtest`, `limitertest` |
-| `tools/` | `gen_sources.py` (unit list from the decomp), `build_report.py` (error work list) |
-| `docs/architecture/` | Decisions on pointers, threads, byte order and compiler rules |
-| `docs/port/` | Generated reports |
+| `apps/installer/` | Frontline Installer |
+| `content/` | Rewritten's own data: level overlays and the color grade |
+| `tests/` | `datacheck` (file formats on your disc), `ostest` (the OS layer), `aitest`, `sighttest`, `limitertest`, `textest`, `installertest` |
+| `tools/` | `extract_dol.py`, `smoke.py`, `codecheck.py`, `extract_textures.py`, `upscale_textures.py`, `bsdis.py`, `bpd.py`, `build_report.py`, `restructure/` (the 2026-12-19 file map) |
+| `orig/` | Your disc (gitignored) |
+| `docs/` | [development.md](docs/development.md), `architecture/` (decisions on pointers, threads, byte order and code conventions), `port/` (feature plans and status logs) |
 
 
 

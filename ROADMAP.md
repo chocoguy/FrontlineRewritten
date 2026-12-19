@@ -24,7 +24,9 @@ The idea is push the game to levels where it would have been impossible in origi
 - ✅ GP12: Swap to a Regenerating health system instead of health pick ups. (Done, always on in single player; see docs/port/regen-health-plan.md)
 - ⏸ GP13: Enemies grenade spam you like COD World at War, Grenades also have an increased blast radius (Built, then parked in the restructure: the code is kept, switched off in `NativeEnemyGrenades()`; see docs/port/enemy-grenades-plan.md)
 - GP14: Allies added to more missions
-
+- GP15: Checkpoint system
+- GP16: Hint system revamp, actual hints instead of just giving the answer
+- GP17: Disguise system underused, should complete entire levels with diguise
 
 ### Weapons
 

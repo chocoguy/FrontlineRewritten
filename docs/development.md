@@ -63,6 +63,7 @@ The code in `game/` and `sdk/` is ours to change directly; there's no GameCube b
 |---|---|
 | `tools/extract_dol.py` | The executable's font and memory card icon, for the build |
 | `tools/extract_textures.py` | Every texture on the disc as a PNG, with an index of where each is used |
+| `tools/upscale_textures.py` | AI-upscales the dump's numbered level folders (4× models and characters, 2× level geometry) into `build/textures_up/`, one folder at a time and resumable; models go in `tools/upscale/` (ignored by git), and it runs under chaiNNer's bundled Python |
 | `tools/smoke.py` | The crash test above |
 | `tools/codecheck.py` | The code comparison above |
 | `tools/bsdis.py` | Disassembles the level scripts (`.cbs`/`.sin`) |

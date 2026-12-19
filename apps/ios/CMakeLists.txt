@@ -104,6 +104,14 @@ if(_levels)
     set_source_files_properties(${_levels} PROPERTIES MACOSX_PACKAGE_LOCATION levels)
 endif()
 
+# Rewritten's text overrides (content/text: objectives, hints, subtitles) go
+# in text, where the game looks for them (platform/src/text.mm).
+file(GLOB _text CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/content/text/*.json")
+if(_text)
+    target_sources(${FRONTLINE_APP} PRIVATE ${_text})
+    set_source_files_properties(${_text} PROPERTIES MACOSX_PACKAGE_LOCATION text)
+endif()
+
 # The game image goes in the app's Frameworks folder (Bridge finds it there),
 # signed with the app's identity: iOS and tvOS only load code the app's team
 # signed.

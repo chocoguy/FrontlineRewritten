@@ -13,6 +13,7 @@
 #include "core/Main.h"
 #include "ea/sys/font.h"
 #include "dwi/list.h"
+#include "frontline/hooks.h"
 
 #include <string.h>
 
@@ -79,6 +80,7 @@ void CUserMessageTable::Load(char* text, char* index) {
         m_entries[i].m_length = length;
         *end = 0;
     }
+    NativeTextApply(this);
     NativePromptsLoaded(this);
 }
 
@@ -120,6 +122,12 @@ static inline void QueueSubtitle(const char* text, int length, float time, const
 // 25 characters (at spaces, up to 29). Each line shows for `time` seconds
 // (at least 1.5 per line); four lines show at once, the next four after.
 void DisplaySubtitle(const char* text, float time, CColor color) {
+    if (const char* replaced = NativeTextSubtitle(g_Shell.Get_currentMission(), g_Shell.Get_currentStage(), text)) {
+        text = replaced;  // Rewritten's text overrides ("" hides the line)
+        if (*text == 0) {
+            return;
+        }
+    }
     int length = strlen(text);
     s8 lines = 0;
     if (!g_subtitle_queue_initialized) {

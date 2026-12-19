@@ -53,6 +53,14 @@ if(_levels)
     set_source_files_properties(${_levels} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/levels)
 endif()
 
+# Rewritten's text overrides (content/text: objectives, hints, subtitles) go
+# in Resources/text, where the game looks for them (platform/src/text.mm).
+file(GLOB _text CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/content/text/*.json")
+if(_text)
+    target_sources(FrontlineMac PRIVATE ${_text})
+    set_source_files_properties(${_text} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/text)
+endif()
+
 # The game image goes in the app's Frameworks folder (Bridge finds it there).
 add_custom_command(TARGET FrontlineMac POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:FrontlineMac>/Frameworks"

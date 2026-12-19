@@ -187,6 +187,7 @@ set(FRONTLINE_GAME_SOURCES
     ui/PopUpMessage.cpp
     ui/Prompts.cpp
     ui/ShellMenu.cpp
+    ui/TextOverrides.cpp
     ui/UserInterface.cpp
     ui/UserMessages.cpp
     # ui/studio/

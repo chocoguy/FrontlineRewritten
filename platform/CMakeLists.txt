@@ -38,6 +38,7 @@ add_library(frontline_platform STATIC
     src/pad.cpp
     src/prompts.cpp
     src/settings.cpp
+    src/text.mm
     src/vi.cpp
     src/warp.cpp)
 
@@ -58,7 +59,7 @@ target_include_directories(frontline_platform PRIVATE src)
 
 # The GX backend is Objective-C++ on Metal.
 set_source_files_properties(src/gx/display.mm src/gx/gx_metal.mm src/mesh/mesh_cache.mm
-    src/mesh/mesh_draw.mm src/editor/editor.mm src/editor/editor_doc.mm src/editor/editor_ui.mm src/overlay.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    src/mesh/mesh_draw.mm src/editor/editor.mm src/editor/editor_doc.mm src/editor/editor_ui.mm src/overlay.mm src/text.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 
 # The level editor's overlay (FRONTLINE_EDITOR, macOS dev builds): Dear ImGui
 # and ImGuizmo from third_party/, drawn by src/editor/editor.mm. Without it,
@@ -79,7 +80,8 @@ if(FRONTLINE_EDITOR)
         ${FRONTLINE_THIRD_PARTY}/imgui ${FRONTLINE_THIRD_PARTY}/imguizmo)
     # The editor reads and saves the stages' overlays in the source tree.
     target_compile_definitions(frontline_platform PRIVATE FRONTLINE_EDITOR=1
-        "FRONTLINE_SOURCE_LEVELS=\"${PROJECT_SOURCE_DIR}/content/levels\"")
+        "FRONTLINE_SOURCE_LEVELS=\"${PROJECT_SOURCE_DIR}/content/levels\""
+        "FRONTLINE_SOURCE_TEXT=\"${PROJECT_SOURCE_DIR}/content/text\"")
 endif()
 target_link_libraries(frontline_platform PUBLIC
     "-framework AudioToolbox" "-framework Metal" "-framework QuartzCore" "-framework Foundation"
