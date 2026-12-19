@@ -54,7 +54,6 @@ extern CInputManager g_inputMgr;  // 0x801EC80C
 
 extern KEYMAP g_config_keymap[];  // per-port keymaps, 0x104 bytes apart (KEYMAP is variable-sized)
 
-#ifdef FRONTLINE_NATIVE
 #include "native/hooks.h"
 
 // This frame's keyboard and mouse input on controller `dev` (mouse look, for
@@ -65,5 +64,4 @@ const NativeInput& NativeFrameInput(int dev);
 // or the keyboard. For a press-only event (INPUTEVENT_PRESS, as Jump and
 // Crouch), whose value is 1 only on the frame it's pressed.
 bool NativeEventHeld(int dev, int event);
-#endif
 #endif

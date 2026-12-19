@@ -212,9 +212,7 @@ int BSFileReadClass(const char* name, bool, bool, BSClass_struct** out) {
         }
     }
 
-#ifdef FRONTLINE_NATIVE
     NativeScriptClassLoaded(*out);
-#endif
     (*out)->m_memoryRequired = BSUtilComputeClassMemoryRequirements(*out);
     return 0;
 }

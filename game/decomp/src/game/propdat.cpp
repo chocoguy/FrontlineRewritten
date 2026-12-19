@@ -23,9 +23,7 @@
 #include "game/toilet.h"
 #include "game/vector.h"
 #include "math.h"
-#ifdef FRONTLINE_NATIVE
 #include "native/overlay.h"
-#endif
 #include "stdlib.h"
 
 TriggerObject_struct g_pTriggerObjects[MAX_TRIGGERS];
@@ -52,18 +50,14 @@ int g_numPlayerStarts;
 #define CRC_FOG_PARAMS 0x35FB0439
 
 static inline void Swap16(u8* p) {
-#ifdef FRONTLINE_NATIVE
     return;  // little-endian data on a little-endian CPU: nothing to swap
-#endif
     u8 t = p[0];
     p[0] = p[1];
     p[1] = t;
 }
 
 static inline void Swap32(u8* p) {
-#ifdef FRONTLINE_NATIVE
     return;  // little-endian data on a little-endian CPU: nothing to swap
-#endif
     u8 t = p[0];
     p[0] = p[3];
     p[3] = t;
@@ -816,11 +810,9 @@ void LoadPropertyData(char* file, bool reset) {
         EndianSwap(*g_pBPDHeader);
         g_pNumTriggers = g_pBPDHeader->m_numProperties;
         PatchUpAllPropertyData(g_pBPDHeader);
-#ifdef FRONTLINE_NATIVE
         // Rewritten's level overlay: edits to the records before anything is
         // made from them (a restart keeps them, as it keeps the records).
         NativeApplyLevelOverlay();
-#endif
         g_aigAIFilterGlobalObject.CreateSplinePathManager(g_pBPDHeader, g_pBPDHeader->m_polyPaths,
                                                           g_pBPDHeader->m_numPolyPaths);
         g_aigAIFilterGlobalObject.CreateAStarPathNodeList(g_pBPDHeader, g_pBPDHeader->m_pathNodes,

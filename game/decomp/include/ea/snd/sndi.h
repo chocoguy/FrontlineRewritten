@@ -409,7 +409,6 @@ int SND_attrsetdef(SNDSAMPLEATTR* attr);
 void SNDI_memcpy(void* dest, const void* src, int size);
 }
 
-#ifdef FRONTLINE_NATIVE
 #include "native/swap.h"
 
 // Sample banks are big-endian ('BNKb'). Patches are tag streams, read a byte
@@ -495,6 +494,5 @@ inline void SNDBankFromBigEndian(BANKVER5* bank) {
         }
     }
 }
-#endif
 
 #endif

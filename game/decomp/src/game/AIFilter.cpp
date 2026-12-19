@@ -6,10 +6,8 @@
 // the world and mechanics, cover points and waypoints in the level's BSP
 // leaves, the A* path nodes, the spline paths and sound propagation.
 #include "game/AIFilter.h"
-#ifdef FRONTLINE_NATIVE
 #include "native/ai.h"
 #include "native/mods.h"
-#endif
 #include "game/AIObject.h"
 #include "game/AIPlayerDoodad.h"
 #include "game/AIPlayerObject.h"
@@ -236,9 +234,7 @@ void CAIFilterGlobal::PropagateSoundToAllObjects(const CAIFilterSoundInfo& info)
 }
 
 static inline void SwapWord(void* p) {
-#ifdef FRONTLINE_NATIVE
     return;  // little-endian data on a little-endian CPU: nothing to swap
-#endif
     u8* b = (u8*)p;
     u8 t = b[0];
     b[0] = b[3];
@@ -344,11 +340,9 @@ CCoverPoint* CAIFilterGlobal::GetClosestUsableCoverPoint(const _PropBSPLeaf* lea
                                                          COVERPOINT_WALK_MODE* walkMode, COVERPOINT_TYPE* type,
                                                          CAIFilterRealPosition* approach, float maxDistSq,
                                                          CAIObject* ai) const {
-#ifdef FRONTLINE_NATIVE
     if (NativeModNoCover(ai)) {
         return NULL;
     }
-#endif
     u8 team = AITeam(ai);
     int i = 0;
     // (The original starts with the level's first cover point, then goes on
@@ -400,7 +394,6 @@ CCoverPoint* CAIFilterGlobal::GetClosestUsableCoverPoint(const _PropBSPLeaf* lea
 CCoverPoint* CAIFilterGlobal::ChooseCoverPointByType(const _PropBSPLeaf* leaf, const CAIFilterRealPosition& pos,
                                                      const CAIFilterRealPosition* threat, ECoverPointSelectionType type,
                                                      float maxDistSq, float maxThreatDistSq, CAIObject* ai) const {
-#ifdef FRONTLINE_NATIVE
     // Rewritten's mods: soldiers that take no cover.
     if (NativeModNoCover(ai)) {
         return NULL;
@@ -409,7 +402,6 @@ CCoverPoint* CAIFilterGlobal::ChooseCoverPointByType(const _PropBSPLeaf* leaf, c
     if (NativeAIOn() && ai != NULL) {
         return NativeAIChooseCover(pos, threat, (int)type, maxDistSq, maxThreatDistSq, ai);
     }
-#endif
     u8 team = AITeam(ai);
     float ty = threat->field_0x4 - pos.field_0x4;
     float tx = threat->field_0x0 - pos.field_0x0;
@@ -545,11 +537,9 @@ CCoverPoint* CAIFilterGlobal::ChooseCoverPointByType(const _PropBSPLeaf* leaf, c
 
 // A path node leading away from `threat`, within `dist`.
 bool CAIFilterObject::FindRunAwayPoint(const ISceneNode* threat, float dist, CAIFilterRealPosition* out) {
-#ifdef FRONTLINE_NATIVE
     if (NativeAIOn() && NativeAIFindRunAwayPoint(m_pAIObject, threat, dist, out)) {
         return true;
     }
-#endif
     CAIObject* ai = m_pAIObject;
     CVector3 tp;
     threat->GetPosition(tp);
@@ -716,7 +706,6 @@ int CAIFilterGlobal::CheckVisionLineToEnvironment(const CAIFilterRealPosition& f
     return blocked;
 }
 
-#ifdef FRONTLINE_NATIVE
 bool CAIFilterGlobal::CheckVisionLineToWorld(const CAIFilterRealPosition& from, const CAIFilterRealPosition& to) {
     ISceneNode* world = (ISceneNode*)g_scene.m_world;
     const IVolume* volume = world != NULL ? world->GetWorldBoundingVolume((ISceneNode::EVolumeType)0) : NULL;
@@ -728,7 +717,6 @@ bool CAIFilterGlobal::CheckVisionLineToWorld(const CAIFilterRealPosition& from, 
     collision.m_flags &= ~0x80;
     return volume->TestCollision(line.Line(), collision, false) != 1;
 }
-#endif
 
 // Whether the line from `from` to `to` collides with the world or a
 // mechanic. True when blocked.
@@ -1213,7 +1201,6 @@ void CAIFilterPlayerObject::Update(float dt) {
             }
             float fov = other->m_objectFov;
             float range = 5.0f;
-#ifdef FRONTLINE_NATIVE
             if (NativeAIOn()) {
                 // m_objectFov is only set by a script's field-of-view check.
                 if (!(fov > 0.001f && fov <= 3.1415927f)) {
@@ -1221,7 +1208,6 @@ void CAIFilterPlayerObject::Update(float dt) {
                 }
                 range = NativeAIProximityRange();
             }
-#endif
             if (ai->m_field_0x730) {
                 range *= 0.5f;
             }

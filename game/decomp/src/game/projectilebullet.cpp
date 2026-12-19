@@ -1,9 +1,7 @@
 // CProjectileBullet: straight-flying rounds and their tracers.
 #include "game/projectilebullet.h"
-#ifdef FRONTLINE_NATIVE
 #include "native/ai.h"
 #include "native/weapons.h"
-#endif
 #include "game/bulletfactory.h"
 #include "game/collision.h"
 #include "game/SClsnContact.h"
@@ -295,17 +293,17 @@ int CProjectileBullet::Penetrate(const CCollision& clsn) {
     CVector3 next(pos.x + step.x, pos.y + step.y, pos.z + step.z);
     ((CMatrix*)&m_rightward)->SetPos(next);
     m_flags &= ~FLAG_HIT;
-    END_RETURN_NOTHING
+    return 0;
 }
 
 // Dies when its time runs out or it hit something.
 int CProjectileBullet::CommitUpdate() {
     if (field_0x90 <= 0.0f || (m_flags & FLAG_HIT)) {
         MarkForDestruction(1);
-        RETURN_NOTHING;
+        return 0;
     }
     m_basePos = m_position;
-    END_RETURN_NOTHING
+    return 0;
 }
 
 // Moves speed * dt along its forward axis, sweeping a fiber from the old
@@ -325,17 +323,15 @@ int CProjectileBullet::AttemptUpdate(float dt) {
     m_pMinY->m_value = min.y - CONTACT_EPSILON;
     m_pMaxX->m_value = CONTACT_EPSILON + max.x;
     m_pMaxY->m_value = CONTACT_EPSILON + max.y;
-    END_RETURN_NOTHING
+    return 0;
 }
 
 int CProjectileBullet::BeginUpdate(float dt) {
     m_basePos = m_position;
     m_prevPos = m_basePos;
-#ifdef FRONTLINE_NATIVE
     if (NativeAIOn()) {
         NativeAIBulletFlying(this, dt);
     }
-#endif
     field_0x94 = BIG_FLOAT;
     if (field_0x90 > 0.0f) {
         field_0x90 -= dt;
@@ -343,7 +339,7 @@ int CProjectileBullet::BeginUpdate(float dt) {
             field_0x90 = 0.0f;
         }
     }
-    END_RETURN_NOTHING
+    return 0;
 }
 
 void CProjectileBullet::OnCollision(const CCollision& clsn) {
@@ -504,12 +500,8 @@ const IVolume* CProjectileBullet::GetWorldBoundingVolume(ISceneNode::EVolumeType
 }
 
 float CProjectileBullet::GetDamage() const {
-#ifdef FRONTLINE_NATIVE
     // Rewritten's weapons: the shotgun's pellets hit harder (native/weapons.h).
     return NativeBulletDamage(m_type, m_pProps->m_damage);
-#else
-    return m_pProps->m_damage;
-#endif
 }
 
 ISceneNode* CProjectileBullet::GetFiredBy() const {

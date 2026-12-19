@@ -9,14 +9,12 @@
 #include "game/ShellMenu.h"
 #include "game/Moh2.h"
 #include "string.h"
-#ifdef FRONTLINE_NATIVE
 #include "native/limits.h"
-#endif
 
 enum {
     // Natively room for every actor native/limits.h allows (a soldier holds
     // up to four).
-    WEAPON_POOL_SIZE = GC_SIZE(150, 150 + 4 * NATIVE_MAX_ACTORS),
+    WEAPON_POOL_SIZE = (150 + 4 * NATIVE_MAX_ACTORS),
 };
 
 CStaticObject* g_pStaticObjectMuzzleFlashNPC;
@@ -32,14 +30,6 @@ CStaticMesh::CStaticMesh() {
 // Converts a little-endian value (the weapon files are) to the CPU's order.
 template <class T>
 static inline void SwapBytes(T& value) {
-#ifndef FRONTLINE_NATIVE  // natively the CPU is little-endian too
-    u8* b = (u8*)&value;
-    for (int i = 0; i < (int)sizeof(T) / 2; i++) {
-        u8 t = b[i];
-        b[i] = b[sizeof(T) - 1 - i];
-        b[sizeof(T) - 1 - i] = t;
-    }
-#endif
 }
 
 // Reads a little-endian value at `at`.

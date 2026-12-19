@@ -34,7 +34,6 @@ struct PATHBRANCH {
 // byte-swapped first; see PathMapFromBigEndian).
 struct PATHFINDNODE {
     /* 0x0 */ s16 wave;  // 1-based wave; 0 a marker, -1 a loop, -2 random
-#ifdef FRONTLINE_NATIVE
     /* 0x2 */ s16 loops : 4;
     /* 0x2 */ u16 eventNode : 1;  // entering it keeps the event's level
     /* 0x2 */ u16 beat : 6;
@@ -54,29 +53,6 @@ struct PATHFINDNODE {
     u8 : 0;
     /* 0xA */ u8 unk_bits : 7;
     /* 0xA */ u8 alignBeat : 1;  // starts on the lead track's beat
-#else
-    /* 0x2 */ u16 track : 5;
-    /* 0x2 */ u16 beat : 6;
-    /* 0x2 */ u16 eventNode : 1;  // entering it keeps the event's level
-    /* 0x2 */ s16 loops : 4;
-    /* 0x4 */ u8 remap;  // node remap list (0: none)
-    /* 0x5 */ u8 numBranches : 5;
-    /* 0x5 */ u8 type : 3;  // 1: branch on a random level
-    /* 0x6 */ u8 bars : 4;
-    /* 0x6 */ u8 beatsPerBar : 4;
-    /* 0x7 */ u8 beatStep : 4;   // beats between entry points
-    /* 0x7 */ u8 beatStart : 4;  // first entry beat (1-based)
-    // MWCC packs a u16 run that follows u8 bitfields wrongly (fadeIn ends
-    // up at 0xA); the zero-width fields restart the runs at 0x8 and 0xA.
-    u16 : 0;
-    /* 0x8 */ u16 beatUnit : 4;
-    /* 0x8 */ u16 sync : 2;  // 1 on a beat, 2 at the end
-    /* 0x8 */ u16 fadeIn : 5;  // fade curve (1-based)
-    /* 0x8 */ u16 fadeOut : 5;
-    u8 : 0;
-    /* 0xA */ u8 alignBeat : 1;  // starts on the lead track's beat
-    /* 0xA */ u8 unk_bits : 7;
-#endif
     /* 0xB */ u8 unk_0xB;
     /* 0xC */ PATHBRANCH branches[1];
 };
@@ -102,13 +78,8 @@ struct PATHMAP {
 // A fade curve (the map's fade table): the curve shape, run backwards when
 // `invert`, over `duration` ms. size 0x4
 typedef struct PATHFADE {
-#ifdef FRONTLINE_NATIVE
     /* 0x0 */ u8 invert : 1;
     /* 0x0 */ u8 type : 7;  // 1 linear, 2 quadratic, 3 1/x
-#else
-    /* 0x0 */ u8 type : 7;  // 1 linear, 2 quadratic, 3 1/x
-    /* 0x0 */ u8 invert : 1;
-#endif
     /* 0x1 */ u8 unk_0x1;
     /* 0x2 */ u16 duration;
 } PATHFADE;
@@ -180,7 +151,6 @@ struct PATHTRACK {
     /* 0xE4 */ PATHREQUEST* requests;
 };
 
-#ifdef FRONTLINE_NATIVE
 #include "native/swap.h"
 
 // Map files are big-endian. Swaps a map in place, before PATH_addmapfile reads
@@ -235,7 +205,6 @@ inline bool PathMapFromBigEndian(PATHMAP* map) {
     }
     return true;
 }
-#endif
 
 // A loaded map. size 0x1A8
 struct PATHPROJECT {

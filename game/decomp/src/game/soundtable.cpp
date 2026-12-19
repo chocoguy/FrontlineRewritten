@@ -5,37 +5,22 @@
 CSoundTable g_soundMapSingleton;
 
 static inline void Swap16(s16& v) {
-#ifdef FRONTLINE_NATIVE
     return;  // little-endian data on a little-endian CPU: nothing to swap
-#endif
     u16 u = (u16)v;
     v = (s16)((u >> 8) | (u << 8));
 }
 
 template <class T>
 static inline void Swap32(T& v) {
-#ifndef FRONTLINE_NATIVE  // little-endian data on a little-endian CPU: nothing to swap
-    u32 u = (u32)v;
-    v = (T)((u >> 24) | ((u >> 8) & 0xFF00) | ((u << 8) & 0xFF0000) | (u << 24));
-#endif
 }
 
 // File offsets to pointers (NULL stays NULL).
-#ifdef FRONTLINE_NATIVE
 template <class T>
 static void offsetPtr(ptr32<T>& p, int base) {
     if (p.addr() != 0) {
         p.setAddr(p.addr() + base);
     }
 }
-#else
-template <class T>
-static void offsetPtr(T*& p, int base) {
-    if (p != NULL) {
-        p = (T*)((char*)p + base);
-    }
-}
-#endif
 
 static inline void SwapParms(CSoundTable::SSoundParms& parms) {
     Swap16(parms.m_randomMin);

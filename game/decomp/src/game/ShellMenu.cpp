@@ -25,12 +25,10 @@
 #include "stdio.h"
 #include "stdlib.h"
 #include "string.h"
-#ifdef FRONTLINE_NATIVE
 #include <stddef.h>
 
 #include "native/hooks.h"
 #include "native/swap.h"
-#endif
 
 int g_NumPlayers = 1;
 static const char* g_ConfigFilename = "debug_REMOVE_FROM_FINAL.INI";
@@ -1360,7 +1358,6 @@ static inline u32 ShellDataCRC(const u8* data, u32 size) {
     return crc.Result();
 }
 
-#ifdef FRONTLINE_NATIVE
 // The save game on the card is the console's bytes (big-endian, the CRC taken
 // over them), so saves move between this port, Dolphin and a GameCube. Every
 // field in it is a byte or a 32-bit word: swapping the word ranges converts it
@@ -1388,7 +1385,6 @@ static void SwapShellSave(u8* data) {
     }
     words(offsetof(CShellMenu, m_activeWindows), SHELL_SAVE_SIZE - offsetof(CShellMenu, m_activeWindows));  // and m_crc
 }
-#endif
 
 // Replaces the save game in `slot` with the shell's data and points the
 // preferences at it. -1: the card failed (erase/program error).
@@ -1415,7 +1411,6 @@ int CShellMenu::MemoryCardSaveGame(int port, int slot, char* name) {
     if (!m_pMemoryCard->Open(newSlot, true)) {
         return 0;
     }
-#ifdef FRONTLINE_NATIVE
     u8* image = new u8[SHELL_SAVE_SIZE];
     memcpy(image, this, SHELL_SAVE_SIZE);
     SwapShellSave(image);
@@ -1424,9 +1419,6 @@ int CShellMenu::MemoryCardSaveGame(int port, int slot, char* name) {
     bool written = m_pMemoryCard->Write(image, SHELL_SAVE_SIZE);
     delete[] image;
     if (!written) {
-#else
-    if (!m_pMemoryCard->Write((u8*)this, SHELL_SAVE_SIZE)) {
-#endif
         m_pMemoryCard->Close();
         return 0;
     }
@@ -1527,14 +1519,10 @@ int CShellMenu::MemoryCardLoadGame(int port, unsigned int slot) {
     m_languageSuffix = "";
     u32 crc = 0;
     memcpy(&crc, data + SHELL_CRC_SIZE, sizeof(crc));
-#ifdef FRONTLINE_NATIVE
     crc = __builtin_bswap32(crc);
-#endif
     if (CheckDataCRC(data, size - 4, crc)) {
         s8 soundMode = m_soundMode;
-#ifdef FRONTLINE_NATIVE
         SwapShellSave(data);
-#endif
         memcpy(this, data, size);
         if (m_soundMode == 2 || soundMode == 2) {
             m_soundMode = soundMode;
@@ -1788,13 +1776,11 @@ void CShellMenu::MemoryCardBootUpCheck() {
                 doneA = true;
                 doneB = true;
             }
-#ifdef FRONTLINE_NATIVE
             // A stage warp (development) goes on without saving, as A does.
             if (NativeWarpPending()) {
                 doneA = true;
                 doneB = true;
             }
-#endif
         } else if (cardA && !doneA) {
             doneA = MemoryCardBootUpPortCheck(0);
         } else if (cardB && !doneB) {

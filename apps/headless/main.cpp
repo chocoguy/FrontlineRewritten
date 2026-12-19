@@ -3,9 +3,9 @@
 //   frontline_headless <disc folder> [seconds] [dump folder|-] [buttons]
 // With a dump folder, the displayed frame is written there as a PPM image
 // every second. Buttons is a FRONTLINE_INPUT script for controller 1 (see
-// platform/src/pad.cpp): "5:A,8:START+1,12.5:A". FRONTLINE_HFR_RATE=<Hz>
-// shows the game as a screen refreshing that fast would (for the high frame
-// rate's FRONTLINE_PERF and FRONTLINE_HFR_DUMP).
+// platform/src/pad.cpp): "5:A,8:START+1,12.5:A". FRONTLINE_DISPLAY_RATE=<Hz>
+// shows the game as a screen refreshing that fast would (for the display's
+// FRONTLINE_PERF and FRONTLINE_DISPLAY_DUMP).
 
 #include <unistd.h>
 
@@ -85,14 +85,13 @@ int main(int argc, char** argv) {
         return 1;
     }
     frontline::StartGame(gameMain);
-    if (const char* rate = std::getenv("FRONTLINE_HFR_RATE")) {
+    if (const char* rate = std::getenv("FRONTLINE_DISPLAY_RATE")) {
         frontline::StartOffscreenDisplay(std::atof(rate));
     }
     // FRONTLINE_EXIT_GAME=1 offers Exit Game on the main menu and confirms it
     // at once, as the app would; the game starts again a second later, with
-    // FRONTLINE_EXIT_LINES=<lines>, FRONTLINE_EXIT_MSAA=<samples>,
-    // FRONTLINE_EXIT_MODE=classic|rewritten and FRONTLINE_EXIT_RENDERER=gx|modern
-    // as its new settings, if set.
+    // FRONTLINE_EXIT_LINES=<lines> and FRONTLINE_EXIT_MSAA=<samples> as its new
+    // settings, if set.
     const char* exitGame = std::getenv("FRONTLINE_EXIT_GAME");
     const bool offerExit = exitGame != nullptr && std::atoi(exitGame) != 0;
     frontline::SetExitGameOffered(offerExit);
@@ -127,13 +126,6 @@ int main(int argc, char** argv) {
                 }
                 if (const char* msaa = std::getenv("FRONTLINE_EXIT_MSAA")) {
                     frontline::SetMsaa(std::atoi(msaa));
-                }
-                if (const char* mode = std::getenv("FRONTLINE_EXIT_MODE")) {
-                    frontline::SetGameMode(std::strcmp(mode, "rewritten") == 0 ? NATIVE_MODE_REWRITTEN
-                                                                               : NATIVE_MODE_CLASSIC);
-                }
-                if (const char* renderer = std::getenv("FRONTLINE_EXIT_RENDERER")) {
-                    frontline::SetModernRenderer(std::strcmp(renderer, "modern") == 0);
                 }
                 std::fprintf(stderr, "[headless] %.1f s: starting again\n", now);
                 frontline::StartGame(gameMain);

@@ -20,13 +20,11 @@
 #include "game/BSGO_Basic.h"
 #include "game/MathFun.h"
 #include "ea/sys/font.h"
-#ifdef FRONTLINE_NATIVE
 #include "native/enemy_grenades.h"
 #include "native/health.h"
 #include "native/hit_markers.h"
 #include "native/hooks.h"
 #include "native/weapons.h"
-#endif
 #include "math.h"
 #include "stdio.h"
 #include "string.h"
@@ -1148,10 +1146,8 @@ void UserInterface::Draw(float dt) {
     if (m_letterbox) {
         memcpy(TempVerts, LetterBoxVerts, sizeof(LetterBoxVerts));
         for (int k = 0; k < 8; k++) {
-#ifdef FRONTLINE_NATIVE
             // Widescreen: the bars reach the screen's edges.
             TempVerts[k].x += TempVerts[k].x == 0.0f ? -g_nativeWideMargin : g_nativeWideMargin;
-#endif
             TempVerts[k].x = TempVerts[k].x * g_screen.m_widthScale;
             TempVerts[k].y = TempVerts[k].y * g_screen.m_heightScale;
         }
@@ -1182,7 +1178,6 @@ void UserInterface::Draw(float dt) {
                 DrawScore();
             }
         } else {
-#ifdef FRONTLINE_NATIVE
             // Rewritten's regenerating health: the red damage vignette.
             NativeDamageVignette(player);
             // Rewritten's hit markers, in place of the hidden compass's.
@@ -1193,9 +1188,7 @@ void UserInterface::Draw(float dt) {
             // compass at the left, no further out than at 16:9.
             float shift = g_nativeWideMargin < 104.0f ? g_nativeWideMargin : 104.0f;
             g_nativeHudShift = shift;
-#endif
             DrawBulletStats();
-#ifdef FRONTLINE_NATIVE
             g_nativeHudShift = -shift;
             // Rewritten's HUD setting: the compass, with the health meter and
             // hit markers around it, can be hidden.
@@ -1204,22 +1197,12 @@ void UserInterface::Draw(float dt) {
                 DrawHitStatus();
             }
             g_nativeHudShift = shift;
-#else
-            DrawCompass();
-            DrawHitStatus();
-#endif
             CPlayerWeaponObject* weapon = player->GetCurrentPlayerWeapon();
             if (weapon != NULL) {
-#ifdef FRONTLINE_NATIVE
                 // Rewritten's weapons rename two guns (native/weapons.h).
                 DrawWeaponName(NativeWeaponName(weapon));
-#else
-                DrawWeaponName(weapon->m_name);
-#endif
             }
-#ifdef FRONTLINE_NATIVE
             g_nativeHudShift = 0.0f;
-#endif
         }
     }
     firstframe = false;

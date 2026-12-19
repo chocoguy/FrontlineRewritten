@@ -14,77 +14,46 @@ extern "C" {
 // Whether `folder` holds an extracted disc (sys/ and files/).
 bool FrontlineIsDisc(const char* folder);
 
-// The way to play and its picture, for the whole run; call before
-// FrontlineStart. Classic always renders the original 640 x 448 at 4:3.
+// The picture, for the whole run; call before FrontlineStart.
 //   lines: the render's height (480 original, 720, 1080, 1440, 2160)
 //   aspect: the screen's width / height for widescreen, 0 for 4:3
-enum {
-    FrontlineModeClassic,
-    FrontlineModeRewritten,
-};
-void FrontlineSetGameMode(int mode);
 void FrontlineSetRenderLines(int lines);
 void FrontlineSetWidescreen(float aspect);
-// Rewritten's high frame rate: frames drawn between the game's, up to the
-// screen's refresh rate.
-void FrontlineSetHighFrameRate(bool on);
-// Rewritten's anti-aliasing: samples a pixel, 1 (off) or 4 (4x MSAA).
+// Anti-aliasing: samples a pixel, 1 (off) or 4 (4x MSAA).
 void FrontlineSetMsaa(int samples);
-// Rewritten's draw distance: times the level's own far plane and fog.
+// Draw distance: times the level's own far plane and fog.
 void FrontlineSetDrawDistance(float times);
-// Rewritten's Modern renderer (the world, props and characters drawn
-// natively, with per-pixel lighting; 60 fps only), its corrected lighting,
-// and the blob shadows under characters.
-void FrontlineSetModernRenderer(bool on);
+// The Modern renderer's corrected lighting, and the blob shadows under
+// characters.
 void FrontlineSetCorrectedLighting(bool on);
 void FrontlineSetBlobShadows(bool on);
-// Rewritten's fast smoke: heavy smoke and spray drawn at about the original
-// resolution and laid over the picture, instead of at the render's.
+// Fast smoke: heavy smoke and spray drawn at about the original resolution
+// and laid over the picture, instead of at the render's.
 void FrontlineSetFastSmoke(bool on);
-// Rewritten's texture filtering: textures drawn larger than they are read
-// bicubically (sharper and smoother) instead of bilinearly, as the original.
+// Texture filtering: textures drawn larger than they are read bicubically
+// (sharper and smoother) instead of bilinearly, as the original.
 void FrontlineSetBicubicTextures(bool on);
-// Rewritten's ambient occlusion: creases and the ground under things are
-// darkened, from the picture's depth. Off with the high frame rate.
+// Ambient occlusion: creases and the ground under things are darkened, from
+// the picture's depth.
 void FrontlineSetAmbientOcclusion(bool on);
-// Rewritten's flash lighting: gunfire and explosions light what's around
-// them for a moment.
+// Flash lighting: gunfire and explosions light what's around them for a
+// moment.
 void FrontlineSetFlashLights(bool on);
-// Rewritten's Unfair AI: on Hard, enemies with perfect aim, full awareness,
-// extreme aggression, rapid punches up close and three times the health.
+// Unfair AI: on Hard, enemies with perfect aim, full awareness, extreme
+// aggression, rapid punches up close and three times the health.
 void FrontlineSetUnfairAI(bool on);
-// 0 original, 1 night (Rewritten; stages with a night version).
+// 0 original, 1 night (stages with a night version).
 void FrontlineSetTimeOfDay(int time);
-// Rewritten's field of view, degrees across at 4:3 (70, the original, to
-// 110). It can change while the game runs.
+// The field of view, degrees across at 4:3 (70, the original, to 110). It
+// can change while the game runs.
 void FrontlineSetFieldOfView(float degrees);
-// Rewritten's Full Auto Springfield: the Springfield fires for as long as the
-// trigger is held. It can change while the game runs.
+// Full Auto Springfield: the Springfield fires for as long as the trigger is
+// held. It can change while the game runs.
 void FrontlineSetFullAutoSpringfield(bool on);
-// Rewritten's iron sights: aiming looks down the gun's sights instead of
-// zooming on the crosshair. It can change while the game runs.
-void FrontlineSetIronSights(bool on);
-// Rewritten's regenerating health: health refills after a while without
-// damage, and health pickups are gone. It can change while the game runs.
-void FrontlineSetRegenHealth(bool on);
-// Rewritten's HUD: whether the compass and its health meter are drawn. It can
-// change while the game runs.
+// The HUD: whether the compass and its health meter are drawn. It can change
+// while the game runs.
 void FrontlineSetShowCompass(bool on);
-// Rewritten's enemy grenades: every enemy carries grenades and throws them
-// often, blasts are wider, and live grenades nearby are marked. It can change
-// while the game runs; arming follows it from the next stage loaded.
-void FrontlineSetEnemyGrenades(bool on);
-// Rewritten's squad AI: enemies fight as squads. It can change while the game
-// runs.
-void FrontlineSetSquadAI(bool on);
-// Rewritten's weapons: magazines, fire rates, names, the shotgun and reloads,
-// and the faster, semi-automatic guns. It can change while the game runs.
-void FrontlineSetRewrittenWeapons(bool on);
-// Rewritten's color palette: Vivid (true) grades the picture warmer and more
-// colorful outside D-Day; false keeps the original's. It can change while the
-// game runs.
-void FrontlineSetColorPalette(bool vivid);
-// Rewritten's mods: the catalog, by index (a key to keep the choice under, a
+// Mods: the catalog, by index (a key to keep the choice under, a
 // title and a sentence), and which are on. The choice can change at any
 // time; the game takes it as each level starts.
 int FrontlineModCount(void);

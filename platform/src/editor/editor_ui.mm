@@ -642,7 +642,7 @@ bool PointOnPlane(const NativeEditorFrame* f, const PictureRect& pic, ImVec2 at,
 // ---- The gizmo on the selected placed object
 
 void DrawGizmo(const NativeEditorFrame* f, const PictureRect& pic, Document* doc) {
-    if (!pic.valid || g_gizmo == Gizmo::Select || !f->rewritten) {
+    if (!pic.valid || g_gizmo == Gizmo::Select) {
         return;
     }
     NativeEditorPlaced selected;
@@ -931,12 +931,8 @@ void MainWindow(const NativeEditorFrame* f) {
     }
     if (Document* doc = DocumentOf(f)) {
         ImGui::SeparatorText("Overlay");
-        if (!f->rewritten) {
-            ImGui::TextColored(ImVec4(1, 0.7f, 0.3f, 1), "Classic: overlays don't apply here. Run Rewritten to edit.");
-        }
         ImGui::Text("%d_%d: %d edited record(s)%s%s", f->mission, f->stage, doc->Count(),
                     doc->Dirty() ? ", unsaved" : "", doc->Pending() ? ", not applied" : "");
-        ImGui::BeginDisabled(!f->rewritten);
         ImGui::BeginDisabled(!doc->Dirty());
         if (ImGui::Button("Save")) {
             doc->Save();
@@ -977,7 +973,6 @@ void MainWindow(const NativeEditorFrame* f) {
         ImGui::SameLine();
         ImGui::RadioButton("Turn (R)", &gizmo, (int)Gizmo::Rotate);
         g_gizmo = (Gizmo)gizmo;
-        ImGui::EndDisabled();
         if (!doc->status.empty()) {
             ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 380);
             ImGui::TextDisabled("%s", doc->status.c_str());
@@ -1006,14 +1001,12 @@ void MainWindow(const NativeEditorFrame* f) {
             for (int i = 0; i < 3; i++) {
                 limit(kPools[i], f->scriptPoolUsed[i], f->scriptPoolCapacity[i]);
             }
-            ImGui::BeginDisabled(!f->rewritten);
             int max = doc->MaxActiveSoldiers();
             ImGui::SetNextItemWidth(120);
             if (ImGui::InputInt("Soldiers alive at once (overlay; 0: the level's)", &max, 1, 10)) {
                 doc->Checkpoint(0x04000000u);
                 doc->SetMaxActiveSoldiers(std::clamp(max, 0, NATIVE_MAX_ACTORS));
             }
-            ImGui::EndDisabled();
         }
     }
     ImGui::TextDisabled("Right-drag look, WASD move, E/Q up/down, Shift faster,\n"
@@ -1250,7 +1243,7 @@ void EditField(const NativeEditorFrame* f, Document* doc, const NativeEditorPlac
     }
     const bool edited = FindSet(e, field.offset) != nullptr;
     // The loader refuses the header (below 0x2C); edits elsewhere are allowed.
-    const bool editable = field.offset >= 0x2C && f->rewritten && p.type != 0;
+    const bool editable = field.offset >= 0x2C && p.type != 0;
     ImGui::PushID(field.offset);
     ImGui::TableNextRow();
     ImGui::TableNextColumn();
@@ -1320,7 +1313,7 @@ void EditField(const NativeEditorFrame* f, Document* doc, const NativeEditorPlac
 
 void EditPlacement(const NativeEditorFrame* f, Document* doc, const NativeEditorPlaced& p) {
     const Edit* e = doc->FindFor(p);
-    const bool editable = f->rewritten && p.type != 0;
+    const bool editable = p.type != 0;
     if (e != nullptr) {
         // The game checks each edit against its record and skips one made
         // for other data. A different class always means that (a position
@@ -1427,7 +1420,6 @@ void EditPlacement(const NativeEditorFrame* f, Document* doc, const NativeEditor
 void SteadyLight(const NativeEditorFrame* f, Document* doc, const NativeEditorPlaced& p) {
     const Edit* e = doc->FindFor(p);
     bool on = e != nullptr && e->light;
-    ImGui::BeginDisabled(!f->rewritten);
     if (ImGui::Checkbox("Steady color (overlay)", &on)) {
         doc->Checkpoint();
         doc->EditFor(p).light = on;
@@ -1454,7 +1446,6 @@ void SteadyLight(const NativeEditorFrame* f, Document* doc, const NativeEditorPl
         }
         ImGui::TextDisabled("Set the radius in Fields. Clone it to add lights.");
     }
-    ImGui::EndDisabled();
 }
 
 void PlacedInspector(const NativeEditorFrame* f, const NativeEditorPlaced& p) {
@@ -1622,7 +1613,7 @@ bool g_previewValid = false;
 // Sends the document's lighting to the game when it changed: the game part
 // (from the next drawn frame) and the renderer's tints (at once).
 void SendLightingPreview(const NativeEditorFrame* f, const Document* doc) {
-    if (f == nullptr || doc == nullptr || !f->rewritten) {
+    if (f == nullptr || doc == nullptr) {
         return;
     }
     const frontline::overlay::Lighting& l = doc->Lighting();
@@ -1832,9 +1823,6 @@ void LoadGradeFile() {
 
 // Sends the stage's grade to the renderer when it changed.
 void SendGradePreview(const NativeEditorFrame* f) {
-    if (!f->rewritten) {
-        return;
-    }
     frontline::gx::Grade grade;
     const bool on = frontline::grade::Resolve(g_gradeFile, f->mission, f->stage, &grade);
     const std::string key = frontline::grade::StageKey(f->mission, f->stage);
@@ -1855,10 +1843,7 @@ void GradeControls(const NativeEditorFrame* f) {
     if (!g_gradeLoaded) {
         LoadGradeFile();
     }
-    ImGui::SeparatorText("Color grade (Color palette: Vivid)");
-    if (!frontline::ColorPalette()) {
-        ImGui::TextColored(ImVec4(1, 0.7f, 0.3f, 1), "The Color palette setting is Original: nothing shows.");
-    }
+    ImGui::SeparatorText("Color grade");
     if (!g_gradeError.empty()) {
         ImGui::TextColored(ImVec4(1, 0.4f, 0.4f, 1), "%s", g_gradeError.c_str());
     }
@@ -2040,10 +2025,8 @@ void ViewmodelWindow(const NativeEditorFrame* f, const PictureRect& pic) {
         return;
     }
     const NativeEditorSights& game = f->sights;
-    if (!f->rewritten) {
-        ImGui::TextColored(ImVec4(1, 0.7f, 0.3f, 1), "Classic: iron sights don't apply here. Run Rewritten.");
-    } else if (!game.acting) {
-        ImGui::TextDisabled("Not acting: turn on Iron sights in Settings, and pick Iron sights as the mode");
+    if (!game.acting) {
+        ImGui::TextDisabled("Not acting: pick Iron sights as the mode");
     }
     ImGui::Text("%s (weapon type %d)", game.name, game.weaponType);
     SightEdit* edit = game.weaponType >= 0 && game.weaponType < 64 ? &g_sightEdits[game.weaponType] : nullptr;
@@ -2117,9 +2100,6 @@ void LevelWindow(const NativeEditorFrame* f) {
         ImGui::End();
         return;
     }
-    if (!f->rewritten) {
-        ImGui::TextColored(ImVec4(1, 0.7f, 0.3f, 1), "Classic: overlays don't apply here. Run Rewritten to edit.");
-    }
     // The version (variant) being played and edited.
     int time = frontline::TimeOfDay();
     ImGui::TextUnformatted("Version");
@@ -2139,7 +2119,6 @@ void LevelWindow(const NativeEditorFrame* f) {
     if (!doc->Variant().empty() && !exists) {
         ImGui::TextDisabled("No %s file yet: this starts as a copy of the day file.", doc->Variant().c_str());
     }
-    ImGui::BeginDisabled(!f->rewritten);
     if (ImGui::Button("Night preset")) {
         doc->Checkpoint();
         NightPreset(doc->EditLighting());
@@ -2153,7 +2132,6 @@ void LevelWindow(const NativeEditorFrame* f) {
     ImGui::TextDisabled("(Save or Apply in Editor)");
     LightingControls(f, doc);
     GradeControls(f);
-    ImGui::EndDisabled();
 
     ImGui::Checkbox("Show light volumes", &g_showVolumes);
     ImGui::SameLine();
@@ -2290,11 +2268,11 @@ void SquadWindow(const NativeEditorFrame* f) {
     }
     const NativeEditorSquadView& v = f->squad;
     if (!v.valid) {
-        ImGui::TextColored(ImVec4(1, 0.7f, 0.3f, 1), "Rewritten's AI isn't running here (Classic, multiplayer or FRONTLINE_AI=off).");
+        ImGui::TextColored(ImVec4(1, 0.7f, 0.3f, 1), "Rewritten's AI isn't running here (multiplayer or FRONTLINE_AI=off).");
         ImGui::End();
         return;
     }
-    ImGui::Text("Squad AI setting: %s", v.squadAI ? "on" : "off");
+    ImGui::Text("Squad AI: %s", v.squadAI ? "on" : "off");
     ImGui::Text("Graph: %d nodes, %d links, %d pockets, %d cover points", v.totalNodes, v.totalLinks, v.numPockets,
                 v.totalCovers);
     ImGui::TextDisabled("Near the camera: %d nodes, %d links, %d cover points", v.numNodes, v.numLinks, v.numCovers);
@@ -2526,7 +2504,7 @@ void DrawSquad(const NativeEditorFrame* f, const PictureRect& pic) {
 // and Delete's keys while nothing takes text.
 static void Shortcuts(const NativeEditorFrame* f) {
     Document* doc = DocumentOf(f);
-    if (doc == nullptr || !f->rewritten) {
+    if (doc == nullptr) {
         return;
     }
     ImGuiIO& io = ImGui::GetIO();

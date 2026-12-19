@@ -6,11 +6,9 @@
 #include "game/scene.h"
 #include "game/sphere.h"
 #include "math.h"
-#ifdef FRONTLINE_NATIVE
 #include "native/limits.h"
-#endif
 
-#define ANIMLIGHT_POOL_SIZE GC_SIZE(10, NATIVE_MAX_ANIM_LIGHTS)
+#define ANIMLIGHT_POOL_SIZE NATIVE_MAX_ANIM_LIGHTS
 
 BPDLight g_DefaultLights[4] = {
     {BPD_LIGHT_AMBIENT, {0}, {0.0f, 0.0f, 0.0f}, {16.0f, 16.0f, 16.0f}, 1.0f, {0}},
@@ -77,12 +75,10 @@ static inline void ReturnToPool(CAnimLightPool<T>& pool, T* obj) {
     pool.m_free = node;
 }
 
-#ifdef FRONTLINE_NATIVE
 extern "C" int NativeAnimLightUse(int* capacity) {
     *capacity = g_bReady ? g_AnimLightManager.m_property.m_capacity : 0;
     return g_bReady ? g_AnimLightManager.m_property.m_count : 0;
 }
-#endif
 
 void CLight::InitClass(CScene* scene) {
     g_AnimLightManager.m_pScene = scene;
@@ -119,7 +115,6 @@ CLight* CLight::Create(void* info) {
     return g_AnimLightManager.Create((MOH_animatedLight_Struct*)info);
 }
 
-#ifdef FRONTLINE_NATIVE
 CLight* CLight::CreateFlash(MOH_animatedLight_Struct* info) {
     if (!g_bReady) {
         return NULL;
@@ -132,7 +127,6 @@ CLight* CLight::CreateFlash(MOH_animatedLight_Struct* info) {
     g_AnimLightManager.m_pScene->Add(*light);
     return light;
 }
-#endif
 
 void CLight::Destroy() {}
 

@@ -6,11 +6,7 @@ SNDENVSEG snddefaultenvelope[1] = {{0x7FFFFFFF, 0x7F}};
 // the tag, its default value (an address, as for the envelope, or 0). On the
 // console that's NULL + value; natively a null pointer plus a 32-bit address
 // isn't one.
-#ifdef FRONTLINE_NATIVE
 #define TAG_ADDR(i) (ptr[i] != NULL ? PTR_TO_ADDR(ptr[i]) + value[i] : (u32)value[i])
-#else
-#define TAG_ADDR(i) PTR_TO_ADDR((ptr[i] + value[i]))
-#endif
 
 // Parses one timbre's tags at *data into header and advances *data past them.
 // Returns 1 if another timbre follows (tag 0xFE), 0 at the end of the patch (0xFF).

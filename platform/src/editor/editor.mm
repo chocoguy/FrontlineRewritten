@@ -14,7 +14,7 @@
 // three, so the game never writes the one being read or the latest.
 //
 // FRONTLINE_EDITOR_SHOW=1 shows the overlay from the start (for display
-// dumps: a headless run with FRONTLINE_HFR_RATE and FRONTLINE_DISPLAY_DUMP).
+// dumps: a headless run with FRONTLINE_DISPLAY_RATE and FRONTLINE_DISPLAY_DUMP).
 
 #include "editor/editor.h"
 

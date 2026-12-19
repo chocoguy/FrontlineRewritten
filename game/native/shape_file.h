@@ -1,4 +1,4 @@
-// Native-only: shape files made in memory, for sprites the game draws like
+// Shape files made in memory, for sprites the game draws like
 // any other (CSprite(ShapeFile*, priority)). Implemented in hint_icons.cpp.
 #ifndef FRONTLINE_NATIVE_SHAPE_FILE_H
 #define FRONTLINE_NATIVE_SHAPE_FILE_H

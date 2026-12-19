@@ -246,7 +246,7 @@ int CStaticObject::Init() {
     m_collisionDamage = 0;
     m_turnSlowdown = 0.5f;
     m_pathNoTurn = 0;
-    END_RETURN_NOTHING
+    return 0;
 }
 
 // Steps the mesh's frame animation.
@@ -364,7 +364,7 @@ int CStaticObject::BeginUpdate(float dt) {
     AnimUpdate(dt);
     if (IsPathMoving()) {
         BeginPathMotionUpdate(dt);
-        RETURN_NOTHING;
+        return 0;
     }
     if (IsScriptMoving()) {
         m_lastPos = *(const CVector3*)m_tm.m[3];
@@ -392,11 +392,11 @@ int CStaticObject::BeginUpdate(float dt) {
             m_scaleRate = 0.0f;
         }
         m_scriptMotionBlocked = 0;
-        RETURN_NOTHING;
+        return 0;
     }
     if (m_motionPlaying) {
         BeginAnimMotionUpdate(dt);
-        RETURN_NOTHING;
+        return 0;
     }
     if (m_pWorldVolume != NULL) {
         CVector3 min;
@@ -414,7 +414,7 @@ int CStaticObject::BeginUpdate(float dt) {
         m_pMaxX->m_value = CONTACT_EPSILON + pos.x;
         m_pMaxY->m_value = CONTACT_EPSILON + pos.y;
     }
-    END_RETURN_NOTHING
+    return 0;
 }
 
 // Script motions: the translation is along the object's own axes.
@@ -573,7 +573,7 @@ void CStaticObject::AttemptPathMotionUpdate(float dt) {
 int CStaticObject::AttemptUpdate(float dt) {
     if (IsPathMoving()) {
         AttemptPathMotionUpdate(dt);
-        RETURN_NOTHING;
+        return 0;
     }
     if (IsScriptMoving()) {
         if (!m_scriptMotionBlocked) {
@@ -582,7 +582,7 @@ int CStaticObject::AttemptUpdate(float dt) {
     } else if (m_motionPlaying) {
         AttemptAnimMotionUpdate(dt);
     }
-    END_RETURN_NOTHING
+    return 0;
 }
 
 void CStaticObject::CommitScriptMotionUpdate() {
@@ -645,7 +645,7 @@ int CStaticObject::CommitUpdate() {
         tm.PreTranslate(m_lightOffset);
         m_pLight->SetTMLocalToWorld(tm);
     }
-    END_RETURN_NOTHING
+    return 0;
 }
 
 void CStaticObject::Draw(CDrawContext& ctx) {

@@ -7,9 +7,7 @@
 #include "game/bsobject.h"
 #include "game/bstypes.h"
 #include "game/bsutil.h"
-#ifdef FRONTLINE_NATIVE
 #include "native/limits.h"
-#endif
 
 // A queued event (size 0x20).
 struct BSEventRecord_struct {
@@ -37,8 +35,8 @@ struct BSEventMemoryBlock_struct {
 };
 
 #define BSEVENT_BUCKETS 16
-#define BSEVENT_RECORDS GC_SIZE(128, 128 * NATIVE_SCRIPT_SCALE)  // native/limits.h
-#define BSEVENT_BLOCKS GC_SIZE(128, 128 * NATIVE_SCRIPT_SCALE)
+#define BSEVENT_RECORDS (128 * NATIVE_SCRIPT_SCALE)  // native/limits.h
+#define BSEVENT_BLOCKS (128 * NATIVE_SCRIPT_SCALE)
 #define BSEVENT_BLOCK_FREE -0x10000
 #define BSEVENT_MEMORY (BSEVENT_BUCKETS * sizeof(BSEventBucket_struct) + BSEVENT_RECORDS * sizeof(BSEventRecord_struct))
 

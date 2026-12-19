@@ -18,10 +18,7 @@ int BSFileGetMemoryRequirements();  // 0x80036A70
 
 extern BSClass_struct* g_pcClassList;  // 0x8034E7D0
 
-#ifdef FRONTLINE_NATIVE
-// Rewritten's changes to the level scripts (FrontlineRewritten's
-// game/native/script_patches.cpp), made to a class's code as it loads.
+// Rewritten's changes to the level scripts (game/native/script_patches.cpp), made to a class's code as it loads.
 void NativeScriptClassLoaded(BSClass_struct* cls);
-#endif
 
 #endif

@@ -191,13 +191,11 @@ public:
     static float GetCollisionDistLineToEnvironment(const CAIFilterRealPosition&, const CAIFilterRealPosition&, CAIFilterObject*, float);  // 0x8005BEA4
     static bool CheckCollisionLineToEnvironment(const CAIFilterRealPosition&, const CAIFilterRealPosition&, CAIFilterObject*);  // 0x8005C17C
     static int CheckVisionLineToEnvironment(const CAIFilterRealPosition&, const CAIFilterRealPosition&, CAIFilterObject*);  // 0x8005C370
-#ifdef FRONTLINE_NATIVE
     // Rewritten's squad AI (game/native/ai/navgraph.cpp): the vision test
     // against the level's static world only, without mechanics (doors,
     // props). True when blocked. Game thread only: the collision tree's
     // line traversal marks the triangle groups it visits in shared data.
     static bool CheckVisionLineToWorld(const CAIFilterRealPosition&, const CAIFilterRealPosition&);
-#endif
     TriggerObject_struct* GetClosestWaypointByType(const _PropBSPLeaf*, const CAIFilterRealPosition&, DWI_OBJECT_CRC_ENUM, bool, float) const;  // 0x8005C6B8
     CCoverPoint* ChooseCoverPointByType(const _PropBSPLeaf*, const CAIFilterRealPosition&, const CAIFilterRealPosition*, ECoverPointSelectionType, float, float, CAIObject*) const;  // 0x8005CA88
     CCoverPoint* GetClosestUsableCoverPoint(const _PropBSPLeaf*, const CAIFilterRealPosition&, const CAIFilterRealPosition*, COVERPOINT_WALK_MODE*, COVERPOINT_TYPE*, CAIFilterRealPosition*, float, CAIObject*) const;  // 0x8005D0E8

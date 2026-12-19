@@ -129,14 +129,9 @@ struct BSHandler_struct {
 FILE_SIZE_ASSERT(BSHandler_struct, 0x14);
 
 // Handler slots that are not real handlers.
-#ifdef FRONTLINE_NATIVE
 // Compared with PTR32 slots, which give these back through NativeAddrToPtr.
 #define BS_HANDLER_NONE ADDR_TO_PTR(BSHandler_struct, 0xFFFFFFFF)
 #define BS_HANDLER_INHERIT ADDR_TO_PTR(BSHandler_struct, 0xFFFFFFFE)  // use the base class's
-#else
-#define BS_HANDLER_NONE ((BSHandler_struct*)-1)
-#define BS_HANDLER_INHERIT ((BSHandler_struct*)-2)  // use the base class's
-#endif
 
 // One script thread's code (size 0x1C).
 struct BSCode_struct {

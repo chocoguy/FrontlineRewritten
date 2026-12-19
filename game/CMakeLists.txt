@@ -101,11 +101,6 @@ set_target_properties(frontline_game PROPERTIES
     # Keep the Xcode project browsable by the decomp's own folder layout.
     XCODE_GENERATE_SCHEME ON)
 
-target_compile_definitions(frontline_game PRIVATE
-    FRONTLINE_NATIVE=1
-    BUILD_VERSION=0
-    VERSION_GMFE69)
-
 # The game's MSL headers (string.h, math.h, ...) live at the root of the
 # decomp's include/ folder. -idirafter puts that folder after the SDK, so the
 # real C library wins and the game's own headers (game/, ea/, dolphin/, ...)

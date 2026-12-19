@@ -1,8 +1,6 @@
 #include "game/AISoldierDoodad.h"
-#ifdef FRONTLINE_NATIVE
 #include "native/ai.h"
 #include "native/mods.h"
-#endif
 
 #include "game/AIFilter.h"
 #include "game/AIObject.h"
@@ -25,16 +23,12 @@ CAISoldierDoodad::~CAISoldierDoodad() {
 // fixed-size factory slots, and soldiers use the slack for it (players, which
 // derive from CSoldierObject, use that space for their own fields instead).
 // Natively the soldier is bigger, so past its native size.
-#ifdef FRONTLINE_NATIVE
 #define SOLDIER_AI_FILTER_OFFSET ((sizeof(CSoldierObject) + 0xF) & ~0xF)
 
 int NativeSoldierSlotSize() {
     // The filter, then the AI object 16-byte aligned after it.
     return (int)(SOLDIER_AI_FILTER_OFFSET + ((sizeof(CAIFilterSoldierObject) + 0xF) & ~0xF) + sizeof(CAISoldierObject));
 }
-#else
-#define SOLDIER_AI_FILTER_OFFSET 0x44B0
-#endif
 
 void CAISoldierDoodad::Init(CSoldierObject* soldier) {
     m_pFilter = new ((u8*)soldier + SOLDIER_AI_FILTER_OFFSET) CAIFilterSoldierObject;
@@ -85,7 +79,6 @@ void CAISoldierDoodad::FireAtCurrentTarget(float accuracy) {
     CAIFilterRealPosition target;
     filter->GetTargetGuessPosition(target);
     FinishReload(m_pSoldier);
-#ifdef FRONTLINE_NATIVE
     // Rewritten's mods: enemies that throw knives instead of shooting.
     CWeapon* weapon = m_pSoldier->m_pWeapons[m_pSoldier->m_curWeapon];
     if (NativeModHoldFire(filter->m_pAIObject, weapon != NULL && weapon->m_pProperties->m_isProjectile != 0)) {
@@ -95,13 +88,11 @@ void CAISoldierDoodad::FireAtCurrentTarget(float accuracy) {
     if (NativeAIOn() && NativeAISkipDudThrow(filter->m_pAIObject, weapon, accuracy)) {
         return;
     }
-#endif
 
     CMatrix emitter;
     m_pSoldier->GetBulletEmitterMatrix(emitter);
     CVector3 from = *(CVector3*)emitter.m[3];
     CVector3 dir(target.field_0x0 - from.x, target.field_0x4 - from.y, target.field_0x8 - from.z);
-#ifdef FRONTLINE_NATIVE
     // Rewritten: no shooting through a squadmate.
     if (NativeAIOn()) {
         CVector3 to(target.field_0x0, target.field_0x4, target.field_0x8);
@@ -109,7 +100,6 @@ void CAISoldierDoodad::FireAtCurrentTarget(float accuracy) {
             return;
         }
     }
-#endif
     if (m_pSoldier->FireWeapon(m_pSoldier->m_curWeapon, from, dir, accuracy)) {
         filter->m_pAIObject->m_flags |= 1;
     }
@@ -120,11 +110,9 @@ void CAISoldierDoodad::FireMMGAtCurrentTarget(CStaticObject* gun) {
     CAIFilterRealPosition target;
     filter->GetTargetGuessPosition(target);
     FinishReload(m_pSoldier);
-#ifdef FRONTLINE_NATIVE
     if (NativeModHoldFire(filter->m_pAIObject, true)) {
         return;
     }
-#endif
 
     if (m_pSoldier->FireMMG(*(CVector3*)&target, gun)) {
         filter->m_pAIObject->m_flags |= 1;

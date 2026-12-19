@@ -1,5 +1,5 @@
-// Native build only: Rewritten's hit markers, implemented in
-// FrontlineRewritten's game/native/hit_markers.cpp. The design is in
+// Rewritten's hit markers, implemented in
+// game/native/hit_markers.cpp. The design is in
 // docs/port/regen-health-plan.md ("Hit markers").
 //
 // With the compass hidden (NativeShowCompass() off), its hit markers go with
@@ -12,8 +12,6 @@
 // player, compass hidden).
 #ifndef _NATIVE_HIT_MARKERS_H_
 #define _NATIVE_HIT_MARKERS_H_
-
-#ifdef FRONTLINE_NATIVE
 
 class CPlayerObject;
 class CVector3;
@@ -36,7 +34,5 @@ void NativeHitFromSide(CPlayerObject* player, int side);
 // UserInterface::Draw, single player, while the HUD shows: draws the arcs
 // and ages them.
 void NativeHitMarkers(CPlayerObject* player);
-
-#endif
 
 #endif

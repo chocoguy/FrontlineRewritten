@@ -394,18 +394,12 @@ static void _ParseRateFncs(UISInfo_t* info, unsigned long ticks) {
     UISRemoveUnNessaryRateFncs(info);
 }
 
-#ifdef FRONTLINE_NATIVE
 #define PATCH(base, p) NativeRelocate((p), PTR_TO_ADDR(base))
-#else
-#define PATCH(base, p) (*(u32*)&(p) = (u32)(base) + *(u32*)&(p))
-#endif
 
 // Turns a loaded screen file's offsets into pointers. Returns 1, or -1 if
 // it was already patched.
 int PatchScrData(UISScrData_t* data) {
-#ifdef FRONTLINE_NATIVE
     ScrDataFromBigEndian(data);
-#endif
     if ((u32)PTR_TO_ADDR(data->controls) >= (u32)PTR_TO_ADDR(data)) {
         return -1;
     }

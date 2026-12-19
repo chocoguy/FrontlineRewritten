@@ -52,7 +52,7 @@ const int kMaxDropped = 64;
 Dropped s_dropped[kMaxDropped];
 int s_next;
 
-bool Rewritten() { return NativeGameMode() == NATIVE_MODE_REWRITTEN && !g_bInMultiplayerMode; }
+bool Rewritten() { return !g_bInMultiplayerMode; }
 
 bool AtDeathSite() {
     const char* cls;

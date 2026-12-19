@@ -7,25 +7,15 @@
 // One image. The palette (for CI formats) is another record at `palette`
 // bytes from the shape, with its data 0x10 bytes in.
 struct Shape {
-#ifdef FRONTLINE_NATIVE
     // clang allocates bitfields from the low bit, CodeWarrior from the high
     // bit: declared in reverse so the (swapped) file word's bits line up.
     /* 0x00 */ s32 palette : 24;  // offset to the palette record, 0 if none
     /* 0x00 */ u32 format : 8;    // 0x14.. (see CTexture::Set); palettes use 0x20-0x32
-#else
-    /* 0x00 */ u32 format : 8;    // 0x14.. (see CTexture::Set); palettes use 0x20-0x32
-    /* 0x00 */ s32 palette : 24;  // offset to the palette record, 0 if none
-#endif
     /* 0x04 */ s16 width;
     /* 0x06 */ s16 height;
     /* 0x08 */ u8 unk_0x8[0x6];
-#ifdef FRONTLINE_NATIVE
     /* 0x0E */ u8 unk_0xE : 4;
     /* 0x0E */ u8 mipLevels : 4;  // mipmap count - 1
-#else
-    /* 0x0E */ u8 mipLevels : 4;  // mipmap count - 1
-    /* 0x0E */ u8 unk_0xE : 4;
-#endif
     /* 0x0F */ u8 unk_0xF;
     /* 0x10 */ u8 data[1];
 };
@@ -38,13 +28,8 @@ struct ShapeFile {
 FILE_SIZE_ASSERT(ShapeFile, 0x18);
 
 // The first byte of a shape or palette record: its format.
-#ifdef FRONTLINE_NATIVE
 #define SHAPE_TYPE(record) (((Shape*)(record))->format)
-#else
-#define SHAPE_TYPE(record) (*(u8*)(record))
-#endif
 
-#ifdef FRONTLINE_NATIVE
 #include "native/swap.h"
 
 // Shape files are big-endian. Swaps the header fields the CPU reads (the
@@ -74,6 +59,5 @@ inline ShapeFile* ShapeFileFromBigEndian(ShapeFile* file) {
     ShapeFromBigEndian((u8*)file + file->firstShape);
     return file;
 }
-#endif
 
 #endif

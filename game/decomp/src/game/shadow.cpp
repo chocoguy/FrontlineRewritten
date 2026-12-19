@@ -7,9 +7,7 @@
 #include "game/gameconfig.h"
 #include "game/texture.h"
 #include "game/toilet.h"
-#ifdef FRONTLINE_NATIVE
 #include "native/shadows.h"
-#endif
 
 // Tunables; overridden from the level's resource 0xD when present.
 static float g_FadeDistance = 30.0f;      // shadows vanish beyond this camera distance
@@ -92,11 +90,9 @@ void CCharacterShadow::Draw(CDrawContext& ctx) {
     }
     if (m_box.TestVisibility(ctx)) {
         CShadowDrawList* list = ctx.m_pShadows;
-#ifdef FRONTLINE_NATIVE
         if (list->count >= NATIVE_MAX_SHADOWS) {
             return;  // (the original writes past the scene's list)
         }
-#endif
         list->items[list->count++] = this;
     }
 }

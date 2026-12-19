@@ -61,7 +61,7 @@ int CCollisionVolume::BeginUpdate(float) {
         GetPosition(pos);
         SetExtents(pos, pos);
     }
-    END_RETURN_NOTHING
+    return 0;
 }
 
 void CCollisionVolume::HandleBulletCollision(CBullet* bullet, const CCollision&) {

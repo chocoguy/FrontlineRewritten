@@ -1,5 +1,5 @@
-// Native build only: Rewritten keeps the bodies of the dead, implemented in
-// FrontlineRewritten's game/native/corpses.cpp.
+// Rewritten keeps the bodies of the dead, implemented in
+// game/native/corpses.cpp.
 //
 // Originally a dead soldier's script fades the body out (FadeOut) and then
 // destroys the soldier, giving its slots back for the soldiers still to come.
@@ -13,8 +13,6 @@
 // Every hook but NativeCorpseSlots does nothing unless NativeCorpsesOn().
 #ifndef _NATIVE_CORPSES_H_
 #define _NATIVE_CORPSES_H_
-
-#ifdef FRONTLINE_NATIVE
 
 class CDrawContext;
 class CSoldierObject;
@@ -49,7 +47,5 @@ void NativeCorpsesDraw(CDrawContext& ctx);
 // The level restarts or ends: forgets the bodies (before the factory's
 // Reset or Shutdown takes their slots back).
 void NativeCorpsesReset();
-
-#endif
 
 #endif

@@ -38,32 +38,9 @@ void CMatrix::InitClass() {
     s_ClassInit = 1;
 }
 
-#ifdef FRONTLINE_NATIVE
 void CMatrix::operator=(const CMatrix& src) {
     memcpy(m, src.m, sizeof(m));
 }
-#else
-asm void CMatrix::operator=(const CMatrix& src) {
-    nofralloc
-    psq_l f0, 0x0(r4), 0, 0
-    psq_l f1, 0x8(r4), 0, 0
-    psq_l f2, 0x10(r4), 0, 0
-    psq_l f3, 0x18(r4), 0, 0
-    psq_st f0, 0x0(r3), 0, 0
-    psq_st f1, 0x8(r3), 0, 0
-    psq_st f2, 0x10(r3), 0, 0
-    psq_st f3, 0x18(r3), 0, 0
-    psq_l f0, 0x20(r4), 0, 0
-    psq_l f1, 0x28(r4), 0, 0
-    psq_l f2, 0x30(r4), 0, 0
-    psq_l f3, 0x38(r4), 0, 0
-    psq_st f0, 0x20(r3), 0, 0
-    psq_st f1, 0x28(r3), 0, 0
-    psq_st f2, 0x30(r3), 0, 0
-    psq_st f3, 0x38(r3), 0, 0
-    blr
-}
-#endif
 
 void CMatrix::BuildScale(float s) {
     Ident();
@@ -423,31 +400,9 @@ void CMatrix::Orthonormalize() {
     m[2][2] = u.z;
 }
 
-#ifdef FRONTLINE_NATIVE
 void CMatrix::Ident() {
     memcpy(m, _Mat_Data, sizeof(m));
 }
-#else
-void CMatrix::Ident() {
-    register f32 zero = 0.0f;
-    register f32 one = 1.0f;
-    register f32 zero_one, one_zero;
-    register CMatrix* p = this;
-    asm {
-        psq_st zero, 0x8(p), 0, 0
-        ps_merge01 zero_one, zero, one
-        psq_st zero, 0x18(p), 0, 0
-        ps_merge10 one_zero, one, zero
-        psq_st zero, 0x20(p), 0, 0
-        psq_st zero, 0x30(p), 0, 0
-        psq_st zero_one, 0x10(p), 0, 0
-        psq_st one_zero, 0x0(p), 0, 0
-        psq_st one_zero, 0x28(p), 0, 0
-        psq_st zero_one, 0x38(p), 0, 0
-        nop
-    }
-}
-#endif
 
 void CMatrix::ToEulerXYZ(float& x, float& y, float& z) const {
     if (m[0][2] < 1.0f) {
@@ -526,7 +481,6 @@ void CMatrix::EndianSwap() {
     ::EndianSwap(*(u32*)&m[3][3]);
 }
 
-#ifdef FRONTLINE_NATIVE
 // out = M * v on the upper 3x3 (v times the transpose): the inverse rotation.
 void PSTransformToLocal(float* out, const float* m, const float* v) {
     float x = v[0], y = v[1], z = v[2];
@@ -537,43 +491,7 @@ void PSTransformToLocal(float* out, const float* m, const float* v) {
     out[1] = r1;
     out[2] = r2;
 }
-#else
-asm void PSTransformToLocal(float* out, const float* m, const float* v) {
-    nofralloc
-    psq_l f0, 0x0(r4), 0, 0
-    psq_l f2, 0x10(r4), 0, 0
-    psq_l f4, 0x20(r4), 0, 0
-    lfs f1, 0x8(r4)
-    lfs f3, 0x18(r4)
-    lfs f5, 0x28(r4)
-    ps_merge10 f8, f0, f0
-    ps_merge10 f9, f2, f2
-    ps_merge01 f0, f0, f9
-    ps_merge01 f2, f8, f2
-    ps_mr f8, f1
-    ps_merge01 f1, f4, f1
-    ps_merge01 f4, f8, f4
-    ps_merge10 f8, f4, f4
-    ps_merge10 f9, f3, f3
-    ps_merge01 f4, f4, f9
-    ps_merge01 f3, f8, f3
-    psq_l f8, 0x0(r5), 0, 0
-    ps_merge11 f9, f8, f8
-    ps_merge00 f8, f8, f8
-    lfs f10, 0x8(r5)
-    ps_muls0 f11, f0, f8
-    ps_madds1 f11, f2, f9, f11
-    ps_madds0 f11, f4, f10, f11
-    fmuls f12, f1, f8
-    fmadds f12, f3, f9, f12
-    fmadds f12, f5, f10, f12
-    psq_st f11, 0x0(r3), 0, 0
-    stfs f12, 0x8(r3)
-    blr
-}
-#endif
 
-#ifdef FRONTLINE_NATIVE
 // out = v * M on the upper 3x3 (row vectors; no translation).
 void PSTransformVector(float* out, const float* m, const float* v) {
     float x = v[0], y = v[1], z = v[2];
@@ -584,32 +502,7 @@ void PSTransformVector(float* out, const float* m, const float* v) {
     out[1] = r1;
     out[2] = r2;
 }
-#else
-asm void PSTransformVector(float* out, const float* m, const float* v) {
-    nofralloc
-    psq_l f0, 0x0(r4), 0, 0
-    psq_l f2, 0x10(r4), 0, 0
-    psq_l f4, 0x20(r4), 0, 0
-    lfs f1, 0x8(r4)
-    lfs f3, 0x18(r4)
-    lfs f5, 0x28(r4)
-    psq_l f8, 0x0(r5), 0, 0
-    ps_merge11 f9, f8, f8
-    ps_merge00 f8, f8, f8
-    lfs f10, 0x8(r5)
-    ps_muls0 f11, f0, f8
-    ps_madds1 f11, f2, f9, f11
-    ps_madds0 f11, f4, f10, f11
-    fmuls f12, f1, f8
-    fmadds f12, f3, f9, f12
-    fmadds f12, f5, f10, f12
-    psq_st f11, 0x0(r3), 0, 0
-    stfs f12, 0x8(r3)
-    blr
-}
-#endif
 
-#ifdef FRONTLINE_NATIVE
 // out = v * M + the translation row.
 void PSTransformPoint(float* out, const float* m, const float* v) {
     float x = v[0], y = v[1], z = v[2];
@@ -620,34 +513,6 @@ void PSTransformPoint(float* out, const float* m, const float* v) {
     out[1] = r1;
     out[2] = r2;
 }
-#else
-asm void PSTransformPoint(float* out, const float* m, const float* v) {
-    nofralloc
-    psq_l f0, 0x0(r4), 0, 0
-    psq_l f2, 0x10(r4), 0, 0
-    psq_l f4, 0x20(r4), 0, 0
-    psq_l f6, 0x30(r4), 0, 0
-    lfs f1, 0x8(r4)
-    lfs f3, 0x18(r4)
-    lfs f5, 0x28(r4)
-    lfs f7, 0x38(r4)
-    psq_l f8, 0x0(r5), 0, 0
-    ps_merge11 f9, f8, f8
-    ps_merge00 f8, f8, f8
-    lfs f10, 0x8(r5)
-    ps_muls0 f11, f0, f8
-    ps_madds1 f11, f2, f9, f11
-    ps_madds0 f11, f4, f10, f11
-    ps_add f11, f6, f11
-    fmuls f12, f1, f8
-    fmadds f12, f3, f9, f12
-    fmadds f12, f5, f10, f12
-    fadds f12, f7, f12
-    psq_st f11, 0x0(r3), 0, 0
-    stfs f12, 0x8(r3)
-    blr
-}
-#endif
 
 // out = a * b for row-major 4x4 matrices.
 //
@@ -655,7 +520,6 @@ asm void PSTransformPoint(float* out, const float* m, const float* v) {
 // the retail callers happen to keep nothing live in those registers across
 // the call, but our recompiled callers do (e.g. CParticleSystem::RenderSystem
 // lost its particle age to it). This version saves and restores them.
-#ifdef FRONTLINE_NATIVE
 // out = a * b for row-major 4x4 matrices. Loads and stores happen in the
 // original's order (columns 0-1 of every row, then columns 2-3), which
 // decides the result when `out` aliases `a` or `b`.
@@ -683,91 +547,3 @@ void PSMultMatrix(float* out, const float* a, const float* b) {
         out[i * 4 + 3] = c3;
     }
 }
-#else
-asm void PSMultMatrix(float* out, const float* a, const float* b) {
-    nofralloc
-    stwu r1, -0x70(r1)
-    stfd f14, 0x8(r1)
-    psq_st f14, 0x10(r1), 0, 0
-    stfd f15, 0x18(r1)
-    psq_st f15, 0x20(r1), 0, 0
-    stfd f16, 0x28(r1)
-    psq_st f16, 0x30(r1), 0, 0
-    stfd f17, 0x38(r1)
-    psq_st f17, 0x40(r1), 0, 0
-    stfd f18, 0x48(r1)
-    psq_st f18, 0x50(r1), 0, 0
-    stfd f19, 0x58(r1)
-    psq_st f19, 0x60(r1), 0, 0
-    psq_l f0, 0x0(r4), 0, 0
-    psq_l f8, 0x0(r5), 0, 0
-    ps_muls0 f16, f8, f0
-    psq_l f9, 0x10(r5), 0, 0
-    psq_l f10, 0x20(r5), 0, 0
-    ps_madds1 f16, f9, f0, f16
-    psq_l f1, 0x8(r4), 0, 0
-    psq_l f11, 0x30(r5), 0, 0
-    ps_madds0 f16, f10, f1, f16
-    ps_madds1 f16, f11, f1, f16
-    psq_st f16, 0x0(r3), 0, 0
-    psq_l f2, 0x10(r4), 0, 0
-    psq_l f3, 0x18(r4), 0, 0
-    ps_muls0 f17, f8, f2
-    ps_madds1 f17, f9, f2, f17
-    ps_madds0 f17, f10, f3, f17
-    ps_madds1 f17, f11, f3, f17
-    psq_st f17, 0x10(r3), 0, 0
-    psq_l f4, 0x20(r4), 0, 0
-    psq_l f5, 0x28(r4), 0, 0
-    ps_muls0 f18, f8, f4
-    ps_madds1 f18, f9, f4, f18
-    ps_madds0 f18, f10, f5, f18
-    ps_madds1 f18, f11, f5, f18
-    psq_st f18, 0x20(r3), 0, 0
-    psq_l f6, 0x30(r4), 0, 0
-    psq_l f7, 0x38(r4), 0, 0
-    ps_muls0 f19, f8, f6
-    ps_madds1 f19, f9, f6, f19
-    ps_madds0 f19, f10, f7, f19
-    ps_madds1 f19, f11, f7, f19
-    psq_st f19, 0x30(r3), 0, 0
-    psq_l f12, 0x8(r5), 0, 0
-    ps_muls0 f16, f12, f0
-    psq_l f13, 0x18(r5), 0, 0
-    psq_l f14, 0x28(r5), 0, 0
-    ps_madds1 f16, f13, f0, f16
-    psq_l f15, 0x38(r5), 0, 0
-    ps_madds0 f16, f14, f1, f16
-    ps_madds1 f16, f15, f1, f16
-    psq_st f16, 0x8(r3), 0, 0
-    ps_muls0 f17, f12, f2
-    ps_madds1 f17, f13, f2, f17
-    ps_madds0 f17, f14, f3, f17
-    ps_madds1 f17, f15, f3, f17
-    psq_st f17, 0x18(r3), 0, 0
-    ps_muls0 f18, f12, f4
-    ps_madds1 f18, f13, f4, f18
-    ps_madds0 f18, f14, f5, f18
-    ps_madds1 f18, f15, f5, f18
-    psq_st f18, 0x28(r3), 0, 0
-    ps_muls0 f19, f12, f6
-    ps_madds1 f19, f13, f6, f19
-    ps_madds0 f19, f14, f7, f19
-    ps_madds1 f19, f15, f7, f19
-    psq_st f19, 0x38(r3), 0, 0
-    psq_l f14, 0x10(r1), 0, 0
-    lfd f14, 0x8(r1)
-    psq_l f15, 0x20(r1), 0, 0
-    lfd f15, 0x18(r1)
-    psq_l f16, 0x30(r1), 0, 0
-    lfd f16, 0x28(r1)
-    psq_l f17, 0x40(r1), 0, 0
-    lfd f17, 0x38(r1)
-    psq_l f18, 0x50(r1), 0, 0
-    lfd f18, 0x48(r1)
-    psq_l f19, 0x60(r1), 0, 0
-    lfd f19, 0x58(r1)
-    addi r1, r1, 0x70
-    blr
-}
-#endif

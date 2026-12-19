@@ -136,7 +136,7 @@ def run(stage, grade, folder, args):
     folder.mkdir(parents=True, exist_ok=True)
     if args.reuse and (folder / f"frame{max(args.seconds):03d}.ppm").exists():
         return
-    env = dict(os.environ, FRONTLINE_MODE="rewritten", FRONTLINE_RESOLUTION=str(args.resolution),
+    env = dict(os.environ, FRONTLINE_RESOLUTION=str(args.resolution),
                FRONTLINE_WARP=stage, FRONTLINE_GRADE=grade)
     headless = ROOT / args.build / "apps/headless/frontline_headless"
     with open(folder / "log.txt", "w") as log:

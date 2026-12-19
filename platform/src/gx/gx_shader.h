@@ -35,15 +35,11 @@ struct FragUniforms {
 };
 
 // The vertex shader's (gx_shader.cpp VertexUniforms, which says what they
-// mean). Mode 0 draws the recorded positions as they are.
+// mean).
 struct VertexUniforms {
     uint32_t stride;
     uint32_t numTexGens;
-    uint32_t mode;
-    uint32_t pad;
-    float from[8];
-    float zoom[4];
-    float move[3][4];
+    uint32_t pad[2];
 };
 
 // The lit fragment stage's (gx_shader.cpp tev_fragment_lit, the Modern

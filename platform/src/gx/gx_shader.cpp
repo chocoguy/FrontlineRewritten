@@ -81,41 +81,12 @@ struct Uniforms {
 
 // A vertex (gx_vertex.cpp): position, two colors, then `numTexGens`
 // coordinates of three floats, `stride` floats in all. The position is in clip
-// space; a replayed frame (gx_record.h, mode 1) moves it to another camera:
-// back to eye space through the projection it was made with (`from`: type,
-// then the 6 terms), through `move`, and on through the same projection with
-// its scales multiplied by `zoom`.
+// space.
 struct VertexUniforms {
     uint stride;
     uint numTexGens;
-    uint mode;
-    uint pad;
-    float from[8];
-    float4 zoom;
-    float4 move[3];
+    uint pad[2];
 };
-
-static float4 Moved(float4 c, constant VertexUniforms& vu) {
-    constant float* p = vu.from;
-    float3 e;
-    if (p[0] == 0.0) {  // perspective: w = -z
-        e.z = -c.w;
-        e.x = (c.x - p[2] * e.z) / p[1];
-        e.y = (c.y - p[4] * e.z) / p[3];
-    } else {
-        e = float3((c.x - p[2]) / p[1], (c.y - p[4]) / p[3], (c.z - c.w - p[6]) / p[5]);
-    }
-    e = float3(dot(vu.move[0], float4(e, 1.0)), dot(vu.move[1], float4(e, 1.0)), dot(vu.move[2], float4(e, 1.0)));
-    const float sx = p[1] * vu.zoom.x, sy = p[3] * vu.zoom.y;
-    float4 o;
-    if (p[0] == 0.0) {
-        o = float4(sx * e.x + p[2] * e.z, sy * e.y + p[4] * e.z, p[5] * e.z + p[6], -e.z);
-    } else {
-        o = float4(sx * e.x + p[2], sy * e.y + p[4], p[5] * e.z + p[6], 1.0);
-    }
-    o.z += o.w;  // Metal's depth (gx_vertex.cpp Transform)
-    return o;
-}
 
 struct VOut {
     float4 pos [[position]];
@@ -137,9 +108,6 @@ vertex VOut tev_vertex(uint vid [[vertex_id]], const device float* verts [[buffe
     const uint n = FC(kNumTexGensFC, vu.numTexGens);
     VOut o;
     o.pos = float4(v[0], v[1], v[2], v[3]);
-    if (vu.mode != 0) {
-        o.pos = Moved(o.pos, vu);
-    }
     o.color0 = float4(v[4], v[5], v[6], v[7]);
     o.color1 = float4(v[8], v[9], v[10], v[11]);
     // Coordinates past the generated ones read (0, 0, 1).

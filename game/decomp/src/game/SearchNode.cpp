@@ -2,17 +2,11 @@
 
 #include "game/AIFilter.h"
 #include "game/PathNode.h"
-#ifdef FRONTLINE_NATIVE
 #include "native/ai.h"
-#endif
 
-#ifdef FRONTLINE_NATIVE
 // Natively larger: Rewritten's priced routes search further, and the pool
 // had no check for running out.
 #define SEARCH_NODE_POOL_SIZE 0x8000
-#else
-#define SEARCH_NODE_POOL_SIZE 0x1000
-#endif
 
 static CSearchNode s_rsnAStarSearchNodePool[SEARCH_NODE_POOL_SIZE];
 static CSearchNode* s_rsnAStarSearchNodeFreeList;
@@ -59,11 +53,9 @@ CSearchNode* CSearchNode::Setup(CSearchNode* parent, CPathNode* pathNode, const 
         CAIFilterRealPosition pos = m_pPathNode->GetPosition();
         CAIFilterRealPosition parentPos = parent->m_pPathNode->GetPosition();
         m_costFromStart = parentPos.GetDistanceXYZReal(pos);
-#ifdef FRONTLINE_NATIVE
         if (NativeAIOn()) {
             m_costFromStart += NativeAIStepCost(parent->m_pPathNode, pathNode, m_costFromStart);
         }
-#endif
         m_costFromStart = m_costFromStart + parent->m_costFromStart;
     } else {
         m_costFromStart = 0.0f;

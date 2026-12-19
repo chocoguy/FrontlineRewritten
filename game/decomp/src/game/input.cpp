@@ -5,18 +5,15 @@
 #include "game/Pause.h"
 #include "game/ShellMenu.h"
 #include "ea/sys/pad.h"
-#ifdef FRONTLINE_NATIVE
 #include "game/GameMessage.h"
 #include "game/IStudioFuncs.h"
 #include "game/Moh2.h"
 #include "game/pumhandler.h"
 #include "game/uistypes.h"
 #include "native/hooks.h"
-#endif
 
 CInputManager g_inputMgr;
 
-#ifdef FRONTLINE_NATIVE
 // Keyboard and mouse (native/hooks.h): each frame the platform's game actions
 // become input events on top of what the controller's keymap produced.
 namespace {
@@ -150,7 +147,6 @@ static void ApplyNativeInput(CInputManager* mgr, u32 dev, CInputEvent* events) {
     SetNativeAxis(events, 7, -forward * full);
     SetNativeAxis(events, 8, strafe * full);
 }
-#endif
 
 void CInputManager::Init() {
     CDeviceManager::Init();
@@ -180,13 +176,11 @@ void CInputManager::Init() {
 void CInputManager::Update(float frames) {
     m_anyInput = 0;
     CDeviceManager::Update();
-#ifdef FRONTLINE_NATIVE
     for (int dev = 0; dev < NUM_INPUT_DEVICES; dev++) {
         NativeTakeInput(dev, dev == 0 && Playing(), &s_native[dev]);
     }
     NativePromptsUpdate();
     NativeExitGameUpdate();
-#endif
 
     for (u32 dev = 0; (int)dev < NUM_INPUT_DEVICES; dev++) {
         CInputEvent* events = GetEvents(dev);
@@ -309,12 +303,10 @@ void CInputManager::Update(float frames) {
             }
             e->value = value;
         }
-#ifdef FRONTLINE_NATIVE
         ApplyNativeInput(this, dev, events);
         if (s_native[dev].held != 0 || s_native[dev].pressed != 0) {
             m_anyInput = 1;
         }
-#endif
     }
 
     CDeviceManager::UpdateActuators(frames);

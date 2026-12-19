@@ -1,5 +1,5 @@
-// Native build only: Rewritten's blob shadows, implemented in
-// FrontlineRewritten's game/native/render/blob_shadows.cpp.
+// Rewritten's blob shadows, implemented in
+// game/native/render/blob_shadows.cpp.
 //
 // The game was designed with a shadow under each character: a blob texture
 // projected down onto the compartment nodes its box reaches
@@ -8,8 +8,6 @@
 // shadow bin draws nothing. With NativeBlobShadows() it's back.
 #ifndef _NATIVE_SHADOWS_H_
 #define _NATIVE_SHADOWS_H_
-
-#ifdef FRONTLINE_NATIVE
 
 class CCharacterShadow;
 class CTexture;
@@ -33,5 +31,4 @@ void NativeBlobShadowRender(CDmaPacket& packet, CPTNode* node, CCharacterShadow*
 // draws it (2 opaque, 4 alpha).
 void NativeBlobShadowLink(CDmaTag* tag, CTexture* texture, const float view[3][4]);
 
-#endif  // FRONTLINE_NATIVE
 #endif  // _NATIVE_SHADOWS_H_

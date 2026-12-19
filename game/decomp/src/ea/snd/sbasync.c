@@ -175,9 +175,7 @@ void SNDBANKI_asyncserver() {
     slot->data = sndbas.cur->header;
     data = slot->data;
     slot->aram = sndbas.cur->aram;
-#ifdef FRONTLINE_NATIVE
     SNDBankFromBigEndian(data);
-#endif
     if (data->sampleSize != 0) {
         int state = 0;
         int i;
@@ -228,9 +226,7 @@ void SNDBANKI_asyncservice() {
     iSNDserverremoveclient(SNDBANKI_asyncservice);
     sndbas.cur->active = 0;
     sndbas.cur->header = (BANKVER5*)b->blocks[0].buffer;
-#ifdef FRONTLINE_NATIVE
     SNDBankHeaderFromBigEndian(sndbas.cur->header);
-#endif
     sndbas.cur->headerLeft = sndbas.cur->header->headerSize;
     sndbas.cur->total = sndbas.cur->header->headerSize;
     sndbas.cur->sampleLeft = sndbas.cur->header->sampleSize;

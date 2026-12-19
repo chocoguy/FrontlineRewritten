@@ -1,13 +1,13 @@
 import Foundation
 
 /// The apps' settings: user defaults keys, their defaults and the choices
-/// offered. Each app adds its screen's `screenRate` and `screenAspect`.
+/// offered. Each app adds its screen's `screenAspect`.
 enum Settings {
     /// Mouse look speed, a multiple of `Input.radiansPerCount` (default 1).
     static let mouseSensitivity = "mouseSensitivity"
     /// Moving the mouse up looks down.
     static let invertMouse = "invertMouse"
-    /// Rewritten's field of view: degrees across at 4:3 (70, the original, to
+    /// The field of view: degrees across at 4:3 (70, the original, to
     /// 110). Applies while the game runs.
     static let fieldOfView = "fieldOfView"
     static let fieldOfViews: ClosedRange<Double> = 70...110
@@ -23,29 +23,11 @@ enum Settings {
         return 2 * atan(tan(half) * Double(width) / 640) * 180 / .pi
     }
 
-    /// Rewritten's Full Auto Springfield: it fires for as long as the trigger
+    /// Full Auto Springfield: it fires for as long as the trigger
     /// is held. Applies while the game runs.
     static let fullAutoSpringfield = "fullAutoSpringfield"
 
-    /// Rewritten's iron sights: aiming raises the gun and looks down its
-    /// sights instead of zooming on the crosshair (on if unset). Applies
-    /// while the game runs.
-    static let ironSights = "ironSights"
-
-    static func ironSights(_ defaults: UserDefaults) -> Bool {
-        defaults.object(forKey: ironSights) == nil || defaults.bool(forKey: ironSights)
-    }
-
-    /// Rewritten's regenerating health: health refills after a while without
-    /// damage, and health pickups are gone (on if unset). Regen applies while
-    /// the game runs; the pickups from the next stage loaded.
-    static let regenHealth = "regenHealth"
-
-    static func regenHealth(_ defaults: UserDefaults) -> Bool {
-        defaults.object(forKey: regenHealth) == nil || defaults.bool(forKey: regenHealth)
-    }
-
-    /// Rewritten's HUD: the compass, with the health meter and hit markers
+    /// The HUD: the compass, with the health meter and hit markers
     /// around it (shown if unset). Hidden, hits show as arcs around the
     /// crosshair instead. Applies while the game runs.
     static let showCompass = "showCompass"
@@ -54,43 +36,7 @@ enum Settings {
         defaults.object(forKey: showCompass) == nil || defaults.bool(forKey: showCompass)
     }
 
-    /// Rewritten's enemy grenades: every enemy carries grenades and throws
-    /// them often, blasts are wider, and live grenades nearby are marked (on
-    /// if unset). Throwing, blasts and the marker apply while the game runs;
-    /// arming from the next stage loaded.
-    static let enemyGrenades = "enemyGrenades"
-
-    static func enemyGrenades(_ defaults: UserDefaults) -> Bool {
-        defaults.object(forKey: enemyGrenades) == nil || defaults.bool(forKey: enemyGrenades)
-    }
-
-    /// Rewritten's squad AI: enemies fight as squads that cover each other's
-    /// moves, flank, rush, fall back and search together (on if unset). It
-    /// applies while the game runs.
-    static let squadAI = "squadAI"
-
-    static func squadAI(_ defaults: UserDefaults) -> Bool {
-        defaults.object(forKey: squadAI) == nil || defaults.bool(forKey: squadAI)
-    }
-
-    /// Rewritten's weapons (ROADMAP GPM1-6, and the faster, semi-automatic
-    /// guns) (on if unset). It applies while the game runs.
-    static let rewrittenWeapons = "rewrittenWeapons"
-
-    static func rewrittenWeapons(_ defaults: UserDefaults) -> Bool {
-        defaults.object(forKey: rewrittenWeapons) == nil || defaults.bool(forKey: rewrittenWeapons)
-    }
-
-    /// Rewritten's color palette (ROADMAP GR7): true is Vivid, a warmer, more
-    /// colorful picture outside D-Day; false is the original's (Vivid if
-    /// unset). It applies while the game runs.
-    static let colorPalette = "colorPalette"
-
-    static func colorPalette(_ defaults: UserDefaults) -> Bool {
-        defaults.object(forKey: colorPalette) == nil || defaults.bool(forKey: colorPalette)
-    }
-
-    /// Rewritten's mods: the game's catalog (platform/src/mods.cpp), each on
+    /// Mods: the game's catalog (platform/src/mods.cpp), each on
     /// or off under `defaultsKey`. They apply from the next level started.
     struct Mod: Identifiable {
         let index: Int32
@@ -116,7 +62,7 @@ enum Settings {
     }
 
     /// The share of the screen the picture fills, for TVs that crop its edges
-    /// (1 if unset). A platform setting, so Classic has it too.
+    /// (1 if unset).
     static let pictureSize = "pictureSize"
     static let pictureSizes: [(share: Double, name: String)] = [
         (1, "Full screen"), (0.95, "95%"), (0.9, "90%"),
@@ -162,42 +108,33 @@ enum Settings {
 
     // The setup screen's, for the whole run.
 
-    /// "classic" (the default) or "rewritten".
-    static let gameMode = "gameMode"
-    static let classic = "classic"
-    static let rewritten = "rewritten"
-    /// The render's height on a 480-line screen (Rewritten only).
+    /// The render's height on a 480-line screen.
     static let renderLines = "renderLines"
-    /// Widescreen in the display's shape (Rewritten only).
+    /// Widescreen in the display's shape.
     static let widescreen = "widescreen"
-    /// Frames drawn between the game's, up to the screen's refresh rate
-    /// (`Renderer.maxRate`; Rewritten only).
-    static let highFrameRate = "highFrameRate"
-    /// Samples a pixel: 1 (off) or 4 (Rewritten only; 4 if unset).
+    /// Samples a pixel: 1 (off) or 4 (4 if unset).
     static let msaa = "msaa"
-    /// Times the level's own draw distance (Rewritten only).
+    /// Times the level's own draw distance.
     static let drawDistance = "drawDistance"
-    /// The Modern renderer: the level drawn natively (Rewritten only; 60 fps).
-    static let modernRenderer = "modernRenderer"
-    /// Modern's corrected lighting: true directional and point lights.
+    /// The Modern renderer's corrected lighting: true directional and point
+    /// lights.
     static let correctedLighting = "correctedLighting"
-    /// The blob shadows under characters (Rewritten only).
+    /// The blob shadows under characters.
     static let blobShadows = "blobShadows"
-    /// Heavy smoke and spray drawn at about the original resolution
-    /// (Rewritten only; on if unset).
+    /// Heavy smoke and spray drawn at about the original resolution (on if
+    /// unset).
     static let fastSmoke = "fastSmoke"
     /// Textures drawn larger than they are filtered bicubically, not
-    /// bilinearly (Rewritten only; on if unset).
+    /// bilinearly (on if unset).
     static let bicubicTextures = "bicubicTextures"
-    /// Creases and the ground under things darkened (Rewritten only; not
-    /// with the high frame rate).
+    /// Creases and the ground under things darkened.
     static let ambientOcclusion = "ambientOcclusion"
-    /// Gunfire and explosions light what's around them (Rewritten only).
+    /// Gunfire and explosions light what's around them.
     static let flashLights = "flashLights"
     /// Unfair AI: Hard's enemies aim perfectly, sense everything, press the
-    /// attack, punch rapidly up close and have three times the health (Rewritten only).
+    /// attack, punch rapidly up close and have three times the health.
     static let unfairAI = "unfairAI"
-    /// Which version of each stage Rewritten plays where a stage has one:
+    /// Which version of each stage plays where a stage has one:
     /// "original" (the default) or "night" (level overlay variants).
     static let timeOfDay = "timeOfDay"
     static let timesOfDay: [(value: String, name: String)] = [
@@ -255,14 +192,10 @@ enum Settings {
     /// Hands the game the setup screen's settings, for the whole run; call
     /// before FrontlineStart. `aspect`: the screen's, which widescreen follows.
     static func apply(_ defaults: UserDefaults, aspect: CGFloat) {
-        let rewritten = defaults.string(forKey: gameMode) == Settings.rewritten
-        FrontlineSetGameMode(Int32(rewritten ? FrontlineModeRewritten : FrontlineModeClassic))
         FrontlineSetRenderLines(Int32(renderLines(defaults)))
         FrontlineSetWidescreen(defaults.bool(forKey: widescreen) ? Float(aspect) : 0)
-        FrontlineSetHighFrameRate(defaults.bool(forKey: highFrameRate))
         FrontlineSetMsaa(Int32(msaa(defaults)))
         FrontlineSetDrawDistance(Float(drawDistance(defaults)))
-        FrontlineSetModernRenderer(defaults.bool(forKey: modernRenderer))
         FrontlineSetCorrectedLighting(defaults.bool(forKey: correctedLighting))
         FrontlineSetBlobShadows(defaults.bool(forKey: blobShadows))
         FrontlineSetFastSmoke(fastSmoke(defaults))
@@ -278,13 +211,7 @@ enum Settings {
     static func applyLive(_ defaults: UserDefaults) {
         FrontlineSetFieldOfView(Float(fieldOfView(defaults)))
         FrontlineSetFullAutoSpringfield(defaults.bool(forKey: fullAutoSpringfield))
-        FrontlineSetIronSights(ironSights(defaults))
-        FrontlineSetRegenHealth(regenHealth(defaults))
         FrontlineSetShowCompass(showCompass(defaults))
-        FrontlineSetEnemyGrenades(enemyGrenades(defaults))
-        FrontlineSetSquadAI(squadAI(defaults))
-        FrontlineSetRewrittenWeapons(rewrittenWeapons(defaults))
-        FrontlineSetColorPalette(colorPalette(defaults))
         for mod in mods {
             FrontlineSetModOn(mod.index, defaults.bool(forKey: mod.defaultsKey))
         }

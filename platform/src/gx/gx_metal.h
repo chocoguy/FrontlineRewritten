@@ -39,12 +39,6 @@ id<MTLTexture> XfbTexture(uint32_t addr);
 // smaller than the render), so frame copies make mipmaps for it.
 void SetDisplayShrinks(bool shrinks);
 bool DisplayShrinks();
-
-// High frame rate (gx_record.h): the finished record of the frame GX copied
-// into the frame buffer at `addr`, retained (ReleaseRecord), or null if it has
-// none or the CPU wrote that frame buffer since.
-struct FrameRecord;
-FrameRecord* XfbRecord(uint32_t addr);
 #endif
 
 }  // namespace frontline::gx

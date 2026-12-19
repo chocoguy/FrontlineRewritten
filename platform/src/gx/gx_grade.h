@@ -7,8 +7,8 @@
 // gx_metal.mm applies it once a frame, in the EFB's pass, just before the
 // frame's first 2D draw (the HUD, text, fades, the scope and the damage
 // vignette stay as they were) or at the frame's copy if nothing 2D came. It
-// reads the EFB's color (framebuffer fetch), so both renderers have it, and
-// the high frame rate records it with the frame (gx_record.h).
+// reads the EFB's color (framebuffer fetch), so the Modern renderer's draws
+// are graded too.
 #pragma once
 
 #include <cstdint>

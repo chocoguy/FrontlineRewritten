@@ -13,12 +13,10 @@ add_library(frontline_platform STATIC
     src/editor/editor_ui.mm
     src/game_hooks.cpp
     src/gx/display.mm
-    src/gx/frame_motion.cpp
     src/grade.mm
     src/gx/gx.cpp
     src/gx/gx_grade.cpp
     src/gx/gx_metal.mm
-    src/gx/gx_record.mm
     src/gx/gx_shader.cpp
     src/gx/gx_texture.cpp
     src/gx/gx_tint.cpp
@@ -53,11 +51,10 @@ target_compile_options(frontline_platform PUBLIC
     "$<$<COMPILE_LANGUAGE:C,CXX,OBJCXX>:SHELL:-idirafter \"${FRONTLINE_DECOMP_DIR}/include\">")
 
 target_compile_features(frontline_platform PUBLIC cxx_std_20)
-target_compile_definitions(frontline_platform PUBLIC "$<$<COMPILE_LANGUAGE:C,CXX,OBJCXX>:FRONTLINE_NATIVE=1>")
 target_include_directories(frontline_platform PRIVATE src)
 
 # The GX backend is Objective-C++ on Metal.
-set_source_files_properties(src/gx/display.mm src/gx/gx_metal.mm src/gx/gx_record.mm src/mesh/mesh_cache.mm
+set_source_files_properties(src/gx/display.mm src/gx/gx_metal.mm src/mesh/mesh_cache.mm
     src/mesh/mesh_draw.mm src/editor/editor.mm src/editor/editor_doc.mm src/editor/editor_ui.mm src/overlay.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 
 # The level editor's overlay (FRONTLINE_EDITOR, macOS dev builds): Dear ImGui

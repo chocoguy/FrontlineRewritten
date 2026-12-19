@@ -64,9 +64,7 @@ u32 g_anim_copy_memory_sz;
 u32 g_anim_copy_memory_cur;
 
 static inline void Swap16(void* p) {
-#ifdef FRONTLINE_NATIVE
     return;  // little-endian data on a little-endian CPU: nothing to swap
-#endif
     u8* b = (u8*)p;
     u8 t = b[0];
     b[0] = b[1];
@@ -74,9 +72,7 @@ static inline void Swap16(void* p) {
 }
 
 static inline void Swap32(void* p) {
-#ifdef FRONTLINE_NATIVE
     return;  // little-endian data on a little-endian CPU: nothing to swap
-#endif
     u8* b = (u8*)p;
     u8 b0 = b[0];
     u8 b3 = b[3];
@@ -414,11 +410,7 @@ u16 AnimFileGetFileNum(AnimFileFormat_t* file) { return file->fileNum; }
 
 u16 AnimFileGetObjectType(AnimFileFormat_t* file) { return file->objectType; }
 
-#ifdef FRONTLINE_NATIVE
 #define RELOCATE(base, p) NativeRelocate((p), PTR_TO_ADDR(base))
-#else
-#define RELOCATE(base, p) (*(u32*)&(p) += (u32)(base))
-#endif
 
 // Byte-swaps a loaded .emt file and turns its offsets into pointers.
 void AnimFileRelocate(void* data, const char* name) {

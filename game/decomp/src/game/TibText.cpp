@@ -72,12 +72,8 @@ void TibTextProcessFnc(void* p, unsigned long event, unsigned long numParams, UI
             delete font;
             LibraryInfo[data->library].images[data->fontIndex] = NULL;
         }
-#ifdef FRONTLINE_NATIVE
         // Back to an offset, which isn't a valid pointer natively.
         data->string.setAddr(PTR_TO_ADDR(data->string) - PTR_TO_ADDR(data));
-#else
-        data->string = (UISString_t*)((u8*)data->string - (u8*)data);
-#endif
         break;
     }
     case 0:

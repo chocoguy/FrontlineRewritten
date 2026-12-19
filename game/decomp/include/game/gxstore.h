@@ -8,7 +8,6 @@
 
 #include "types.h"
 
-#ifdef FRONTLINE_NATIVE
 #include <string.h>
 static inline void GXStoreBE32(void* p, u32 v) {
     v = __builtin_bswap32(v);
@@ -27,11 +26,5 @@ static inline u16 GXLoadBE16(const void* p) {
 #define GX_STORE16(p, v) GXStoreBE16((p), (v))
 #define GX_LOAD16(p) GXLoadBE16(p)
 #define GX_LOADS16(p) ((s16)GXLoadBE16(p))
-#else
-#define GX_STORE32(p, v) (*(u32*)(p) = (v))
-#define GX_STORE16(p, v) (*(u16*)(p) = (v))
-#define GX_LOAD16(p) (*(u16*)(p))
-#define GX_LOADS16(p) (*(s16*)(p))
-#endif
 
 #endif

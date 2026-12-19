@@ -76,7 +76,6 @@ float BoxLineSqrDistance(const CLine3& line, const CVolBox& box, float* t, float
 // coordinates.
 float BoxPointSqrDistance(const CVector3& point, const CVolBox& box, float* b0, float* b1, float* b2);  // 0x800C11D8
 
-#ifdef FRONTLINE_NATIVE
 #include <string.h>
 // A box stored with the GameCube layout, in file data (location collision
 // boxes, a static mesh's root node): the vtable pointer slot at 0, the half
@@ -93,6 +92,5 @@ inline CVolBox GCVolBox(const void* gc) {
     memcpy(&box.m_center, p + 0x40, 0xC);
     return box;
 }
-#endif
 
 #endif

@@ -221,7 +221,7 @@ bool CMemoryCard::SavePrefs(unsigned char* data, unsigned int size) {
 // one-sector buffer: on the console the second sector gets whatever follows
 // (and is rewritten next). Natively that can run off the end of the stack, so
 // the buffers cover both sectors there.
-#define CREATE_BUFFER_SIZE GC_SIZE(0x2000, 0x4000)
+#define CREATE_BUFFER_SIZE 0x4000
 
 // Writes `stat.length` bytes from a sector-sized buffer (as the original;
 // the second sector gets whatever follows).

@@ -1,7 +1,7 @@
 // Rewritten's player guns (native/weapons.h): faster fire, semi-automatics
-// that fire a shot a trigger pull, and the Full Auto Springfield. All but the
-// Full Auto Springfield and the scoped rifles' crosshair follow the Rewritten
-// weapons setting (NativeRewrittenWeapons).
+// that fire a shot a trigger pull, and the Full Auto Springfield (a setting,
+// NativeFullAutoSpringfield). Single player only; multiplayer keeps the
+// original guns.
 //
 // A shot's path: the fire button sends the Player script event 0x10 each
 // frame it's held (CPlayerObject's firing). The script plays the firing
@@ -121,8 +121,8 @@ const Clip kClips[] = {
 // and the M1 Garand's en-bloc clip can't be topped off.
 const int kChambered[] = {kColt45, kWaltherP38, kSilencedPistol, kSpringfield, kGewehr43, kStG44, kShotgun};
 
-// Rewritten's weapons in this game: the setting, in single player.
-bool WeaponsOn() { return NativeRewrittenWeapons() != 0 && !g_bInMultiplayerMode; }
+// Rewritten's weapons in this game: single player only.
+bool WeaponsOn() { return !g_bInMultiplayerMode; }
 
 // FRONTLINE_WEAPON_TRACE=1: shots and reloads.
 bool TraceOn() {
@@ -143,15 +143,15 @@ const int kFiringState = 8;
 // The Full Auto Springfield: about the BAR's rate.
 const int kFullAutoSpringfield = 7;
 
-// The player's `weapon` in Rewritten single player.
+// The player's `weapon` in single player.
 bool PlayersInRewritten(const CWeapon* weapon) {
-    return NativeGameMode() == NATIVE_MODE_REWRITTEN && !g_bInMultiplayerMode && weapon != NULL &&
+    return !g_bInMultiplayerMode && weapon != NULL &&
            weapon->m_pHolder != NULL && weapon->m_pHolder->AsPlayerObject() != NULL;
 }
 
 // Rewritten's rate for the player's `weapon`, or null for its own.
 const Rate* RateOf(const CWeapon* weapon) {
-    if (NativeRewrittenWeapons() == 0 || !PlayersInRewritten(weapon)) {
+    if (!PlayersInRewritten(weapon)) {
         return NULL;
     }
     for (const Rate& r : kRates) {
@@ -406,9 +406,6 @@ void NativeWeaponFired(const CWeapon* weapon) {
 }
 
 float NativeTriggerInput(const CPlayerObject* player, float fire) {
-    if (NativeRewrittenWeapons() == 0) {
-        return fire;
-    }
     Trigger* t = TriggerOf(player);
     bool semi = SemiAuto(HeldWeapon(player));
     if (fire != 0.0f && !t->held) {
@@ -437,7 +434,7 @@ float NativeTriggerInput(const CPlayerObject* player, float fire) {
 }
 
 void NativeLoadRifleCrosshair(void) {
-    if (NativeGameMode() != NATIVE_MODE_REWRITTEN || s_rifleCrosshair != NULL) {
+    if (s_rifleCrosshair != NULL) {
         return;
     }
     s_rifleCrosshair =
@@ -445,7 +442,7 @@ void NativeLoadRifleCrosshair(void) {
 }
 
 CSprite* NativeRifleCrosshair(const CWeapon* weapon) {
-    if (NativeGameMode() != NATIVE_MODE_REWRITTEN || weapon == NULL ||
+    if (weapon == NULL ||
         (weapon->m_weaponType != kSpringfield && weapon->m_weaponType != kGewehr43)) {
         return NULL;
     }

@@ -79,8 +79,5 @@ void frontline::SetModOn(int mod, bool on) {
 }
 
 extern "C" unsigned int NativeMods(void) {
-    if (NativeGameMode() != NATIVE_MODE_REWRITTEN) {
-        return 0;
-    }
     return ModsOverride() >= 0 ? (unsigned int)ModsOverride() : g_mods.load(std::memory_order_relaxed);
 }

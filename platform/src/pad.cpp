@@ -19,9 +19,6 @@
 // are keyboard and mouse actions: @FIRE, @JUMP, @MENU_A, ... (NATIVE_ACTION_*),
 // @LOOKLEFT @LOOKRIGHT @LOOKUP @LOOKDOWN turn the mouse at a radian a second,
 // and @WHEELUP @WHEELDOWN scroll a notch.
-//
-// The high frame rate turns the view at the screen's rate by the mouse
-// movement the game hasn't drawn yet (PendingLook), so the takes are kept.
 
 #include <pthread.h>
 
@@ -37,7 +34,6 @@
 #include "frontline/platform.h"
 #include "native/hooks.h"
 #include "os/os_internal.h"
-#include "pad_internal.h"
 
 namespace {
 
@@ -306,15 +302,6 @@ void ApplyNativeScript(NativeInput* input) {
     ScriptLook(last, t, input);
 }
 
-// The mouse look of controller 1's recent takes (the high frame rate's).
-struct Take {
-    uint32_t number;
-    float lookRight, lookUp;
-};
-constexpr uint32_t kTakes = 8;
-Take g_takes[kTakes];
-uint32_t g_numTakes;  // (under g_lock)
-
 void ClampTrigger(u8* trigger, u8 min, u8 max) {
     if (*trigger <= min) {
         *trigger = 0;
@@ -454,56 +441,7 @@ extern "C" void NativeTakeInput(int port, int playing, NativeInput* input) {
         input->lookRight += script.lookRight;
         input->lookUp += script.lookUp;
         input->wheel += script.wheel;
-        pthread_mutex_lock(&g_lock);
-        g_takes[g_numTakes % kTakes] = {g_numTakes, input->lookRight, input->lookUp};
-        g_numTakes++;
-        pthread_mutex_unlock(&g_lock);
     }
-}
-
-uint32_t frontline::LookTakes() {
-    pthread_mutex_lock(&g_lock);
-    uint32_t n = g_numTakes;
-    pthread_mutex_unlock(&g_lock);
-    return n;
-}
-
-void frontline::LookRate(float* right, float* up) {
-    float r = 0, u = 0;
-    pthread_mutex_lock(&g_lock);
-    for (uint32_t n = g_numTakes > 2 ? g_numTakes - 2 : 0; n < g_numTakes; n++) {
-        r = std::max(r, std::fabs(g_takes[n % kTakes].lookRight));
-        u = std::max(u, std::fabs(g_takes[n % kTakes].lookUp));
-    }
-    pthread_mutex_unlock(&g_lock);
-    *right = r;
-    *up = u;
-}
-
-bool frontline::PendingLook(uint32_t from, float* lookRight, float* lookUp) {
-    NativeInput look = {};
-    bool recent = false;
-    pthread_mutex_lock(&g_lock);
-    for (uint32_t n = from; n < g_numTakes; n++) {
-        if (g_numTakes - n <= kTakes) {
-            look.lookRight += g_takes[n % kTakes].lookRight;
-            look.lookUp += g_takes[n % kTakes].lookUp;
-        }
-    }
-    // Mouse movement in the last few takes says the mouse is what turns the view.
-    for (uint32_t n = g_numTakes > 3 ? g_numTakes - 3 : 0; n < g_numTakes; n++) {
-        recent = recent || g_takes[n % kTakes].lookRight != 0 || g_takes[n % kTakes].lookUp != 0;
-    }
-    look.lookRight += g_keyboardMouse[0].lookRight;
-    look.lookUp += g_keyboardMouse[0].lookUp;
-    pthread_mutex_unlock(&g_lock);
-    const float last = g_scriptLastTake.load();
-    if (g_scriptLength > 0 && last >= 0) {
-        ScriptLook(last, (float)frontline::os::Now() / OS_TIMER_CLOCK, &look);
-    }
-    *lookRight = look.lookRight;
-    *lookUp = look.lookUp;
-    return recent || look.lookRight != 0 || look.lookUp != 0;
 }
 
 namespace {

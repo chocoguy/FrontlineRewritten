@@ -468,9 +468,6 @@ extern "C" int NativeLevelOverlay(int mission, int stage, const NativeOverlayEdi
     static std::vector<NativeOverlayEdit> s_edits;
     s_edits.clear();
     *out = nullptr;
-    if (NativeGameMode() != NATIVE_MODE_REWRITTEN) {
-        return 0;
-    }
     const std::string path = frontline::overlay::ReadPath(mission, stage);
     if (path.empty()) {
         return 0;
@@ -509,9 +506,6 @@ extern "C" int NativeLevelOverlay(int mission, int stage, const NativeOverlayEdi
 }
 
 extern "C" int NativeMaxActiveSoldiers(int mission, int stage, int levelValue) {
-    if (NativeGameMode() != NATIVE_MODE_REWRITTEN) {
-        return levelValue;
-    }
     const std::string path = frontline::overlay::ReadPath(mission, stage);
     frontline::overlay::File file;
     std::string error;
@@ -526,7 +520,7 @@ extern "C" int NativeMaxActiveSoldiers(int mission, int stage, int levelValue) {
 
 extern "C" void NativeLevelLightingFor(int mission, int stage, NativeLevelLighting* out) {
     frontline::overlay::Lighting lighting;
-    if (NativeGameMode() == NATIVE_MODE_REWRITTEN) {
+    {
         const std::string path = frontline::overlay::ReadPath(mission, stage);
         frontline::overlay::File file;
         std::string error;

@@ -5,14 +5,12 @@
 // check, mounted-gun points), the hint and prompt text, and fog/vibration/
 // particle/sound helpers.
 #include "game/bsbifunc.h"
-#ifdef FRONTLINE_NATIVE
 #include "native/ai.h"
 #include "native/hit_markers.h"
 #include "native/enemy_grenades.h"
 #include "native/health.h"
 #include "native/mods.h"
 #include "native/weapons.h"
-#endif
 #include "game/AIDoodad.h"
 #include "game/AIFilter.h"
 #include "game/AIObject.h"
@@ -239,11 +237,7 @@ void BIFunc_AISetHearingRadius(int** sp, void* self) {
 }
 
 void BIFunc_AIGetSoldierMatchListStruct(int** sp, void* self) {
-#ifdef FRONTLINE_NATIVE
     int list = (int)PTR_TO_ADDR(&((ISceneNode*)self)->GetAIDoodad()->m_pBuffer0);
-#else
-    int list = (int)PTR_TO_ADDR(((u8*)((ISceneNode*)self)->GetAIDoodad() + 0x10));
-#endif
     BIFPop(sp);
     BIFReturn(sp, list);
 }
@@ -781,12 +775,10 @@ void BIFunc_AISetStatusVar(int** sp, void* self) {
             anim->SetCollisionId((EClsnId)25);
         }
     }
-#ifdef FRONTLINE_NATIVE
     // Rewritten: an enemy drops its item as it dies, not after its animation.
     if (index == 13 && value == 15) {
         NativeEnemyDied((ISceneNode*)self);
     }
-#endif
     BIFPop(sp);
 }
 
@@ -1144,11 +1136,7 @@ void BIFunc_PlayerGetWeaponRefireRate(int** sp, void* self) {
     CWeapon* weapon = ((ISceneNode*)self)->AsPlayerObject()->GetCurrentWeapon();
     s16 rate = 0;
     if (weapon != NULL) {
-#ifdef FRONTLINE_NATIVE
         rate = (s16)NativeRefireRate(weapon);  // Rewritten's player guns
-#else
-        rate = weapon->m_pProperties->m_refireRate;
-#endif
     }
     BIFPop(sp);
     BIFReturn(sp, rate);
@@ -1167,10 +1155,8 @@ void BIFunc_PlayerAddHitDirection(int** sp, void* self) {
     } else if (dir == 3) {
         player->m_ui.AddHitDirection(2);
     }
-#ifdef FRONTLINE_NATIVE
     // Rewritten's hit markers (with the compass hidden).
     NativeHitFromSide(player, dir == 0 ? 1 : dir == 1 ? 3 : dir == 2 ? 4 : dir == 3 ? 2 : 0);
-#endif
     BIFPop(sp);
 }
 
@@ -1234,13 +1220,11 @@ static inline void PlayAnim(int** sp, CAnimObject* anim, bool locomotion, bool t
     int mode = BIFArg(sp, 1);
     int id = BIFArg(sp, 0);
     void* data = ADDR_TO_PTR(void, BIFArg(sp, 2));
-#ifdef FRONTLINE_NATIVE
     // Rewritten's mods: a soldier a mod is animating.
     if (NativeModBlockAnimation(anim, id)) {
         BIFPop(sp);
         return;
     }
-#endif
     anim->field_0x2458 = locomotion;
     anim->field_0x2459 = translate;
     if (anim->SetAnimationState(id, 1.0f, mode, data) == 0xFFFF0000) {
@@ -1274,7 +1258,6 @@ void BIFunc_PlayFacialAnimation(int** sp, void* self) {
 }
 
 void BIFunc_RegisterTimerEvent(int** sp, void*) {
-#ifdef FRONTLINE_NATIVE
     // Rewritten's AI shortens some of the soldier scripts' timers.
     int delay = BIFArg(sp, 0);
     if (NativeAIOn()) {
@@ -1282,9 +1265,6 @@ void BIFunc_RegisterTimerEvent(int** sp, void*) {
     }
     delay = NativeModScriptTimer(delay, BIFArg(sp, 1));
     BSRegisterTimerEvent(delay, BIFArg(sp, 1), g_pBSObject, ADDR_TO_PTR(void, BIFArg(sp, 2)), (ETimerReplaceMethod)0);
-#else
-    BSRegisterTimerEvent(BIFArg(sp, 0), BIFArg(sp, 1), g_pBSObject, ADDR_TO_PTR(void, BIFArg(sp, 2)), (ETimerReplaceMethod)0);
-#endif
     BIFPop(sp);
 }
 
@@ -1339,7 +1319,6 @@ void BIFunc_GetRandomInteger(int** sp, void*) {
     if (lo != hi) {
         value = MathFunRandomI64(lo, hi);
     }
-#ifdef FRONTLINE_NATIVE
     // Rewritten's AI biases some of the soldier scripts' decisions.
     if (NativeAIOn()) {
         value = NativeAIScriptRandom(lo, hi, value);
@@ -1349,7 +1328,6 @@ void BIFunc_GetRandomInteger(int** sp, void*) {
     value = NativeGrenadeScriptRandom(lo, hi, value);
     // Rewritten's weapons: the tanks' machine guns fire slower.
     value = NativeWeaponScriptRandom(lo, hi, value);
-#endif
     BIFPop(sp);
     BIFReturn(sp, value);
 }
@@ -1405,23 +1383,17 @@ void BIFunc_DestroySubHierObject(int** sp, void* self) {
 
 // A created game object's script object, as its first word. (MWCC puts
 // BSGO_Basic's vtable pointer after its members; natively it comes first.)
-#ifdef FRONTLINE_NATIVE
 #define GO_SCRIPT_WORD(go) ((int)PTR_TO_ADDR(((BSGO_Basic*)(go))->m_object))
-#else
-#define GO_SCRIPT_WORD(go) (*(int*)(go))
-#endif
 
 // Creates object `index` of the running object's trigger. Particle (9) and
 // light (14) creators return the object itself, others a script object.
 void BIFunc_CreateChild(int** sp, void*) {
-#ifdef FRONTLINE_NATIVE
     // Rewritten's regenerating health: no placed health packs.
     if (NativeSkipHealthChild(g_pBSObject)) {
         BIFPop(sp);
         BIFReturn(sp, 0);
         return;
     }
-#endif
     TriggerObject_struct* trigger = g_pBSObject->m_trigger;
     int result = 0;
     int type = trigger->m_data->m_type;
@@ -3734,13 +3706,9 @@ void BIFunc_GetPlayerAmmo(int** sp, void* self) {
             result = slot->m_pWeapon->m_clipAmmo;
         } else if (query & 0x1000) {
             CWeapon* weapon = slot->m_pWeapon;
-#ifdef FRONTLINE_NATIVE
             // Rewritten's magazines: full at the clip size, or N+1 with a
             // round in the chamber (native/weapons.h).
             result = weapon->m_clipAmmo >= NativeClipLimit(weapon);
-#else
-            result = weapon->m_clipAmmo == weapon->m_pProperties->m_clipSize;
-#endif
         } else {
             CWeapon* weapon = slot->m_pWeapon;
             result = weapon->m_reserveAmmo + weapon->m_clipAmmo;
@@ -3844,13 +3812,11 @@ void BIFunc_SetWeaponDraw(int** sp, void* self) {
 // Leaves the object's dump object (a body or debris placed by its trigger)
 // at its position.
 void BIFunc_CreateDumpObject(int** sp, void* self) {
-#ifdef FRONTLINE_NATIVE
     // Rewritten: not again for an enemy that dropped its item as it died.
     if (NativeEnemyDropDone((ISceneNode*)self)) {
         BIFPop(sp);
         return;
     }
-#endif
     TriggerObjectData_struct* data = ((ISceneNode*)self)->GetScriptObject()->m_trigger->m_data;
     int dumpType;
     int id;
@@ -5595,11 +5561,9 @@ bool DoTargetSearch(BSObject* obj, int mode, int, int, int* data, int* delay) {
         return false;
     }
     *delay = (int)MathFunRandomI64(1, 9) * obj->m_trigger->m_data->field_0x79;
-#ifdef FRONTLINE_NATIVE
     if (NativeAIOn()) {
         *delay = NativeAIReactionFrames(*delay);
     }
-#endif
     *data = (int)PTR_TO_ADDR(found);
     return true;
 }
@@ -5874,18 +5838,11 @@ static inline BIFDataHeader* LoadBIFData() {
 
 static inline void InitBIFSchedules() {
     g_SoundSchedule.Init();
-#ifdef FRONTLINE_NATIVE
     // Rewritten's AI polls more at once, so checks don't lag behind with many soldiers.
     g_DistanceToTargetSchedule.Init(DoDistanceToTarget, NativeAIScheduleBatch(5), 1);
     g_TargetSearchSchedule.Init(DoTargetSearch, NativeAIScheduleBatch(5), 1);
     g_TargetCheckSchedule.Init(DoTargetCheck, NativeAIScheduleBatch(5), 7);
     g_CorpseSearchSchedule.Init(DoCorpseSearch, NativeAIScheduleBatch(5), 0x1D);
-#else
-    g_DistanceToTargetSchedule.Init(DoDistanceToTarget, 5, 1);
-    g_TargetSearchSchedule.Init(DoTargetSearch, 5, 1);
-    g_TargetCheckSchedule.Init(DoTargetCheck, 5, 7);
-    g_CorpseSearchSchedule.Init(DoCorpseSearch, 5, 0x1D);
-#endif
     g_BuddyPlayerCheckSchedule.Init(DoBuddyPlayerCheck, 1, 0x78);
     g_MMGPointCheckSchedule.Init(DoMMGPointCheck, 5, 7);
 }
@@ -5958,18 +5915,11 @@ int BSInitBIFuncs() {
 int BSResetBIFuncs() {
     LoadBIFData();
     g_SoundSchedule.Init();
-#ifdef FRONTLINE_NATIVE
     // Rewritten's AI polls more at once, so checks don't lag behind with many soldiers.
     g_DistanceToTargetSchedule.Reset(DoDistanceToTarget, NativeAIScheduleBatch(5), 1);
     g_TargetSearchSchedule.Reset(DoTargetSearch, NativeAIScheduleBatch(5), 1);
     g_TargetCheckSchedule.Reset(DoTargetCheck, NativeAIScheduleBatch(5), 7);
     g_CorpseSearchSchedule.Reset(DoCorpseSearch, NativeAIScheduleBatch(5), 0x1D);
-#else
-    g_DistanceToTargetSchedule.Reset(DoDistanceToTarget, 5, 1);
-    g_TargetSearchSchedule.Reset(DoTargetSearch, 5, 1);
-    g_TargetCheckSchedule.Reset(DoTargetCheck, 5, 7);
-    g_CorpseSearchSchedule.Reset(DoCorpseSearch, 5, 0x1D);
-#endif
     g_BuddyPlayerCheckSchedule.Reset(DoBuddyPlayerCheck, 1, 0x78);
     g_MMGPointCheckSchedule.Reset(DoMMGPointCheck, 5, 7);
     ResetHints();

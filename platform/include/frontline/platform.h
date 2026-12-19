@@ -78,53 +78,47 @@ void SetCardFolder(int slot, const char* folder);
 using CardChangeCallback = void (*)(const char* path, bool removed);
 void SetCardChangeCallback(CardChangeCallback callback);
 
-// The way to play and its picture, for the whole run (set before the game
-// starts; FRONTLINE_MODE=classic|rewritten, FRONTLINE_RESOLUTION=<lines>,
-// FRONTLINE_WIDESCREEN=<w>:<h>, FRONTLINE_HFR=0|1, FRONTLINE_MSAA=<samples>
-// and FRONTLINE_DRAW_DISTANCE=<times> override them). Classic always renders
-// the original 640 x 448 at 4:3 at 59.94 frames a second, whatever is set.
-//   mode: NATIVE_MODE_* (native/hooks.h)
+// The picture, for the whole run (set before the game starts;
+// FRONTLINE_RESOLUTION=<lines>, FRONTLINE_WIDESCREEN=<w>:<h>,
+// FRONTLINE_MSAA=<samples> and FRONTLINE_DRAW_DISTANCE=<times> override them).
+// The Modern renderer (platform/src/mesh/) always draws the world, props and
+// characters natively, with per-pixel lighting.
 //   lines: the render's height on a 480-line screen: 480 (the original), 720,
 //     1080, 1440, 2160
 //   aspect: the screen's width / height for widescreen, 0 for 4:3
-//   high frame rate: the display draws frames between the game's
-//     (gx_record.mm), up to the screen's refresh rate
 //   MSAA: samples a pixel, 1 (off) or 4
 //   draw distance: times the level's own (its far plane and fog), 1 to 4
-//   renderer: the Modern renderer (platform/src/mesh/) draws the world,
-//     props and characters natively, with per-pixel lighting; else GX draws
-//     everything. Modern turns the high frame rate off.
-//   corrected lighting: Modern lights with true directional lights instead
-//     of the original's (which light characters from the camera)
+//   corrected lighting: true directional lights instead of the original's
+//     (which light characters from the camera)
 //   blob shadows: the shadow under characters the game was designed with,
 //     which the GameCube version leaves out
 //   fast smoke: heavy smoke and spray are drawn into a buffer about the
-//     console's size and laid over the picture (gx_metal.mm, Rewritten's
-//     particles), instead of at the render's resolution; on unless set.
+//     console's size and laid over the picture (gx_metal.mm's particles),
+//     instead of at the render's resolution; on unless set.
 //     FRONTLINE_FAST_SMOKE=0|1 overrides it.
 //   bicubic textures: textures drawn larger than they are get a sharper,
 //     smoother filter than the original's bilinear (gx_shader.cpp
 //     SampleBicubic); on unless set. FRONTLINE_TEXTURE_FILTER=
 //     bilinear|bicubic overrides it.
 //   ambient occlusion: creases and the ground under things are darkened,
-//     from the picture's depth (gx_metal.mm OccludeScene); off unless
-//     set, and off with the high frame rate. FRONTLINE_AO=0|1 overrides it.
+//     from the picture's depth (gx_metal.mm OccludeScene); off unless set.
+//     FRONTLINE_AO=0|1 overrides it.
 //   flash lights: gunfire and explosions light what's around them for a
 //     moment (game/native/render/flash_lights.cpp); off unless set.
 //     FRONTLINE_FLASH_LIGHTS=0|1 overrides it.
 //   Unfair AI: Hard's enemies aim perfectly, sense everything, press the
 //     attack and take a third of the damage (game/native/ai/)
-//   time of day: which version of each stage Rewritten plays, where a stage
-//     has one (a level overlay variant, content/levels/<m>_<s>.night.json);
-//     the level editor changes it while the game runs.
+//   time of day: which version of each stage plays, where a stage has one
+//     (a level overlay variant, content/levels/<m>_<s>.night.json); the
+//     level editor changes it while the game runs.
 //     FRONTLINE_TIME_OF_DAY=original|night overrides it.
-void SetGameMode(int mode);
+// The picture is always color graded (content/levels/grade.json; D-Day keeps
+// the original's gray; FRONTLINE_GRADE=split grades only the right half,
+// =alternate only every other second of FRONTLINE_PERF's).
 void SetRenderLines(int lines);
 void SetWidescreen(float aspect);
-void SetHighFrameRate(bool on);
 void SetMsaa(int samples);
 void SetDrawDistance(float times);
-void SetModernRenderer(bool on);
 void SetCorrectedLighting(bool on);
 void SetBlobShadows(bool on);
 void SetFastSmoke(bool on);
@@ -136,90 +130,46 @@ enum { kTimeOfDayOriginal = 0, kTimeOfDayNight = 1 };
 void SetTimeOfDay(int time);
 int TimeOfDay();
 
-// Rewritten's field of view, in degrees across at 4:3 (the original is 70),
-// from kMinFieldOfView to kMaxFieldOfView. Unlike the settings above it can
+// The field of view, in degrees across at 4:3 (the original is 70), from
+// kMinFieldOfView to kMaxFieldOfView. Unlike the settings above it can
 // change while the game runs (FRONTLINE_FOV=<degrees> overrides it).
 constexpr float kMinFieldOfView = 70.0f;
 constexpr float kMaxFieldOfView = 110.0f;
 void SetFieldOfView(float degrees);
 
-// Rewritten's Full Auto Springfield: the player's Springfield fires for as
-// long as the trigger is held. It can change while the game runs
-// (FRONTLINE_FULL_AUTO=0|1 overrides it).
+// Full Auto Springfield: the player's Springfield fires for as long as the
+// trigger is held. It can change while the game runs (FRONTLINE_FULL_AUTO=0|1
+// overrides it).
 void SetFullAutoSpringfield(bool on);
 
-// Rewritten's iron sights: aiming raises the gun to the eye and looks down
-// its sights, instead of the original's zoom on the crosshair (on unless
-// turned off). It can change while the game runs (FRONTLINE_IRON_SIGHTS=0|1
-// overrides it).
-void SetIronSights(bool on);
-
-// Rewritten's regenerating health: after a while without damage the
-// player's health climbs back to full, and health pickups are gone (on
-// unless turned off). It can change while the game runs; the pickups follow
-// it as each stage loads (FRONTLINE_REGEN_HEALTH=0|1 overrides it).
-void SetRegenHealth(bool on);
-
-// Rewritten's HUD: whether the compass, with the health meter and hit markers
-// around it, is drawn (shown unless turned off). It can change while the game
-// runs (FRONTLINE_COMPASS=0|1 overrides it).
+// The HUD: whether the compass, with the health meter and hit markers around
+// it, is drawn (shown unless turned off). It can change while the game runs
+// (FRONTLINE_COMPASS=0|1 overrides it).
 void SetShowCompass(bool on);
 
-// Rewritten's enemy grenades (GP13): every enemy carries grenades and throws
-// them often, blasts are wider, and a marker points at live grenades nearby
-// (on unless turned off). It can change while the game runs; arming follows
-// it as each stage loads (FRONTLINE_ENEMY_GRENADES=0|1 overrides it).
-void SetEnemyGrenades(bool on);
-
-// Rewritten's squad AI (GP9): enemies fight as squads that cover each other's
-// moves, flank by hidden routes, rush, fall back and search together (on
-// unless turned off). It can change while the game runs
-// (FRONTLINE_SQUAD_AI=0|1 overrides it).
-void SetSquadAI(bool on);
-
-// Rewritten's weapons (ROADMAP GPM1-6, and the faster, semi-automatic guns):
-// magazines, fire rates, names, the shotgun and reloads (on unless turned
-// off). It can change while the game runs; the M1 Garand's reload rule
-// follows it from the next stage (FRONTLINE_REWRITTEN_WEAPONS=0|1 overrides
-// it).
-void SetRewrittenWeapons(bool on);
-
-// Rewritten's color palette (ROADMAP GR7): Vivid grades the 3D picture
-// warmer and more colorful (content/grade.json; D-Day keeps the original's
-// gray), Original leaves it as it was. Vivid unless set. It can change while
-// the game runs (FRONTLINE_GRADE=0|1 overrides it; =split grades only the
-// right half, =alternate only every other second of FRONTLINE_PERF's).
-void SetColorPalette(bool vivid);
-// Whether the picture is graded now (Rewritten with Vivid).
-bool ColorPalette();
-
-// Rewritten's mods (native/mods.h, platform/src/mods.cpp): the catalog, by
-// NATIVE_MOD_* (a key the app keeps the choice under, a title and a
-// sentence), and which are on. The choice can change at any time; the game
-// takes it as each level starts (FRONTLINE_MODS=<key>,<key> overrides it).
+// Mods (native/mods.h, platform/src/mods.cpp): the catalog, by NATIVE_MOD_*
+// (a key the app keeps the choice under, a title and a sentence), and which
+// are on. The choice can change at any time; the game takes it as each level
+// starts (FRONTLINE_MODS=<key>,<key> overrides it).
 int ModCount();
 const char* ModKey(int mod);
 const char* ModTitle(int mod);
 const char* ModSummary(int mod);
 void SetModOn(int mod, bool on);
 
-// Whether the high frame rate is on for this run (Rewritten only).
-bool HighFrameRate();
-
-// Whether heavy smoke goes to the particle buffer (Rewritten only).
+// Whether heavy smoke goes to the particle buffer.
 bool FastSmoke();
 
-// Whether magnified textures are filtered bicubically (Rewritten only).
+// Whether magnified textures are filtered bicubically.
 bool BicubicTextures();
 
-// Whether ambient occlusion is on for this run (Rewritten only).
+// Whether ambient occlusion is on for this run.
 bool AmbientOcclusion();
 
-// Samples a pixel the GX layer renders with (1 in Classic).
+// Samples a pixel the GX layer renders with.
 int MsaaSamples();
 
-// How many times the original resolution the GX layer renders at (1 in
-// Classic).
+// How many times the original resolution the GX layer renders at.
 float RenderScale();
 
 // Sound: whether the DSP's mix plays on the default output device. On unless

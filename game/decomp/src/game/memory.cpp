@@ -4,14 +4,13 @@
 #include "ea/real.h"
 #include "game/MallocInit.h"
 
-#ifdef FRONTLINE_NATIVE
 #include <stdlib.h>
 #include "native/hooks.h"
 // Natively these replace operator new/delete only inside the executable (the
 // native build unexports them, so Apple's frameworks keep the system
 // allocator). Calls from threads other than the game's (the platform layer's
 // audio and file threads) also use the system allocator, since EA's heap
-// isn't thread-safe. See FrontlineRewritten docs/architecture/0001 and 0002.
+// isn't thread-safe. See docs/architecture/0001 and 0002.
 #define GAME_NEW_FALLBACK(size)                    \
     if (!NativeOnGameThread()) {                   \
         return calloc(1, (size) != 0 ? (size) : 1); \
@@ -25,10 +24,6 @@
         NativeFreeLater(ptr);                                      \
         return;                                                    \
     }
-#else
-#define GAME_NEW_FALLBACK(size)
-#define GAME_DELETE_FALLBACK(ptr)
-#endif
 
 void* DWI_allocalign(const char* name, int size, int align, int flags) {
     void* ptr;

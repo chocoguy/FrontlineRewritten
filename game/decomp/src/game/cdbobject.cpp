@@ -261,14 +261,12 @@ static inline void RestoreTriGroups(dwi::fast_vec<CDBTriGroup*>& groups) {
     }
 }
 
-#ifdef FRONTLINE_NATIVE
 // Standard C++ wants the line specialization (defined below) declared before
 // its first use; CodeWarrior didn't.
 template <>
 int CCDBObject::TestCDBBranchNodeCollision<CLine3>(const CDBBranchNode& root, const CLine3& line,
                                                    CCollision& collision, bool contacts,
                                                    dwi::fast_vec<CDBTriGroup*>& groups) const;
-#endif
 
 int CCDBObject::TestCollision(const CLine3& line, CCollision& collision, bool contacts) const {
     PROFILE_BEGIN(PROFBIN_CDB_LINE);
@@ -486,9 +484,7 @@ CCDBObject::~CCDBObject() {}
 
 void CCDBObject::Init(CDB* cdb) {
     m_cdb = cdb;
-#ifdef FRONTLINE_NATIVE
     CDBFromBigEndian(cdb);
-#endif
     CDB* base = m_cdb;
     offsetPtr(base->m_tris, (int)PTR_TO_ADDR(base));
     offsetPtr(m_cdb->m_triGroups, (int)PTR_TO_ADDR(base));
@@ -557,7 +553,6 @@ CCDBObject::CCDBObject(const CCDBObject& other) : m_cdb(other.m_cdb), m_min(othe
 
 CCDBObject::CCDBObject(CDB* cdb) : m_cdb(cdb) {}
 
-#ifdef FRONTLINE_NATIVE
 bool CCDBObject::LineBlocked(const CLine3& line, bool vision) const {
     if (m_cdb == NULL || m_cdb->m_branches == NULL) {
         return false;
@@ -658,7 +653,6 @@ bool CCDBObject::LineBlocked(const CLine3& line, bool vision) const {
     }
     return false;
 }
-#endif
 
 // Line against one group: only when the line crosses the group's plane;
 // keeps the nearest hit along the line.

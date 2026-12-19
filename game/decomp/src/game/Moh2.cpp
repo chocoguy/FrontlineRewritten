@@ -65,10 +65,8 @@
 #include <dolphin/pad.h>
 #include <dolphin/vi.h>
 #include "stdio.h"
-#ifdef FRONTLINE_NATIVE
 #include "native/editor.h"
 #include "native/hooks.h"
-#endif
 
 u8 InternalFont[0x62B0] __attribute__((aligned(32))) = {
 #include "game/Moh2_InternalFont.inc"
@@ -91,7 +89,7 @@ CViewport g_mpViewports[6] = {
 // soldiers (each queues a lot), so it has 16 times the room. Nothing checks
 // for overflow: 93 soldiers on D-Day overran 0xC000 (the level editor's
 // Limits panel shows the peak).
-CRenderList theRenderList(GC_SIZE(0x3000, 0x30000), 2);
+CRenderList theRenderList(0x30000, 2);
 Pause g_Pause;
 CShellMenu g_Shell;
 CFadeIn g_FadeIn(CColor(0, 0, 0, 0x80), CColor(0, 0, 0, 0), 30.0f);
@@ -362,13 +360,9 @@ static void GameLoop() {
 
     int vsyncs = g_screen.GetVSyncs();
     static int lastVSync = vsyncs;
-#ifdef FRONTLINE_NATIVE
     // The level editor (developer only) freezes the game: no update, as if
     // paused, but no pause menu.
     const bool editorFrozen = NativeEditorFrozen() != 0;
-#else
-    const bool editorFrozen = false;
-#endif
     if (!g_Pause.bIsGamePaused() && !editorFrozen) {
         int pauseState = g_Pause.field_0x88;
         if (pauseState >= 5 || pauseState == 0) {
@@ -477,13 +471,9 @@ static void GameLoop() {
         g_viewport.SetViewport(g_screen);
         g_Pause.PauseDraw(frames);
     } else {
-#ifdef FRONTLINE_NATIVE
         NativeEditorBeginDraw();  // the editor's free camera, while it flies
-#endif
         g_scene.Draw(g_viewport, g_screen, theRenderList, g_fog);
-#ifdef FRONTLINE_NATIVE
         NativeEditorEndDraw(editorFrozen);  // the camera put back; the editor's snapshot
-#endif
     }
     g_drawTime += OSGetTick();
     DebugProfTimerPause(2);
@@ -570,22 +560,14 @@ int main() {
     g_Shell.LoadData();
     g_Shell.ShellInit(dt);
     g_inputMgr.SetKeymap(0, g_config_keymap);
-#ifdef FRONTLINE_NATIVE
     // Stage warp (development): straight into a stage, without the movies
     // or the menus.
     int warpMission, warpStage, warpDifficulty;
     const bool warp = NativeWarpStage(&warpMission, &warpStage, &warpDifficulty) != 0;
-#else
-    const bool warp = false;
-#endif
     if (!g_Shell.field_0x18EC && !warp) {
         RCMP_Initialize();
-#ifdef FRONTLINE_NATIVE
-        // Rewritten lets the EA logo and the title be skipped, like the intro.
-        const bool skippable = NativeGameMode() == NATIVE_MODE_REWRITTEN;
-#else
-        const bool skippable = false;
-#endif
+        // The EA logo and the title can be skipped, like the intro.
+        const bool skippable = true;
         sprintf(path, "data\\Movies\\ealogo%s.mpc", g_Shell.Get_LanguageSuffix());
         RCMP_PlayMovie(path, skippable);
         sprintf(path, "data\\Movies\\title%s.mpc", g_Shell.Get_LanguageSuffix());
@@ -599,7 +581,6 @@ int main() {
 
     // The front end, until a level is chosen.
     g_uiGameState |= GAMESTATE_IN_SHELL;
-#ifdef FRONTLINE_NATIVE
     if (warp) {
         // What the menus do to start a mission: the difficulty screen, then
         // GM_LOAD_MISSION (GameMessage.cpp; controller 1 is the player's),
@@ -615,7 +596,6 @@ int main() {
         g_FinalSinglePlayerController = 0;
         g_Shell.TurnShellOff();
     }
-#endif
     for (;;) {
         dt = GetFrameDelta();
         g_frameNum++;
@@ -639,13 +619,11 @@ int main() {
     g_uiGameState &= ~GAMESTATE_IN_SHELL;
 
     LoadTheGame();
-#ifdef FRONTLINE_NATIVE
     // Rewritten's widescreen, once the loading screen is done (split screen
     // stays 4:3). Each level ends with a reboot, so the shell never sees it.
     if (!g_bInMultiplayerMode) {
         g_screen.NativeSetRenderWidth(NativeRenderWidth());
     }
-#endif
     MUSIC_Start(0, 500, 0);
     AmbientTrack_Start();
     if (g_Shell.Get_currentMission() == 6 && g_Shell.Get_currentStage() == 1 && !g_bInMultiplayerMode) {
@@ -738,11 +716,9 @@ float GetGameTime() {
 }
 
 void SetFog(CColor& color, float start, float range) {
-#ifdef FRONTLINE_NATIVE
     // Rewritten's draw distance: the fog as far out as the far plane.
     start *= NativeDrawDistance();
     range *= NativeDrawDistance();
-#endif
     g_fog.m_color = color;
     g_fog.m_start = start;
     g_fog.m_range = range;
@@ -911,7 +887,7 @@ void IMovingSceneNode::Pitch(float) {}
 void IMovingSceneNode::Roll(float) {}
 
 // Like the original, returns nothing (r3 is left holding `this`).
-int IMovingSceneNode::Yaw(float) { END_RETURN_NOTHING }
+int IMovingSceneNode::Yaw(float) { return 0; }
 
 void IMovingSceneNode::SetPosition(CVector3) {}
 
@@ -941,7 +917,7 @@ IMovingSceneNode* IMovingSceneNode::AsMovingNode() {
 
 // The three update steps return nothing, like the original (r3 is left
 // holding `this`).
-int ISceneNode::BeginUpdate(float) { END_RETURN_NOTHING }
+int ISceneNode::BeginUpdate(float) { return 0; }
 
 void ISceneNode::UpdateAI(float) {}
 
@@ -949,11 +925,11 @@ void ISceneNode::CommitAI() {}
 
 void ISceneNode::ConstrainVelocity() {}
 
-int ISceneNode::AttemptUpdate(float) { END_RETURN_NOTHING }
+int ISceneNode::AttemptUpdate(float) { return 0; }
 
 void ISceneNode::OnCollision(const CCollision&) {}
 
-int ISceneNode::CommitUpdate() { END_RETURN_NOTHING }
+int ISceneNode::CommitUpdate() { return 0; }
 
 void ISceneNode::Draw(CDrawContext&) {}
 

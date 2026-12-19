@@ -57,7 +57,7 @@ final class GameViewController: GameViewControllerBase {
         let link = CADisplayLink(target: self, selector: #selector(step))
         link.add(to: .main, forMode: .common)
         inputLink = link
-        setRate(Self.frameRange(screenRate: Settings.screenRate))
+        setRate(Self.frameRange)
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -66,19 +66,12 @@ final class GameViewController: GameViewControllerBase {
         #if os(tvOS)
         matchFrameRate()
         #else
-        setRate(Self.frameRange(screenRate: view.window?.screen.maximumFramesPerSecond ?? 60))
+        setRate(Self.frameRange)
         #endif
     }
 
-    /// The refresh range: 60 Hz (the game keeps its own 59.94 Hz clock), or
-    /// up to the screen's rate (ProMotion's 120) with the high frame rate.
-    private static func frameRange(screenRate: Int) -> CAFrameRateRange {
-        let defaults = UserDefaults.standard
-        let high = defaults.string(forKey: Settings.gameMode) == Settings.rewritten &&
-            !defaults.bool(forKey: Settings.modernRenderer) && defaults.bool(forKey: Settings.highFrameRate)
-        let rate = Float(high ? min(max(screenRate, 60), 120) : 60)
-        return CAFrameRateRange(minimum: 60, maximum: rate, preferred: rate)
-    }
+    /// The refresh range: 60 Hz (the game keeps its own 59.94 Hz clock).
+    private static let frameRange = CAFrameRateRange(minimum: 60, maximum: 60, preferred: 60)
 
     private func setRate(_ range: CAFrameRateRange) {
         inputLink?.preferredFrameRateRange = range
@@ -202,11 +195,6 @@ final class GameSurfaceView: UIView {
 extension Settings {
     @MainActor private static var screen: UIScreen? {
         UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen }.first
-    }
-
-    /// How fast the screen refreshes, in Hz (120 with ProMotion).
-    @MainActor static var screenRate: Int {
-        screen?.maximumFramesPerSecond ?? 60
     }
 
     /// The screen's width / height in landscape, which widescreen follows.

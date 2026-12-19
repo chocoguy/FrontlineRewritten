@@ -1,6 +1,5 @@
-// Native build only: the render bins' side of Rewritten's Modern renderer,
-// which draws the world, props and characters natively (FrontlineRewritten's
-// platform/src/mesh/). The bins still set up GX as on the console; inside a
+// The render bins' side of Rewritten's Modern renderer,
+// which draws the world, props and characters natively (platform/src/mesh/). The bins still set up GX as on the console; inside a
 // bin's scope the renderer takes over its display lists and draws them from
 // meshes kept on the GPU, with the GX state of the moment as their material.
 #ifndef _NATIVE_RENDER_H_

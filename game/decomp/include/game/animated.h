@@ -8,12 +8,10 @@
 #include "game_types.h"
 #include "game/animchan.h"
 #include "game/CVector4.h"
-#ifdef FRONTLINE_NATIVE
 #include <stddef.h>
 
 #include "game/dmcluster.h"
 #include "game/dmrender.h"
-#endif
 
 class CAnimMatrixCache;
 class CAnimObject;
@@ -46,7 +44,6 @@ public:
     /* 0xA38 */ u32 m_animFlags;
     /* 0xA3C */ u8 field_0xA3C;
     /* 0xA3D */ u8 unk_0xA3D[0x3];
-#ifdef FRONTLINE_NATIVE
     // The render and cluster objects hold pointers, so natively they are
     // bigger than the console's regions; these unions size them by the real
     // structs and keep the names that alias their fields.
@@ -69,18 +66,6 @@ public:
             void* m_clusterMatrices;  // m_matrices[0]
         };
     };
-#else
-    /* 0xA40 */ u8 m_render[0x14];       // DMRenderObject_T
-    /* 0xA54 */ u8 m_geomState[0xC4];    // DMGeometryState_T (part of the render object)
-    /* 0xB18 */ CVector4 field_0xB18[3];
-    /* 0xB48 */ CVector4 field_0xB48[4];
-    /* 0xB88 */ u8 unk_0xB88[0x8];
-    /* 0xB90 */ u32 field_0xB90;
-    /* 0xB94 */ u8 unk_0xB94[0x10C];
-    /* 0xCA0 */ u32 m_numClusterMatrices;  // DMClusterObject_T starts here
-    /* 0xCA4 */ void* m_clusterMatrices;
-    /* 0xCA8 */ u8 unk_0xCA8[0x8];
-#endif
     /* 0xCB0 */ CDMesh* m_pMesh;
     /* 0xCB4 */ CharSkel_t* m_pSkel;
     /* 0xCB8 */ CAnimObject* m_pOwner;

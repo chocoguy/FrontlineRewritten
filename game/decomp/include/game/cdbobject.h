@@ -63,7 +63,6 @@ public:
     // Relocates the database's offsets and computes the bounds.
     void Init(CDB*);  // 0x8007133C
     static void DisablePassThru(bool);  // 0x8007164C
-#ifdef FRONTLINE_NATIVE
     // Rewritten's squad AI: whether anything blocks the line, as
     // TestCollision(const CLine3&) finds it (with `vision`, as the AI's
     // vision test does: see-through triangles let it pass). It leaves the
@@ -71,7 +70,6 @@ public:
     // negating their counts), so several threads can test one database at
     // once. A group in several leaves may be tested again.
     bool LineBlocked(const CLine3& line, bool vision) const;
-#endif
     CCDBObject(const CCDBObject&);  // 0x80071654
     CCDBObject(CDB*);  // 0x80071698
 };

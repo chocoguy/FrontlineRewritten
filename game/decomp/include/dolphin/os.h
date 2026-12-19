@@ -41,14 +41,9 @@ u32 OSGetTick(void);
 typedef s64 OSTime;
 OSTime OSGetTime(void);
 OSTime __OSGetSystemTime(void);
-#ifdef FRONTLINE_NATIVE
 // On the console these are words in low memory the IPL fills in.
 #define OS_BUS_CLOCK 162000000u
 #define OS_CORE_CLOCK 486000000u
-#else
-#define OS_BUS_CLOCK (*(u32*)0x800000F8)
-#define OS_CORE_CLOCK (*(u32*)0x800000FC)
-#endif
 #define OS_TIMER_CLOCK (OS_BUS_CLOCK / 4)
 #define OSTicksToMilliseconds(ticks) ((ticks) / (OS_TIMER_CLOCK / 1000))
 #define OSSecondsToTicks(sec) ((sec) * OS_TIMER_CLOCK)

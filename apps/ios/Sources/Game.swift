@@ -46,9 +46,6 @@ enum Game {
 #if os(tvOS)
 /// The TV's screen, for the shared settings (SettingsKeys.swift).
 extension Settings {
-    /// TVs show the game at 60 Hz.
-    static let screenRate = 60
-
     /// A TV is 16:9.
     static let screenAspect: CGFloat = 16.0 / 9.0
 }

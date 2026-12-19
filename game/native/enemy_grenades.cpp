@@ -29,8 +29,8 @@
 // radius and the run-away distance the scripts ask for scale with it
 // (game/native/ai/grenades.cpp, cover.cpp).
 //
-// Switches: FRONTLINE_ENEMY_GRENADES=0|1 (the setting, platform/src/
-// settings.cpp), FRONTLINE_GRENADE_TRACE=1 (a line per stage, per enemy
+// Parked for now: NativeEnemyGrenades() is 0 (platform/src/settings.cpp), so
+// none of this runs. Switches: FRONTLINE_GRENADE_TRACE=1 (a line per stage, per enemy
 // armed and per script site, on stderr), FRONTLINE_GRENADE_TUNE=cap=3,
 // cooldown=2.5,throw=0.4,rearm=0.45,range=8,radius=1.5 (this stage's row,
 // by name).

@@ -163,7 +163,6 @@ void UISSetColorAdditive(float r, float g, float b, float a) {
     _AdditiveColorFactor[2] = b;
 }
 
-#ifdef FRONTLINE_NATIVE
 // The console passes the arguments to sprintf as plain words, which only
 // works with the PowerPC calling convention (a %s gets a 32-bit address, a %f
 // two words). Natively each conversion is formatted with its own typed
@@ -216,7 +215,6 @@ static void UISFormatNative(char* out, u32 size, const char* text, UISParam_t* p
     }
     out[o] = 0;
 }
-#endif
 
 // Supports %s (UISString_t param), %f (float param), %d, %c, %x. The
 // arguments are passed to sprintf as plain words, as in the original.
@@ -275,13 +273,7 @@ void UISStringFormat(UISScrData_t*, UISString_t* dst, UISString_t* fmt, unsigned
     if (dst != NULL) {
         char* out = dst->text;
         u32 max = dst->maxLength;
-#ifdef FRONTLINE_NATIVE
         UISFormatNative(Temp, sizeof(Temp), text, params);
-#else
-        sprintf(Temp, text, args[0], args[1], args[2], args[3], args[4], args[5], args[6],
-                args[7], args[8], args[9], args[10], args[11], args[12], args[13], args[14],
-                args[15], args[16], args[17], args[18], args[19]);
-#endif
         strncpy(out, Temp, max);
         out[max] = '\0';
     }

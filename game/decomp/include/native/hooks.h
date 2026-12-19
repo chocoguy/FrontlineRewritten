@@ -1,5 +1,5 @@
-// Native build only: what the platform layer provides to the shared game
-// code. Implemented in FrontlineRewritten's platform/.
+// What the platform layer provides to the shared game
+// code. Implemented in platform/.
 #ifndef _NATIVE_HOOKS_H_
 #define _NATIVE_HOOKS_H_
 
@@ -19,15 +19,6 @@ void NativeFreeLater(void* p);
 // it. The baton stays with the caller, as the CPU would on the console.
 void NativeSpinWait(void);
 
-// The way to play, chosen on the app's setup screen for the whole run:
-// Classic keeps the original game; Rewritten turns on deliberate changes
-// (ROADMAP, "Two modes"). Classic is the default path.
-enum {
-    NATIVE_MODE_CLASSIC,
-    NATIVE_MODE_REWRITTEN,
-};
-int NativeGameMode(void);
-
 // Stage warp, for development (platform/src/warp.cpp): true once per boot
 // when a stage should start straight away, skipping the intro movies and the
 // menus. `mission` and `stage` are the shell's numbers (the disc folder
@@ -39,88 +30,59 @@ int NativeWarpStage(int* mission, int* stage, int* difficulty);
 int NativeWarpPending(void);
 
 // The width of the picture the game renders in a level, in the console's
-// pixels: 640 (4:3), or wider for widescreen in Rewritten (a multiple of 16:
-// 768 for 16:10, 848 for 16:9). Its 2D stays a 640 x 448 screen in the middle.
+// pixels: 640 (4:3), or wider for widescreen (a multiple of 16: 768 for
+// 16:10, 848 for 16:9). Its 2D stays a 640 x 448 screen in the middle.
 int NativeRenderWidth(void);
 
-// Rewritten's high frame rate: the display shows up to 120 frames a second
-// by drawing frames between the game's from its recorded GX draws, with the
-// camera moved on. The game itself still runs at 59.94. 0 in Classic.
-int NativeHighFrameRate(void);
-
-// Rewritten's draw distance: times the level's own, for its far plane and fog
-// alike (so the fog looks the same, only farther out). 1 in Classic.
+// The draw distance: times the level's own, for its far plane and fog alike
+// (so the fog looks the same, only farther out).
 float NativeDrawDistance(void);
 
-// Rewritten's Modern renderer: the world, props and characters are drawn
-// natively, with per-pixel lighting (native/render.h). 0 in Classic.
-int NativeModernRender(void);
-// Modern's corrected lighting: true directional lights for characters and
-// props, where the original's light them from the camera. 0 in Classic.
+// The Modern renderer always draws the world, props and characters natively,
+// with per-pixel lighting (native/render.h). Its corrected lighting: true
+// directional lights for characters and props, where the original's light
+// them from the camera.
 int NativeCorrectedLighting(void);
-// Rewritten's blob shadows: the shadow under characters the game was
-// designed with, which the GameCube version leaves out. 0 in Classic.
+// Blob shadows: the shadow under characters the game was designed with,
+// which the GameCube version leaves out.
 int NativeBlobShadows(void);
-// Rewritten's flash lighting: gunfire and explosions light what's around
-// them for a moment (native/lighting.h). 0 in Classic.
+// Flash lighting: gunfire and explosions light what's around them for a
+// moment (native/lighting.h).
 int NativeFlashLights(void);
 
-// Rewritten's Unfair AI, from the setup screen: Hard's enemies get the
-// "unfair" profile (native/ai.h). 0 in Classic.
+// Unfair AI, from the setup screen: Hard's enemies get the "unfair" profile
+// (native/ai.h).
 int NativeUnfairAI(void);
 
-// Rewritten's Full Auto Springfield, from the app's Settings: the player's
-// Springfield fires for as long as the trigger is held, at an automatic's
-// rate (native/weapons.h). It can change at any time
-// (FRONTLINE_FULL_AUTO=0|1). 0 in Classic.
+// Full Auto Springfield, from the app's Settings: the player's Springfield
+// fires for as long as the trigger is held, at an automatic's rate
+// (native/weapons.h). It can change at any time (FRONTLINE_FULL_AUTO=0|1).
 int NativeFullAutoSpringfield(void);
 
-// Rewritten's iron sights, from the app's Settings (on unless turned off):
-// aiming raises the gun to the eye and looks down its sights instead of
-// zooming on the crosshair (native/ironsights.h). It can change at any time
-// (FRONTLINE_IRON_SIGHTS=0|1). 0 in Classic.
-int NativeIronSights(void);
-
-// Rewritten's regenerating health, from the app's Settings (on unless turned
-// off): the player's health refills after a while without damage, and
-// health pickups are gone (native/health.h). It can change at any time
-// (FRONTLINE_REGEN_HEALTH=0|1). 0 in Classic; the game also keeps it out of
-// multiplayer.
-int NativeRegenHealth(void);
-
-// Rewritten's HUD, from the app's Settings (shown unless turned off): whether
-// the compass, with the health meter and hit markers around it, is drawn.
+// The HUD, from the app's Settings (shown unless turned off): whether the
+// compass, with the health meter and hit markers around it, is drawn.
 // Hidden, hits show as arcs around the crosshair (native/hit_markers.h). It
-// can change at any time (FRONTLINE_COMPASS=0|1). Always 1 in Classic.
+// can change at any time (FRONTLINE_COMPASS=0|1).
 int NativeShowCompass(void);
 
-// Rewritten's enemy grenades (GP13), from the app's Settings (on unless
-// turned off): every enemy carries grenades and throws them often, blasts
-// are wider, and live grenades nearby are marked (native/enemy_grenades.h). It can
-// change at any time (FRONTLINE_ENEMY_GRENADES=0|1). 0 in Classic; the game
-// also keeps it out of multiplayer.
+// Enemy grenades (GP13): every enemy carries grenades and throws them often,
+// blasts are wider, and live grenades nearby are marked
+// (native/enemy_grenades.h). Parked for now: always 0. The game keeps it out
+// of multiplayer too.
 int NativeEnemyGrenades(void);
 
-// Rewritten's squad AI (GP9), from the app's Settings (on unless turned
-// off): enemies fight as squads (game/native/ai/squad.cpp). It can change at
-// any time (FRONTLINE_SQUAD_AI=0|1). 0 in Classic; the AI also keeps it out
-// of multiplayer.
-int NativeSquadAI(void);
-
-// Rewritten's weapons (on in Rewritten unless the app's Settings turn it
-// off): the guns of native/weapons.h. It can change at any time
-// (FRONTLINE_REWRITTEN_WEAPONS=0|1). 0 in Classic; the game also keeps it
-// out of multiplayer.
-int NativeRewrittenWeapons(void);
+// Single player always has iron sights (native/ironsights.h), regenerating
+// health (native/health.h), the squad AI (game/native/ai/squad.cpp) and the
+// Rewritten weapons (native/weapons.h); multiplayer keeps the original's.
 
 // A folder for files the game can rebuild (the squad AI's sight caches), made
 // if missing: the app's Caches folder, or FRONTLINE_NAV_CACHE when that names
 // a folder.
 const char* NativeCacheFolder(void);
 
-// The normal (unzoomed) view's half-angle in degrees: 35 in Classic (70
-// degrees across at 4:3), or Rewritten's field of view from the app's
-// Settings, which can change at any time (FRONTLINE_FOV=<degrees across>).
+// The normal (unzoomed) view's half-angle in degrees: half the field of view
+// from the app's Settings (the original is 70 degrees across at 4:3), which
+// can change at any time (FRONTLINE_FOV=<degrees across>).
 float NativeBaseFov(void);
 
 // Rewritten's movies: marks a GXTexObj's texels as rows (the decoder's
@@ -128,35 +90,15 @@ float NativeBaseFov(void);
 // so the movie can be drawn without the swizzle that needs point sampling.
 void NativeLinearTexture(void* texObj);
 
-// What the frames drawn between the game's need to know about this one
-// (platform/src/gx/frame_motion.h). Cheap and harmless with the high frame
-// rate off.
-// - The camera a scene was drawn with (CScene::Draw), once a viewport: world
-//   to eye as GX takes it, and the projection's x and y scales.
-void NativeFrameView(const float worldToEye[3][4], float scaleX, float scaleY);
-// - The player's view this frame (single player, Gameloop_Loop): how it moves
-//   (NATIVE_VIEW_*), the zoom scale AddMouseLook gives the mouse, and its
-//   pitch.
-enum {
-    NATIVE_VIEW_ATTACHED = 1,  // carried by something (a landing craft, a cutscene)
-    NATIVE_VIEW_ON_GUN = 2,    // on a mounted gun, which turns with the view
-    NATIVE_VIEW_LOOK = 4,      // the mouse turns the view
-};
-void NativePlayerView(int flags, float lookScale, float pitch);
-// - What the GX draws from now on are, which says how they move (the render
-//   bins tell; orthographic draws are always fixed to the screen). The
-//   weapon's class comes just before the frame copy that clears the depth
-//   for it, so that copy isn't taken for the frame's end.
+// What the GX draws from now on are (the render bins tell). The weapon's
+// class comes just before the frame copy that clears the depth for it, so
+// that copy isn't taken for the frame's end; the sky is tinted (gx_tint.h).
 enum {
     NATIVE_DRAW_WORLD,
-    NATIVE_DRAW_SKY,        // the sky box: through the camera's rotation only
-    NATIVE_DRAW_VIEWMODEL,  // the weapon in hand: fixed to the camera
+    NATIVE_DRAW_SKY,        // the sky box
+    NATIVE_DRAW_VIEWMODEL,  // the weapon in hand
 };
 void NativeDrawClass(int cls);
-// - The culling frustum's half-width (or, `vertical`, half-height) tangent
-//   `t`, widened by what those frames may turn the camera (t itself with the
-//   high frame rate off).
-float NativeCullTan(float t, int vertical);
 
 // Keyboard and mouse: what the player does, as game actions rather than
 // GameCube buttons, so the bindings don't depend on the controller layout
@@ -245,7 +187,7 @@ int NativeKeyboardPrompt(const char* text, char* out, int size);
 
 // Exit Game, back to the app's setup screen: whether the app offers it, and
 // the game saying each frame whether its main menu is up, where B asks for it
-// (FrontlineRewritten's game/native/exit_game.cpp draws the hint).
+// (game/native/exit_game.cpp draws the hint).
 int NativeExitGameOffered(void);
 void NativeAtExitMenu(int yes);
 

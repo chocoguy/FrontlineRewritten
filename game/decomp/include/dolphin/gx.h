@@ -131,7 +131,6 @@ void GXBegin(u32 type, u32 vtxfmt, u16 nverts);
 #define GX_IDENTITY 60
 
 // Write-gather pipe for immediate-mode vertex data.
-#ifdef FRONTLINE_NATIVE
 // A hardware address on the console. Natively each write goes to the GX
 // layer, in host byte order: into the vertex stream, or to memory while
 // GXRedirectWriteGatherPipe is in effect.
@@ -166,16 +165,6 @@ struct GXNativeWGPipe {
 extern GXNativeWGPipe GXNativeWGFifo;
 #define GXWGFifo GXNativeWGFifo
 extern "C" {
-#endif
-#else
-typedef union {
-    u8 u8;
-    s16 s16;
-    u16 u16;
-    u32 u32;
-    f32 f32;
-} PPCWGPipe;
-#define GXWGFifo (*(volatile PPCWGPipe*)0xCC008000)
 #endif
 
 static inline void GXPosition3s16(s16 x, s16 y, s16 z) {

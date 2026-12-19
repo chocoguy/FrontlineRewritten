@@ -262,7 +262,7 @@ State* FindState(const CPlayerWeaponObject* weapon, bool create) {
 // does, an overlay gun with a scope (mode 3) or an overlay sprite (the
 // Bazooka). The scope cheat (every gun a scope) keeps the original's.
 const Sights* ActiveSights(const CPlayerWeaponObject* weapon) {
-    if (weapon == nullptr || NativeIronSights() == 0 || g_bInMultiplayerMode || weapon->m_pWeapon == nullptr ||
+    if (weapon == nullptr || g_bInMultiplayerMode || weapon->m_pWeapon == nullptr ||
         g_cheats.field_0x2) {
         return nullptr;
     }

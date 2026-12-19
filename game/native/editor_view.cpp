@@ -329,7 +329,6 @@ extern "C" void NativeEditorEndDraw(int frozen) {
     f->mission = g_Shell.Get_currentMission();
     f->stage = g_Shell.Get_currentStage();
     f->difficulty = g_Shell.Get_currentDifficulty();
-    f->rewritten = NativeGameMode() == NATIVE_MODE_REWRITTEN;
     f->frozen = frozen;
     FillLimits(f);
     FillLighting(f);

@@ -1,9 +1,7 @@
 // CThrownBullet: grenades and other thrown rounds.
 #include "game/thrownbullet.h"
-#ifdef FRONTLINE_NATIVE
 #include "native/ai.h"
 #include "native/enemy_grenades.h"
-#endif
 #include "game/bulletfactory.h"
 #include "game/explosion.h"
 #include "game/collision.h"
@@ -175,14 +173,12 @@ void CThrownBullet::CheckEnemies() {
     float bestDist = 0.0f;
     BSGO_Basic* closest = NULL;
     int event = -1;
-#ifdef FRONTLINE_NATIVE
     // Rewritten: soldiers near where it will land are warned while it flies.
     if (NativeAIOn()) {
         NativeAIWatchGrenade(this);
     }
     // Rewritten's enemy grenades: the danger indicator follows it.
     NativeTrackGrenade(this);
-#endif
     if (m_noticed) {
         return;
     }
@@ -226,11 +222,7 @@ void CThrownBullet::CheckEnemies() {
                 event = 0xA3;
                 break;
             }
-#ifdef FRONTLINE_NATIVE
         } else if (d.z < 0.05f && speed < 0.05f && !(NativeAIOn() && NativeAIGrenadeWarned(this))) {
-#else
-        } else if (d.z < 0.05f && speed < 0.05f) {
-#endif
             // Lying still on the ground nearby.
             float distSq = d.x * d.x + d.y * d.y;
             if (distSq < 9.0f) {
@@ -412,15 +404,10 @@ int CThrownBullet::GetCollisionId() const {
 // The blast: explosion, effects, sound and script message 0xB4.
 static inline void Detonate(CThrownBullet* bullet, const CVector3& pos, bool ground, CPlayerObject* listener,
                             s64 soundLo, s64 soundHi) {
-#ifdef FRONTLINE_NATIVE
     // Rewritten's enemy grenades: hand grenades blast wider.
     CExplosion explosion(g_scene, pos, NativeGrenadeRadius(bullet->m_type, bullet->m_pProps->m_radius), 1.0f,
                          bullet->GetDamage(), (EScriptBulletType)bullet->GetScriptBulletType(),
                          bullet->GetFiredBy(), false);
-#else
-    CExplosion explosion(g_scene, pos, bullet->m_pProps->m_radius, 1.0f, bullet->GetDamage(),
-                         (EScriptBulletType)bullet->GetScriptBulletType(), bullet->GetFiredBy(), false);
-#endif
     CMatrix tm;
     tm.BuildTrans(pos);
     CreateExplosionEffect(tm, ground, g_cheats.field_0xB);
@@ -448,7 +435,7 @@ static inline void Detonate(CThrownBullet* bullet, const CVector3& pos, bool gro
 // off); the others go off on contact, pulled back 5cm from the surface.
 int CThrownBullet::CommitUpdate() {
     if (m_dead) {
-        RETURN_NOTHING;
+        return 0;
     }
     switch (m_type) {
     case 3:
@@ -509,7 +496,7 @@ int CThrownBullet::CommitUpdate() {
         GetTMLocalToWorld(tm);
         ((IMovingSceneNode*)m_pLight)->SetTMLocalToWorld(tm);
     }
-    END_RETURN_NOTHING
+    return 0;
 }
 
 void CreateExplosionEffect(const CMatrix& tm, bool ground, bool cheat) {
@@ -561,7 +548,7 @@ void CreateExplosionEffect(const CMatrix& tm, bool ground, bool cheat) {
 
 int CThrownBullet::AttemptUpdate(float dt) {
     if (m_dead) {
-        RETURN_NOTHING;
+        return 0;
     }
     field_0x94 = BIG_FLOAT;
     m_velocity = m_prevVelocity;
@@ -588,7 +575,7 @@ int CThrownBullet::AttemptUpdate(float dt) {
     m_pMinY->m_value = min.y - CONTACT_EPSILON;
     m_pMaxX->m_value = CONTACT_EPSILON + max.x;
     m_pMaxY->m_value = CONTACT_EPSILON + max.y;
-    END_RETURN_NOTHING
+    return 0;
 }
 
 // Bouncers turn to face where they're going (keeping their right axis).
@@ -641,7 +628,7 @@ int CThrownBullet::BeginUpdate(float dt) {
         }
     }
     field_0x94 = BIG_FLOAT;
-    END_RETURN_NOTHING
+    return 0;
 }
 
 // The bounce: reflect off the summed contact normal, keep m_bounce of the
@@ -739,7 +726,7 @@ int CThrownBullet::Penetrate(const CCollision& clsn) {
     ((CMatrix*)&m_rightward)->SetPos(next);
     m_collided = false;
     m_explode = false;
-    END_RETURN_NOTHING
+    return 0;
 }
 
 void CThrownBullet::OnCollision(const CCollision& clsn) {

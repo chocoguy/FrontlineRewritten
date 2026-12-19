@@ -177,5 +177,5 @@ int CAttachableObject::CommitUpdate() {
             MoveAttached(this, i);
         }
     }
-    END_RETURN_NOTHING
+    return 0;
 }

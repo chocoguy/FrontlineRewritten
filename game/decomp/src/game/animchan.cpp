@@ -4,9 +4,7 @@
 #include "game/anim.h"
 #include "game/animemot.h"
 #include "game/animseq.h"
-#ifdef FRONTLINE_NATIVE
 #include "native/weapons.h"
-#endif
 
 #define ANIMCHAN_STEALABLE 0x8000
 
@@ -33,12 +31,8 @@ extern "C" void AnimChanProcess(AnimObjHdr_t* hdr, AnimChannel_t* chans, void* u
         if (chans->status == ANIMCHAN_FREE) {
             continue;
         }
-#ifdef FRONTLINE_NATIVE
         // Rewritten's weapons: a nest gunner's firing plays faster.
         float frames = dt * speed * NativeAnimChannelSpeed(userData, chans->state & 0x7FFF);
-#else
-        float frames = dt * speed;
-#endif
         chans->delay = chans->delay - frames;
         if (chans->delay >= 0.0f) {
             continue;
@@ -53,7 +47,6 @@ extern "C" void AnimChanProcess(AnimObjHdr_t* hdr, AnimChannel_t* chans, void* u
         if (chans->status != ANIMCHAN_FREE) {
             _AnimUserCallbackPushInfo(userData);
             _AnimUserCallbackPushState(chans->state);
-#ifdef FRONTLINE_NATIVE
             // Rewritten's partial reloads pass the bolt step silently.
             float grow = frames;
             float skip = NativeAnimChannelSkip(userData, chans, &grow);
@@ -61,9 +54,6 @@ extern "C" void AnimChanProcess(AnimObjHdr_t* hdr, AnimChannel_t* chans, void* u
             if (!done && grow > 0.0f) {
                 done = AnimSeqGrow(&chans->seq, grow);
             }
-#else
-            bool done = AnimSeqGrow(&chans->seq, frames);
-#endif
             _AnimUserCallbackPopState();
             _AnimUserCallbackPopInfo();
             if (done == true) {

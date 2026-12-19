@@ -11,9 +11,6 @@
 // indices and uniforms into Metal memory, and textures are decoded into Metal
 // textures. So the GPU can draw a frame while the game builds the next one
 // (DrawDone).
-//
-// With Rewritten's high frame rate, frames are recorded instead (gx_record.h)
-// and the display draws them, as often as the screen refreshes.
 
 #import <Metal/Metal.h>
 #include <TargetConditionals.h>
@@ -40,7 +37,6 @@
 #include "gx_efb.h"
 #include "gx_grade.h"
 #include "gx_metal.h"
-#include "gx_record.h"
 #include "gx_shader.h"
 #include "gx_tint.h"
 #include "gx_state.h"
@@ -49,7 +45,6 @@
 #include "native/hooks.h"
 #include "native/render.h"
 #include "os/os_internal.h"
-#include "pad_internal.h"
 #include "types.h"
 
 // What @autoreleasepool compiles to: GX runs on game threads, which have no
@@ -67,7 +62,7 @@ constexpr NSUInteger kVertexBufferSize = 32u << 20;
 // wider for Rewritten's widescreen (NativeRenderWidth). Its textures are
 // g_scale times that (RenderScale: Rewritten's resolution), and every pixel
 // position the game hands over is scaled where it reaches Metal. Both are
-// fixed for the run, so at 1 and 640 wide (Classic) nothing changes.
+// fixed for the run, so at 1 and 640 wide (the original) nothing changes.
 uint32_t g_efbWidth = 640;
 constexpr uint32_t kEfbHeight = 528;
 float g_scale = 1.0f;
@@ -89,9 +84,10 @@ bool g_plainTextures;  // NativePlainTextures
 // Rewritten's Ambient occlusion setting and its tuning (OccludeScene).
 bool g_ao, g_aoShow, g_aoAlternate, g_aoSkipped;
 float g_aoRadius = 0.9f, g_aoStrength = 0.8f, g_aoReach = 60.0f;
-// Rewritten's Color palette (GradeScene): FRONTLINE_GRADE=split grades only
-// the right half; =alternate only every other second of FRONTLINE_PERF's.
-bool g_gradeSplit, g_gradeAlternate, g_gradeSkipped;
+// The color grade (GradeScene): FRONTLINE_GRADE=split grades only
+// the right half; =alternate only every other second of FRONTLINE_PERF's;
+// =0 not at all (to compare, tools/grade_survey.py).
+bool g_gradeSplit, g_gradeAlternate, g_gradeSkipped, g_gradeOff;
 
 id<MTLDevice> g_device;
 id<MTLCommandQueue> g_queue;
@@ -107,16 +103,14 @@ struct RunSettings {
     int width;
     float scale;
     int samples;
-    int mode;
-    bool hfr, modern, fastSmoke, bicubic, ao;
+    bool fastSmoke, bicubic, ao;
 
     bool operator==(const RunSettings&) const = default;
 };
 RunSettings g_madeFor;
 
 RunSettings CurrentRunSettings() {
-    return {NativeRenderWidth(), RenderScale(), MsaaSamples(), NativeGameMode(),
-            HighFrameRate(), NativeModernRender() != 0, FastSmoke(), BicubicTextures(), AmbientOcclusion()};
+    return {NativeRenderWidth(), RenderScale(), MsaaSamples(), FastSmoke(), BicubicTextures(), AmbientOcclusion()};
 }
 uint32_t g_efbPixels[2];  // the EFB's size in its textures' pixels
 // The ubershader's functions (no function constants), and its pipelines by
@@ -136,11 +130,7 @@ os_unfair_lock g_bufferLock = OS_UNFAIR_LOCK_INIT;
 struct Xfb {
     uint32_t addr;
     uint32_t stamp;
-    id<MTLTexture> texture;  // nil when frames are only recorded
-    // High frame rate: the recorded frame the copy made (finished), and the
-    // frame being recorded that copied here (finished at its end, DrawDone).
-    FrameRecord* record;
-    FrameRecord* pending;
+    id<MTLTexture> texture;
 };
 constexpr uint32_t kXfbMagic = 0x46584742;  // "FXGB"
 
@@ -201,29 +191,15 @@ uint16_t g_copySrc[4] = {0, 0, 640, 448};
 uint32_t g_copyCount;  // frame copies so far
 std::atomic<bool> g_displayShrinks;  // SetDisplayShrinks
 
-// Rewritten's high frame rate (gx_record.h), decided at the first draw with
-// the EFB. Frames are recorded for the display, and only recorded unless a
-// check needs them drawn here too (FRONTLINE_GX_VERIFY, FRONTLINE_GX_HASH,
-// FRONTLINE_GX_SNAP, FRONTLINE_HFR_VERIFY).
-bool g_hfr, g_recordOnly;
-FrameRecord* g_record;   // the frame being recorded
-bool g_passOpen;         // recording only: a pass has begun since the last copy
 bool g_copiedSinceDraw;  // a frame copy since the last draw: GXDrawDone ends the frame
+// What's drawing (NativeDrawClass): the weapon in hand is copied before, and
+// the sky is tinted (gx_tint.h).
+enum DrawClass : uint32_t {
+    kDrawWorld,      // the scene, through the camera
+    kDrawSky,        // the sky box
+    kDrawViewModel,  // the weapon in hand
+};
 DrawClass g_drawClass = kDrawWorld;  // NativeDrawClass
-
-// What the game said about the frame's camera (NativeFrameView,
-// NativePlayerView), kept with its record when it ends.
-FrameView g_frameView;
-uint32_t g_frameViews;  // scenes drawn (more than one: split screen)
-FrameView g_lastView;   // the last frame's
-double g_lastTurn;      // radians a retrace the camera turned at the last frame (NativeCullTan)
-uint32_t g_playerRetrace;  // the retrace at the last NativePlayerView
-double g_cullWiden[2];     // radians the frame's culling frustum is widened by, x and y (NativeFrameView)
-double g_lookPeak[2];      // the mouse's recent top rate (radians a retrace), fading
-
-// FRONTLINE_HFR_TRACE=1: a line a frame on its camera and how the mouse
-// turned it, to check the frames drawn between the game's turn it alike.
-bool g_hfrTrace;
 
 // FRONTLINE_PERF=1: a line a second on stderr saying where the frames' time
 // went. A frame ends at GXDrawDone (CScreen::Flip's, in the game loop). The
@@ -268,7 +244,7 @@ bool g_particles;
 // - off: particles aren't drawn.
 // - alternate: drawn only every other second of FRONTLINE_PERF's, so one
 //   scene gives their GPU cost.
-// - direct: drawn draw by draw as the game sends them, as in Classic.
+// - direct: drawn draw by draw as the game sends them, as the original.
 // - full: collected, and always drawn into the EFB.
 // - buffer: collected, and always drawn into the particle buffer.
 // - compare: collected; the buffer and the EFB on alternate seconds.
@@ -448,12 +424,6 @@ bool g_hash;
 // FRONTLINE_GX_SNAP (SnapshotCheck).
 bool g_snap;
 
-// FRONTLINE_HFR_VERIFY=1: frames are drawn here as well as recorded, and each
-// frame's record is replayed unmoved and compared with the frame drawn
-// ("[hfrverify] lines"): they should be the same picture.
-bool g_hfrVerify;
-uint32_t g_hfrFrames, g_hfrDiffering;
-
 // Setting up runs once, in two steps. The first makes the device and starts
 // compiling the shader library in the background: the app asks for the device
 // on the main thread when its window opens, and the compile can take seconds
@@ -497,8 +467,6 @@ void InitDevice() {
         }
         g_hash = std::getenv("FRONTLINE_GX_HASH") != nullptr;
         g_snap = std::getenv("FRONTLINE_GX_SNAP") != nullptr;
-        g_hfrVerify = std::getenv("FRONTLINE_HFR_VERIFY") != nullptr;
-        g_hfrTrace = std::getenv("FRONTLINE_HFR_TRACE") != nullptr;
         g_texCheck = std::getenv("FRONTLINE_GX_TEXCHECK") != nullptr;
         g_sync = std::getenv("FRONTLINE_GX_SYNC") != nullptr;
         g_originalFiltering = std::getenv("FRONTLINE_GX_ORIGINAL_FILTERING") != nullptr;
@@ -512,6 +480,7 @@ void InitDevice() {
         if (const char* grade = std::getenv("FRONTLINE_GRADE")) {
             g_gradeSplit = std::strcmp(grade, "split") == 0;
             g_gradeAlternate = std::strcmp(grade, "alternate") == 0;
+            g_gradeOff = std::strcmp(grade, "0") == 0;
         }
         if (const char* radius = std::getenv("FRONTLINE_AO_RADIUS")) {
             g_aoRadius = (float)std::atof(radius);
@@ -569,19 +538,13 @@ void MakeEfb() {
     g_scale = RenderScale();
     g_efbPixels[0] = (uint32_t)std::lround(g_efbWidth * g_scale);
     g_efbPixels[1] = (uint32_t)std::lround(kEfbHeight * g_scale);
-    g_hfr = HighFrameRate();
     g_samples = (uint32_t)MsaaSamples();
     if (g_samples > 1 && ![g_device supportsTextureSampleCount:g_samples]) {
         g_samples = 1;
     }
-    g_filtering = NativeGameMode() == NATIVE_MODE_REWRITTEN && !g_originalFiltering;
+    g_filtering = !g_originalFiltering;
     g_bicubic = BicubicTextures() && !g_originalFiltering;
     g_ao = frontline::AmbientOcclusion();
-    g_nativeVerify = g_nativeVerify && NativeModernRender() != 0;
-    g_recordOnly = g_hfr && !g_verify && !g_hash && !g_snap && !g_hfrVerify;
-    if (g_recordOnly) {
-        return;
-    }
     MTLTextureDescriptor* desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
                                                                                     width:g_efbPixels[0]
                                                                                    height:g_efbPixels[1]
@@ -605,8 +568,7 @@ void MakeEfb() {
     // two thirds of the way from the EFB's size to the console's: 594 lines
     // at 1080p, 792 at 1440p and 4K, and none at 720p. (At a quarter of 4K,
     // spray's droplets were plainly blurred.)
-    g_particleBatching = NativeGameMode() == NATIVE_MODE_REWRITTEN && !g_hfr && !Shadowed() &&
-                         g_particleMode != kParticlesDirect;
+    g_particleBatching = !Shadowed() && g_particleMode != kParticlesDirect;
     if (g_particleBatching && FastSmoke()) {
         const char* divisor = std::getenv("FRONTLINE_PARTICLE_DIVISOR");
         g_particleDivisor = divisor != nullptr ? (uint32_t)std::atoi(divisor) : (uint32_t)std::lround(g_scale / 1.5f);
@@ -655,14 +617,6 @@ id<MTLBuffer> Upload(const void* data, NSUInteger size, NSUInteger* offset) {
     return g_vertexBuffer;
 }
 
-// The frame being recorded, from its first pass.
-FrameRecord* Recording() {
-    if (g_record == nullptr) {
-        g_record = NewRecord(g_efbPixels[0], g_efbPixels[1], g_samples);
-    }
-    return g_record;
-}
-
 void AoComposite();
 bool g_aoCompositePending;  // the occlusion is to go over the EFB when its pass resumes
 void ParticleComposite();
@@ -670,19 +624,11 @@ bool g_particleCompositePending;  // the particle buffer is to go over the EFB w
 bool g_particlesHeld;             // collected particle draws wait for ParticleResolve
 
 void BeginPass() {
-    if (g_encoder != nil || (g_recordOnly && g_passOpen)) {
+    if (g_encoder != nil) {
         return;
     }
     Init();
     MakeEfb();
-    if (g_hfr && !g_passOpen) {
-        RecordPass(Recording(), g_clearColorPending, g_pendingClearColor, g_clearDepthPending, g_pendingClearZ);
-        g_passOpen = true;
-    }
-    if (g_recordOnly) {
-        g_clearColorPending = g_clearDepthPending = false;
-        return;
-    }
     if (g_commands == nil) {
         g_commands = [g_queue commandBuffer];
         g_frameBuffers = [NSMutableArray array];
@@ -752,7 +698,6 @@ void BeginPass() {
 // color, so this one needn't store it. (The color is always resolved, for
 // the copy; only MSAA's samples can go.)
 void EndPass(bool depthUnused = false, bool colorUnused = false) {
-    g_passOpen = false;
     g_visibilityOn = false;
     const MTLStoreAction depth = depthUnused ? MTLStoreActionDontCare : MTLStoreActionStore;
     const MTLStoreAction color =
@@ -787,13 +732,6 @@ void Commit() {
     EndPass();
     if (g_commands == nil) {
         return;
-    }
-    if (g_record != nullptr) {  // drawn here as well as recorded: its vertex memory is the record's
-        FrameRecord* r = g_record;
-        RetainRecord(r);
-        [g_commands addCompletedHandler:^(id<MTLCommandBuffer>) {
-            ReleaseRecord(r);
-        }];
     }
     if (g_shadowCommands != nil) {
         [g_shadowCommands commit];
@@ -2074,7 +2012,7 @@ void MakeAo() {
 // The solid scene is drawn: works out its occlusion, to go over the EFB when
 // its pass resumes.
 void OccludeScene() {
-    if (!g_ao || g_aoSkipped || g_recordOnly || Shadowed() || g_aoFrame == g_frames || g_drawClass != kDrawWorld) {
+    if (!g_ao || g_aoSkipped || Shadowed() || g_aoFrame == g_frames || g_drawClass != kDrawWorld) {
         return;
     }
     // Only a perspective scene whose depth is in the EFB.
@@ -2136,7 +2074,7 @@ void AoComposite() {
 // - g_gradeDone: graded; 3D drawn after it stays ungraded (FRONTLINE_PERF
 //   counts it) until the frame ends.
 // - Not with a second EFB (the verify checks), and only for a grade that
-//   changes something: Classic, Original, D-Day and the shell draw nothing.
+//   changes something: D-Day and the shell draw nothing.
 bool g_gradePending, g_gradeDone;
 // NativeDrawClass(NATIVE_DRAW_VIEWMODEL), with nothing drawn since: the next
 // copy is the one clearing the depth for the weapon in hand, mid-frame.
@@ -2170,7 +2108,7 @@ void MakeGrade() {
 void GradeScene() {
     g_gradePending = false;
     Grade grade;
-    if (g_gradeDone || g_gradeSkipped || Shadowed() || !frontline::ColorPalette() || !CurrentGrade(&grade)) {
+    if (g_gradeDone || g_gradeSkipped || g_gradeOff || Shadowed() || !CurrentGrade(&grade)) {
         return;
     }
     g_gradeDone = true;
@@ -2179,10 +2117,7 @@ void GradeScene() {
     const GradeUniforms u = MakeGradeUniforms(grade, g_gradeSplit || GradeCompare() ? g_efbPixels[0] * 0.5f : 0.0f);
     const MTLViewport vp = {0, 0, (double)g_efbPixels[0], (double)g_efbPixels[1], 0, 1};
     const MTLScissorRect scissor = {0, 0, g_efbPixels[0], g_efbPixels[1]};
-    if (g_hfr) {
-        RecordGrade(Recording(), g_gradePipeline, g_gradeDepth, vp, scissor, u);
-    }
-    if (g_encoder == nil) {  // (frames only recorded)
+    if (g_encoder == nil) {
         return;
     }
     [g_encoder setRenderPipelineState:g_gradePipeline];
@@ -2264,15 +2199,8 @@ traced:
         ParticleCounting(1);
     }
     NSUInteger vOffset, iOffset;
-    uint32_t vChunk = 0, iChunk = 0;
-    id<MTLBuffer> vb, ib;
-    if (g_hfr) {
-        vb = RecordUpload(Recording(), vertices, numVertices * stride * sizeof(float), &vOffset, &vChunk);
-        ib = RecordUpload(Recording(), indices, numIndices * 2, &iOffset, &iChunk);
-    } else {
-        vb = Upload(vertices, numVertices * stride * sizeof(float), &vOffset);
-        ib = Upload(indices, numIndices * 2, &iOffset);
-    }
+    id<MTLBuffer> vb = Upload(vertices, numVertices * stride * sizeof(float), &vOffset);
+    id<MTLBuffer> ib = Upload(indices, numIndices * 2, &iOffset);
     if (vb == nil || ib == nil) {
         return;
     }
@@ -2301,35 +2229,6 @@ traced:
     MTLViewport vp;
     MTLScissorRect scissor;
     if (!ViewportScissor(vp, scissor)) {
-        return;
-    }
-    if (g_hfr) {
-        RecordedDraw d;
-        std::memset(&d, 0, sizeof(d));
-        d.pipeline = pipeline;
-        d.depth = depth;
-        for (uint32_t m = 0; m < 8; m++) {
-            if (u.texValid & (1u << m)) {
-                d.textures[m] = (__bridge CFTypeRef)textures[m];
-                d.samplers[m] = samplers[m];
-            }
-        }
-        d.textureMask = u.texValid;
-        d.vertexChunk = vChunk;
-        d.indexChunk = iChunk;
-        d.vertexOffset = (uint32_t)vOffset;
-        d.indexOffset = (uint32_t)iOffset;
-        d.numIndices = numIndices;
-        d.stride = vertexUniforms.stride;
-        d.numTexGens = vertexUniforms.numTexGens;
-        d.cull = cull;
-        d.viewport = vp;
-        d.scissor = scissor;
-        std::memcpy(d.projection, s.projection, sizeof(d.projection));
-        d.cls = s.projection[0] != 0.0f ? kDrawScreen : g_drawClass;
-        RecordDraw(Recording(), d, u);
-    }
-    if (g_recordOnly) {
         return;
     }
     EncodeDraw(pipeline, depth, cull, vp, scissor, u, textures, samplers, vertexUniforms, vb, vOffset, ib, iOffset,
@@ -2457,8 +2356,7 @@ void CopyDisp(void* dest, bool clear) {
     for (Xfb& x : g_xfbs) {
         if (x.addr == addr || x.addr == 0) {
             // A new copy size (widescreen starting in a level) gets a new texture.
-            if (!g_recordOnly &&
-                (x.texture == nil || x.texture.width != copyWidth || x.texture.height != copyHeight)) {
+            if (x.texture == nil || x.texture.width != copyWidth || x.texture.height != copyHeight) {
                 MTLTextureDescriptor* desc =
                     [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
                                                                        width:copyWidth
@@ -2471,11 +2369,6 @@ void CopyDisp(void* dest, bool clear) {
             x.addr = addr;
             x.stamp = g_copyCount;
             target = x.texture;
-            if (g_hfr && x.pending != Recording()) {
-                RetainRecord(g_record);
-                ReleaseRecord(x.pending);
-                x.pending = g_record;
-            }
             found = true;
             break;
         }
@@ -2498,7 +2391,7 @@ void CopyDisp(void* dest, bool clear) {
     // (Not at a frame's copy: they'd miss the frame.)
     bool stopped = false;
     if (g_particlesHeld) {
-        const bool passStops = weaponCopy && clearDepth && !g_state.colorUpdate && !g_recordOnly;
+        const bool passStops = weaponCopy && clearDepth && !g_state.colorUpdate;
         ParticleResolve(passStops);
         stopped = passStops && g_encoder == nil && g_particleCompositePending;
     }
@@ -2510,19 +2403,6 @@ void CopyDisp(void* dest, bool clear) {
         EndPass(clearDepth, clear && g_state.colorUpdate);
     }
     g_copiedSinceDraw = true;
-    if (g_hfr) {
-        RecordCopy(g_record, Scaled(g_copySrc[0]), Scaled(g_copySrc[1]), copyWidth, copyHeight);
-    }
-    if (g_recordOnly) {
-        g_clearColorPending = clear && g_state.colorUpdate;
-        g_clearDepthPending = clearDepth;
-        std::memcpy(g_pendingClearColor, g_state.clearColor, 4);
-        g_pendingClearZ = g_state.clearZ;
-        uint32_t* words = static_cast<uint32_t*>(dest);
-        words[1] = g_copyCount;
-        words[0] = kXfbMagic;
-        return;
-    }
     id<MTLBlitCommandEncoder> blit = [g_commands blitCommandEncoder];
     uint32_t x0 = Scaled(g_copySrc[0]), y0 = Scaled(g_copySrc[1]);
     uint32_t w = std::min({copyWidth, (uint32_t)target.width, (uint32_t)g_efbColor.width - x0});
@@ -2617,116 +2497,6 @@ void SetCopySource(uint16_t left, uint16_t top, uint16_t width, uint16_t height)
 // work is only submitted: the GPU doesn't read game memory, so the game can
 // go on to the next frame while it draws. Waiting for the frame before keeps
 // at most two in flight.
-// FRONTLINE_HFR_VERIFY: replays a finished record unmoved and compares it with
-// the frame drawn here, `drawn`.
-void HfrVerify(FrameRecord* r, id<MTLTexture> drawn) {
-    static ReplayTargets targets;
-    id<MTLCommandBuffer> commands = [g_queue commandBuffer];
-    id<MTLTexture> replayed = ReplayFrame(commands, r, nullptr, targets, false, false);
-    const NSUInteger w = std::min(drawn.width, replayed.width), h = std::min(drawn.height, replayed.height);
-    id<MTLBuffer> mine = [g_device newBufferWithLength:w * h * 4 options:MTLResourceStorageModeShared];
-    id<MTLBuffer> theirs = [g_device newBufferWithLength:w * h * 4 options:MTLResourceStorageModeShared];
-    id<MTLBlitCommandEncoder> blit = [commands blitCommandEncoder];
-    for (int i = 0; i < 2; i++) {
-        [blit copyFromTexture:i == 0 ? replayed : drawn
-                         sourceSlice:0
-                         sourceLevel:0
-                        sourceOrigin:MTLOriginMake(0, 0, 0)
-                          sourceSize:MTLSizeMake(w, h, 1)
-                            toBuffer:i == 0 ? mine : theirs
-                   destinationOffset:0
-              destinationBytesPerRow:w * 4
-            destinationBytesPerImage:w * h * 4];
-    }
-    [blit endEncoding];
-    [commands commit];
-    [commands waitUntilCompleted];
-    const uint8_t* a = static_cast<const uint8_t*>(mine.contents);
-    const uint8_t* b = static_cast<const uint8_t*>(theirs.contents);
-    uint32_t differing = 0, maxDiff = 0;
-    for (NSUInteger i = 0; i < w * h; i++) {
-        uint32_t d = 0;
-        for (int c = 0; c < 3; c++) {
-            d = std::max(d, (uint32_t)std::abs(a[i * 4 + c] - b[i * 4 + c]));
-        }
-        differing += d != 0;
-        maxDiff = std::max(maxDiff, d);
-    }
-    g_hfrFrames++;
-    if (differing != 0) {
-        g_hfrDiffering++;
-        if (g_hfrDiffering <= 20) {
-            std::fprintf(stderr, "[hfrverify] copy %u: %u of %lu pixels differ (by up to %u), %u draws\n", g_copyCount,
-                         differing, (unsigned long)(w * h), maxDiff, RecordDraws(r));
-        }
-    }
-    if (g_hfrFrames % 600 == 0) {
-        std::fprintf(stderr, "[hfrverify] %u frames, %u differing\n", g_hfrFrames, g_hfrDiffering);
-    }
-}
-
-// FRONTLINE_HFR_TRACE: the camera's heading and elevation (radians) and how
-// they changed since the last frame, beside the mouse look the game took
-// for it (the last take before the last frame's camera: drawn now).
-void TraceView(const FrameView& now, const FrameView& prev) {
-    auto angles = [](const FrameView& v, double* heading, double* elevation) {
-        // Forward is the eye's -z: the third row of world to eye, negated.
-        const double f[3] = {-v.view[2][0], -v.view[2][1], -v.view[2][2]};
-        *heading = std::atan2(f[1], f[0]);
-        *elevation = std::asin(std::clamp(f[2], -1.0, 1.0));
-    };
-    double h, e, ph, pe;
-    angles(now, &h, &e);
-    angles(prev, &ph, &pe);
-    float right = 0, up = 0;
-    if (prev.valid) {
-        PendingLook(prev.lookFrom, &right, &up);  // (approximate: takes since then too)
-    }
-    double dh = std::remainder(h - ph, 2 * M_PI);
-    std::fprintf(stderr,
-                 "[hfrtrace] retrace %u%s flags %u: heading %.4f elevation %.4f, turned %+.5f %+.5f; game look "
-                 "yaw %+.5f pitch %+.5f (scale %.3f, pitch %.3f)\n",
-                 now.retrace, now.valid ? "" : " (no view)", now.flags, h, e, prev.valid ? dh : 0.0,
-                 prev.valid ? e - pe : 0.0, -prev.lookScale * right, -prev.lookScale * up, now.lookScale, now.pitch);
-}
-
-// The frame's end (GXDrawDone after its copy): its record is finished, and is
-// what the frame buffers it was copied to show from now on.
-void EndRecordedFrame() {
-    FrameRecord* r = g_record;
-    g_record = nullptr;
-    FrameView view = g_frameView;
-    view.valid = g_frameViews == 1;
-    view.retrace = GetDisplayedFrame().retrace;
-    view.cullWiden[0] = (float)g_cullWiden[0];
-    view.cullWiden[1] = (float)g_cullWiden[1];
-    FrameChange(g_lastView, view);
-    SetRecordViews(r, view, g_lastView);
-    if (g_hfrTrace) {
-        TraceView(view, g_lastView);
-    }
-    g_lastTurn = TurnRate(view, g_lastView);
-    g_lastView = view;
-    std::memset(&g_frameView, 0, sizeof(g_frameView));
-    g_frameViews = 0;
-    FinishRecord(r);
-    id<MTLTexture> drawn = nil;
-    os_unfair_lock_lock(&g_xfbLock);
-    for (Xfb& x : g_xfbs) {
-        if (x.pending == r) {
-            ReleaseRecord(x.record);
-            x.record = r;
-            x.pending = nullptr;
-            drawn = x.texture;
-        }
-    }
-    os_unfair_lock_unlock(&g_xfbLock);
-    if (g_hfrVerify && drawn != nil) {
-        HfrVerify(r, drawn);
-    }
-    ReleaseRecord(r);
-}
-
 // Waits for the GPU to finish `commands`, delivering the game's interrupts
 // meanwhile. When the GPU is over its budget this wait is most of a frame,
 // and the sound's frame interrupts come every 5 ms: each wakes the game's
@@ -2754,9 +2524,6 @@ void DrawDone() {
     pool = objc_autoreleasePoolPush();
     g_frames++;
     Commit();
-    if (g_record != nullptr && g_copiedSinceDraw) {
-        EndRecordedFrame();
-    }
     if (g_copiedSinceDraw) {  // the frame's end: the next is graded afresh
         g_perf.gradeMissed += g_gradePending && !g_gradeDone ? 1 : 0;
         g_gradePending = g_gradeDone = false;
@@ -2848,19 +2615,6 @@ id<MTLCommandQueue> Queue() {
 
 void SetDisplayShrinks(bool shrinks) { g_displayShrinks.store(shrinks, std::memory_order_relaxed); }
 bool DisplayShrinks() { return g_displayShrinks.load(std::memory_order_relaxed); }
-
-FrameRecord* XfbRecord(uint32_t addr) {
-    FrameRecord* r = nullptr;
-    os_unfair_lock_lock(&g_xfbLock);
-    for (Xfb& x : g_xfbs) {
-        if (x.addr == addr && addr != 0 && x.record != nullptr && Stamped(x)) {
-            r = x.record;
-            RetainRecord(r);
-        }
-    }
-    os_unfair_lock_unlock(&g_xfbLock);
-    return r;
-}
 
 id<MTLTexture> XfbTexture(uint32_t addr) {
     id<MTLTexture> texture = nil;
@@ -2997,77 +2751,6 @@ extern "C" void NativeDrawClass(int cls) {
     frontline::gx::g_skyDrawing = cls == NATIVE_DRAW_SKY;
 }
 
-extern "C" void NativeFrameView(const float worldToEye[3][4], float scaleX, float scaleY) {
-    using namespace frontline::gx;
-    if (!g_hfr) {
-        return;
-    }
-    std::memcpy(g_frameView.view, worldToEye, sizeof(g_frameView.view));
-    g_frameView.scale[0] = scaleX;
-    g_frameView.scale[1] = scaleY;
-    g_frameViews++;
-
-    // How far the frames drawn from this one may turn past it, for culling
-    // (NativeCullTan, next): it's shown for up to about two retraces from
-    // now. With the mouse, that's the movement not drawn yet plus about two
-    // and a half retraces more at its recent rate; otherwise the last turn,
-    // carried on as long.
-    // Flicks come in bursts, so the mouse's rate is its recent top rate,
-    // fading over about half a second; a flick from rest still starts inside
-    // the base margin.
-    double x = 2.5 * g_lastTurn, y = x, base = 0.03;
-    if ((g_frameView.flags & kViewLook) != 0) {
-        float right = 0, up = 0, rateRight = 0, rateUp = 0;
-        frontline::PendingLook(g_frameView.lookFrom, &right, &up);
-        frontline::LookRate(&rateRight, &rateUp);
-        const double scale = g_frameView.lookScale;
-        const double fade = std::pow(0.95, std::max(1u, g_frameView.step));
-        g_lookPeak[0] = std::max(scale * rateRight, g_lookPeak[0] * fade);
-        g_lookPeak[1] = std::max(scale * rateUp, g_lookPeak[1] * fade);
-        x = std::max(x, scale * std::fabs(right) + 3.0 * g_lookPeak[0]);
-        y = std::max(y, scale * std::fabs(up) + 3.0 * g_lookPeak[1]);
-        base = 0.06;
-    } else {
-        g_lookPeak[0] = g_lookPeak[1] = 0;
-    }
-    // A turn about the world's up tilts what's at the edges too when looking
-    // up or down, and the other way round: some of each, plus a little for
-    // walking.
-    g_cullWiden[0] = std::min(1.0, x + 0.5 * y + base);
-    g_cullWiden[1] = std::min(1.0, y + 0.5 * x + base);
-}
-
-extern "C" void NativePlayerView(int flags, float lookScale, float pitch) {
-    static_assert(NATIVE_VIEW_ATTACHED == frontline::gx::kViewAttached && NATIVE_VIEW_ON_GUN == frontline::gx::kViewOnGun &&
-                  NATIVE_VIEW_LOOK == frontline::gx::kViewLook);
-    if (!frontline::gx::g_hfr) {
-        return;
-    }
-    frontline::gx::g_frameView.flags = (uint32_t)flags;
-    frontline::gx::g_frameView.lookScale = lookScale;
-    frontline::gx::g_frameView.pitch = pitch;
-    // The retraces since the last call are the game's step before this
-    // frame's update (its loop starts as a frame is shown): this camera moves
-    // on by the next ones.
-    const uint32_t retrace = frontline::GetDisplayedFrame().retrace;
-    const uint32_t last = frontline::gx::g_playerRetrace;
-    frontline::gx::g_frameView.step = last != 0 && retrace - last <= 6 ? retrace - last : 0;
-    frontline::gx::g_playerRetrace = retrace;
-    // This frame's camera was set before the update that applies the take
-    // just made: it and everything after are still to be drawn.
-    const uint32_t takes = frontline::LookTakes();
-    frontline::gx::g_frameView.lookFrom = takes > 0 ? takes - 1 : 0;
-}
-
-// Wider by what the frames between might turn (NativeFrameView works it out).
-extern "C" float NativeCullTan(float t, int vertical) {
-    if (!frontline::gx::g_hfr || t <= 0.0f) {
-        return t;
-    }
-    const double widen = frontline::gx::g_cullWiden[vertical != 0 ? 1 : 0];
-    return (float)std::tan(std::min(std::atan((double)t) + widen, 1.45));
-}
-
 static bool ReadDisplayedFrameInPool(uint8_t* rgba, uint32_t* width, uint32_t* height);
 
 bool frontline::ReadDisplayedFrame(uint8_t* rgba, uint32_t* width, uint32_t* height) {
@@ -3083,16 +2766,7 @@ static bool ReadDisplayedFrameInPool(uint8_t* rgba, uint32_t* width, uint32_t* h
     const uint32_t xfb = frontline::GetDisplayedFrame().xfb;
     id<MTLTexture> texture = gx::XfbTexture(xfb);
     if (texture == nil) {
-        // Only recorded: drawn as recorded (one caller at a time).
-        gx::FrameRecord* r = gx::XfbRecord(xfb);
-        if (r == nullptr) {
-            return false;
-        }
-        static gx::ReplayTargets targets;
-        id<MTLCommandBuffer> commands = [gx::Queue() commandBuffer];
-        texture = gx::ReplayFrame(commands, r, nullptr, targets, false, false);
-        [commands commit];
-        gx::ReleaseRecord(r);
+        return false;
     }
     const NSUInteger w = texture.width, h = texture.height;
     *width = (uint32_t)w;

@@ -84,7 +84,7 @@ void MakeRoom() {
 void NativeCorpsesLevelStart(bool multiplayer) {
     const char* env = getenv("FRONTLINE_CORPSES");
     bool off = env != NULL && strcmp(env, "off") == 0;
-    g_nativeCorpsesOn = NativeGameMode() == NATIVE_MODE_REWRITTEN && !multiplayer && !off;
+    g_nativeCorpsesOn = !multiplayer && !off;
     s_numCorpses = 0;
 }
 

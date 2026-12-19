@@ -4,10 +4,8 @@
 // lights, chunk); Link later replays them as display lists. Mirrors the
 // compartment code.
 #include "game/staticmesh.h"
-#ifdef FRONTLINE_NATIVE
 #include "native/hooks.h"
 #include "native/render.h"
-#endif
 
 #include "game/renderlist.h"
 #include "game/renderbin.h"
@@ -74,9 +72,7 @@ void CStaticAnimMesh::Init(void* data, bool relocate) {
     m_anim = (StaticAnimMesh*)data;
     if (relocate) {
         StaticAnimMesh* anim = m_anim;
-#ifdef FRONTLINE_NATIVE
         StaticAnimMeshFromBigEndian(anim);
-#endif
         offsetPtr(anim->m_frames, (int)PTR_TO_ADDR(anim));
         for (int i = 0; i < m_anim->m_numFrames; i++) {
             offsetPtr(m_anim->m_frames[i], (int)PTR_TO_ADDR(anim));
@@ -101,9 +97,7 @@ void CMSHMatBin::Link(CDmaTag* tag, CDmaPacket&) {
     static GXLightObj light[3];
     static int CurIndexType = 0;  // 1 8-bit, 2 16-bit indices
     int i = 0;
-#ifdef FRONTLINE_NATIVE
     NativeMeshBin(NATIVE_BIN_PROP);
-#endif
     for (; tag != NULL; tag = tag->m_next, i = 0) {
         u32* data = (u32*)tag->m_data;
         u32 word = data[0];
@@ -221,9 +215,7 @@ void CMSHMatBin::Link(CDmaTag* tag, CDmaPacket&) {
     f32 view[3][4];
     g_ActualWorldToCameraMatrix.GetGAMECUBEMatrix34(view);
     GXLoadPosMtxImm(view, 0);
-#ifdef FRONTLINE_NATIVE
     NativeMeshBin(NATIVE_BIN_NONE);
-#endif
 }
 
 // Records this frame's chunks (the state marker first).
@@ -406,14 +398,8 @@ CStaticMesh::CStaticMesh(StaticMesh* data, bool relocate) {
 
 // Builds a material bin in place and sets up its texture.
 static inline void InitMaterial(CMSHMatBin* material, int base) {
-#ifdef FRONTLINE_NATIVE
     // Built and relocated by InitMaterials.
     ShapeFile* file = ShapeFileFromBigEndian(material->m_shape);
-#else
-    new (material) CMSHMatBin;
-    offsetPtr(material->m_shape, base);
-    ShapeFile* file = material->m_shape;
-#endif
     if (file != NULL) {
         Shape* shape = (Shape*)((u8*)file + file->firstShape);
         // The pixels (0x10 bytes in) must be 32-byte aligned.
@@ -461,7 +447,6 @@ static inline void InitMaterial(CMSHMatBin* material, int base) {
     }
 }
 
-#ifdef FRONTLINE_NATIVE
 // Natively a CMSHMatBin doesn't fit in the file's 0x70-byte record, so the
 // materials are separate objects built from the records; chunks that point at
 // a record are pointed at its object after relocation.
@@ -504,25 +489,6 @@ static CMSHMatBin* InitMaterials(PTR32(CMSHMatBin) records, int count, NativeMat
     }
     return set.objects;
 }
-#else
-// Builds the materials and links them as siblings; returns the last.
-static inline CMSHMatBin* InitMaterials(CMSHMatBin* materials, int count, int base) {
-    CMSHMatBin* prev = NULL;
-    CMSHMatBin* material = materials;
-    for (int i = 0; i < count; i++) {
-        if (material != NULL) {
-            InitMaterial(material, base);
-        }
-        if (prev != NULL) {
-            prev->m_pNext = material;
-        }
-        material->m_pPrev = prev;
-        prev = material;
-        material++;
-    }
-    return prev;
-}
-#endif
 
 // Relocates a display list and writes its array setup commands.
 static inline void InitDisplayList(MSHDisplayList* list, int base) {
@@ -576,35 +542,24 @@ static inline void InitDisplayList(MSHDisplayList* list, int base) {
 // Relocates the mesh file, builds its materials and links them into the
 // ucode bins.
 void CStaticMesh::Init() {
-#ifdef FRONTLINE_NATIVE
     StaticMeshFromBigEndian(m_pData);
-#endif
     int base = (int)PTR_TO_ADDR(m_pData);
     offsetPtr(m_pData->m_opaque, base);
     offsetPtr(m_pData->m_alpha, base);
     offsetPtr(m_pData->m_chunks, base);
     offsetPtr(m_pData->m_nodes, base);
     offsetPtr(m_pData->m_hardPoints, base);
-#ifdef FRONTLINE_NATIVE
     m_pData->m_opaque = InitMaterials(m_pData->m_opaque, m_pData->m_numOpaque, s_nativeOpaque, base);
     m_pData->m_alpha = InitMaterials(m_pData->m_alpha, m_pData->m_numAlpha, s_nativeAlpha, base);
-#else
-    InitMaterials(m_pData->m_opaque, m_pData->m_numOpaque, base);
-    InitMaterials(m_pData->m_alpha, m_pData->m_numAlpha, base);
-#endif
     MSHChunk* chunk = m_pData->m_chunks;
     for (int i = 0; i < m_pData->m_numChunks; i++) {
         offsetPtr(chunk->m_node, base);
         offsetPtr(chunk->m_material, base);
-#ifdef FRONTLINE_NATIVE
         chunk->m_material = NativeMaterialFor(chunk->m_material);
-#endif
         offsetPtr(chunk->m_list, base);
         if (chunk->m_list != NULL) {
             InitDisplayList(chunk->m_list, base);
-#ifdef FRONTLINE_NATIVE
             NativeMeshForget(chunk->m_list->m_list);
-#endif
         }
         chunk++;
     }
@@ -701,9 +656,7 @@ void UpdateLightingParams(CDmaPacket& packet) {
                 }
                 // (Corrected lighting lights with every point light instead, per pixel.)
                 if (best != NULL
-#ifdef FRONTLINE_NATIVE
                     && NativeCorrectedLighting() == 0
-#endif
                 ) {
                     if (numLights >= 3) {
                         numLights = 2;

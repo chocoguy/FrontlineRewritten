@@ -106,11 +106,7 @@ int CAnimatedVolume::TestCollision(const CLine3& line, CCollision& collision, bo
                 m = bones[m_pData->shapes[i].bone];
                 m.TibToMOHFL();
                 CVolBox box;
-#ifdef FRONTLINE_NATIVE
                 box.TransformedCopy(GCVolBox(m_pData->shapes[i].box), m);
-#else
-                box.TransformedCopy(*(const IVolume*)m_pData->shapes[i].box, m);
-#endif
                 m_boxes[i].TransformedCopy(box, world);
             }
         }

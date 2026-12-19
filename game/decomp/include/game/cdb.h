@@ -27,7 +27,6 @@ struct CDBVector {
 // SClsnContact::m_pPoly (SClsnPoly is the same layout).
 struct CDBTri {
     /* 0x0 */ PTR32(CDBVector) m_verts[3];
-#ifdef FRONTLINE_NATIVE
     // clang allocates bitfields from the low bit, CodeWarrior from the high
     // bit: declared in reverse so the (swapped) file word's bits line up.
     /* 0xC */ u32 unk_0xF : 8;
@@ -35,13 +34,6 @@ struct CDBTri {
     /* 0xC */ u32 m_passThru : 1;
     /* 0xC */ s32 m_texSwap : 11;
     /* 0xC */ s32 m_surfaceType : 11;
-#else
-    /* 0xC */ s32 m_surfaceType : 11;
-    /* 0xC */ s32 m_texSwap : 11;  // compartment texture swap, -1 for none
-    /* 0xC */ u32 m_passThru : 1;  // skipped while CCDBObject pass-through is disabled
-    /* 0xC */ u32 m_lineSkip : 1;  // ignored by line tests unless the collision asks for every polygon
-    /* 0xC */ u32 unk_0xF : 8;
-#endif
 };
 FILE_SIZE_ASSERT(CDBTri, 0x10);
 
@@ -109,7 +101,6 @@ struct CDB {
 };
 FILE_SIZE_ASSERT(CDB, 0x74);
 
-#ifdef FRONTLINE_NATIVE
 #include "native/swap.h"
 
 // The .cdb file is big-endian GameCube data that the CPU reads as-is; the
@@ -144,6 +135,5 @@ inline void CDBFromBigEndian(CDB* cdb) {
         }
     }
 }
-#endif
 
 #endif

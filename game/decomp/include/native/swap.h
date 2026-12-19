@@ -2,7 +2,7 @@
 // GameCube-only (big-endian) file formats that the CPU reads directly. The
 // GameCube build reads those as-is, so it never includes this. Data the GPU
 // reads (vertex arrays, display lists, texels) stays big-endian; see
-// FrontlineRewritten's docs/architecture/0003-byte-order.md.
+// docs/architecture/0003-byte-order.md.
 #ifndef _NATIVE_SWAP_H_
 #define _NATIVE_SWAP_H_
 

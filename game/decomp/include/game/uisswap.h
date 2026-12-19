@@ -16,7 +16,6 @@
 #ifndef _GAME_UISSWAP_H_
 #define _GAME_UISSWAP_H_
 
-#ifdef FRONTLINE_NATIVE
 #include <stdlib.h>
 
 #include "game/TibPolygon.h"
@@ -168,6 +167,5 @@ inline bool ScrDataFromBigEndian(UISScrData_t* data) {
     free(done);
     return true;
 }
-#endif
 
 #endif

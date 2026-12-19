@@ -1,6 +1,6 @@
-// Rewritten's soft limiter on the speakers' mix: the game's own mix overloads
-// the output when loud effects land on music and dialogue (D-Day's beach), and
-// the DSP clips it hard. Classic keeps that clipping.
+// A soft limiter on the speakers' mix: the game's own mix overloads the
+// output when loud effects land on music and dialogue (D-Day's beach), and
+// the DSP would clip it hard.
 //
 // A stereo-linked peak limiter with lookahead, plain math so it's tested
 // without the game (tests/limitertest):

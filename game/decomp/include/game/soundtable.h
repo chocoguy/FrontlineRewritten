@@ -18,7 +18,6 @@ public:
     struct SSoundParms {
         /* 0x0 */ s8 m_variantMin;  // event word 2 is random in [min, max]
         /* 0x1 */ s8 m_variantMax;
-#ifdef FRONTLINE_NATIVE
         // clang allocates bitfields from the low bit, CodeWarrior from the
         // high bit: declared in reverse so the file's bits line up.
         /* 0x2 */ s8 m_category : 4;  // event word 1
@@ -26,13 +25,6 @@ public:
         /* 0x2 */ s8 m_scheduled : 1;  // tracked by g_SoundSchedule
         /* 0x2 */ s8 m_flag40 : 1;
         /* 0x2 */ s8 m_altEvent : 1;  // AEMS event 0xE instead of 7
-#else
-        /* 0x2 */ s8 m_altEvent : 1;  // AEMS event 0xE instead of 7
-        /* 0x2 */ s8 m_flag40 : 1;
-        /* 0x2 */ s8 m_scheduled : 1;  // tracked by g_SoundSchedule
-        /* 0x2 */ s8 m_positional : 1;  // placed relative to the listener
-        /* 0x2 */ s8 m_category : 4;  // event word 1
-#endif
         /* 0x4 */ s16 m_randomMin;  // event word 3 is random in [min, max]
         /* 0x6 */ s16 m_randomMax;
         /* 0x8 */ s16 m_volume;

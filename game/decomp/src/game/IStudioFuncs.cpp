@@ -58,14 +58,10 @@ void iSirenTransformfnc(UISTransformAction action, UISTransform_t* xf) {
         g_fScaleValueY = xf->scale[1] == 1.0f ? 1.0f : xf->scale[1];
         g_fScaleValueZ = xf->scale[2] == 1.0f ? 1.0f : xf->scale[2];
         g_matStack->Top()->PreTranslate(CVector3(-xf->pivot[0], -xf->pivot[1], -xf->pivot[2]));
-#ifdef FRONTLINE_NATIVE
         NativeUiTransformBegin(xf);
-#endif
         break;
     case UIS_TRANSFORM_END:
-#ifdef FRONTLINE_NATIVE
         NativeUiTransformEnd(xf);
-#endif
         g_matStack->Pop();
         break;
     }

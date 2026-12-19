@@ -103,7 +103,7 @@ static inline void PATHI_findlead() {
 
 int PATH_fade(int track, int volume, int ms) {
     if (!PATH_LOCK()) {
-        RETURN_NOTHING;
+        return 0;
     }
     s8 level = 1.27f * (float)volume;
     for (int i = 0; i < PATH_MAXPROJECTS; i++) {
@@ -129,12 +129,12 @@ int PATH_fade(int track, int volume, int ms) {
         }
     }
     PATH_UNLOCK();
-    END_RETURN_NOTHING
+    return 0;
 }
 
 int PATH_volume(int track, char volume) {
     if (!PATH_LOCK()) {
-        RETURN_NOTHING;
+        return 0;
     }
     if (volume > 100) {
         volume = 100;
@@ -159,13 +159,13 @@ int PATH_volume(int track, char volume) {
         }
     }
     PATH_UNLOCK();
-    END_RETURN_NOTHING
+    return 0;
 }
 
 // Stops every track of the matching projects.
 int PATH_stop(int track) {
     if (!PATH_LOCK()) {
-        RETURN_NOTHING;
+        return 0;
     }
     for (int i = 0; i < PATH_MAXPROJECTS; i++) {
         if (PATHI_matches(&pfstates[i], track) && PATHI_setproject(i) != 0) {
@@ -179,12 +179,12 @@ int PATH_stop(int track) {
         }
     }
     PATH_UNLOCK();
-    END_RETURN_NOTHING
+    return 0;
 }
 
 int PATH_pause(int track, char pause) {
     if (!PATH_LOCK()) {
-        RETURN_NOTHING;
+        return 0;
     }
     if (track == -1) {
         paused = pause;
@@ -201,7 +201,7 @@ int PATH_pause(int track, char pause) {
         }
     }
     PATH_UNLOCK();
-    END_RETURN_NOTHING
+    return 0;
 }
 
 // Destroys the first matching track (and its project once it has none).
@@ -539,9 +539,7 @@ int PATH_createtrack(int id, int index, const char* file, int latency, SNDPLAYOP
 // instance bit. Returns the project id, -1 when it can't be added.
 int PATH_addmapfile(void* data) {
     PATHMAP* map = (PATHMAP*)data;
-#ifdef FRONTLINE_NATIVE
     PathMapFromBigEndian(map);
-#endif
     int slot = PATH_MAXPROJECTS;
     int result = -1;
     if (!inited && pfactive == 0) {

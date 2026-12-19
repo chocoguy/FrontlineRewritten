@@ -14,10 +14,8 @@
 #include "game/texture.h"
 #include "game/texpack.h"
 #include "game/matrix.h"
-#ifdef FRONTLINE_NATIVE
 #include "native/hooks.h"
 #include "native/render.h"
-#endif
 #include "game/offsetptr.h"
 #include "game/Screen.h"
 #include "game/ShellMenu.h"
@@ -96,9 +94,7 @@ void CPartBin::Link(CDmaTag* tag, CDmaPacket& packet) {
     GXSetZCompLoc(1);
     GXSetZMode(1, 3, 1);
     GXSetCullMode(0);
-#ifdef FRONTLINE_NATIVE
     NativeMeshBin((m_flags & DMESHPART_WEAPON) ? NATIVE_BIN_VIEWMODEL : NATIVE_BIN_CHARACTER);
-#endif
 
     for (; tag != NULL; tag = tag->m_next) {
         GXGetProjectionv(proj);
@@ -188,9 +184,7 @@ void CPartBin::Link(CDmaTag* tag, CDmaPacket& packet) {
     for (int i = 0; i < 30; i += 3) {
         GXLoadNrmMtxImm(identity, i);
     }
-#ifdef FRONTLINE_NATIVE
     NativeMeshBin(NATIVE_BIN_NONE);
-#endif
 }
 
 bool CDMRenderBin::IsUsed() {
@@ -211,10 +205,8 @@ void CDMRenderBin::Link(CDmaTag*, CDmaPacket&) {
         GXSetZMode(1, 3, 1);
         GXSetColorUpdate(0);
         GXSetCopyClear(clear, 0xFFFFFF);
-#ifdef FRONTLINE_NATIVE
         // Before the copy, which then isn't taken for the frame's end.
         NativeDrawClass(NATIVE_DRAW_VIEWMODEL);
-#endif
         GXCopyDisp(g_screen.m_pDrawBuffer, 1);
         GXSetColorUpdate(1);
     }
@@ -364,9 +356,7 @@ void CDMesh::BindSkeleton(CharSkel_t* skel) {
 // under the world's or the weapon's bin.
 void CDMesh::Init(bool weapon) {
     CDMeshPart* prev = NULL;
-#ifdef FRONTLINE_NATIVE
     DMeshFromBigEndian(this);
-#endif
 
     m_flags |= weapon ? DMESH_WEAPON : 0;
     if (m_flags & DMESH_INIT) {
@@ -375,7 +365,6 @@ void CDMesh::Init(bool weapon) {
     int base = (int)PTR_TO_ADDR(this);
     offsetPtr(m_clusters, base);
     offsetPtr(m_parts, base);
-#ifdef FRONTLINE_NATIVE
     // A CPartBin doesn't fit in the file's 0x38-byte part record natively, so
     // the parts are separate objects built from the records.
     {
@@ -392,7 +381,6 @@ void CDMesh::Init(bool weapon) {
         }
         m_parts = parts;
     }
-#endif
     offsetPtr(m_textureNames, base);
     offsetPtr(m_nodes, base);
     offsetPtr(m_variants, base);
@@ -410,18 +398,10 @@ void CDMesh::Init(bool weapon) {
     }
 
     for (u32 i = 0; i < m_numParts; i++) {
-#ifdef FRONTLINE_NATIVE
         CDMeshPart* part = &m_parts[i];  // built above
-#else
-        CDMeshPart* part = new (&m_parts[i]) CPartBin;
-        offsetPtr(part->field_0x34, base);
-        offsetPtr(part->m_lists, base);
-#endif
         for (u32 j = 0; j < part->m_numLists; j++) {
             offsetPtr(part->m_lists[j].data, base);
-#ifdef FRONTLINE_NATIVE
             NativeMeshForget(part->m_lists[j].data);
-#endif
         }
         if (!(m_flags & DMESH_MORPH)) {
             if (prev != NULL) {

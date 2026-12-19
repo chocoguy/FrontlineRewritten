@@ -45,18 +45,16 @@
 #include "game/staticmesh.h"
 #include "math.h"
 #include "string.h"
-#ifdef FRONTLINE_NATIVE
 #include "native/corpses.h"
 #include "native/enemy_grenades.h"
 #include "native/health.h"
 #include "native/limits.h"
-#endif
 
 // Pools.
 #define POOL_DESTRUCTABLES 0  // BSGO_Destructable, 200
 #define POOL_ACTORS 1         // BSGO_Soldier / BSGO_Tank, ACTOR_POOL_SIZE
 // Live soldiers and tanks at once (natively more: native/limits.h).
-#define ACTOR_POOL_SIZE GC_SIZE(25, NATIVE_MAX_ACTORS)
+#define ACTOR_POOL_SIZE NATIVE_MAX_ACTORS
 
 static BSUtilObjectInstanceMemoryAllocator g_pObjectAllocators[2];
 static BSUtilObjectInstanceMemoryAllocator g_pVolumeAllocator;          // boxes and spheres
@@ -94,9 +92,7 @@ BSGO_Basic* g_pGermanList;
 BSGO_Basic* g_pTankList;
 int g_numActiveSoldiers;
 int g_maxActiveSoldiers;
-#ifdef FRONTLINE_NATIVE
 static int s_levelMaxActiveSoldiers;  // the level's own, before an overlay
-#endif
 static float g_fDumpObjectCollisionRadius;
 int g_iNumberOfEnemiesSpawned;
 
@@ -150,13 +146,9 @@ static inline const char* ChildScript(TriggerObjectData_struct* data) {
 // The bounding box of a static object's mesh.
 // (The root node, viewed as a box with the GameCube layout.)
 static inline CVolBox* MeshBounds(CStaticObject* obj) {
-#ifdef FRONTLINE_NATIVE
     static CVolBox bounds;
     bounds = GCVolBox(obj->m_pMesh->m_pData->m_nodes);
     return &bounds;
-#else
-    return *(CVolBox**)(*(u8**)((u8*)obj->m_pMesh + 4) + 0x20);
-#endif
 }
 
 void* BSGO_Player::GetScriptData() {
@@ -342,10 +334,8 @@ void BSGO_Tank::Destroy() {
 void BSGO_Soldier::Destroy() {
     g_numActiveSoldiers--;
     Unlink(this, g_pGermanList);
-#ifdef FRONTLINE_NATIVE
     // Rewritten keeps the body, and cleans up the rest itself.
     if (!NativeCorpseKeep(m_soldier))
-#endif
     {
         m_soldier->CleanUp();
         g_AnimObjFactory.ReleaseObject(m_soldier);
@@ -409,10 +399,8 @@ BSGO_Player* CreatePlayer(TriggerObject_struct* trigger, int index) {
     } else {
         health = maxHealth;
     }
-#ifdef FRONTLINE_NATIVE
     // Rewritten's regenerating health: every stage starts full.
     health = NativeStartHealth(health, maxHealth);
-#endif
     go->m_scriptData[0] = health;
     CreateBSObject(ChildScript(data), &go->m_object, go, trigger, (void**)&go->m_scriptData[3]);
     player->SetScript(go->m_object);
@@ -766,10 +754,8 @@ BSGO_Soldier* CreateGerman(TriggerObject_struct* trigger, int arg, bool queue) {
     }
     soldier->AddWeapon(1, *(int*)((u8*)data + 0x9C));
     soldier->AddWeapon(2, *(int*)((u8*)data + 0xA0));
-#ifdef FRONTLINE_NATIVE
     // Rewritten: every enemy carries grenades.
     NativeArmEnemyGrenade(soldier, data->m_team);
-#endif
     CVector3 pos;
     pos.x = data->m_position[0];
     pos.y = data->m_position[1];
@@ -890,12 +876,10 @@ void* HitDumpObject(CStaticObject* obj, int* value, int* crc, EDumpType* type, i
 // It can be picked up if the player needs it; the oldest pickup makes room
 // when 25 exist.
 CStaticObject* CreateDumpObject(const CVector3& pos, const CQuaternion& orientation, int crc, int value) {
-#ifdef FRONTLINE_NATIVE
     // Rewritten's regenerating health: enemies and crates drop no health.
     if (NativeSkipDumpObject(crc)) {
         return NULL;
     }
-#endif
     CStaticObject* obj = CStaticObjectFactory::AllocateStaticObject(crc, -1);
     if (obj == NULL) {
         DebugMsg("\nERROR: Unable to create DumpObject type 0x%x.\n  CRP might not be in level file.\n", crc);
@@ -911,12 +895,8 @@ CStaticObject* CreateDumpObject(const CVector3& pos, const CQuaternion& orientat
     u8* mesh = (u8*)obj->m_pMesh;
     obj->Init();
     CVolSphere* local = AllocateSphereVolume();
-#ifdef FRONTLINE_NATIVE
     CVolBox boundsCopy = GCVolBox(((CStaticMesh*)mesh)->m_pData->m_nodes);
     CVolBox* bounds = &boundsCopy;
-#else
-    CVolBox* bounds = *(CVolBox**)(*(u8**)(mesh + 4) + 0x20);
-#endif
     float half = g_fDumpObjectCollisionRadius * 0.5f;
     CVector3 center(0.0f, 0.0f, half);
     center.z = half + bounds->m_center.z;
@@ -1122,13 +1102,13 @@ void ShutdownObjectCreators() {
 }
 
 // Pool element sizes: the largest object built in each pool's slots.
-#define VOLUME_SLOT_SIZE GC_SIZE(0x50, sizeof(CVolSphere) > sizeof(CVolBox) ? sizeof(CVolSphere) : sizeof(CVolBox))
-#define ENVMOD_SLOT_SIZE GC_SIZE(0x80, sizeof(CCollisionVolume))
-#define ANIMVOLUME_SLOT_SIZE GC_SIZE(0x7C0, sizeof(CAnimatedVolume))
+#define VOLUME_SLOT_SIZE (sizeof(CVolSphere) > sizeof(CVolBox) ? sizeof(CVolSphere) : sizeof(CVolBox))
+#define ENVMOD_SLOT_SIZE sizeof(CCollisionVolume)
+#define ANIMVOLUME_SLOT_SIZE sizeof(CAnimatedVolume)
 // Each soldier takes two animated volumes (its hit and world spheres) and a
 // box: natively room for every actor native/limits.h allows.
-#define ANIMVOLUME_POOL_SIZE GC_SIZE(50, 50 + 2 * NATIVE_MAX_ACTORS)
-#define VOLUME_POOL_SIZE GC_SIZE(450, 450 + 2 * NATIVE_MAX_ACTORS)
+#define ANIMVOLUME_POOL_SIZE (50 + 2 * NATIVE_MAX_ACTORS)
+#define VOLUME_POOL_SIZE (450 + 2 * NATIVE_MAX_ACTORS)
 
 static inline int Align16(int size) {
     return size + ((0x10 - (size & 0xF)) & 0xF);
@@ -1171,14 +1151,12 @@ void InitObjectCreators() {
     g_delayDestroyTail = 0;
     g_numActiveSoldiers = 0;
     g_maxActiveSoldiers = TLT_FindNextResourceByType((TLTResourceID)0xD, NULL)->fields[LS_MAX_SOLDIERS].value;
-#ifdef FRONTLINE_NATIVE
     // Rewritten's level overlay may let more be alive at once.
     s_levelMaxActiveSoldiers = g_maxActiveSoldiers;
     if (!g_bInMultiplayerMode) {
         g_maxActiveSoldiers = NativeMaxActiveSoldiers(g_Shell.Get_currentMission(), g_Shell.Get_currentStage(),
                                                       g_maxActiveSoldiers);
     }
-#endif
     g_iNumGermansQueuedThisFrame = 0;
     g_iGermanCreationQueueHeadIndex = 0;
     g_iGermanCreationQueueTailIndex = 0;
@@ -1254,7 +1232,6 @@ void* BSGO_Soldier::GetEmbeddedHitReactionInfo() {
     return (u8*)&m_scriptData[0x22];
 }
 
-#ifdef FRONTLINE_NATIVE
 // For the level editor's Limits panel (native/limits.h).
 extern "C" int NativeActorPoolUse(int* capacity) {
     *capacity = g_pObjectAllocators[POOL_ACTORS].m_maxElements;
@@ -1264,4 +1241,3 @@ extern "C" int NativeActorPoolUse(int* capacity) {
 extern "C" int NativeLevelMaxActiveSoldiers(void) {
     return s_levelMaxActiveSoldiers;
 }
-#endif

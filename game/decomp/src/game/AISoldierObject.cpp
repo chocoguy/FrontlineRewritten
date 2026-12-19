@@ -1,8 +1,6 @@
 #include "game/AISoldierObject.h"
-#ifdef FRONTLINE_NATIVE
 #include "native/ai.h"
 #include "native/mods.h"
-#endif
 
 void* CAISoldierObject::operator new(unsigned long size, void* buffer) {
     return buffer;
@@ -22,12 +20,10 @@ CAISoldierObject::~CAISoldierObject() {}
 void CAISoldierObject::PreUpdate() {}
 
 void CAISoldierObject::Update(float dt) {
-#ifdef FRONTLINE_NATIVE
     if (NativeAIOn()) {
         NativeAISoldierUpdate(this);
     }
     NativeModSoldierUpdate(this);
-#endif
     if (UpdateReactionTime() && m_pTarget != NULL) {
         UpdateTargetPosition();
     }
@@ -173,13 +169,11 @@ CAIObject* CAISoldierObject::ChooseTarget(CAIObject* list, float sightRange) {
     if (current != NULL) {
         best = current;
         bestDist = TargetDistance(this, current) - 2.0f;
-#ifdef FRONTLINE_NATIVE
         // Rewritten: a dead target, or one long out of sight, loses its
         // preference to any target in sight.
         if (NativeAIOn() && !NativeAIKeepTarget(this, current)) {
             bestDist = 1e30f;
         }
-#endif
     }
     for (CAIObject* obj = list; obj != NULL; obj = obj->m_pNext) {
         if (obj == this || obj == best) {
@@ -188,11 +182,9 @@ CAIObject* CAISoldierObject::ChooseTarget(CAIObject* list, float sightRange) {
         if (!IsEnemyTeam(field_0x14, obj->field_0x14) || (int)obj->m_status.m_vars[AISTATUS_HEALTH] <= 0) {
             continue;
         }
-#ifdef FRONTLINE_NATIVE
         if (NativeModIgnores(this, obj)) {
             continue;
         }
-#endif
         float range = sightRange;
         if (obj->m_field_0x730) {
             range = sightRange * 0.5f;

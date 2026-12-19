@@ -15,15 +15,10 @@ struct CPathNode {
     /* 0x00 */ f32 m_pos[3];
     /* 0x0C */ PTR32(CSearchNode) m_pSearchNode;  // the search node visiting this node, if any
     /* 0x10 */ u8 m_numLinks;
-#ifdef FRONTLINE_NATIVE
     // clang allocates bitfields from the low bit, CodeWarrior from the high
     // bit: declared in reverse so the file's bits line up.
     /* 0x11 */ u8 m_flags : 7;
     /* 0x11 */ u8 m_enabled : 1;  // cleared while a dynamic obstacle blocks the node
-#else
-    /* 0x11 */ u8 m_enabled : 1;  // cleared while a dynamic obstacle blocks the node
-    /* 0x11 */ u8 m_flags : 7;
-#endif
     /* 0x12 */ u8 unk_0x12[0x2];
     /* 0x14 */ PTR32(s16) m_links;  // indices of the linked nodes
 

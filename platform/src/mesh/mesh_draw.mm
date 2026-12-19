@@ -57,9 +57,6 @@ uint32_t g_pointsSerial;  // changes with each NativeSceneLights
 
 void Configure() {
     g_configured = true;
-    if (NativeModernRender() == 0) {
-        return;
-    }
     // Every bin by default. FRONTLINE_NATIVE_BINS=world,prop,character,viewmodel (or all) for some.
     const char* bins = std::getenv("FRONTLINE_NATIVE_BINS");
     if (bins == nullptr) {

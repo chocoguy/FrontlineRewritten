@@ -85,7 +85,6 @@ public:
         GXInitLightSpot(&m_lightObj, 57.295776f * m_spotAngle, 2);
     }
 
-#ifdef FRONTLINE_NATIVE
     // The scene's words (extent links, then the light list links), pointers
     // natively so they sit where CScene writes them, as in the other nodes.
     void* field_0xC;
@@ -96,16 +95,6 @@ public:
     u32 field_0x20;
     void* field_0x24;
     void* field_0x28;
-#else
-    /* 0xC */ u32 field_0xC;
-    /* 0x10 */ u32 field_0x10;
-    /* 0x14 */ u32 field_0x14;
-    /* 0x18 */ u32 field_0x18;
-    /* 0x1C */ u32 field_0x1C;
-    /* 0x20 */ u32 field_0x20;
-    /* 0x24 */ u32 field_0x24;
-    /* 0x28 */ u32 field_0x28;
-#endif
     /* 0x2C */ GXLightObj m_lightObj;
     /* 0x70 */ CMatrix m_localToWorld;
     /* 0xB0 */ f32 m_color[4];  // rgba; animated lights use 0..255
@@ -143,11 +132,9 @@ public:
     // Ids are u32, not unsigned long: natively a script's int id with the top
     // bit set would sign-extend to 64 bits and never match.
     static CLight* Create(u32);  // 0x80078648
-#ifdef FRONTLINE_NATIVE
     // An instanced light playing `info`, which needn't be in the level's
     // table (Rewritten's flash lighting); NULL when the pool is full.
     static CLight* CreateFlash(MOH_animatedLight_Struct* info);
-#endif
     static void Register(void*, int);  // 0x80078674
     static void ResetClass();  // 0x80078688
     static void InitClass(CScene*);  // 0x800787D4

@@ -52,13 +52,11 @@
 #include "game/MathFun.h"
 #include "game/Moh2.h"
 #include "game/gameconfig.h"
-#ifdef FRONTLINE_NATIVE
 #include "native/health.h"
 #include "native/hit_markers.h"
 #include "native/ironsights.h"
 #include "native/mods.h"
 #include "native/weapons.h"
-#endif
 #include "math.h"
 #include "stdio.h"
 #include "string.h"
@@ -972,7 +970,7 @@ void CPlayerObject::Orthonormalize() {
 int CPlayerObject::Yaw(float angle) {
     m_tm.RotateZ(angle);
     m_yaw += angle;
-    END_RETURN_NOTHING
+    return 0;
 }
 
 void CPlayerObject::Roll(float) {}
@@ -1280,7 +1278,7 @@ int CPlayerObject::SetPlayersMountedMGPositions(CMatrix* gunTM) {
     muzzle.Multiply(m_mgMuzzleTM, muzzle);
     m_pMGWeapon->m_aimDir = *(CVector3*)muzzle.m[1];
     m_pMGWeapon->m_aimOrigin = *(CVector3*)muzzle.m[3];
-    END_RETURN_NOTHING
+    return 0;
 }
 
 const IVolume* CPlayerObject::GetWorldBoundingVolume(ISceneNode::EVolumeType type) const {
@@ -1415,10 +1413,8 @@ void CPlayerObject::HandleBulletCollision(CBullet* bullet, const CCollision& cls
             m_ui.AddHitDirection(3);
             event->m_side = 1;
         }
-#ifdef FRONTLINE_NATIVE
         // Rewritten's hit markers (with the compass hidden).
         NativeHitFromTravel(this, firedBy, dir);
-#endif
         if (g_cheats.m_invincible) {
             event->m_damage = 0;
         } else if (g_cheats.field_0xE) {
@@ -1610,7 +1606,7 @@ int CPlayerObject::AttemptUpdate(float dt) {
         m_contacts.m_size = 0;
     }
     m_groundZ = 0.0f;
-    END_RETURN_NOTHING
+    return 0;
 }
 
 // Multiplayer: the body's walk animation (speed and direction). Single
@@ -1684,7 +1680,7 @@ int CPlayerObject::CommitUpdate() {
             m_velocity.x = 0.0f;
             m_onGround = 1;
             AttemptUpdate(0.0f);
-            RETURN_NOTHING;
+            return 0;
         }
         toggle = true;
     } else {
@@ -1716,11 +1712,11 @@ int CPlayerObject::CommitUpdate() {
     field_0x288 = *(CVector3*)m_tm.m[3];
     m_eyeHeight = m_localCapsule.m_line.m_end.z;
     if (m_pMGWeapon == NULL) {
-        RETURN_NOTHING;
+        return 0;
     }
     m_pMGWeapon->Update(m_dt, !m_onMG);
     if (!m_pMGWeapon->m_fired) {
-        RETURN_NOTHING;
+        return 0;
     }
     if (m_pMGWeapon != m_pMGCannon) {
         CParticleSystem* ps = CParticleSystem::Create(0x2C0C51FB);
@@ -1732,11 +1728,11 @@ int CPlayerObject::CommitUpdate() {
     }
     g_Shell.Set_shotsFired(1, false);
     if (!m_mgEjects) {
-        RETURN_NOTHING;
+        return 0;
     }
     CThrownObject* casing = CreateSpecialThrownObject(NULL, 0x9AB689E6, -1);
     if (casing == NULL) {
-        RETURN_NOTHING;
+        return 0;
     }
     casing->SetCollisionId((EClsnId)-1);
     CMatrix tm;
@@ -1761,7 +1757,7 @@ int CPlayerObject::CommitUpdate() {
     spin.RotateZ(rz);
     casing->m_spin.SetFromMatrix(spin);
     casing->BeginUpdate(1.0f);
-    END_RETURN_NOTHING
+    return 0;
 }
 
 // Slides the velocity along this frame's contacts: off the plane it pushes
@@ -2349,9 +2345,7 @@ int CPlayerObject::Init() {
         g_pMGCrossHair = ::new (&g_pMGCrossHairMem) CSprite(ADDR_TO_PTR(char, res->fields[29].value), (CSprite::ESpriteLoadType)1, (ERenderPriority)0xA);
     }
     field_0x6F4 = g_pMGCrossHair;
-#ifdef FRONTLINE_NATIVE
     NativeLoadRifleCrosshair();
-#endif
     if (m_pMuzzleFlashSprite == NULL) {
         m_pMuzzleFlashSprite = new CSprite("data\\bitmaps\\MuzzleFlash.gsh", (CSprite::ESpriteLoadType)1, (ERenderPriority)7);
     }
@@ -2359,7 +2353,7 @@ int CPlayerObject::Init() {
     m_playerIndex = 0;
     field_0x768 = 0;
     field_0x1298 = 0;
-    END_RETURN_NOTHING
+    return 0;
 }
 
 CPlayerObject::CPlayerObject() : m_contacts(-1) {
@@ -2589,7 +2583,6 @@ void CPlayerObject::SetUsingMountedMachineGun(bool on, CStaticObject* gun) {
 }
 
 // A screen-space quad of an overlay sprite (u, v, x, y per corner).
-#ifdef FRONTLINE_NATIVE
 static inline void SetQuadX(_spritepolyvert* v, float x0, float x1);
 
 // Widescreen: a full-view overlay's sides filled out to the screen's edges
@@ -2612,7 +2605,6 @@ static void NativeOverlayMargins(CSprite* sprite, float left, float top, float r
     SetQuadX(v, right, right + m);
     sprite->DrawPoly(v, 4, (CSprite::EPolyPrimType)5);
 }
-#endif
 
 static inline void SetQuadX(_spritepolyvert* v, float x0, float x1) {
     v[0].x = x0;
@@ -2645,13 +2637,9 @@ void CPlayerObject::Draw(CDrawContext& ctx) {
     }
     bool scope = false;
     m_scopeView = 0;
-#ifdef FRONTLINE_NATIVE
     // Rewritten's iron sights: a scope's overlay waits for the gun to rise.
     if (NativeSightOverlay(current, m_zoomed) && weapon != NULL && current != NULL &&
         (!weapon->m_bReloading || weapon->m_reserveAmmo == 0)) {
-#else
-    if (m_zoomed && weapon != NULL && current != NULL && (!weapon->m_bReloading || weapon->m_reserveAmmo == 0)) {
-#endif
         int mode = g_cheats.field_0x2 ? 3 : current->m_hideMode;
         m_scopeView = mode == 3;
         scope = current->m_pSprite0 != NULL;
@@ -2663,24 +2651,18 @@ void CPlayerObject::Draw(CDrawContext& ctx) {
         } else if (m_onMG) {
             crosshair = NULL;
         }
-#ifdef FRONTLINE_NATIVE
         if (crosshair == NULL && current != NULL) {
             crosshair = NativeRifleCrosshair(weapon);
         }
-#endif
         bool on;
         if (g_bInMultiplayerMode) {
             on = g_Shell.m_players[m_controllerPort].m_crosshair != 0;
         } else {
             on = (u8)g_Shell.GetCrosshairStatus() != 0;
         }
-#ifdef FRONTLINE_NATIVE
         // Rewritten's iron sights take the crosshair's place while raised.
         bool shown = NativeSightCrosshair(this, m_zoomed, on) != 0;
         if (crosshair != NULL && !m_dead && !weapon->m_bReloading && !m_hideWeapon && shown) {
-#else
-        if (crosshair != NULL && !m_dead && !weapon->m_bReloading && !m_hideWeapon && (m_zoomed || on)) {
-#endif
             int w = g_pScreen->GetWidth();
             int h = g_pScreen->GetHeight();
             int x = (float)w * ((g_viewport.m_left + g_viewport.m_right) * 0.5f);
@@ -2877,9 +2859,7 @@ void CPlayerObject::Draw(CDrawContext& ctx) {
                 current->m_pSprite0->DrawPoly(v, 4, (CSprite::EPolyPrimType)5);
             }
         }
-#ifdef FRONTLINE_NATIVE
         NativeOverlayMargins(current->m_pSprite0, left, top, right, bottom);
-#endif
     }
     if (m_onMG && m_pMGWeapon != m_pMGCannon && (u8)m_pMGWeapon->GetMuzzleFlashStatus() && !g_cheats.field_0xB &&
         g_pStaticObjectMuzzleFlashPlayer != NULL) {
@@ -2932,7 +2912,6 @@ static inline bool AltControls(CPlayerObject* player) {
     return g_Shell.Get_currentControllerSetting() == 2;
 }
 
-#ifdef FRONTLINE_NATIVE
 // Mouse look: this frame's mouse movement, as a look rate added to the
 // sticks' so camera shake and recoil treat both alike. The movement is scaled
 // by the zoom (the view's width relative to the normal view, NORMAL_FOV), so
@@ -2953,7 +2932,6 @@ static void AddMouseLook(CPlayerObject* player, float dt, float limit, float& pi
     yaw += mouseYaw;
     pitch += mousePitch;
 }
-#endif
 
 // Mounted gun shaking while it fires.
 static float osc = 0.0f;
@@ -2966,10 +2944,8 @@ static float osc_dist = 0.006f;
 // and falling damage, explosion pushes, recoil, the eye matrix, script
 // events and sounds.
 int CPlayerObject::BeginUpdate(float dt) {
-#ifdef FRONTLINE_NATIVE
     // Rewritten's regenerating health.
     NativeHealthUpdate(this, dt);
-#endif
     for (int i = 0; i < NUM_WEAPONS; i++) {
         if (m_weapons[i] != NULL) {
             m_weapons[i]->m_lightVolumes.Update(dt);
@@ -3059,10 +3035,8 @@ int CPlayerObject::BeginUpdate(float dt) {
     } else {
         TransitionFOV(NORMAL_FOV, 140.0f);
     }
-#ifdef FRONTLINE_NATIVE
     // Rewritten's iron sights: the view zooms as the gun rises.
     NativeAimView(this);
-#endif
     m_wasZoomed = m_zoomed;
     int zoomInput = g_inputMgr.GetValue(m_controllerPort, INPUT_ZOOM);
     if (GetCurrentPlayerWeapon() != NULL && (g_cheats.field_0x2 ? 3 : GetCurrentPlayerWeapon()->m_hideMode) != 0 &&
@@ -3148,9 +3122,7 @@ int CPlayerObject::BeginUpdate(float dt) {
                 lookPitch = lookPitch * sens;
                 lookYaw = lookYaw * sens;
             }
-#ifdef FRONTLINE_NATIVE
             AddMouseLook(this, dt, 0.0f, lookPitch, lookYaw);
-#endif
         } else {
             lookPitch = 0.0f;
             lookYaw = 0.0f;
@@ -3229,9 +3201,7 @@ int CPlayerObject::BeginUpdate(float dt) {
         int lookInput = g_Shell.Get_currentControllerSetting() == 2 ? INPUT_LOOK_ALT : INPUT_LOOK;
         lookPitch = m_mgCannonScale * ((0.0078125f * turn) * (invert * InputValue(this, lookInput)));
         lookYaw = m_mgCannonScale * ((0.0078125f * turn) * (float)-g_inputMgr.GetValue(m_controllerPort, INPUT_TURN));
-#ifdef FRONTLINE_NATIVE
         AddMouseLook(this, dt, m_mgCannonScale * turn, lookPitch, lookYaw);
-#endif
         if (m_pMGWeapon == m_pMGCannon) {
             // The turret's turning sound.
             if (lookPitch == 0.0f && lookYaw == 0.0f) {
@@ -3373,9 +3343,7 @@ int CPlayerObject::BeginUpdate(float dt) {
         if (m_attachedKeepWeapon) {
             lookPitch = LOOK_RATE * (LookInvert(this) * InputValue(this, INPUT_LOOK));
             lookYaw = LOOK_RATE * (float)-g_inputMgr.GetValue(m_controllerPort, INPUT_TURN);
-#ifdef FRONTLINE_NATIVE
             AddMouseLook(this, dt, 0.0f, lookPitch, lookYaw);
-#endif
         } else {
             lookPitch = 0.0f;
             lookYaw = 0.0f;
@@ -3409,12 +3377,10 @@ int CPlayerObject::BeginUpdate(float dt) {
             }
         }
     }
-#ifdef FRONTLINE_NATIVE
     // Rewritten's Flying mod: flight replaces gravity and the jump.
     if (NativeModPlayerFly(this, dt, grounded, jump)) {
         jump = false;
     }
-#endif
     if (m_pushed && !m_attached) {
         // An explosion: thrown, without control until landing.
         m_pushed = 0;
@@ -3520,10 +3486,8 @@ int CPlayerObject::BeginUpdate(float dt) {
 
     // Firing (and grenades: held to throw further, or cooked).
     float fire = InputValue(this, INPUT_FIRE);
-#ifdef FRONTLINE_NATIVE
     // Rewritten: a semi-automatic fires once a trigger pull.
     fire = NativeTriggerInput(this, fire);
-#endif
     if (m_grenadeHoldTime >= 0.0f && !m_hideWeapon) {
         m_grenadeHoldTime = m_grenadeHoldTime + dt;
         if (m_grenadeHoldTime > 120.0) {
@@ -3636,5 +3600,5 @@ done:
     if (g_inputMgr.GetValue(m_controllerPort, INPUT_HINT) != 0 && !g_bInMultiplayerMode) {
         DisplayHint();
     }
-    END_RETURN_NOTHING
+    return 0;
 }

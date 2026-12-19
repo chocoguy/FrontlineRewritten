@@ -26,15 +26,10 @@ bool IsFolder(const char* folder, const char* sub) {
 
 bool FrontlineIsDisc(const char* folder) { return IsFolder(folder, "sys") && IsFolder(folder, "files"); }
 
-static_assert(FrontlineModeClassic == NATIVE_MODE_CLASSIC && FrontlineModeRewritten == NATIVE_MODE_REWRITTEN);
-
-void FrontlineSetGameMode(int mode) { frontline::SetGameMode(mode); }
 void FrontlineSetRenderLines(int lines) { frontline::SetRenderLines(lines); }
 void FrontlineSetWidescreen(float aspect) { frontline::SetWidescreen(aspect); }
-void FrontlineSetHighFrameRate(bool on) { frontline::SetHighFrameRate(on); }
 void FrontlineSetMsaa(int samples) { frontline::SetMsaa(samples); }
 void FrontlineSetDrawDistance(float times) { frontline::SetDrawDistance(times); }
-void FrontlineSetModernRenderer(bool on) { frontline::SetModernRenderer(on); }
 void FrontlineSetCorrectedLighting(bool on) { frontline::SetCorrectedLighting(on); }
 void FrontlineSetBlobShadows(bool on) { frontline::SetBlobShadows(on); }
 void FrontlineSetFastSmoke(bool on) { frontline::SetFastSmoke(on); }
@@ -45,13 +40,7 @@ void FrontlineSetUnfairAI(bool on) { frontline::SetUnfairAI(on); }
 void FrontlineSetTimeOfDay(int time) { frontline::SetTimeOfDay(time); }
 void FrontlineSetFieldOfView(float degrees) { frontline::SetFieldOfView(degrees); }
 void FrontlineSetFullAutoSpringfield(bool on) { frontline::SetFullAutoSpringfield(on); }
-void FrontlineSetIronSights(bool on) { frontline::SetIronSights(on); }
-void FrontlineSetRegenHealth(bool on) { frontline::SetRegenHealth(on); }
 void FrontlineSetShowCompass(bool on) { frontline::SetShowCompass(on); }
-void FrontlineSetEnemyGrenades(bool on) { frontline::SetEnemyGrenades(on); }
-void FrontlineSetSquadAI(bool on) { frontline::SetSquadAI(on); }
-void FrontlineSetRewrittenWeapons(bool on) { frontline::SetRewrittenWeapons(on); }
-void FrontlineSetColorPalette(bool vivid) { frontline::SetColorPalette(vivid); }
 int FrontlineModCount(void) { return frontline::ModCount(); }
 const char* FrontlineModKey(int mod) { return frontline::ModKey(mod); }
 const char* FrontlineModTitle(int mod) { return frontline::ModTitle(mod); }

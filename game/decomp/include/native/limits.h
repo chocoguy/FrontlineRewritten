@@ -1,9 +1,8 @@
-// Native build only: the game's object limits, raised natively for bigger
-// battles (ROADMAP GP2; docs/port/editor-status.md "E3" in FrontlineRewritten).
-// The GameCube build keeps its own sizes (GC_SIZE); natively the pools are
-// larger in both modes, which changes nothing until a level uses the room.
-// How many soldiers may be alive at once stays the level's own number, except
-// in Rewritten where a level overlay can raise it (NativeMaxActiveSoldiers).
+// The game's object limits, raised above the GameCube's for bigger battles
+// (ROADMAP GP2; docs/port/editor-status.md "E3"). The larger pools change
+// nothing until a level uses the room. How many soldiers may be alive at once
+// stays the level's own number unless a level overlay raises it
+// (NativeMaxActiveSoldiers).
 #ifndef _NATIVE_LIMITS_H_
 #define _NATIVE_LIMITS_H_
 

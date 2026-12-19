@@ -3,7 +3,7 @@
 SNDPKTPLAYSTATE sndpps;
 
 extern "C" int SNDPKTPLAY_overhead(int frames) {
-    return SNDPLATFORM_packetoverhead() + frames * sizeof(SNDPKTFRAME) + GC_SIZE(0x64, sizeof(SNDPKTPLAY));
+    return SNDPLATFORM_packetoverhead() + frames * sizeof(SNDPKTFRAME) + sizeof(SNDPKTPLAY);
 }
 
 extern "C" int SNDPKTPLAY_create(SNDPKTFRAMECB frameDone, SNDPKTFREECB framesFree, void* param, void* buffer, int size) {
@@ -26,7 +26,7 @@ extern "C" int SNDPKTPLAY_create(SNDPKTFRAMECB frameDone, SNDPKTFREECB framesFre
     }
     p = (SNDPKTPLAY*)((u8*)buffer + SNDPLATFORM_packetoverhead());
     size -= SNDPLATFORM_packetoverhead();
-    p->numFrames = (u32)(size - GC_SIZE(0x64, sizeof(SNDPKTPLAY))) / sizeof(SNDPKTFRAME);
+    p->numFrames = (u32)(size - sizeof(SNDPKTPLAY)) / sizeof(SNDPKTFRAME);
     p->buffer = buffer;
     p->frameDone = frameDone;
     p->framesFree = framesFree;

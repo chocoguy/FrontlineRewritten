@@ -330,7 +330,6 @@ OFFSET_ASSERT(SNDAEMSSTATE, numSendClients, 0x2B);
 
 extern SNDAEMSSTATE sndaems;
 
-#ifdef FRONTLINE_NATIVE
 #include "native/swap.h"
 
 // AEMS files are big-endian; the native build swaps them in place before the
@@ -496,7 +495,6 @@ inline void AEMSBankFromBigEndian(MODULEBANK* bank) {
         }
     }
 }
-#endif
 
 // Module i of a bank (the module size depends on the version).
 inline MODULE* AEMS_module(MODULEBANK* bank, int i) {

@@ -108,7 +108,6 @@ struct StaticAnimMesh {
 };
 FILE_SIZE_ASSERT(StaticAnimMesh, 0x14);
 
-#ifdef FRONTLINE_NATIVE
 #include "native/swap.h"
 
 // A material as stored in the file; natively CStaticMesh::Init builds a
@@ -154,7 +153,6 @@ inline void StaticAnimMeshFromBigEndian(StaticAnimMesh* anim) {
     NativeSwap32s(anim, sizeof(StaticAnimMesh) / 4);
     NativeSwap32s((u8*)anim + anim->m_frames.addr(), anim->m_numFrames);
 }
-#endif
 
 // size 0xC (operator new); vtable 0x8018B4F0
 class CStaticMesh {

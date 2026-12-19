@@ -4,10 +4,10 @@
 // State size of each graph module type.
 // Each filter's state size, by type.
 static s32 filtersizetable[10] = {
-    GC_SIZE(0x20, sizeof(SRCSTATE)),   GC_SIZE(0x28, sizeof(LPFRCSTATE)), GC_SIZE(0x58, sizeof(LPFSTATE)),
-    GC_SIZE(0x58, sizeof(HPFSTATE)),   GC_SIZE(0x58, sizeof(BPFSTATE)),   GC_SIZE(0x40, sizeof(RESONSTATE)),
-    GC_SIZE(0x20, sizeof(AMPLFSTATE)), GC_SIZE(0x34, sizeof(ECHOSTATE)),  GC_SIZE(0x24, sizeof(MIXERSTATE)),
-    GC_SIZE(0x28, sizeof(SPLITSTATE)),
+    sizeof(SRCSTATE),   sizeof(LPFRCSTATE), sizeof(LPFSTATE),
+    sizeof(HPFSTATE),   sizeof(BPFSTATE),   sizeof(RESONSTATE),
+    sizeof(AMPLFSTATE), sizeof(ECHOSTATE),  sizeof(MIXERSTATE),
+    sizeof(SPLITSTATE),
 };
 
 // phead slot (1-based mixer output) of a module's channel, by [valid outputs - 1][outputs - 1]
@@ -129,13 +129,13 @@ void SNDMIXI_initfx(int rate) {
     int i;
 
     pheaderinfo = filehead;
-    phead = (SFILTER**)SNDMEMI_allocz(GC_SIZE(0x1C, 7 * sizeof(SFILTER*)));
-    memset(phead, 0, GC_SIZE(0x1C, 7 * sizeof(SFILTER*)));
+    phead = (SFILTER**)SNDMEMI_allocz((7 * sizeof(SFILTER*)));
+    memset(phead, 0, (7 * sizeof(SFILTER*)));
     int cfg = (validstructoutputs - 1) * 4;
     plisthead = modlist;
     pconhead = conlist;
     int n = SNDI_getb(pheaderinfo + cfg + 8, 4);
-    pfilterlist = (SFILTER**)SNDMEMI_allocz(n * GC_SIZE(4, sizeof(SFILTER*)));
+    pfilterlist = (SFILTER**)SNDMEMI_allocz(n * sizeof(SFILTER*));
     u8* m = plisthead;
     int r = rate << 8;
     for (i = 0; i < n; i++) {

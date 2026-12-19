@@ -194,10 +194,6 @@ bool Resolve(const File& file, int mission, int stage, gx::Grade* out) {
 }
 
 void ApplyForStage(int mission, int stage) {
-    if (NativeGameMode() != NATIVE_MODE_REWRITTEN) {
-        gx::SetGrade(nullptr);
-        return;
-    }
     File file;
     std::string error;
     if (!Read(file, error)) {

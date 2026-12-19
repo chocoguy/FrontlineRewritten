@@ -119,11 +119,7 @@ static inline s32* AEMS_outputsrc(AEMSCOMPDYNAMIC* d, int output) {
 }
 
 // field += base: a file offset (a PTR32 field natively) becomes a pointer.
-#ifdef FRONTLINE_NATIVE
 #define AEMS_RELOCATE(field, T, base) NativeRelocate(field, PTR_TO_ADDR(base))
-#else
-#define AEMS_RELOCATE(field, T, base) field = (T*)((u8*)field + (u32)(base))
-#endif
 
 void SNDAEMSI_restore() {
     SNDAEMS_removesystem();
@@ -134,9 +130,7 @@ int SNDAEMSI_addsystem(void* data) {
     AEMSSYSTEM* sys = (AEMSSYSTEM*)data;
     int i;
 
-#ifdef FRONTLINE_NATIVE
     AEMSSystemFromBigEndian(sys);
-#endif
     SNDAEMS_linkbank();
     SNDSYS_entercritical();
     sndaems.system = sys;
@@ -204,10 +198,8 @@ void SNDAEMSI_resolvemodulebank(MODULEBANK* bank, char* streamFile, int streamOf
     int i;
     int m;
 
-#ifdef FRONTLINE_NATIVE
     AEMSBankHeaderFromBigEndian(bank);
     AEMSBankFromBigEndian(bank);
-#endif
     SNDSYS_entercritical();
     bank->rt = (MODULEBANKRT*)SNDMEMI_allocz(0x10);
     memset(bank->rt, 0, 0x10);

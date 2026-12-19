@@ -15,15 +15,13 @@ void* ResLoadScreen(unsigned short group, unsigned short screen);  // 0x8008BC10
 void ResUnloadScreen(unsigned short group, unsigned short screen, void* data);  // 0x8008BBE4
 void iSirenTransformfnc(UISTransformAction action, UISTransform_t* xf);  // 0x8008B914
 
-#ifdef FRONTLINE_NATIVE
-// FrontlineRewritten's Exit Game hint on the main menu (game/native/
+// Exit Game hint on the main menu (game/native/
 // exit_game.cpp): NativeExitGameUpdate, each frame, finds whether the main
 // menu is up; the transform hooks move its button hints up a row and draw the
 // new one under them, in their control's frame.
 void NativeExitGameUpdate();
 void NativeUiTransformBegin(UISTransform_t* xf);
 void NativeUiTransformEnd(UISTransform_t* xf);
-#endif
 
 // Scale of the transform applied last.
 extern float g_fScaleValueX;  // 0x8034EAA0

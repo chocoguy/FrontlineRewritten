@@ -97,11 +97,7 @@ static int YUV_convert(unsigned char** planes, int x, int y, int stride, int wid
     }
 
     int lineBytes = fbStride * 2;
-#ifdef FRONTLINE_NATIVE
     char* base = (char*)xfb + x * 2;  // no uncached mirror natively
-#else
-    char* base = (char*)xfb + 0x40000000 + x * 2;  // uncached
-#endif
     int line = y;
     int yOffset = 0;
     int next = 1;

@@ -12,9 +12,7 @@ static int _tex_compare(const char* a, const char* b) {
 
 // Called on a pack in place: fix up the offsets and set up each texture.
 CTexturePack::CTexturePack() {
-#ifdef FRONTLINE_NATIVE
     TexturePackFromBigEndian(this);
-#endif
     offsetPtr(m_names, (int)PTR_TO_ADDR(this));
     offsetPtr(m_textures, (int)PTR_TO_ADDR(this));
     for (u32 i = 0; i < m_numTextures; i++) {

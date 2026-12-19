@@ -27,11 +27,7 @@
 
 // `arg` comes from AnimStStartState as an int: natively a 32-bit address (or
 // a float's or a CRC's bits) in a 64-bit register, so convert it.
-#ifdef FRONTLINE_NATIVE
 #define ARG_ADDR(arg) ((u32)(uptr)(arg))
-#else
-#define ARG_ADDR(arg) ((u32)PTR_TO_ADDR(arg))
-#endif
 #define ARG_PTR(T, arg) ADDR_TO_PTR(T, ARG_ADDR(arg))
 
 #define ANGLE_FULL 0x1000000  // 24-bit angles
@@ -965,9 +961,7 @@ void _find_aim_blend_values(float x, float y, float* w) {
 }
 
 static inline void Swap16(u16& v) {
-#ifdef FRONTLINE_NATIVE
     return;  // little-endian data on a little-endian CPU: nothing to swap
-#endif
     u8* p = (u8*)&v;
     u8 t = p[0];
     p[0] = p[1];
@@ -975,9 +969,7 @@ static inline void Swap16(u16& v) {
 }
 
 static inline void Swap32(u32& v) {
-#ifdef FRONTLINE_NATIVE
     return;  // little-endian data on a little-endian CPU: nothing to swap
-#endif
     u32 x = v;
     u8* p = (u8*)&x;
     u8 b0 = p[0];

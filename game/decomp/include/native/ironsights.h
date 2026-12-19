@@ -1,12 +1,12 @@
-// Native build only: Rewritten's iron sights, implemented in
-// FrontlineRewritten's game/native/ironsights.cpp (plan and status in its
+// Rewritten's iron sights, implemented in
+// game/native/ironsights.cpp (plan and status in its
 // docs/port/iron-sights-plan.md).
 //
 // Originally aiming (the zoom button) narrows the view to the gun's zoom
 // (resource field 25) and leaves the gun drawn at the hip, the crosshair
 // showing; scoped rifles and the Bazooka hide the gun behind an overlay.
-// With iron sights (NativeIronSights in native/hooks.h) aiming raises the
-// gun to the eye instead: a correction between the gun's resource placement
+// With iron sights (always, in single player) aiming raises the gun to the
+// eye instead: a correction between the gun's resource placement
 // and the eye turns it so the line from its rear sight to its front sight
 // runs down the middle of the view. Standing still and leaning while aiming
 // are kept as they were. Single player only.
@@ -19,8 +19,6 @@
 // before.
 #ifndef _NATIVE_IRONSIGHTS_H_
 #define _NATIVE_IRONSIGHTS_H_
-
-#ifdef FRONTLINE_NATIVE
 
 class CMatrix;
 class CPlayerObject;
@@ -79,7 +77,5 @@ void NativeSightDrawCheck(const CPlayerWeaponObject* weapon, float tanX, float t
 // gun from now on (until the stage restarts; the panel sends it again).
 void NativeSightsFillEditor(NativeEditorSights* out);
 void NativeSightsTakeEditor(const NativeEditorSights* in);
-
-#endif
 
 #endif

@@ -30,11 +30,7 @@
 
 // A .cpt or .cdb file's size, its second word. The headers are big-endian
 // until CCompartment::Init swaps them natively.
-#ifdef FRONTLINE_NATIVE
 #define FILE_SIZE_WORD(header) ((int)__builtin_bswap32(((u32*)(header))[1]))
-#else
-#define FILE_SIZE_WORD(header) (((int*)(header))[1])
-#endif
 
 // Streaming states (SRequest::m_state).
 enum {
@@ -472,7 +468,7 @@ int CWorldObject::BeginUpdate(float dt) {
     CVector3 max;
     m_volume.GetExtents(min, max);
     SetExtents(min, max);
-    END_RETURN_NOTHING
+    return 0;
 }
 
 void CWorldObject::Draw(CDrawContext& ctx) {

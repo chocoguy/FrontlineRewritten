@@ -1,15 +1,13 @@
-// Native build only: Rewritten's enhanced enemy AI, implemented in
-// FrontlineRewritten's game/native/ai/. The soldiers' decisions stay in their
+// Rewritten's enhanced enemy AI, implemented in
+// game/native/ai/. The soldiers' decisions stay in their
 // scripts (SoldierA_Roamer and its subclasses); these hooks change the
 // engine services the scripts call: aim, perception, cover choice, grenades,
 // and a squad director that shares what soldiers see.
 //
-// Every hook is called only when NativeAIOn(), so Classic (and Rewritten with
+// Every hook is called only when NativeAIOn(), so multiplayer (and
 // FRONTLINE_AI=off) runs the original code.
 #ifndef _NATIVE_AI_H_
 #define _NATIVE_AI_H_
-
-#ifdef FRONTLINE_NATIVE
 
 #include "types.h"
 
@@ -150,7 +148,5 @@ u32* NativeBSInstruction();
 // Defined in AIObject.cpp: tells one object about a sound (as hearing it
 // would, with the same event data), after `delay` frames.
 void NativeAITellHeard(CAIObject* obj, const CAIFilterSoundInfo& info, int delay);
-
-#endif
 
 #endif

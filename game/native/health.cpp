@@ -22,8 +22,7 @@
 // follows the health missing, plus a short flash on each hit, and below 25 a
 // slow pulse with the meter's.
 //
-// Switches: FRONTLINE_REGEN_HEALTH=0|1 (the setting, platform/src/settings.cpp),
-// FRONTLINE_REGEN_DELAY=<s> and FRONTLINE_REGEN_RATE=<health/s> (every
+// Switches: FRONTLINE_REGEN_DELAY=<s> and FRONTLINE_REGEN_RATE=<health/s> (every
 // difficulty's), FRONTLINE_REGEN_TRACE=1 (logs `[regen]` lines: the stage's
 // latch, the player, each hit, each refill), and for testing
 // FRONTLINE_REGEN_HURT=<s>:<amount>,... (takes `amount` off the health `s`
@@ -167,7 +166,7 @@ Regen Current() {
     return r;
 }
 
-bool RegenOn() { return NativeRegenHealth() != 0 && !g_bInMultiplayerMode; }
+bool RegenOn() { return !g_bInMultiplayerMode; }
 
 void ParseHurts() {
     static bool parsed;
@@ -236,13 +235,13 @@ void Forget() {
 
 void NativeHealthLevelStart(int difficulty, bool multiplayer) {
     s_difficulty = difficulty >= 1 && difficulty <= 3 ? difficulty : 1;
-    g_nativeNoHealthPickups = !multiplayer && NativeRegenHealth() != 0;
+    g_nativeNoHealthPickups = !multiplayer;
     s_packsSkipped = 0;
     s_dropsSkipped = 0;
     Forget();
     Regen r = Current();
     Trace("stage start: difficulty %d, %s, regen %s (%.1f s, %.0f/s), health pickups %s", s_difficulty,
-          multiplayer ? "multiplayer" : "single player", NativeRegenHealth() != 0 ? "on" : "off", r.delay, r.rate,
+          multiplayer ? "multiplayer" : "single player", multiplayer ? "off" : "on", r.delay, r.rate,
           g_nativeNoHealthPickups ? "removed" : "kept");
 }
 

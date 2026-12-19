@@ -1,7 +1,6 @@
-// Native build only: level overlays (docs/port/editor-status.md in
-// FrontlineRewritten). An overlay is a stage's list of edits to the placed
-// objects of its .bpd, saved by the level editor as content/levels/<m>_<s>.json
-// and applied by Rewritten as the stage loads (Classic never applies one).
+// Level overlays (docs/port/editor-status.md). An overlay is a stage's list
+// of edits to the placed objects of its .bpd, saved by the level editor as
+// content/levels/<m>_<s>.json and applied as the stage loads.
 // The platform reads the file (platform/src/overlay.mm); the game applies the
 // edits (game/native/level_overlay.cpp) from LoadPropertyData, between
 // patching the records and creating their scripts.
@@ -45,8 +44,8 @@ typedef struct {
     float lightIntensity;
 } NativeOverlayEdit;
 
-// Platform: the edits for stage <mission>_<stage>, in Rewritten (0 edits in
-// Classic, or without a file). The array stays valid until the next call.
+// Platform: the edits for stage <mission>_<stage> (0 edits without a
+// file). The array stays valid until the next call.
 int NativeLevelOverlay(int mission, int stage, const NativeOverlayEdit** edits);
 
 // Game: applies the current stage's overlay to the patched records
@@ -81,8 +80,7 @@ typedef struct {
 
 struct LevelFileContentsStruct_;
 
-// Platform: stage <mission>_<stage>'s lighting, in Rewritten (flags 0 in
-// Classic or without a file). It also sets the renderer's world and sky
+// Platform: stage <mission>_<stage>'s lighting (flags 0 without a file). It also sets the renderer's world and sky
 // tints for the stage (identity without them).
 void NativeLevelLightingFor(int mission, int stage, NativeLevelLighting* out);
 

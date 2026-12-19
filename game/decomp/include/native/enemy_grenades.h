@@ -1,5 +1,5 @@
-// Native build only: Rewritten's enemy grenades (GP13), implemented in
-// FrontlineRewritten's game/native/enemy_grenades.cpp. The design is in
+// Rewritten's enemy grenades (GP13), implemented in
+// game/native/enemy_grenades.cpp. The design is in
 // docs/port/enemy-grenades-plan.md.
 //
 // Every enemy soldier carries grenades. In the original only the soldiers
@@ -9,8 +9,6 @@
 // loads (NativeEnemyGrenades()). Single player only.
 #ifndef _NATIVE_ENEMY_GRENADES_H_
 #define _NATIVE_ENEMY_GRENADES_H_
-
-#ifdef FRONTLINE_NATIVE
 
 class CSoldierObject;
 
@@ -66,7 +64,5 @@ void NativeTrackGrenade(CThrownBullet* grenade);
 // setting on.
 class CPlayerObject;
 void NativeGrenadeIndicator(CPlayerObject* player);
-
-#endif
 
 #endif

@@ -63,7 +63,6 @@ FILE_SIZE_ASSERT(FONTCHAR, 0x10);
 FILE_SIZE_ASSERT(FONTKERN, 0x4);
 FILE_SIZE_ASSERT(FONT, 0x74);
 
-#ifdef FRONTLINE_NATIVE
 #include "game/shape.h"
 #include "native/swap.h"
 
@@ -101,7 +100,6 @@ inline bool FontFromBigEndian(FONT* font) {
     ShapeFromBigEndian(base + font->shapeOffset);
     return true;
 }
-#endif
 
 // Callbacks the library uses to draw.
 struct FONTDRIVER {

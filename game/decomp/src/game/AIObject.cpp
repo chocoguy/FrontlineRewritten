@@ -5,10 +5,8 @@
 // nodes or spline paths, takes cover points, and tells its script about
 // what happens through events.
 #include "game/AIObject.h"
-#ifdef FRONTLINE_NATIVE
 #include "native/ai.h"
 #include "native/mods.h"
-#endif
 #include "game/AIFilter.h"
 #include "game/AISplinePath.h"
 #include "game/AIStatus.h"
@@ -172,11 +170,9 @@ CAIObject::~CAIObject() {
 }
 
 void CAIObject::RemoveFromGlobalList() {
-#ifdef FRONTLINE_NATIVE
     if (NativeAIOn()) {
         NativeAIRemoved(this);
     }
-#endif
     CAIObject* prev = NULL;
     CAIObject* obj = g_paioAIObjectListStart;
     g_iAIObjectCount--;
@@ -234,11 +230,9 @@ CAIObject* CAIObject::GetGlobalListStart() {
 void CAIObject::ResetGlobalList() {
     g_paioAIObjectListStart = NULL;
     g_iAIObjectCount = 0;
-#ifdef FRONTLINE_NATIVE
     if (NativeAIOn()) {
         NativeAIReset();
     }
-#endif
 }
 
 // Forgets having seen the target (the original's test is reversed: it
@@ -246,11 +240,7 @@ void CAIObject::ResetGlobalList() {
 // forgets 3 seconds after it, as intended).
 bool CAIObject::UpdateReactionTime() {
     if (m_pTarget == NULL) {
-#ifdef FRONTLINE_NATIVE
         if (NativeAIOn() ? AINow() > 3.0f + m_lastSeenTime : 3.0f + m_lastSeenTime > AINow()) {
-#else
-        if (3.0f + m_lastSeenTime > AINow()) {
-#endif
             m_targetSeen = 0;
         }
     } else if (m_targetSeen) {
@@ -267,23 +257,19 @@ void CAIObject::Init() {
     m_pNext = g_paioAIObjectListStart;
     g_paioAIObjectListStart = this;
     g_iAIObjectCount++;
-#ifdef FRONTLINE_NATIVE
     if (NativeAIOn()) {
         NativeAIAdded(this);
     }
-#endif
 }
 
 // Whether a grenade thrown from here reaches the aim point: the launch
 // speed for that distance (with some error), or -1 if the arc is blocked or
 // the target is too close.
 float CAIObject::TestGrenadeShot(float) {
-#ifdef FRONTLINE_NATIVE
     // Rewritten: arcs at three angles, and one enemy grenade at a time.
     if (NativeAIOn()) {
         return NativeAITestGrenadeShot(this);
     }
-#endif
     float dist = m_position.GetDistanceXYReal(m_targetPosition) +
                  3.464f * (m_targetPosition.field_0x8 - (0.5f + m_position.field_0x8));
     if (dist < 10.0f) {
@@ -418,12 +404,8 @@ static inline void AdjustAimHeight(CAIObject* self) {
         self->m_targetPosition.field_0x8 += 1.2f;
         target = self->m_pTarget;
         if (target != NULL && target->IsCrouching()) {
-#ifdef FRONTLINE_NATIVE
             // The original raises the aim for a crouching target; Rewritten lowers it.
             self->m_targetPosition.field_0x8 += NativeAIOn() ? -0.8f : 1.2f;
-#else
-            self->m_targetPosition.field_0x8 += 1.2f;
-#endif
         }
         break;
     case 8:
@@ -490,11 +472,9 @@ void CAIObject::UpdateTargetPosition() {
     m_targetPosition.field_0x0 += dist * m_aimError.m_pos.field_0x0;
     m_targetPosition.field_0x4 += dist * m_aimError.m_pos.field_0x4;
     m_targetPosition.field_0x8 += dist * m_aimError.m_pos.field_0x8;
-#ifdef FRONTLINE_NATIVE
     if (NativeAIOn()) {
         NativeAIAdjustAim(this, dt, dist);
     }
-#endif
     m_targetUpdateTime = AINow();
 }
 
@@ -728,13 +708,11 @@ static inline void SetAttackerCount(CAIObject* obj, int count) {
 }
 
 CAIObject* CAIObject::SetTarget(CAIObject* target) {
-#ifdef FRONTLINE_NATIVE
     // Rewritten's mods: a target this AI ignores is none (scripts set
     // targets too, as AIChooseTargetByID does).
     if (NativeModIgnores(this, target)) {
         target = NULL;
     }
-#endif
     m_nonAITarget = 0;
     if (target == m_pTarget) {
         return m_pTarget;
@@ -1324,16 +1302,12 @@ CPathNode* CAIObject::GetNextPathNode(CPathNode* from, CPathNode* goal) {
     if (goal != NULL) {
         m_pGoalNode = goal;
     }
-#ifdef FRONTLINE_NATIVE
     // Natively the search's heap has its own room: one slot per path node
     // (each is queued at most once), where the scratchpad has 4,096 (on the
     // console the levels' searches stayed small; Rewritten's priced routes
     // may search further).
     static CSearchNode* s_queue[1 + 0x8000];
     bool found = ComputeAStarPath(from, m_pGoalNode, 100.0f, *(CSearchNodeQueue*)s_queue, m_path);
-#else
-    bool found = ComputeAStarPath(from, m_pGoalNode, 100.0f, *(CSearchNodeQueue*)SPR_BEGIN, m_path);
-#endif
     CSearchNode* head = (CSearchNode*)m_path.m_pHead;
     CSearchNode* second = (CSearchNode*)head->m_pNext;
     if (second != NULL) {
@@ -1365,12 +1339,10 @@ CPathNode* CAIObject::GetNextPathNode(CPathNode* from, CPathNode* goal) {
 // whether the goal was reached.
 bool CAIObject::ComputeAStarPath(CPathNode* start, const CPathNode* goal, float maxCost, CSearchNodeQueue& queue,
                                  CSearchNodeList& path) {
-#ifdef FRONTLINE_NATIVE
     // Rewritten's squad AI: enemy routes priced by what the player sees.
     if (NativeAIOn()) {
         maxCost = NativeAIPathBegin(this, maxCost);
     }
-#endif
     queue.m_count = 1;
     CSearchNode* found = NULL;
     while (!path.IsEmpty()) {
@@ -1442,11 +1414,9 @@ bool CAIObject::ComputeAStarPath(CPathNode* start, const CPathNode* goal, float 
             path.AddElementAtBeginning(n);
         }
     }
-#ifdef FRONTLINE_NATIVE
     if (NativeAIOn()) {
         NativeAIPathEnd(this, path, reached);
     }
-#endif
     return reached;
 }
 
@@ -1525,22 +1495,18 @@ void CAIObject::SetCoverPoint(int index, bool checkUseful) {
         m_pCoverPoint = g_aigAIFilterGlobalObject.GetCoverPointByIndex(index);
         if (m_pCoverPoint != NULL) {
             m_coverType = m_pCoverPoint->GetAvailablePeekPosition();
-#ifdef FRONTLINE_NATIVE
             if (NativeAIOn()) {
                 m_coverType = NativeAIChoosePeek(this, m_pCoverPoint, m_coverType);
             }
-#endif
             CAIFilterRealVector3 pos;
             m_pCoverPoint->GetModifiedPosition(pos, (COVERPOINT_TYPE)m_coverType);
             if (!m_pCoverPoint->FlagAsOccupied((COVERPOINT_TYPE)m_coverType)) {
                 BSObjectTriggerEvent(GetScript(), AIEVT_COVER_LOST, NULL, NULL, false);
             }
             m_peekPosition = m_pCoverPoint->GetPeekLocation();
-#ifdef FRONTLINE_NATIVE
             if (NativeAIOn()) {
                 m_peekPosition = NativeAIPeekLocation(m_pCoverPoint, m_coverType);
             }
-#endif
             if (m_position.GetDistanceXYZReal(*(CAIFilterRealPosition*)&pos) < 0.3f) {
                 m_atCoverPoint = 1;
             }
@@ -1618,12 +1584,10 @@ void CAIObject::CheckCoverpointUsefulness() {
                 if (!m_pCoverPoint->ProvidesCover(*(CAIFilterRealPosition*)&pos, &m_pTarget->m_position, this)) {
                     BSObjectTriggerEvent(GetScript(), AIEVT_COVER_LOST, NULL, NULL, true);
                 }
-#ifdef FRONTLINE_NATIVE
                 // Rewritten: also when the target has been able to see it there.
                 else if (NativeAIOn() && NativeAICoverExposed(this, *(CAIFilterRealPosition*)&pos)) {
                     BSObjectTriggerEvent(GetScript(), AIEVT_COVER_LOST, NULL, NULL, true);
                 }
-#endif
             }
         }
     }
@@ -2059,14 +2023,12 @@ CAIObject* CAIObject::CheckLineOfSightModeObject() {
         return NULL;
     }
     bool seen;
-#ifdef FRONTLINE_NATIVE
     // Rewritten's squad AI: a suppressor keeps firing at a hidden target
     // (its aim goes to where its squad last saw him).
     if (NativeAIOn() && obj == m_pTarget && NativeAISuppressing(this)) {
         m_targetVisible = 1;
         return obj;
     }
-#endif
     if (obj == m_pTarget) {
         seen = IsTargetInLineOfSight(m_objectSightRange);
         if (seen) {
@@ -2186,11 +2148,9 @@ void CAIObject::PropagateSoundToAllObjects(const CAIFilterSoundInfo& info, CAIOb
         if (info.m_sourceFilter == obj->m_pFilter) {
             continue;
         }
-#ifdef FRONTLINE_NATIVE
         if (info.m_sourceFilter != NULL && NativeModIgnores(obj, info.m_sourceFilter->m_pAIObject)) {
             continue;
         }
-#endif
         float dy = obj->m_position.field_0x4 - info.m_position.field_0x4;
         float dx = obj->m_position.field_0x0 - info.m_position.field_0x0;
         float r = obj->m_hearingRadius * info.m_volume;
@@ -2211,21 +2171,15 @@ void CAIObject::PropagateSoundToAllObjects(const CAIFilterSoundInfo& info, CAIOb
             } else {
                 data->field_0x1C = info.field_0x28;
             }
-#ifdef FRONTLINE_NATIVE
             int delay = (int)MathFunRandomReal(10.0f, 60.0f);
             if (NativeAIOn()) {
                 delay = NativeAIReactionFrames(delay);
             }
             BSRegisterTimerEvent(delay, info.m_type, obj->GetScript(), data, TIMER_KEEP_EARLIER);
-#else
-            BSRegisterTimerEvent((int)MathFunRandomReal(10.0f, 60.0f), info.m_type, obj->GetScript(), data,
-                                 TIMER_KEEP_EARLIER);
-#endif
         }
     }
 }
 
-#ifdef FRONTLINE_NATIVE
 // Rewritten's AI (native/ai.h): `obj` alone hears a sound, with the event
 // data a heard sound has.
 void NativeAITellHeard(CAIObject* obj, const CAIFilterSoundInfo& info, int delay) {
@@ -2247,7 +2201,6 @@ void NativeAITellHeard(CAIObject* obj, const CAIFilterSoundInfo& info, int delay
     data->field_0x1C = info.field_0x28;
     BSRegisterTimerEvent(delay, info.m_type, obj->GetScript(), data, TIMER_KEEP_EARLIER);
 }
-#endif
 
 // The closest free mounted gun within 25 that faces the target (within 30
 // degrees) and has no enemy within 5 of it.

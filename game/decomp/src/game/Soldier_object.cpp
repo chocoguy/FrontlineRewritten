@@ -1,10 +1,8 @@
 // CSoldierObject: the soldier characters (see Soldier_object.h).
 #include "game/Soldier_object.h"
-#ifdef FRONTLINE_NATIVE
 #include "native/ai.h"
 #include "native/corpses.h"
 #include "native/weapons.h"
-#endif
 #include "game/animated_volume.h"
 #include "game/animmot.h"
 #include "game/box.h"
@@ -81,11 +79,9 @@ void CSoldierObject::FadeOut(float duration) {
     m_velocity.y = 0.0f;
     m_velocity.x = 0.0f;
     m_fadeDropped = 0;
-#ifdef FRONTLINE_NATIVE
     if (NativeCorpsesOn()) {
         NativeCorpseFadeOut(this);
     }
-#endif
 }
 
 // Bullets of the current weapon leave from the muzzle hard point of `gun`,
@@ -352,10 +348,8 @@ bool CSoldierObject::FireMMG(CVector3& target, CStaticObject* gun) {
     m_pMMGWeapon->Shoot((EWeaponShootType)2, 0.0f, -1.0f);
     m_mmgFired = 1;
     m_pMMG = gun;
-#ifdef FRONTLINE_NATIVE
     // Rewritten's weapons: MG42 nests fire faster (native/weapons.h).
     NativeMMGFired(this, target, gun);
-#endif
     return true;
 }
 
@@ -585,12 +579,10 @@ void CSoldierObject::HandleBulletCollision(CBullet* bullet, const CCollision& cl
             event->m_damage = 0.5f * event->m_damage;
         }
     }
-#ifdef FRONTLINE_NATIVE
     // Rewritten's Unfair AI: enemy soldiers take a third.
     if (NativeAIOn()) {
         event->m_damage = NativeAIDamageTaken(this, event->m_damage);
     }
-#endif
     if (g_cheats.field_0xC && m_pScriptObject->m_trigger->m_data->m_team == 2) {
         event->m_damage = 1000;
     }
@@ -846,7 +838,7 @@ int CSoldierObject::AttemptUpdate(float dt) {
     CAnimObject::AttemptUpdate(dt);
     m_worldSphere1.TransformedCopy(m_localSphere1, m_tm);
     m_worldSphere2.TransformedCopy(m_localSphere2, m_tm);
-    END_RETURN_NOTHING
+    return 0;
 }
 
 // Moves the upper body matrix along and runs the AI.
@@ -886,7 +878,7 @@ int CSoldierObject::BeginUpdate(float dt) {
         m_burstTimer = 0.0f;
         m_burstHits = 0;
     }
-    END_RETURN_NOTHING
+    return 0;
 }
 
 // The weapon's muzzle flash at the held gun's muzzle (or the mounted gun's),
@@ -1419,7 +1411,7 @@ int CSoldierObject::Init() {
     m_headTransOffset.z = 0.0f;
     m_headTransOffset.y = 0.0f;
     m_headTransOffset.x = 0.0f;
-    END_RETURN_NOTHING
+    return 0;
 }
 
 CSoldierObject::CSoldierObject() {}

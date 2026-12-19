@@ -6,9 +6,7 @@
 
 #include "types.h"
 #include "game_types.h"
-#ifdef FRONTLINE_NATIVE
 #include <stddef.h>
-#endif
 
 class CAIFilterObject;
 class CStaticObject;
@@ -40,9 +38,7 @@ public:
     void Init();  // 0x800590F4
     CAIDoodad();  // 0x80059140
 };
-#ifdef FRONTLINE_NATIVE
 static_assert(offsetof(CAIDoodad, m_buffer3) - offsetof(CAIDoodad, m_pBuffer0) == 0x34,
               "the match list struct keeps its console layout");
-#endif
 
 #endif

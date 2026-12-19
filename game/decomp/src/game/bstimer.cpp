@@ -3,12 +3,10 @@
 #include "game/bsevents.h"
 #include "game/bsobject.h"
 #include "game/bsutil.h"
-#ifdef FRONTLINE_NATIVE
 #include "native/limits.h"
-#endif
 
 #define TIMER_BUCKETS 120
-#define TIMER_EVENTS GC_SIZE(256, 256 * NATIVE_SCRIPT_SCALE)  // native/limits.h
+#define TIMER_EVENTS (256 * NATIVE_SCRIPT_SCALE)  // native/limits.h
 
 struct BSTimerEvent {
     /* 0x00 */ int time;  // whole seconds

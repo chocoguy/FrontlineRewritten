@@ -75,7 +75,7 @@ int CHierObject::Init(CHierObject* root, int index, int parentIndex, int attachP
     m_colliders.reserve(m_colliderBuffer, 0x20);
     m_damageClasses[0].m_min = -1;
     m_damageClasses[1].m_min = -1;
-    END_RETURN_NOTHING
+    return 0;
 }
 
 void CHierObject::SetRotation(CQuaternion& rot) {
@@ -142,7 +142,7 @@ int CHierObject::BeginUpdate(float dt) {
     if (!m_noUpdate) {
         DoBeginUpdate(dt, true);
     }
-    END_RETURN_NOTHING
+    return 0;
 }
 
 // Rebuilds the world matrix from the local rotation and position.
@@ -213,7 +213,7 @@ int CHierObject::AttemptUpdate(float dt) {
         m_csg.GetExtents(min, max);
         SetExtents(min, max);
     }
-    END_RETURN_NOTHING
+    return 0;
 }
 
 int CHierObject::CommitUpdate() {
@@ -234,7 +234,7 @@ int CHierObject::CommitUpdate() {
         child->CommitUpdate();
     }
     m_collided = 0;
-    END_RETURN_NOTHING
+    return 0;
 }
 
 // Parts only translate and rotate; the events carry the part index.
@@ -725,5 +725,5 @@ int CHierObject::GetObjectType() const {
 
 int CHierObject::Init() {
     CStaticObject::Init();
-    END_RETURN_NOTHING
+    return 0;
 }

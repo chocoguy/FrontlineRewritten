@@ -20,9 +20,7 @@
 #include "game/matstack.h"
 #include "game/memory.h"
 #include "math.h"
-#ifdef FRONTLINE_NATIVE
 #include "native/hooks.h"
-#endif
 #include "string.h"
 
 void CAnimated::InitClass() {
@@ -178,9 +176,7 @@ void CAnimated::Draw(CDrawContext& ctx) {
         }
         // (Corrected lighting lights with every point light instead, per pixel.)
         if (best != NULL
-#ifdef FRONTLINE_NATIVE
             && NativeCorrectedLighting() == 0
-#endif
         ) {
             if (numDir >= 3) {
                 numDir = 2;

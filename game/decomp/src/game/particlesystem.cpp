@@ -19,9 +19,7 @@
 #include "math.h"
 #include "stdlib.h"
 #include <dolphin/gx.h>
-#ifdef FRONTLINE_NATIVE
 #include "native/render.h"
-#endif
 
 
 #define PARTICLE_POOL_SIZE 0x80
@@ -1123,15 +1121,11 @@ void CParticleSystemManager::Link(CDmaTag*, CDmaPacket& packet) {
     GXSetChanCtrl(4, 0, 0, 1, 0, 0, 2);
     g_RenderTypeCache = -1;
     g_ParticleCounter = 0;
-#ifdef FRONTLINE_NATIVE
     NativeParticles(1);
-#endif
     for (CRenderBin* bin = m_pChildren; bin != NULL; bin = bin->m_pNext) {
         bin->Link(NULL, packet);
     }
-#ifdef FRONTLINE_NATIVE
     NativeParticles(0);
-#endif
     static int counter = 10;
     if (counter-- <= 0) {
         counter = 10;

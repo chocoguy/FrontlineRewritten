@@ -1,17 +1,13 @@
 // CScene: the scene graph, its update with collision sub-stepping, and
 // drawing.
 #include "game/scene.h"
-#ifdef FRONTLINE_NATIVE
 #include "native/ai.h"
 #include "native/corpses.h"
 #include "native/hooks.h"
 #include "native/lighting.h"
 #include "native/shadows.h"
-#endif
 
-#ifdef FRONTLINE_NATIVE
 #include <stddef.h>
-#endif
 
 #include "game/ISceneNode.h"
 #include "game/IMovingSceneNode.h"
@@ -61,7 +57,6 @@ static inline SSceneNodeView* View(const ISceneNode* node) {
 }
 
 // The static, animated-object and light lists link through these words.
-#ifdef FRONTLINE_NATIVE
 // Natively at the members' own offsets (lights keep theirs where animated
 // objects do).
 struct SStaticLinks {
@@ -77,18 +72,6 @@ struct SAnimLinks {
 static_assert(offsetof(SStaticLinks, m_next) == offsetof(CStaticObject, m_pNextStatic), "static links");
 static_assert(offsetof(SAnimLinks, m_next) == offsetof(CAnimObject, m_pNextAnim), "anim links");
 static_assert(offsetof(SAnimLinks, m_prev) == offsetof(CLight, field_0x24), "light links");
-#else
-struct SStaticLinks {
-    /* 0x00 */ u8 unk_0x0[0x28];
-    /* 0x28 */ CStaticObject* m_prev;
-    /* 0x2C */ CStaticObject* m_next;
-};
-struct SAnimLinks {
-    /* 0x00 */ u8 unk_0x0[0x24];
-    /* 0x24 */ void* m_prev;
-    /* 0x28 */ void* m_next;
-};
-#endif
 
 // Exclusions end: players touching the pair fall again.
 static inline void WakePlayers(const CScene::SExclusionEntry& e) {
@@ -534,13 +517,6 @@ void CScene::Draw(CViewport& viewport, CScreen& screen, CRenderList&, CFog& fog)
     ctx.field_0xD8 = (uptr)&fog;
     ctx.m_pLights = (CLightDrawList*)&m_lights;
     ctx.m_pShadows = (CShadowDrawList*)&m_shadows;
-#ifdef FRONTLINE_NATIVE
-    {
-        f32 view[3][4];
-        camera->m_worldToCamera.GetGAMECUBEMatrix34(view);
-        NativeFrameView(view, camera->m_projection.m[0][0], camera->m_projection.m[1][1]);
-    }
-#endif
     camera->m_frustum.Set(*camera, screen, viewport);
     camera->m_frustum.Transform(camera->m_localToWorld);
 
@@ -566,20 +542,16 @@ void CScene::Draw(CViewport& viewport, CScreen& screen, CRenderList&, CFog& fog)
             m_lights.push_back(light);
         }
     }
-#ifdef FRONTLINE_NATIVE
     NativeGatherSceneLights(ctx.m_pLights, camera->m_worldToCamera);
-#endif
     m_deferMods = true;
     for (ISceneNode* node = m_pFirst; node != NULL; node = View(node)->m_next) {
         if (node->IsDrawEnabled() && node->IsVisible(ctx)) {
             node->Draw(ctx);
         }
     }
-#ifdef FRONTLINE_NATIVE
     if (NativeCorpsesOn()) {
         NativeCorpsesDraw(ctx);
     }
-#endif
     m_world->DrawShadows(ctx);
     m_deferMods = false;
     RunModCommands(this);
@@ -625,14 +597,12 @@ void CScene::Update(float dt) {
     for (node = m_pFirst; node != NULL; node = View(node)->m_next) {
         node->UpdateAI(dt);
     }
-#ifdef FRONTLINE_NATIVE
     if (NativeAIOn()) {
         NativeAIDirectorUpdate();
     }
     if (NativeCorpsesOn()) {
         NativeCorpsesUpdate(dt);
     }
-#endif
     for (node = m_pFirst; node != NULL; node = View(node)->m_next) {
         node->CommitAI();
     }
@@ -1152,11 +1122,7 @@ CScene::CScene()
     m_deferMods = false;
     m_numPlayers = 0;
     m_lights.allocate(0x14, "Scene lights");
-#ifdef FRONTLINE_NATIVE
     m_shadows.allocate(NATIVE_MAX_SHADOWS, "Scene shadows");
-#else
-    m_shadows.allocate(0x14, "Scene shadows");
-#endif
     m_extentsX.reserve(500, "Scene extents X");
     m_extentsY.reserve(500, "Scene extents Y");
     m_pairsX.allocate(0x800, "Scene node pairs X");

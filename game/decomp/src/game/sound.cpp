@@ -93,16 +93,12 @@ static void fail(char*, ...) {}
 
 // Sound user data is little-endian.
 static inline u32 Swap32(u32 v) {
-#ifdef FRONTLINE_NATIVE
     return v;  // little-endian data on a little-endian CPU: nothing to swap
-#endif
     return (v >> 24) | ((v >> 8) & 0xFF00) | ((v << 8) & 0xFF0000) | (v << 24);
 }
 
 static inline u16 Swap16(u16 v) {
-#ifdef FRONTLINE_NATIVE
     return v;  // little-endian data on a little-endian CPU: nothing to swap
-#endif
     return (u16)((v >> 8) | (v << 8));
 }
 

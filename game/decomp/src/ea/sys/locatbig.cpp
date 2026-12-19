@@ -7,13 +7,8 @@
 // by the name; 0xC0FB has a 6-byte header and 3-byte fields. A header may
 // end with an 8-byte debug tag ("L234" then a word).
 // The fields are big-endian: native loads on the console.
-#ifdef FRONTLINE_NATIVE
 #define BIG_U16(p) __builtin_bswap16(*(const u16*)(p))
 #define BIG_U32(p) __builtin_bswap32(*(const u32*)(p))
-#else
-#define BIG_U16(p) (*(const u16*)(p))
-#define BIG_U32(p) (*(const u32*)(p))
-#endif
 
 enum {
     BIGTYPE_NONE = 0,

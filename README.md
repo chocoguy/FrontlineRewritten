@@ -1,5 +1,5 @@
 # Frontline: Rewritten
-## A native MOH Frontline port for macOS, iOS, and tvOS
+## Medal of Honor: Frontline Remastered for macOS, iOS, and tvOS (Unofficial)
 
 ![alt text](https://mangogravy.com/friconsmall.jpg)
 
@@ -7,11 +7,15 @@
 
 This repo has **no game data**. You need your own copy of MOH: Frontline (USA, `GMFE69`).
 
-## What it adds
+## What this is
 
-The game runs in one of two game modes: Classic and Rewritten
-Run Classic to play the game with it's original resolution and behavior
-Run Rewritten to play the game with many QOL updates updates include:
+This is an unofficial remaster of the Medal of Honor frontline game.
+It has been rewritten (heh) from the ground up. With completely new behavior at every level making for fresh experience.
+It's based off the Gamecube Decomp of the original game, all logic has been rewritten to take advantage of modern system architecture
+
+This project is exclusive to Apple Silicon systems (iOS, macOS, tvOS)
+
+## What it adds:
 
 - Mouse and Keyboard support for macOS
 - FOV Slider

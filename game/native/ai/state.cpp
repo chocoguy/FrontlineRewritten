@@ -126,7 +126,7 @@ int ProfileOverride() {
     if (env == NULL || *env == 0) {
         return 0;
     }
-    if (strcmp(env, "off") == 0 || strcmp(env, "classic") == 0) {
+    if (strcmp(env, "off") == 0) {
         return -1;
     }
     for (int i = 0; i < 4; i++) {
@@ -278,7 +278,7 @@ using namespace nai;
 void NativeAILevelStart(int difficulty, bool multiplayer) {
     int level = difficulty < 1 ? 1 : difficulty > 3 ? 3 : difficulty;
     int forced = ProfileOverride();
-    g_nativeAIOn = NativeGameMode() == NATIVE_MODE_REWRITTEN && !multiplayer && forced >= 0;
+    g_nativeAIOn = !multiplayer && forced >= 0;
     if (forced > 0) {
         level = forced;
     } else if (level == 3 && NativeUnfairAI()) {
@@ -306,7 +306,7 @@ void NativeAIReset() {
     ResetSquads();
 }
 
-bool nai::SquadOn() { return g_nativeAIOn && NativeSquadAI() != 0; }
+bool nai::SquadOn() { return g_nativeAIOn; }
 
 // Infantry fighting the player get the profile's aim.
 void NativeAIAdded(CAIObject* ai) {

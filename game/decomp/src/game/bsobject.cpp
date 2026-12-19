@@ -6,12 +6,10 @@
 #include "game/bstimer.h"
 #include "game/bsutil.h"
 
-#ifdef FRONTLINE_NATIVE
 #include "native/limits.h"
-#endif
 
 // Script objects at once (natively more: native/limits.h).
-#define BS_MAX_OBJECTS GC_SIZE(0x370, NATIVE_MAX_SCRIPT_OBJECTS)
+#define BS_MAX_OBJECTS NATIVE_MAX_SCRIPT_OBJECTS
 #define BS_ERR_NO_CLASS 0xD
 
 static BSUtilObjectInstanceMemoryAllocator g_pBSObjectAllocator;
@@ -100,10 +98,8 @@ bool BSObjectTriggerEvent(BSObject* obj, unsigned short event, void* data, BSObj
     return handled;
 }
 
-#ifdef FRONTLINE_NATIVE
 // For the level editor's Limits panel (native/limits.h).
 extern "C" int NativeScriptObjectUse(int* capacity) {
     *capacity = g_pBSObjectAllocator.m_maxElements;
     return g_pBSObjectAllocator.m_numUsed;
 }
-#endif

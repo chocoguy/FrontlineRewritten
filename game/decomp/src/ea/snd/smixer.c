@@ -237,7 +237,7 @@ extern "C" void MIX_playinit(int voice, int format, int mode, int a, int b, u8* 
         if (mode != 0) {
             voice = -1;
         }
-        mv->stretch = (TIMESTRETCHSTATE*)SNDMEMI_allocz(GC_SIZE(0x1828, sizeof(TIMESTRETCHSTATE)));
+        mv->stretch = (TIMESTRETCHSTATE*)SNDMEMI_allocz(sizeof(TIMESTRETCHSTATE));
         ((SFILTER*)mv->stretch)->destroy = NULL;
         ((SFILTER*)mv->stretch)->order = 0xC8;
         SFILTER_timestretchinit(mv->stretch, stretch, voice);

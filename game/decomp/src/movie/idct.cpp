@@ -14,7 +14,6 @@ void Initialize_Fast_IDCT() {
     }
 }
 
-#ifdef FRONTLINE_NATIVE
 // GC_IDCT (gc_idct.asm on GameCube) in C: the same AAN-style float transform,
 // rows then columns, with the same scaling. GQR7 is 0x04070007: the
 // paired-single loads read the block as s16 / 16 (getblk.cpp's coefficients
@@ -95,4 +94,3 @@ extern "C" void GC_IDCT(short* block) {
         }
     }
 }
-#endif

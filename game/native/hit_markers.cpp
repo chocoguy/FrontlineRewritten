@@ -72,7 +72,7 @@ CSprite* s_arc;
 // so each arc drawn has its own.
 _spritepolyvert s_verts[kMaxMarkers][4];
 
-bool On() { return NativeGameMode() == NATIVE_MODE_REWRITTEN && !g_bInMultiplayerMode && NativeShowCompass() == 0; }
+bool On() { return !g_bInMultiplayerMode && NativeShowCompass() == 0; }
 
 float Clamp01(float x) { return x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x; }
 

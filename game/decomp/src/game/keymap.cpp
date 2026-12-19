@@ -111,7 +111,6 @@ u32 g_config_keymap[260] = {  // at 0x801858BC
 };
 // static ? gap_07_80185CCC_data;                      /* unable to generate initializer: unknown type */  (alignment padding)
 
-#ifdef FRONTLINE_NATIVE
 // These tables are the console's memory as words, but the game reads them as
 // structs with 16- and 8-bit fields (CInputEvent, KEYMAPENTRY), so natively
 // the fields are rearranged once at startup.
@@ -131,4 +130,3 @@ static struct NativeKeymapTables {
         }
     }
 } s_nativeKeymapTables;
-#endif

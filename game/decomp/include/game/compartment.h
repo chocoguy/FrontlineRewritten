@@ -173,19 +173,12 @@ struct CPTTexSwap : CPTChunk {
     /* 0x28 */ u8 m_delay;    // swaps to skip between frames
     /* 0x29 */ u8 m_counter;
     /* 0x2A */ u8 unk_0x2A;
-#ifdef FRONTLINE_NATIVE
     // clang allocates bitfields from the low bit, CodeWarrior from the high
     // bit: declared in reverse so the file's bits line up.
     /* 0x2B */ u8 m_numFrames : 3;
     /* 0x2B */ u8 m_mode : 2;       // CPTSWAP_*
     /* 0x2B */ u8 m_reverse : 1;    // ping-pong going backwards
     /* 0x2B */ u8 unk_0x2B : 2;
-#else
-    /* 0x2B */ u8 unk_0x2B : 2;
-    /* 0x2B */ u8 m_reverse : 1;    // ping-pong going backwards
-    /* 0x2B */ u8 m_mode : 2;       // CPTSWAP_*
-    /* 0x2B */ u8 m_numFrames : 3;
-#endif
 };
 FILE_SIZE_ASSERT(CPTTexSwap, 0x2C);
 
@@ -215,13 +208,8 @@ struct CPTNode {
     /* 0x50 */ PTR32(CPTTexSwap) m_swaps;
     /* 0x54 */ int m_numSwaps;
     /* 0x58 */ s16 m_drawFlags;  // CPTNODE_*, set by DrawNode
-#ifdef FRONTLINE_NATIVE
     /* 0x5A */ u8 unk_0x5A : 7;
     /* 0x5A */ u8 m_visible : 1;
-#else
-    /* 0x5A */ u8 m_visible : 1;
-    /* 0x5A */ u8 unk_0x5A : 7;
-#endif
     /* 0x5B */ u8 unk_0x5B;
     /* 0x5C */ PTR32(CLightLink) m_lights;
     /* 0x60 */ int m_numLights;
@@ -245,7 +233,6 @@ struct CPTHeader {
 };
 FILE_SIZE_ASSERT(CPTHeader, 0x30);
 
-#ifdef FRONTLINE_NATIVE
 // A material as stored in the file. The GameCube builds its CCPTMatBin over
 // this record; natively that object is bigger, so CCompartment::Init builds
 // separate ones from these fields.
@@ -305,7 +292,6 @@ inline void CPTFromBigEndian(CPTHeader* header) {
     }
     NativeSwap32s(base + header->m_texSwaps.addr(), header->m_numTexSwaps);
 }
-#endif
 
 // A level section's static geometry and collision.
 class CCompartment : public CSceneNodeData {

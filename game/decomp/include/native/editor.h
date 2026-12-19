@@ -1,5 +1,5 @@
-// Native build only: the level editor's link to the game (developer only;
-// docs/port/editor-status.md in FrontlineRewritten). The platform's part is in
+// The level editor's link to the game (developer only;
+// docs/port/editor-status.md). The platform's part is in
 // platform/src/editor/ (Dear ImGui on the display thread); the game's part is
 // game/native/editor_view.cpp. In builds without the editor (FRONTLINE_EDITOR
 // off) the platform's hooks say no, so the game's part does nothing.
@@ -217,7 +217,6 @@ typedef struct {
     float gameView[3][4];      // and its world to eye
     int mission, stage;        // the shell's numbers (disc folder <mission>_<stage>)
     int difficulty;            // the shell's: 1 easy, 2 medium, 3 hard
-    int rewritten;             // the game runs Rewritten (overlays apply only there)
     int frozen;                // the game's update was skipped this frame
     // How full the limits are (native/limits.h).
     int discRecords;           // records from the disc (clones come after)

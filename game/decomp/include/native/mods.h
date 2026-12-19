@@ -1,16 +1,14 @@
-// Native build only: Rewritten's mods (ROADMAP Phase 4), implemented in
-// FrontlineRewritten's game/native/mods/.
+// Rewritten's mods (ROADMAP Phase 4), implemented in
+// game/native/mods/.
 //
 // A mod is a change to the game the player turns on in the app's Mods list.
 // The catalog (names and descriptions) is the platform's (platform/src/
 // mods.cpp); NativeMods says which are on. The game takes the app's choice
 // the first time it asks after booting, so it holds for the whole level (a
-// new level is a new boot). Mods are Rewritten single player only; Classic
-// and multiplayer never see them.
+// new level is a new boot). Mods are single player only; multiplayer never
+// sees them.
 #ifndef _NATIVE_MODS_H_
 #define _NATIVE_MODS_H_
-
-#ifdef FRONTLINE_NATIVE
 
 #ifdef __cplusplus
 extern "C" {
@@ -26,8 +24,8 @@ enum {
     NATIVE_NUM_MODS,
 };
 
-// Provided by the platform: the mods the app has on now (1 << NATIVE_MOD_*),
-// 0 in Classic. FRONTLINE_MODS=<key>,<key> overrides the app's choice.
+// Provided by the platform: the mods the app has on now (1 << NATIVE_MOD_*).
+// FRONTLINE_MODS=<key>,<key> overrides the app's choice.
 unsigned int NativeMods(void);
 
 #ifdef __cplusplus
@@ -71,7 +69,5 @@ bool NativeModIgnores(const CAIObject* ai, const CAIObject* other);
 // its fall, and the frame takes no jump. `grounded`: ground under the feet;
 // `jump`: Jump pressed this frame (and taken by nothing else).
 bool NativeModPlayerFly(CPlayerObject* player, float dt, bool grounded, bool jump);
-
-#endif
 
 #endif

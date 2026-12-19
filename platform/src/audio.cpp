@@ -74,7 +74,7 @@ int g_trace = -1;
 enum { kMain, kAuxA, kAuxB };
 s32 g_bus[3][3][kFrameSamples];
 
-// Rewritten's limiter on the main mix (audio_limiter.h); FRONTLINE_LIMITER=off
+// The limiter on the main mix (audio_limiter.h); FRONTLINE_LIMITER=off
 // keeps the DSP's clipping, for comparison.
 frontline::audio::Limiter g_limiter;
 u32 g_limitedFrames;
@@ -84,7 +84,7 @@ bool LimiterOn() {
         const char* env = std::getenv("FRONTLINE_LIMITER");
         return env != nullptr && std::strcmp(env, "off") == 0;
     }();
-    return !off && NativeGameMode() == NATIVE_MODE_REWRITTEN;
+    return !off;
 }
 
 inline u32 Join(u16 hi, u16 lo) { return (u32)hi << 16 | lo; }

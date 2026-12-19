@@ -181,7 +181,6 @@ public:
 };
 FILE_SIZE_ASSERT(CDMesh, 0x74);
 
-#ifdef FRONTLINE_NATIVE
 #include "native/swap.h"
 
 // A part as stored in the file. The GameCube builds its CPartBin over this
@@ -244,7 +243,6 @@ inline void DMeshFromBigEndian(CDMesh* mesh) {
     NativeSwap16s(base + mesh->m_partIndices.addr(), numIndices);
     NativeSwap16s(base + mesh->m_basePose.addr(), mesh->m_numJoints * 3);
 }
-#endif
 
 
 #endif

@@ -63,7 +63,7 @@ std::string StageKey(int mission, int stage);
 bool Resolve(const File& file, int mission, int stage, gx::Grade* out);
 
 // As a stage loads (overlay.mm NativeLevelLightingFor): the renderer's grade
-// for it, from the file (Rewritten only; Classic gets none).
+// for it, from the file.
 void ApplyForStage(int mission, int stage);
 
 }  // namespace frontline::grade

@@ -1,9 +1,7 @@
 // CImpact: scripted melee-style hits (BIFunc_CreateImpact).
 #include "game/impact.h"
-#ifdef FRONTLINE_NATIVE
 #include "native/ai.h"
 #include "native/hit_markers.h"
-#endif
 #include "game/ISceneNode.h"
 #include "game/IVolume.h"
 #include "game/player.h"
@@ -174,11 +172,9 @@ int CImpact::DamageClosestObject() {
         event->m_damage = (int)(2.0f * field_0x34);
         event->m_side = 1;
     }
-#ifdef FRONTLINE_NATIVE
     if (NativeAIOn()) {
         event->m_damage = NativeAIDamageTaken(m_pClosest, event->m_damage);
     }
-#endif
     if (g_cheats.m_invincible && m_pClosest->AsPlayerObject() != NULL) {
         event->m_damage = 0;
     }
@@ -197,10 +193,8 @@ int CImpact::DamageClosestObject() {
         } else {
             player->m_ui.AddHitDirection(3);
         }
-#ifdef FRONTLINE_NATIVE
         // Rewritten's hit markers (with the compass hidden): from the striker.
         NativeHitFromPoint(player, m_pSource, center);
-#endif
     } else if (event->m_side == 1) {
         event->m_location = 0;
     } else {

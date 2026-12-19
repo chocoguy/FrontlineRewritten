@@ -1,9 +1,7 @@
 // Rewritten's changes to the level scripts' code, made as each class loads
 // (BSFileReadClass). A patch names a class, a thread and a word of the
 // class's own code, and the words it expects there (tools/bsdis.py lists
-// them), so a different script version is left alone. Classic loads the
-// scripts as they are. The weapons' patches follow the Rewritten weapons
-// setting as each stage loads.
+// them), so a different script version is left alone.
 
 #include <string.h>
 #include <strings.h>
@@ -33,22 +31,17 @@ struct Patch {
     int count;
     int at;              // the word of `expect` to replace, and its new value
     u32 value;
-    bool weapons;        // one of Rewritten's weapons (NativeRewrittenWeapons)
 };
 
 const Patch kPatches[] = {
-    {"Player", 0, 0x00AE, kGarandReload, sizeof(kGarandReload) / sizeof(u32), 3, 0xFFFFFFFF, true},
+    {"Player", 0, 0x00AE, kGarandReload, sizeof(kGarandReload) / sizeof(u32), 3, 0xFFFFFFFF},
 };
 
 }  // namespace
 
 void NativeScriptClassLoaded(BSClass_struct* cls) {
-    if (NativeGameMode() != NATIVE_MODE_REWRITTEN) {
-        return;
-    }
     for (const Patch& p : kPatches) {
-        if (p.thread >= cls->m_numThreads || strcasecmp(p.cls, cls->m_name) != 0 ||
-            (p.weapons && NativeRewrittenWeapons() == 0)) {
+        if (p.thread >= cls->m_numThreads || strcasecmp(p.cls, cls->m_name) != 0) {
             continue;
         }
         BSCode_struct* code = &cls->m_threads[p.thread];

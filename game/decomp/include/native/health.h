@@ -1,16 +1,12 @@
-// Native build only: Rewritten's regenerating health (GP12), implemented in
-// FrontlineRewritten's game/native/health.cpp. The design is in
+// Rewritten's regenerating health (GP12), implemented in
+// game/native/health.cpp. The design is in
 // docs/port/regen-health-plan.md.
 //
 // After a while without damage the player's health climbs back to full, and
 // there are no health pickups: neither the packs placed in the levels nor
-// the health that enemies and crates drop. Regen follows the app's setting
-// live (NativeRegenHealth()); the pickups follow it as each stage loads.
-// Single player only.
+// the health that enemies and crates drop. Single player only.
 #ifndef _NATIVE_HEALTH_H_
 #define _NATIVE_HEALTH_H_
-
-#ifdef FRONTLINE_NATIVE
 
 // Whether this stage has no health pickups: Rewritten, single player, and
 // the setting on as the stage loaded. Resolved by NativeHealthLevelStart.
@@ -53,7 +49,5 @@ void NativeDamageVignette(CPlayerObject* player);
 // rather than what the previous stage ended with (Medium and Hard carry it
 // over).
 int NativeStartHealth(int health, int maxHealth);
-
-#endif
 
 #endif

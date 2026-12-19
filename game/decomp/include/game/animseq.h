@@ -42,10 +42,8 @@ u16 AnimSeqGetFrameCount(AnimSeqFrameList_t* anim);  // 0x80066210
 float AnimSeqGetLife(AnimSeqFrameList_t* anim);  // 0x80066244
 // Advances by `ticks`; returns true once the sequence has ended.
 bool AnimSeqGrow(AnimSeqAnimInfo_t* seq, float ticks);  // 0x80066278
-#ifdef FRONTLINE_NATIVE
 // Native only: AnimSeqGrow without the events (the user opcodes are skipped).
 bool AnimSeqSkip(AnimSeqAnimInfo_t* seq, float ticks);
-#endif
 // Returns true if the animation has a single frame.
 bool AnimSeqStart(AnimSeqAnimInfo_t* seq, AnimSeqFrameList_t* anim);  // 0x80066388
 }

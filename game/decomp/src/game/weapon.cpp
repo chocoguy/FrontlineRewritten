@@ -1,11 +1,9 @@
 // CWeapon: held guns and throwables.
 #include "game/weapon.h"
-#ifdef FRONTLINE_NATIVE
 #include "native/ai.h"
 #include "native/hooks.h"
 #include "native/lighting.h"
 #include "native/weapons.h"
-#endif
 #include "game/bulletfactory.h"
 #include "game/bullet.h"
 #include "game/thrownbullet.h"
@@ -110,15 +108,11 @@ void CWeapon::FireBullet() {
         CVector3 axis;
         Perpendicular(dir, axis);
         CMatrix m;
-#ifdef FRONTLINE_NATIVE
         // Rewritten's Unfair AI: enemy shots go where they are aimed.
         float spread = NativeAIOn() && NativeAIPerfectShot(m_pHolder) ? 0.0f : m_pProperties->m_spread;
         // Rewritten's weapons: a tighter shotgun (native/weapons.h).
         spread = NativeWeaponSpread(this, spread);
         m.BuildRot(axis, MathFunRandomReal(spread, -spread));
-#else
-        m.BuildRot(axis, MathFunRandomReal(m_pProperties->m_spread, -m_pProperties->m_spread));
-#endif
         m.Rotate(m_aimDir, MathFunRandomReal(0.0f, 3.1415927f));
         player = m_pHolder->AsPlayerObject();
         if (player != NULL) {
@@ -139,22 +133,14 @@ void CWeapon::FireBullet() {
         if (m_pHolder != player && m_pProperties->m_isProjectile == 0 &&
             (m_pProperties->m_bulletType == 4 || m_pProperties->m_bulletType == 3)) {
             dir.z = 0.0f;
-#ifdef FRONTLINE_NATIVE
             // Rewritten's AI may lob at 45 or throw flat at 20 degrees.
             dir.z = (NativeAIOn() ? NativeAIGrenadeLaunchTan(m_pHolder) : 0.577f) * dir.Length();
-#else
-            dir.z = 0.577f * dir.Length();
-#endif
         }
         bullet = g_pBulletFactory->CreateBullet(m_pProperties->m_bulletType, m_pProperties->m_isProjectile != 0,
                                                 origin, dir, m_pProperties->m_speed * m_speedScale,
                                                 (EClsnId)m_clsnId, m_power, m_pHolder);
         if (bullet == NULL) {
-#ifdef FRONTLINE_NATIVE
             m_refireTime += (float)NativeRefireRate(this);
-#else
-            m_refireTime += (float)m_pProperties->m_refireRate;
-#endif
             return;
         }
         if (m_pProperties->m_isProjectile == 0) {
@@ -169,11 +155,9 @@ void CWeapon::FireBullet() {
     if (!g_cheats.field_0x1) {
         m_clipAmmo--;
     }
-#ifdef FRONTLINE_NATIVE
     if (NativeFlashLights() && m_muzzleFlash && m_pMuzzleFlash != NULL) {
         NativeMuzzleFlashLight(m_aimOrigin, m_aimDir, player != NULL);
     }
-#endif
     m_fired = true;
 
     int sound[8];
@@ -238,17 +222,12 @@ void CWeapon::FireBullet() {
         AEMS_SendEvent(sound);
     }
     MakeNoise(m_pHolder, 0x34, m_pProperties->m_noise, 10);
-#ifdef FRONTLINE_NATIVE
     // Rewritten's player guns: their own rates, and a semi-automatic's pull
     // is spent.
     NativeWeaponFired(this);
     m_refireTime += (float)NativeRefireRate(this);
-#else
-    m_refireTime += (float)m_pProperties->m_refireRate;
-#endif
 }
 
-#ifdef FRONTLINE_NATIVE
 // Refill the clip from the reserve (all of it with infinite ammo), to `size`:
 // Rewritten's magazines and the round in the chamber (native/weapons.h).
 static inline void Refill(CWeapon* w, s16 size) {
@@ -267,26 +246,6 @@ static inline void Refill(CWeapon* w, s16 size) {
         }
     }
 }
-#else
-// Refill the clip from the reserve (all of it with infinite ammo).
-static inline void Refill(CWeapon* w) {
-    w->m_bReloading = false;
-    if (w->m_infiniteAmmo) {
-        w->m_clipAmmo = w->m_pProperties->m_clipSize;
-    } else {
-        s16 clip = w->m_clipAmmo;
-        s16 reserve = w->m_reserveAmmo;
-        s16 size = w->m_pProperties->m_clipSize;
-        if ((s16)(clip + reserve) < size) {
-            w->m_clipAmmo = clip + reserve;
-            w->m_reserveAmmo = 0;
-        } else {
-            w->m_reserveAmmo = reserve - (size - clip);
-            w->m_clipAmmo = w->m_pProperties->m_clipSize;
-        }
-    }
-}
-#endif
 
 // Script events on the holder: 0x19 out of ammo (reload; with the
 // reserve), 0x15 ready to fire again.
@@ -338,13 +297,8 @@ void CWeapon::Update(float dt, bool paused) {
             if (m_pHolder != NULL) {
                 m_pHolder->TriggerScriptEvent(0x19, ADDR_TO_PTR(void, m_reserveAmmo), false);
             }
-#ifdef FRONTLINE_NATIVE
             AddAmo(NativeClipSize(this));
             Refill(this, NativeClipLimit(this));
-#else
-            AddAmo(m_pProperties->m_clipSize);
-            Refill(this);
-#endif
         }
         break;
     }
@@ -401,20 +355,12 @@ int CWeapon::BeginUpdate(float dt) {
 }
 
 void CWeapon::DoneReloading() {
-#ifdef FRONTLINE_NATIVE
     Refill(this, NativeClipLimit(this));
     NativeWeaponReloaded(this);
-#else
-    Refill(this);
-#endif
 }
 
 void CWeapon::ReloadSingle() {
-#ifdef FRONTLINE_NATIVE
     if (m_clipAmmo < NativeClipLimit(this) && m_reserveAmmo > 0) {
-#else
-    if (m_clipAmmo < m_pProperties->m_clipSize && m_reserveAmmo > 0) {
-#endif
         m_clipAmmo++;
         m_reserveAmmo--;
     }
@@ -477,13 +423,9 @@ void CWeapon::Init(EWeaponTypes type, WeaponProperties_struct* props, ISceneNode
         ammo = m_pProperties->m_maxAmmo;
     }
     m_reserveAmmo = ammo;
-#ifdef FRONTLINE_NATIVE
     // The pool reuses weapons, so the clip may hold a past owner's rounds:
     // a new weapon gets a plain clip, never the chambered round.
     Refill(this, NativeClipSize(this));
-#else
-    Refill(this);
-#endif
     m_aimOrigin.z = 0.0f;
     m_aimOrigin.y = 0.0f;
     m_aimOrigin.x = 0.0f;

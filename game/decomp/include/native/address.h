@@ -18,8 +18,7 @@
 // plain numbers where a pointer goes (a float's bits as script event data, an
 // ARAM address as a void*); those convert to a pointer and back unchanged, and
 // trap only if dereferenced. A real pointer outside the window and the image
-// (a stack address, a host allocation) traps when converted. FrontlineRewritten's
-// platform layer sets the bases; see its docs/architecture/0001-pointers-and-memory.md.
+// (a stack address, a host allocation) traps when converted. platform layer sets the bases; see its docs/architecture/0001-pointers-and-memory.md.
 #ifndef _NATIVE_ADDRESS_H_
 #define _NATIVE_ADDRESS_H_
 

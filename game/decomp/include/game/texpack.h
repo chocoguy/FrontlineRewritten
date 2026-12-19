@@ -20,7 +20,6 @@ public:
 };
 FILE_SIZE_ASSERT(CTexturePack, 0x10);
 
-#ifdef FRONTLINE_NATIVE
 #include "native/swap.h"
 
 // .tpk files are big-endian GameCube data: the header, the texture offset
@@ -34,6 +33,5 @@ inline void TexturePackFromBigEndian(CTexturePack* pack) {
         NativeSwap32(base + ((PTR32(CTexture)*)(base + pack->m_textures.addr()))[i].addr());  // m_pData
     }
 }
-#endif
 
 #endif

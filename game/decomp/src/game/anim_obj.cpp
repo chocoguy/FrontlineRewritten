@@ -121,7 +121,7 @@ int CAnimObject::Init() {
     m_footstepSound = 1;
     m_noGround = 0;
     field_0x30D8 = 0.0f;
-    END_RETURN_NOTHING
+    return 0;
 }
 
 void CAnimObject::BindLocationCollision(CObjLocationCollisionData* data, CObjLocationCollisionMap* map) {
@@ -504,7 +504,7 @@ int CAnimObject::BeginUpdate(float dt) {
         m_falling = 1;
     }
     m_constrained = 0;
-    END_RETURN_NOTHING
+    return 0;
 }
 
 // Turns and moves, interpolates the root bone, and updates the volumes.
@@ -564,7 +564,7 @@ int CAnimObject::AttemptUpdate(float dt) {
     field_0x2454 = 0;
     m_contacts.m_size = 0;
     m_constrained = 0;
-    END_RETURN_NOTHING
+    return 0;
 }
 
 int CAnimObject::CommitUpdate() {
@@ -587,7 +587,7 @@ int CAnimObject::CommitUpdate() {
         m_turnFrom[2] = pos.z;
         m_turnFrom[3] = pos.w;
     }
-    END_RETURN_NOTHING
+    return 0;
 }
 
 // The velocity relative to a contact's mover, into its normal.
@@ -792,7 +792,7 @@ void CAnimObject::Move(CVector3 delta) {
 int CAnimObject::Yaw(float angle) {
     m_tm.RotateZ(angle);
     m_heading = (m_heading + (int)(ANGLE_TO_UNITS * angle)) & 0xFFFFFF;
-    END_RETURN_NOTHING
+    return 0;
 }
 
 float CAnimObject::GetYaw() const {
