@@ -77,6 +77,13 @@ void FrontlineSetEnemyGrenades(bool on);
 // Rewritten's squad AI: enemies fight as squads. It can change while the game
 // runs.
 void FrontlineSetSquadAI(bool on);
+// Rewritten's weapons: magazines, fire rates, names, the shotgun and reloads,
+// and the faster, semi-automatic guns. It can change while the game runs.
+void FrontlineSetRewrittenWeapons(bool on);
+// Rewritten's color palette: Vivid (true) grades the picture warmer and more
+// colorful outside D-Day; false keeps the original's. It can change while the
+// game runs.
+void FrontlineSetColorPalette(bool vivid);
 // Rewritten's mods: the catalog, by index (a key to keep the choice under, a
 // title and a sentence), and which are on. The choice can change at any
 // time; the game takes it as each level starts.

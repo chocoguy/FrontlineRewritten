@@ -50,6 +50,8 @@ void FrontlineSetRegenHealth(bool on) { frontline::SetRegenHealth(on); }
 void FrontlineSetShowCompass(bool on) { frontline::SetShowCompass(on); }
 void FrontlineSetEnemyGrenades(bool on) { frontline::SetEnemyGrenades(on); }
 void FrontlineSetSquadAI(bool on) { frontline::SetSquadAI(on); }
+void FrontlineSetRewrittenWeapons(bool on) { frontline::SetRewrittenWeapons(on); }
+void FrontlineSetColorPalette(bool vivid) { frontline::SetColorPalette(vivid); }
 int FrontlineModCount(void) { return frontline::ModCount(); }
 const char* FrontlineModKey(int mod) { return frontline::ModKey(mod); }
 const char* FrontlineModTitle(int mod) { return frontline::ModTitle(mod); }

@@ -14,7 +14,9 @@ add_library(frontline_platform STATIC
     src/game_hooks.cpp
     src/gx/display.mm
     src/gx/frame_motion.cpp
+    src/grade.mm
     src/gx/gx.cpp
+    src/gx/gx_grade.cpp
     src/gx/gx_metal.mm
     src/gx/gx_record.mm
     src/gx/gx_shader.cpp

@@ -49,6 +49,12 @@ std::atomic<bool> g_enemyGrenades{true};
 // Rewritten's enemies fight as squads (GP9) unless the app's Settings turn it
 // off.
 std::atomic<bool> g_squadAI{true};
+// Rewritten's guns (GPM1-6 and the faster, semi-automatic guns) unless the
+// app's Settings turn them off.
+std::atomic<bool> g_rewrittenWeapons{true};
+// Rewritten's picture is color graded outside D-Day (GR7, gx_grade.h) unless
+// the app's Settings choose the original palette.
+std::atomic<bool> g_colorPalette{true};
 // The setup screen's, or the level editor's while it runs.
 std::atomic<int> g_timeOfDay{frontline::kTimeOfDayOriginal};
 
@@ -103,6 +109,25 @@ int EnemyGrenadesOverride() {
     static const int on = [] {
         const char* grenades = std::getenv("FRONTLINE_ENEMY_GRENADES");
         return grenades != nullptr ? (std::atoi(grenades) != 0 ? 1 : 0) : -1;
+    }();
+    return on;
+}
+
+// FRONTLINE_REWRITTEN_WEAPONS=0|1: 0 off, 1 on, -1 when unset.
+int RewrittenWeaponsOverride() {
+    static const int on = [] {
+        const char* weapons = std::getenv("FRONTLINE_REWRITTEN_WEAPONS");
+        return weapons != nullptr ? (std::atoi(weapons) != 0 ? 1 : 0) : -1;
+    }();
+    return on;
+}
+
+// FRONTLINE_GRADE=0|1|split|alternate: 0 off, 1 on (split and alternate are
+// on too: gx_metal.mm reads them), -1 when unset.
+int ColorPaletteOverride() {
+    static const int on = [] {
+        const char* grade = std::getenv("FRONTLINE_GRADE");
+        return grade != nullptr ? (std::strcmp(grade, "0") != 0 ? 1 : 0) : -1;
     }();
     return on;
 }
@@ -213,6 +238,15 @@ void frontline::SetRegenHealth(bool on) { g_regenHealth.store(on, std::memory_or
 void frontline::SetShowCompass(bool on) { g_showCompass.store(on, std::memory_order_relaxed); }
 void frontline::SetEnemyGrenades(bool on) { g_enemyGrenades.store(on, std::memory_order_relaxed); }
 void frontline::SetSquadAI(bool on) { g_squadAI.store(on, std::memory_order_relaxed); }
+void frontline::SetRewrittenWeapons(bool on) { g_rewrittenWeapons.store(on, std::memory_order_relaxed); }
+void frontline::SetColorPalette(bool vivid) { g_colorPalette.store(vivid, std::memory_order_relaxed); }
+
+bool frontline::ColorPalette() {
+    if (!Rewritten()) {
+        return false;
+    }
+    return ColorPaletteOverride() >= 0 ? ColorPaletteOverride() != 0 : g_colorPalette.load(std::memory_order_relaxed);
+}
 
 // The Modern renderer draws as the game does, at 60: it has no recorded
 // frames to draw between the game's.
@@ -307,6 +341,14 @@ extern "C" int NativeSquadAI(void) {
         return 0;
     }
     return SquadAIOverride() >= 0 ? SquadAIOverride() : g_squadAI.load(std::memory_order_relaxed) ? 1 : 0;
+}
+
+extern "C" int NativeRewrittenWeapons(void) {
+    if (!Rewritten()) {
+        return 0;
+    }
+    return RewrittenWeaponsOverride() >= 0 ? RewrittenWeaponsOverride()
+                                           : g_rewrittenWeapons.load(std::memory_order_relaxed) ? 1 : 0;
 }
 
 extern "C" const char* NativeCacheFolder(void) {

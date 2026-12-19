@@ -9,6 +9,11 @@ A file can also relight its stage (fog, sky, lights, tints; the `"level"` block)
 `<stage>.night.json` is the stage's night version, used instead of the plain file when Rewritten's
 Time of day setting is Night.
 
+`grade.json` is Rewritten's color palette (ROADMAP GR7): the color grade every stage gets with the
+Color palette setting on Vivid, each stage's changes to it, and `"original"` for the stages that keep
+the original picture (D-Day). Its format is in `platform/src/grade.h`; the level editor's Level
+window tunes and saves it.
+
 The format and the rules (each edit names the record it was made for, and is skipped if the data
 differs) are in `platform/src/overlay.h` and `docs/port/editor-status.md`. The files hold only
 numbers and the editor's notes, none of the game's own data.

@@ -104,6 +104,12 @@ std::string ReadPath(int mission, int stage);
 // for), or "" if this build can't.
 std::string WritePath(int mission, int stage);
 
+// Another content file kept with the overlays (e.g. "grade.json"): where to
+// read it from (the first folder that has it), or "", and where the editor
+// saves it, or "" if this build can't.
+std::string ContentReadPath(const std::string& name);
+std::string ContentWritePath(const std::string& name);
+
 struct File {
     std::vector<Edit> edits;  // the edits to records, then the clones, in order
     int maxActiveSoldiers = 0;

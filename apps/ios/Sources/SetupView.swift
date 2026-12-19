@@ -36,6 +36,8 @@ struct SetupView: View {
     @AppStorage(Settings.showCompass) private var showCompass = true
     @AppStorage(Settings.enemyGrenades) private var enemyGrenades = true
     @AppStorage(Settings.squadAI) private var squadAI = true
+    @AppStorage(Settings.rewrittenWeapons) private var rewrittenWeapons = true
+    @AppStorage(Settings.colorPalette) private var colorPalette = true
     @AppStorage(Settings.pictureSize) private var pictureSize = 1.0
     @AppStorage(Settings.highFrameRate) private var highFrameRate = false
     @AppStorage(Settings.touchControls) private var touchControls = Settings.touchAuto
@@ -173,6 +175,7 @@ struct SetupView: View {
                       options: [(false, "Bilinear (original)"), (true, "Bicubic")])
             ChoiceRow("Draw distance", selection: $drawDistance,
                       options: Settings.drawDistances.map { ($0.times, $0.name) })
+            ChoiceRow("Color palette", selection: $colorPalette, options: [(false, "Original"), (true, "Vivid")])
             ChoiceRow("Time of day", selection: $timeOfDay,
                       options: Settings.timesOfDay.map { ($0.value, $0.name) })
             ChoiceRow("Renderer", selection: $modern, options: [(false, "GX (original)"), (true, "Modern")])
@@ -195,6 +198,10 @@ struct SetupView: View {
             ChoiceRow("Field of view", selection: $fieldOfView, options: Self.fieldOfViews.map { degrees in
                 (degrees, degrees == 70 ? "70° (original)" : "\(Int(degrees))°")
             })
+            Toggle(isOn: $rewrittenWeapons) {
+                Text("Rewritten weapons")
+                Text("Magazines, fire rates and names closer to the real guns, a tighter shotgun, partial reloads and a round in the chamber, and the faster, semi-automatic guns. Off: the original guns.")
+            }
             Toggle("Full Auto Springfield", isOn: $fullAutoSpringfield)
             Toggle(isOn: $ironSights) {
                 Text("Iron sights")

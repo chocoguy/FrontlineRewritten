@@ -73,6 +73,23 @@ enum Settings {
         defaults.object(forKey: squadAI) == nil || defaults.bool(forKey: squadAI)
     }
 
+    /// Rewritten's weapons (ROADMAP GPM1-6, and the faster, semi-automatic
+    /// guns) (on if unset). It applies while the game runs.
+    static let rewrittenWeapons = "rewrittenWeapons"
+
+    static func rewrittenWeapons(_ defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: rewrittenWeapons) == nil || defaults.bool(forKey: rewrittenWeapons)
+    }
+
+    /// Rewritten's color palette (ROADMAP GR7): true is Vivid, a warmer, more
+    /// colorful picture outside D-Day; false is the original's (Vivid if
+    /// unset). It applies while the game runs.
+    static let colorPalette = "colorPalette"
+
+    static func colorPalette(_ defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: colorPalette) == nil || defaults.bool(forKey: colorPalette)
+    }
+
     /// Rewritten's mods: the game's catalog (platform/src/mods.cpp), each on
     /// or off under `defaultsKey`. They apply from the next level started.
     struct Mod: Identifiable {
@@ -266,6 +283,8 @@ enum Settings {
         FrontlineSetShowCompass(showCompass(defaults))
         FrontlineSetEnemyGrenades(enemyGrenades(defaults))
         FrontlineSetSquadAI(squadAI(defaults))
+        FrontlineSetRewrittenWeapons(rewrittenWeapons(defaults))
+        FrontlineSetColorPalette(colorPalette(defaults))
         for mod in mods {
             FrontlineSetModOn(mod.index, defaults.bool(forKey: mod.defaultsKey))
         }

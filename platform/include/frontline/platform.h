@@ -177,6 +177,22 @@ void SetEnemyGrenades(bool on);
 // (FRONTLINE_SQUAD_AI=0|1 overrides it).
 void SetSquadAI(bool on);
 
+// Rewritten's weapons (ROADMAP GPM1-6, and the faster, semi-automatic guns):
+// magazines, fire rates, names, the shotgun and reloads (on unless turned
+// off). It can change while the game runs; the M1 Garand's reload rule
+// follows it from the next stage (FRONTLINE_REWRITTEN_WEAPONS=0|1 overrides
+// it).
+void SetRewrittenWeapons(bool on);
+
+// Rewritten's color palette (ROADMAP GR7): Vivid grades the 3D picture
+// warmer and more colorful (content/grade.json; D-Day keeps the original's
+// gray), Original leaves it as it was. Vivid unless set. It can change while
+// the game runs (FRONTLINE_GRADE=0|1 overrides it; =split grades only the
+// right half, =alternate only every other second of FRONTLINE_PERF's).
+void SetColorPalette(bool vivid);
+// Whether the picture is graded now (Rewritten with Vivid).
+bool ColorPalette();
+
 // Rewritten's mods (native/mods.h, platform/src/mods.cpp): the catalog, by
 // NATIVE_MOD_* (a key the app keeps the choice under, a title and a
 // sentence), and which are on. The choice can change at any time; the game

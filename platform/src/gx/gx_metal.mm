@@ -38,6 +38,7 @@
 #define BOOL FRONTLINE_GAME_BOOL
 #include "frontline/platform.h"
 #include "gx_efb.h"
+#include "gx_grade.h"
 #include "gx_metal.h"
 #include "gx_record.h"
 #include "gx_shader.h"
@@ -88,6 +89,9 @@ bool g_plainTextures;  // NativePlainTextures
 // Rewritten's Ambient occlusion setting and its tuning (OccludeScene).
 bool g_ao, g_aoShow, g_aoAlternate, g_aoSkipped;
 float g_aoRadius = 0.9f, g_aoStrength = 0.8f, g_aoReach = 60.0f;
+// Rewritten's Color palette (GradeScene): FRONTLINE_GRADE=split grades only
+// the right half; =alternate only every other second of FRONTLINE_PERF's.
+bool g_gradeSplit, g_gradeAlternate, g_gradeSkipped;
 
 id<MTLDevice> g_device;
 id<MTLCommandQueue> g_queue;
@@ -246,6 +250,9 @@ struct Perf {
     // the particle buffer, and the screens they were reckoned to cover.
     uint64_t particleBatches, particleBuffered, particleStops;  // (stops: resolved where the pass stops anyway)
     double particleScreens;
+    // The color grade (GradeScene): frames graded, and 3D draws after it in
+    // the same frame (left ungraded).
+    uint64_t grades, gradeLate, gradeMissed;  // (missed: 3D and nothing 2D after it)
 } g_perf;
 
 // Rewritten's particles (further down): whether the scope's draws are
@@ -359,6 +366,15 @@ void PerfFrame(uint64_t start, uint64_t waited) {
     }
     if (g_aoAlternate) {
         g_aoSkipped = !g_aoSkipped;
+    }
+    if (p.grades != 0 || g_gradeAlternate) {
+        std::fprintf(stderr, "[perf] grade%s: %.0f%% of frames, %.1f late 3D draws a frame, %.0f%% missed\n",
+                     g_gradeSkipped ? " (skipped)" : "", p.grades * 100.0 / n, p.gradeLate / n,
+                     p.gradeMissed * 100.0 / n);
+    }
+    p.grades = p.gradeLate = p.gradeMissed = 0;
+    if (g_gradeAlternate) {
+        g_gradeSkipped = !g_gradeSkipped;
     }
     g_particleCompareBuffer = !g_particleCompareBuffer;
     const NativeCounts& nc = p.native;
@@ -492,6 +508,10 @@ void InitDevice() {
         if (const char* ao = std::getenv("FRONTLINE_AO")) {
             g_aoAlternate = std::strcmp(ao, "alternate") == 0;
             g_aoShow = std::strcmp(ao, "show") == 0;
+        }
+        if (const char* grade = std::getenv("FRONTLINE_GRADE")) {
+            g_gradeSplit = std::strcmp(grade, "split") == 0;
+            g_gradeAlternate = std::strcmp(grade, "alternate") == 0;
         }
         if (const char* radius = std::getenv("FRONTLINE_AO_RADIUS")) {
             g_aoRadius = (float)std::atof(radius);
@@ -2104,6 +2124,80 @@ void AoComposite() {
     [g_encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
 }
 
+// Rewritten's color palette (gx_grade.h): once a frame, the 3D picture is
+// graded in the EFB's pass, by a triangle over it that reads its color where
+// it is (gx_shader.cpp grade_fragment). It comes at the frame's first 2D
+// draw after its 3D (SubmitTriangles: so the HUD, text, fades and overlays
+// stay as they were), or at the frame's copy if none came (CopyDisp: a
+// cutscene's frames have no 2D). The game's copy before the weapon in hand
+// (color kept, depth cleared) isn't the frame's: the weapon is graded with
+// the rest. The frame ends at GXDrawDone after a copy (DrawDone).
+// - g_gradePending: a 3D draw since the frame's grade, or its start.
+// - g_gradeDone: graded; 3D drawn after it stays ungraded (FRONTLINE_PERF
+//   counts it) until the frame ends.
+// - Not with a second EFB (the verify checks), and only for a grade that
+//   changes something: Classic, Original, D-Day and the shell draw nothing.
+bool g_gradePending, g_gradeDone;
+// NativeDrawClass(NATIVE_DRAW_VIEWMODEL), with nothing drawn since: the next
+// copy is the one clearing the depth for the weapon in hand, mid-frame.
+bool g_weaponCopyNext;
+id<MTLRenderPipelineState> g_gradePipeline;
+id<MTLDepthStencilState> g_gradeDepth;
+
+void MakeGrade() {
+    if (g_gradePipeline != nil) {
+        return;
+    }
+    MTLRenderPipelineDescriptor* p = [MTLRenderPipelineDescriptor new];
+    p.vertexFunction = [g_library newFunctionWithName:@"blit_vertex"];
+    p.fragmentFunction = [g_library newFunctionWithName:@"grade_fragment"];
+    p.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
+    p.colorAttachments[0].writeMask = MTLColorWriteMaskRed | MTLColorWriteMaskGreen | MTLColorWriteMaskBlue;
+    p.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
+    p.rasterSampleCount = g_samples;
+    NSError* error = nil;
+    g_gradePipeline = [g_device newRenderPipelineStateWithDescriptor:p error:&error];
+    if (g_gradePipeline == nil) {
+        std::fprintf(stderr, "frontline: color grade pipeline: %s\n", error.localizedDescription.UTF8String);
+        std::abort();
+    }
+    MTLDepthStencilDescriptor* depth = [MTLDepthStencilDescriptor new];
+    depth.depthCompareFunction = MTLCompareFunctionAlways;
+    g_gradeDepth = [g_device newDepthStencilStateWithDescriptor:depth];
+}
+
+// In the EFB's pass (BeginPass first): grades it, if the frame isn't yet.
+void GradeScene() {
+    g_gradePending = false;
+    Grade grade;
+    if (g_gradeDone || g_gradeSkipped || Shadowed() || !frontline::ColorPalette() || !CurrentGrade(&grade)) {
+        return;
+    }
+    g_gradeDone = true;
+    g_perf.grades++;
+    MakeGrade();
+    const GradeUniforms u = MakeGradeUniforms(grade, g_gradeSplit || GradeCompare() ? g_efbPixels[0] * 0.5f : 0.0f);
+    const MTLViewport vp = {0, 0, (double)g_efbPixels[0], (double)g_efbPixels[1], 0, 1};
+    const MTLScissorRect scissor = {0, 0, g_efbPixels[0], g_efbPixels[1]};
+    if (g_hfr) {
+        RecordGrade(Recording(), g_gradePipeline, g_gradeDepth, vp, scissor, u);
+    }
+    if (g_encoder == nil) {  // (frames only recorded)
+        return;
+    }
+    [g_encoder setRenderPipelineState:g_gradePipeline];
+    [g_encoder setDepthStencilState:g_gradeDepth];
+    [g_encoder setCullMode:MTLCullModeNone];
+    [g_encoder setViewport:vp];
+    [g_encoder setScissorRect:scissor];
+    [g_encoder setFragmentBytes:&u length:sizeof(u) atIndex:0];
+    [g_encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+    // GX binds everything again at its next draw, and the Modern renderer
+    // sees a new stamp.
+    ResetBound();
+    g_bindStamp++;
+}
+
 }  // namespace
 
 void SubmitTriangles(const float* vertices, uint32_t stride, uint32_t numVertices, const uint16_t* indices,
@@ -2141,6 +2235,12 @@ traced:
     if (s.cullMode == 3) {
         return;
     }
+    const bool screen = s.projection[0] != 0.0f;  // orthographic: 2D
+    g_weaponCopyNext = false;
+    if (!screen) {
+        g_gradePending = true;
+        g_perf.gradeLate += g_gradeDone ? 1 : 0;
+    }
     if (g_particles) {
         g_perf.particleDraws++;
         g_perf.particleQuads += numIndices / 6;
@@ -2157,6 +2257,9 @@ traced:
     }
     BeginPass();
     g_copiedSinceDraw = false;
+    if (screen && g_gradePending) {
+        GradeScene();
+    }
     if (g_particles) {
         ParticleCounting(1);
     }
@@ -2331,9 +2434,9 @@ void CopyDisp(void* dest, bool clear) {
     if (g_trace) {
         const State& st = g_tracePersp;
         std::fprintf(stderr,
-                     "[gx] copy to %#x (clear %d): %u draws, %u triangles; projection %g [%g %g %g %g %g %g] "
+                     "[gx] copy to %#x (clear %d, color update %d, z update %d, class %u): %u draws, %u triangles; projection %g [%g %g %g %g %g %g] "
                      "viewport [%g %g %g %g %g %g] scissor [%u %u %u %u]\n",
-                     addr, clear, g_drawCalls, g_triangles, st.projection[0], st.projection[1], st.projection[2],
+                     addr, clear, g_state.colorUpdate, g_state.zUpdate, (unsigned)g_drawClass, g_drawCalls, g_triangles, st.projection[0], st.projection[1], st.projection[2],
                      st.projection[3], st.projection[4], st.projection[5], st.projection[6], st.viewport[0],
                      st.viewport[1], st.viewport[2], st.viewport[3], st.viewport[4], st.viewport[5], st.scissor[0],
                      st.scissor[1], st.scissor[2], st.scissor[3]);
@@ -2384,17 +2487,26 @@ void CopyDisp(void* dest, bool clear) {
     // A copy that clears Z leaves the EFB's depth unused: the next pass clears
     // it, so this one needn't store it.
     const bool clearDepth = clear && g_state.zUpdate;
-    // Held particles: if this copy keeps the color and clears the depth (the
-    // game's, before the weapon in hand), the particle buffer can come at
+    // The game's copy before the weapon in hand (it keeps the color and
+    // clears the depth; NativeDrawClass says it's next) stops the EFB's pass
+    // mid-frame. Any other copy is a frame's: it's graded first, if nothing
+    // 2D brought the grade (a cutscene's).
+    const bool weaponCopy = g_weaponCopyNext;
+    g_weaponCopyNext = false;
+    // Held particles: at the weapon's copy, the particle buffer can come at
     // this stop of the pass and go over the EFB when the next one starts.
+    // (Not at a frame's copy: they'd miss the frame.)
     bool stopped = false;
     if (g_particlesHeld) {
-        const bool passStops = clearDepth && !g_state.colorUpdate && !g_recordOnly;
+        const bool passStops = weaponCopy && clearDepth && !g_state.colorUpdate && !g_recordOnly;
         ParticleResolve(passStops);
         stopped = passStops && g_encoder == nil && g_particleCompositePending;
     }
     if (!stopped) {
         BeginPass();  // so a copy with no draws still clears
+        if (!weaponCopy && g_gradePending) {
+            GradeScene();
+        }
         EndPass(clearDepth, clear && g_state.colorUpdate);
     }
     g_copiedSinceDraw = true;
@@ -2645,6 +2757,10 @@ void DrawDone() {
     if (g_record != nullptr && g_copiedSinceDraw) {
         EndRecordedFrame();
     }
+    if (g_copiedSinceDraw) {  // the frame's end: the next is graded afresh
+        g_perf.gradeMissed += g_gradePending && !g_gradeDone ? 1 : 0;
+        g_gradePending = g_gradeDone = false;
+    }
     if (g_sync && g_lastCommitted != nil) {
         WaitDelivering(g_lastCommitted);
     } else if (g_previousFrame != nil) {
@@ -2662,6 +2778,9 @@ EfbPass EfbOpen() {
     }
     BeginPass();
     g_copiedSinceDraw = false;
+    g_gradePending = true;  // (the Modern renderer's draws are all 3D)
+    g_weaponCopyNext = false;
+    g_perf.gradeLate += g_gradeDone ? 1 : 0;
     return {g_encoder, g_shadowEncoder, g_bindStamp};
 }
 
@@ -2828,6 +2947,7 @@ void frontline::os::ForgetGxRunSettings() {
     g_particleColor = g_particleDepth = nil;
     g_aoRaw = g_aoSmooth = nil;
     g_aoPipeline = g_aoBlurPipeline = g_aoOverPipeline = nil;
+    g_gradePipeline = nil;
     g_particleNoDepth = g_particleDepthFill = nil;
     g_particleDepthPipeline = g_particleOverPipeline = g_particleSubtractPipeline = nil;
     g_particleBatching = false;
@@ -2873,6 +2993,7 @@ extern "C" void NativeDrawClass(int cls) {
     static_assert(NATIVE_DRAW_WORLD == frontline::gx::kDrawWorld && NATIVE_DRAW_SKY == frontline::gx::kDrawSky &&
                   NATIVE_DRAW_VIEWMODEL == frontline::gx::kDrawViewModel);
     frontline::gx::g_drawClass = (frontline::gx::DrawClass)cls;
+    frontline::gx::g_weaponCopyNext = cls == NATIVE_DRAW_VIEWMODEL;
     frontline::gx::g_skyDrawing = cls == NATIVE_DRAW_SKY;
 }
 

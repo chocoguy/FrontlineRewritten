@@ -794,6 +794,32 @@ fragment float4 ao_composite(BlitOut in [[stage_in]], texture2d<float> ao [[text
     const float lit = ao.sample(s, in.pos.xy / u.size.xy).r;
     return float4(lit, lit, lit, 1.0);
 }
+
+// Rewritten's color palette (gx_grade.h): the EFB's color, read where it is
+// (each sample, with MSAA), graded. In the game's gamma space: white balance
+// and exposure, contrast around a mid gray, saturation with more for the
+// least colorful pixels (vibrance), and tints for the darks and the brights.
+struct GradeUniforms {
+    float4 gain;        // rgb gains; a contrast
+    float4 shape;       // saturation, vibrance, pivot, split
+    float4 shadows;
+    float4 highlights;
+};
+
+fragment float4 grade_fragment(BlitOut in [[stage_in]], float4 efb [[color(0)]],
+                               constant GradeUniforms& u [[buffer(0)]]) {
+    if (in.pos.x < u.shape.w) {
+        return efb;
+    }
+    float3 c = efb.rgb * u.gain.rgb;
+    c = (c - u.shape.z) * u.gain.a + u.shape.z;
+    const float l = dot(c, float3(0.2126, 0.7152, 0.0722));
+    const float chroma = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+    c = l + (c - l) * (u.shape.x * (1.0 + u.shape.y * (1.0 - saturate(chroma))));
+    const float t = saturate(l);
+    c += u.shadows.rgb * ((1.0 - t) * (1.0 - t)) + u.highlights.rgb * (t * t);
+    return float4(saturate(c), efb.a);
+}
 )msl";
 
 }  // namespace frontline::gx

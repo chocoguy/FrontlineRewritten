@@ -1,0 +1,26 @@
+{
+  "default": {
+    "contrast": 1.05,
+    "exposure": 1.12,
+    "highlights": [
+      0,
+      0,
+      0
+    ],
+    "saturation": 1.2,
+    "shadows": [
+      0,
+      0,
+      0
+    ],
+    "temperature": -0.03,
+    "tint": 0.015,
+    "vibrance": 0.4
+  },
+  "format": "frontline-grade",
+  "stages": {
+    "6_1": "original",
+    "6_2": "original"
+  },
+  "version": 1
+}

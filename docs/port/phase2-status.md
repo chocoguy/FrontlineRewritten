@@ -1417,6 +1417,192 @@ The final design, with the user's decisions, is [squad-ai-plan.md](squad-ai-plan
 
 **Q6, the user's check and docs (2026-12-14):** the user approved Q0–Q5 ("Checks out") without tuning changes. squad-ai-plan.md is now the final design as built, and ROADMAP's GP9 is marked ✅. Seen only headless so far: fall-back walks that rarely arrive and rushes that often find no way to the player on 2_2, and a first-visit cache build not yet tried on a device (the plan's "Possible follow-ups").
 
+### Rewritten weapons (Rewritten; ROADMAP GPM1–6, done 2026-12-14)
+
+The final design is [rewritten-weapons-plan.md](rewritten-weapons-plan.md). These are the milestones' notes as they happened: W0 switch and survey → W1 magazines and N+1 → W2 fire rates (then retuned at your request) → W3 renames → W4 shotgun → W5 partial reloads (you approved every cut from frame strips) → W7 docs. There was no W6 tuning pass: you approved the build as it stood.
+
+**The switch (W0).**
+- The "Rewritten weapons" switch is on by default in Rewritten. It lives in the Mac Settings window's Weapons section and the iOS/tvOS setup screen.
+- **Plumbing:** `g_rewrittenWeapons` in `platform/src/settings.cpp`, `FRONTLINE_REWRITTEN_WEAPONS=0|1`, `NativeRewrittenWeapons()` (`native/hooks.h`), `FrontlineSetRewrittenWeapons` (bridge), and the `rewrittenWeapons` key.
+- **What it covers:** the older gun changes too, by your choice. Off restores the original rates, the held-trigger semi-automatics and the Garand's empty-only reload.
+  - The Garand's script patch (`script_patches.cpp`) follows the switch from the next stage loaded. The rest is live.
+  - Full Auto Springfield and the scoped rifles' crosshair keep working whatever the switch says.
+- `NativeRefireRate` now returns a float, so rates can be fractional (W2's MG42).
+- **Checked:**
+  - The headless survey ran with the switch off. Holding the trigger emptied the pistols and the Garand, the original behaviour; with it on, a hold fires once.
+  - GameCube build unchanged (`regress.py`: 0 dropped).
+  - Not yet: the toggle in the app, or the iOS/tvOS build.
+
+**Weapon tables** (`tools/weapon_survey.py`, every stage and difficulty).
+- Every type number and CRC Rewritten keys on is the same in all 81 tables.
+- Clip size and refire rate are the same at every difficulty. Spread and damage change with difficulty: the player's shotgun pellet does 4, 3 and 2 on Easy, Medium and Hard. So W4 scales pellet damage rather than setting it.
+- **Types:** Thompson 20 (player) and 18 (allies); MP40 21 and 19 (enemies); silenced pistol 8; shotgun 29 and 28 (enemies); MG42 26 (soldiers' nests) and 27 (the player's mounts).
+- **The Browning:** type 43, the player's `MGGun1` mount. It is only on 1_1, which is also the only stage with `mg30_cal.msh`.
+- **Names:** the silenced pistol's and the shotgun's are only in the message tables (`chars.bum`, `shell.viv`). No texture or level file names them on screen. (`--names` lists them.)
+
+**Reloads** (headless trace of the player's gun animation opcodes, 1_1, 1_2, 2_1, 2_3, 3_3).
+- Every gun has a single reload animation, state 8002. It plays identically whether the clip is empty or not. Positions are in ticks, 60 a second.
+- The finish opcode `0xC900` ends the state with the event the script gave (0x1A, `PlayerFinishedReloading`, which refills). It comes about 9 ticks before the end. A cut for GPM5 must stop before it.
+- **The magazine guns** have three reload sounds (`0xC806`: out, in, then the slide or bolt) before the finish:
+
+  | Gun (type) | Sounds at | Finish | Length |
+  |---|---|---|---|
+  | Colt (6) | 28, 68, 104 | 156 | 165 |
+  | P38 (7) | 16, 56, 96 | 144 | 154 |
+  | Silenced pistol (8) | 24, 60, 104 | 156 | 165 |
+  | Garand (14) | 24 | 88 | 97 |
+  | Springfield (15) | 8, 36, 88, 124, 184, 208 (a round at a time) | 248 | 257 |
+  | G43 (16) | 28, 72, 112 | 196 | 205 |
+  | Thompson (20) | 32, 96, 172 | 228 | about 237 |
+  | MP40 (21) | 40, 96, 172 | 227 | 237 |
+  | StG 44 (24) | 28, 76, 127 | 208 | 217 |
+  | BAR (25) | 44, 116, 176 | 232 | 241 |
+
+- **The shotgun** (corrected in W1 and W5): it refills all at once at its 0x1A like the others. Its 8002 raises script event A7 (`0xC80A`, at 56) once, which marks the gun to be pumped (8017 instead of 8001) when it's next drawn. Its firing state 8004 fires at 0 (`0xC804`, event 0x7D), and the pump sound plays at 28; it finishes at 44.
+- **Mechanism for GPM5:** `AnimChanProcess` advances each channel with `AnimSeqGrow`, which runs the user opcodes. `_ParseForFrame` already has a skip mode that sends them to the skip callback (nothing acts on them). A native skip inside `animseq.cpp` can jump a reload past its bolt segment silently, stopping before `0xC900`.
+
+**The shotgun's hammer.**
+- The mesh skins the hammer to its own joint, `Hammer_01` (168 vertices), so the skinning isn't the cause.
+- `CPlayerWeaponObject::m_bones` keeps that joint still, even while firing, so the bob isn't visible there. It comes from the animation frames themselves. W4 found the cause: the idle (8005) keys it cocked and the walks (8003, 8006) down.
+
+**Tank MGs.** `GunVehicle` thread 3 has `GetRandomInteger(1, 3)` at t3:0x0148 (state 7 entry) and t3:0x0160 (state 7 on 0xF1). These are the frames between shots, and they're the same on all five tank stages (1_1, 2_1, 3_2, 3_3, 4_2).
+
+**W1: magazines and N+1 (done 2026-12-14).**
+- **Clip sizes:** `NativeClipSize` (`native/weapons.h`, `game/native/weapons.cpp`, `kClips`) gives each type its size, whoever holds it:
+  - the Thompson (20, and the allies' 18): 30;
+  - the silenced pistol (8): 10;
+  - the shotgun (29, and the enemies' 28): 5.
+- **N+1:** `NativeClipLimit` adds one to the player's closed-bolt guns while they have rounds in them (`kChambered`).
+  - The closed-bolt guns: Colt, P38, silenced pistol, Springfield, G43, StG 44 and shotgun.
+  - The Thompson, MP40, BAR and Garand stay at N.
+- **Where it's used:**
+  - `CWeapon::DoneReloading` and `ReloadSingle` fill to the limit.
+  - `Init` and the ONCE path's free reload fill to the plain size. The weapon pool reuses weapons, so `Init` could otherwise see a past owner's rounds.
+  - `GetPlayerAmmo` 0x1000, which the reload button reads (it reloads with reserve and not full), is `clip >= limit`.
+- **How a reload behaves:**
+  - A partial reload gives N+1.
+  - A gun at N+1 counts as full, so there's no reload loop.
+  - A gun at exactly N (just reloaded from empty) can be topped off to N+1, as a real one can.
+  - The HUD prints the clip as a number, so 31 or 6 shows with no HUD change.
+- **The shotgun** reloads like the others: one animation, refilled at its 0x1A. Event A7 only toggles global 15, which picks the closing pump (8017) afterwards. That pump after a partial reload is W5's.
+- `FRONTLINE_WEAPON_TRACE=1` logs the player's shots (clip, frames to the next) and reloads.
+- **Checked headless** (2_1 and 2_3 Easy, `FRONTLINE_GIVE_GUNS=1`):
+  - **With the switch on:**
+    - New guns: Thompson 30, silenced pistol 10, shotgun 5, StG 44 30, P38 8.
+    - After a shot and a reload: Colt 8, P38 9, silenced pistol 11, StG 44 31, Springfield 6 (topped off from 5), shotgun 6 (topped off from 5).
+    - Thompson 25 → 30.
+    - A second reload press at N+1, or at the Thompson's 30, was refused.
+  - **With it off:** Thompson 20, Colt 7, and the full Springfield's reload refused, as in the original.
+  - GameCube build unchanged (`regress.py`: 0 dropped).
+  - **Not checked:** the G43 and BAR (not on those stages), and the enemies' and allies' 5- and 30-round guns in a fight.
+
+**W2: fire rates (done 2026-12-14).**
+- **A refire value isn't the gap between shots.** `CWeapon::Update` counts the wait down only on frames that don't fire, and the Player script's firing animation adds its own rhythm. The tables in this file and in `weapons.cpp` give the wait, not the gap.
+  - Measured with `FRONTLINE_WEAPON_TRACE` and the new tuning knob `FRONTLINE_RATE=<type>:<value>` (any player gun).
+  - Thompson 3: a shot every 4 frames, 900 rpm.
+  - MP40 at 4, 5, 6 and 7: every 6, 6.9, 8.1 and 8.9 frames (600, 519, 446 and 403 rpm). The original's 5 already alternates 6- and 8-frame gaps.
+- **MP40 (GPM1):** 6.5, 420 rpm measured: 100 rpm slower than the original (519 rpm, its 5), at your request (2026-12-14). Rewritten's earlier 4 was 600 rpm.
+- **The player's mounted guns (GPM2):** `kRates` and `MG42MountRate`, through `NativeRefireRate`.
+  - **No firing animation:** the Player script's mount states (20, 21) re-enter state 21 on each 0x15 and call `PlayerFireMyWeapon`. So a mount fires every wait + 1 frames, at 59.94 frames a second, as the Thompson measurement shows: the original 3 is about 900 rpm, and 4_2's trigger value 2 is about 1200.
+  - **MG42 (27):** 200 rpm faster than the mount's own rate, at your request: wait = 3596 / (rpm + 200) − 1. That's 2.27 (about 1100 rpm) on most mounts and 1.57 (about 1400) on 4_2.
+  - **Browning (43, 1_1):** 5, about 600 rpm.
+  - **Not measured in play:** mounting a gun headless needs walking to it. `FRONTLINE_RATE=27:<v>` or `43:<v>` tunes them.
+- **Enemy MG42 nests (GPM2):** `NativeMMGFired` (end of `CSoldierObject::FireMMG`) and `NativeAnimChannelSpeed` (in `AnimChanProcess`).
+  - **Original rate:** a nest fires on its firing animation's 0x7D, in bursts with gaps of 1, 4 and 8 frames in turn. A 1-frame gap is a real second bullet: the event and the gun's update run in the same frame. Bursts are 13 frames or more apart.
+  - Measured by counting bullets (FRONTLINE_WEAPON_TRACE "nest bullet" lines) inside bursts: 801–804 rpm on 5_3.
+  - **The change:** 200 rpm faster, at your request. While a soldier is firing a nest (up to 1 s after its last shot), the animation state that was playing at that shot runs `kNestSpeed` 1.215 times faster, so the bursts keep their rhythm, just quicker. `FRONTLINE_NEST_RATE` tunes the speed.
+  - **Measured on 5_3:** 1.2 gave 990 rpm, and 1.25 gave 1023–1039 (the gaps became 1, 3 and 6 frames). 1.215 sits between them, at about 1000 rpm.
+  - **Rejected:** the first W2 version added fill shots between the script's. When a burst ended, its last fill trailed after it and stretched the burst, so a fill rate of 1.3–1.8 gave only 886–925 rpm.
+- **Enemy tank MGs (GPM2):** `NativeWeaponScriptRandom` (in `BIFunc_GetRandomInteger`). `GunVehicle` t3:0x0148 and t3:0x0160 roll 1–3 frames between shots; Rewritten adds 2, so 3–5 (about 900 rpm). Burst lengths are unchanged.
+  - `tools/bsdis.py --check-sites game/native/weapons.cpp` passes on all five tank stages: 1_1, 2_1, 3_2, 3_3 and 4_2 (the table uses its layout).
+  - **Not seen firing:** tanks are made by triggers mid-stage, and none came up headless in 4 minutes on 3_2 or 3_3.
+- GameCube build unchanged (`regress.py`: 0 dropped).
+
+**W3: names (done 2026-12-14).** With the switch on, the silenced pistol is the **High Standard HDM** and the shotgun the **Winchester 1897**.
+- **The rule:** `NativeWeaponRename` (`kRenames` in `game/native/weapons.cpp`) swaps the names in any text, except "Shotgun Shells", which names the ammo.
+- **Message tables** (`chars.bum`, `shell.viv`):
+  - `game/native/prompts.cpp` now gives each rewritten message up to four versions: original or renamed names, each in a controller and a keyboard version. The slot is sized for the longest.
+  - `NativePromptsUpdate` shows the right one whenever the device or the switch changes, so it follows the switch live.
+  - **The six messages:** "Shotgun Found", "Silenced Pistol Found", "Silenced Pistol" (415), "Shotgun" (435, 436) and "Silenced Pistol Bullets Found". "Shotgun Shells Found" stays.
+- **The HUD's gun name**, shown as you switch guns, comes from each gun's `levelfile.lfc` entry (`CPlayerWeaponObject::m_name`), not the tables. `NativeWeaponName` renames it at draw time (`UserInterface`, single player).
+- **Checked headless** (2_3 Easy, 720p, frame dumps while switching guns):
+  - Switch on: "High Standard HDM" with 10 rounds and "Winchester 1897" with 5. The trace listed the six renamed messages in both tables.
+  - Switch off: "Silenced Pistol" (7) and "Shotgun" (8).
+  - GameCube build unchanged (`regress.py`: 0 dropped).
+  - **Not seen on screen:** a "… Found" pickup line, which needs a real pickup, and the stats screens.
+
+**W4: the shotgun (done 2026-12-14).**
+- **The hammer bug:** the animations key `Hammer_01`'s x angle (1/65536 turn), read from `m_anim.m_frame.jointData` each frame:
+  - Idle (8005): cocked, wobbling 5181–6478 (28–36°).
+  - Walks forward and back (8003, 8006) and the draw (8000): 0, down.
+  - Firing (8004): it falls from about 5100 to 0 at the shot and stays down through the pump.
+  - So the hammer flipped about 30° each time the player started or stopped walking.
+- **The fix:** `NativeWeaponPose`, in `CPlayerWeaponObject::BeginUpdate` right after the animation, before anything reads the pose. With the switch on:
+  - The hammer holds at 6478 (cocked) while the gun holds a round.
+  - During 8004, until the pump (28 ticks), it follows the animation's fall.
+  - An empty gun's hammer stays down.
+- **Range:**
+  - The player's shotgun spreads up to 0.065 rad instead of 0.1309 (`NativeWeaponSpread` in `FireBullet`): about 0.65 m at 10 m instead of 1.3 m.
+  - Its pellets (bullet type 17, only the player's shotgun fires it) do 1.5 times the table's damage (`NativeBulletDamage` in `CProjectileBullet::GetDamage`): 6, 4.5 and 3 on Easy, Medium and Hard (4, 3 and 2), so 72, 54 or 36 for all 12 pellets.
+  - No falloff with distance, as in the original. The enemies' shotgun (28) only gets the 5-round tube.
+  - The values are `kShotgunSpread` and `kPelletDamage`.
+- **Checked headless:**
+  - Pose trace on 2_3 Easy (stand, walk forward and back, fire): the hammer held at 6478 in 8000, 8003, 8005 and 8006. It fell 5129 → 0 at the shot and was cocked again 0.43 s later at the pump.
+  - Frame dumps: at close range the pellet impacts land as a tight cluster, and a reload from empty gives 5.
+  - The trace reads the pose the skinning draws, but I haven't looked at the hammer on screen.
+  - **Damage not seen in play:** 28 shots walking into 3_3 Hard hit nobody. Checked statically: a pellet's `m_type` is the table's bullet type (17).
+  - GameCube build unchanged (`regress.py`: 0 dropped).
+
+**W5: partial reloads (done 2026-12-14; you approved every gun's cut from before/after frame strips).**
+- **How it works:** with rounds still in the gun and the switch on, the reload (8002) passes its bolt or slide step quickly and silently.
+  - `NativeAnimChannelSkip` sits in `AnimChanProcess`, where each channel advances.
+  - It passes the segment with `AnimSeqSkip`, a native copy of `AnimSeqGrow` (`animseq.cpp`) that runs the program in the parser's skip mode, so that segment's events (the bolt sound) don't happen.
+  - Each segment ends before the finish (0xC900, which refills).
+  - The table is `kTacticalReloads` in `game/native/weapons.cpp`; the speed is `kSkipSpeed` 8 (0 makes it a hard cut).
+- **Picking the segments:**
+  - `FRONTLINE_RELOAD_SPEED=0.1` plays the player's reload ten times slower, so a dump each second lands about every 6 ticks. The trace logs the reload's tick.
+  - A dump's game time is its display retrace count ÷ 59.94. The headless loop's second count runs several seconds behind the game clock.
+  - **The pattern:** every magazine gun seats its new magazine, then dips while a hand works the bolt or slide (the third reload sound), then rises to ready.
+
+  | Gun | Cut (ticks) | Finish | Reload | Partial |
+  |---|---|---|---|---|
+  | Colt | 99–152 | 156 | 2.75 s | about 2.0 s |
+  | P38 | 75–140 | 144 | 2.57 s | about 1.6 s |
+  | HDM | 88–152 | 156 | 2.75 s | about 1.8 s |
+  | Gewehr 43 | 101–192 | 196 | 3.42 s | about 2.1 s |
+  | Thompson | 158–222 | 228 | 3.95 s | about 3.0 s |
+  | MP40 | 158–222 | 227 | 3.95 s | about 3.0 s |
+  | StG 44 | 113–204 | 208 | 3.62 s | about 2.3 s |
+  | BAR | 158–228 | 232 | 4.02 s | about 3.0 s |
+
+- **Kept whole:** the M1 Garand (en bloc) and the Springfield (stripper clip and bolt).
+- **The shotgun:** loads shell by shell with no bolt step. Its reload raises event A7 (at 56), which marks the gun to be pumped when it's next drawn (global 15; state 12 plays 8017 rather than 8001). A partial reload passes those 2 ticks, so a chambered shotgun isn't pumped on its next draw.
+  - Neither the original nor Rewritten pumps right after a reload; checked headless.
+- **Checked headless:**
+  - Slowed dumps before and after the cuts on 2_1, 1_2, 2_3 and 3_3.
+  - Every partial reload still refilled to N+1 (closed-bolt guns) or N.
+  - GameCube build unchanged (`regress.py`: 0 dropped).
+  - **Not seen at full speed:** how the 8× dip looks in motion.
+
+### Color palette (Rewritten; ROADMAP GR7, built 2026-12-14, not yet seen in the app)
+
+Design, decisions and tuning: [color-palette-plan.md](color-palette-plan.md). In short:
+- **The setting:** Color palette, Original or Vivid; Vivid by default and live. Rewritten only. `FRONTLINE_GRADE=0|1|split|alternate`.
+- **The grade:** once a frame, over the finished 3D picture. It comes before the first 2D draw, or at the frame's copy when there's no 2D (cutscenes). The HUD, fades, overlays, menus and movies stay as they were.
+- **Where it's drawn:** `gx_metal.mm` `GradeScene`, with `gx_shader.cpp` `grade_fragment` reading the EFB through framebuffer fetch.
+- **The values:** `content/levels/grade.json` (`platform/src/grade.h`), a shared default plus per-stage entries. D-Day's are "original".
+- **Tuning:** in the level editor's Level window, Color grade section, or with `tools/grade_survey.py` (a before/after sheet for every stage).
+- **Shared source:** `CDMRenderBin::Link` now calls `NativeDrawClass(NATIVE_DRAW_VIEWMODEL)` before its depth-clear copy, not after. That way the copy isn't taken for the frame's end.
+- **Fast smoke:** its pass stop is now taken only at the weapon's copy, so a cutscene frame's smoke can't land after the frame's copy.
+- **Checks** (the plan doc has the numbers):
+  - every frame graded, none missed, in play and in D-Day's cutscene;
+  - 0% on D-Day and in Classic;
+  - `FRONTLINE_HFR_VERIFY` exact;
+  - Modern with 4x MSAA fine;
+  - about 0.15 ms of GPU at 4K with 4x MSAA;
+  - `regress.py` 0 dropped.
+- **Not tried** on iPhone, iPad or Apple TV.
+
 ## Next
 
 1. Playtest with mouse and keyboard and list the game behavior issues left from Phase 1.

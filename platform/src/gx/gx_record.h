@@ -20,6 +20,7 @@
 #import <Metal/Metal.h>
 
 #include "frame_motion.h"
+#include "gx_grade.h"
 #include "gx_shader.h"
 
 namespace frontline::gx {
@@ -52,6 +53,10 @@ struct RecordedDraw {
     MTLScissorRect scissor;
     float projection[7];  // the projection the positions were made with
     DrawClass cls;
+    // The color grade (gx_grade.h; RecordGrade): a triangle over the EFB with
+    // `pipeline`, `depth`, `viewport` and `scissor`, and the record's
+    // GradeUniforms; nothing else is set.
+    bool grade;
 };
 
 struct FrameRecord;
@@ -65,6 +70,10 @@ void RecordPass(FrameRecord* r, bool clearColor, const uint8_t color[4], bool cl
 // it's too big. `chunk` is for RecordedDraw.
 id<MTLBuffer> RecordUpload(FrameRecord* r, const void* data, NSUInteger size, NSUInteger* offset, uint32_t* chunk);
 void RecordDraw(FrameRecord* r, const RecordedDraw& draw, const FragUniforms& frag);
+// The frame's color grade, at this point among its draws (gx_metal.mm
+// GradeScene): `pipeline` reads the EFB's color, `depth` tests nothing.
+void RecordGrade(FrameRecord* r, id<MTLRenderPipelineState> pipeline, id<MTLDepthStencilState> depth,
+                 const MTLViewport& viewport, const MTLScissorRect& scissor, const GradeUniforms& uniforms);
 // A frame copy: the EFB's rectangle (in its pixels) that becomes the frame.
 void RecordCopy(FrameRecord* r, uint32_t x, uint32_t y, uint32_t width, uint32_t height);
 void FinishRecord(FrameRecord* r);

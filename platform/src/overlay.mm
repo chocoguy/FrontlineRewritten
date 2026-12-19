@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "grade.h"
 #include "gx/gx_tint.h"
 #include "native/limits.h"
 #include "native/overlay.h"
@@ -250,6 +251,27 @@ std::string frontline::overlay::ReadPath(int mission, int stage) {
         }
     }
     return "";
+}
+
+std::string frontline::overlay::ContentReadPath(const std::string& name) {
+    for (const std::string& folder : Folders()) {
+        std::string path = folder + "/" + name;
+        if (Exists(path)) {
+            return path;
+        }
+    }
+    return "";
+}
+
+std::string frontline::overlay::ContentWritePath(const std::string& name) {
+    if (const char* env = std::getenv("FRONTLINE_OVERLAYS"); env != nullptr && *env != 0) {
+        return std::string(env) + "/" + name;
+    }
+#if defined(FRONTLINE_EDITOR) && defined(FRONTLINE_SOURCE_LEVELS)
+    return std::string(FRONTLINE_SOURCE_LEVELS) + "/" + name;
+#else
+    return "";
+#endif
 }
 
 std::string frontline::overlay::WritePath(int mission, int stage) {
@@ -512,6 +534,7 @@ extern "C" void NativeLevelLightingFor(int mission, int stage, NativeLevelLighti
             lighting = file.lighting;
         }
     }
+    frontline::grade::ApplyForStage(mission, stage);
     const int flags = lighting.game.flags;
     frontline::gx::SetLevelTints((flags & frontline::overlay::kLevelWorldTint) ? lighting.worldTint : nullptr,
                                  (flags & frontline::overlay::kLevelSkyTint) ? lighting.skyTint : nullptr);

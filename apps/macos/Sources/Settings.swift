@@ -30,6 +30,8 @@ struct SettingsView: View {
     @AppStorage(Settings.showCompass) private var showCompass = true
     @AppStorage(Settings.enemyGrenades) private var enemyGrenades = true
     @AppStorage(Settings.squadAI) private var squadAI = true
+    @AppStorage(Settings.rewrittenWeapons) private var rewrittenWeapons = true
+    @AppStorage(Settings.colorPalette) private var colorPalette = true
     @AppStorage(Settings.gameMode) private var mode = Settings.classic
     @AppStorage(Settings.widescreen) private var widescreen = false
     @State private var showingPadBindings = false
@@ -50,8 +52,24 @@ struct SettingsView: View {
                 }
                 .disabled(mode != Settings.rewritten)
                 Text(fieldOfViewNote).foregroundStyle(.secondary)
+                Picker("Color palette", selection: mode == Settings.rewritten ? $colorPalette : .constant(false)) {
+                    Text("Original").tag(false)
+                    Text("Vivid").tag(true)
+                }
+                .disabled(mode != Settings.rewritten)
+                Text(mode == Settings.rewritten
+                     ? "Vivid makes the picture warmer and more colorful: greener grass, bluer skies, less gray haze. D-Day keeps the original's gray."
+                     : "Classic keeps the original colors.")
+                    .foregroundStyle(.secondary)
             }
             Section("Weapons") {
+                Toggle("Rewritten weapons",
+                       isOn: mode == Settings.rewritten ? $rewrittenWeapons : .constant(false))
+                    .disabled(mode != Settings.rewritten)
+                Text(mode == Settings.rewritten
+                     ? "Magazines, fire rates and names closer to the real guns, a tighter shotgun, partial reloads and a round in the chamber, and the faster, semi-automatic guns. Off: the original guns. The M1 Garand's reload follows this from the next stage."
+                     : "Classic keeps the original guns.")
+                    .foregroundStyle(.secondary)
                 Toggle("Full Auto Springfield",
                        isOn: mode == Settings.rewritten ? $fullAutoSpringfield : .constant(false))
                     .disabled(mode != Settings.rewritten)

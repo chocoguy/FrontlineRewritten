@@ -45,6 +45,8 @@
 #include <vector>
 
 #include "editor/editor_doc.h"
+#include "grade.h"
+#include "gx/gx_grade.h"
 #include "gx/gx_tint.h"
 #include "imgui.h"
 #include "native/limits.h"
@@ -1803,6 +1805,193 @@ void LightingControls(const NativeEditorFrame* f, Document* doc) {
     }
 }
 
+// ---- GR7: the color palette's grade (content/levels/grade.json, grade.h)
+//
+// Its own file, not the stage's overlay: one default for every stage and
+// each stage's changes to it. Edits preview at once (with the Color palette
+// setting on Vivid) and are kept here until Save; a stage restart keeps
+// them.
+
+frontline::grade::File g_gradeFile;
+bool g_gradeLoaded, g_gradeDirty;
+std::string g_gradeError;
+bool g_gradeEditDefault;      // the sliders edit the default, not the stage's entry
+std::string g_gradeSentKey;   // the stage the preview was last sent for
+frontline::gx::Grade g_gradeSent;
+bool g_gradeSentOn, g_gradeSentValid;
+
+void LoadGradeFile() {
+    g_gradeError.clear();
+    if (!frontline::grade::Read(g_gradeFile, g_gradeError)) {
+        g_gradeFile = frontline::grade::File();
+    }
+    g_gradeLoaded = true;
+    g_gradeDirty = false;
+    g_gradeSentValid = false;
+}
+
+// Sends the stage's grade to the renderer when it changed.
+void SendGradePreview(const NativeEditorFrame* f) {
+    if (!f->rewritten) {
+        return;
+    }
+    frontline::gx::Grade grade;
+    const bool on = frontline::grade::Resolve(g_gradeFile, f->mission, f->stage, &grade);
+    const std::string key = frontline::grade::StageKey(f->mission, f->stage);
+    if (g_gradeSentValid && key == g_gradeSentKey && on == g_gradeSentOn &&
+        std::memcmp(&grade, &g_gradeSent, sizeof(grade)) == 0) {
+        return;
+    }
+    frontline::gx::SetGrade(on ? &grade : nullptr);
+    g_gradeSentKey = key;
+    g_gradeSent = grade;
+    g_gradeSentOn = on;
+    g_gradeSentValid = true;
+}
+
+void GradeControls(const NativeEditorFrame* f) {
+    using namespace frontline::grade;
+    namespace gx = frontline::gx;
+    if (!g_gradeLoaded) {
+        LoadGradeFile();
+    }
+    ImGui::SeparatorText("Color grade (Color palette: Vivid)");
+    if (!frontline::ColorPalette()) {
+        ImGui::TextColored(ImVec4(1, 0.7f, 0.3f, 1), "The Color palette setting is Original: nothing shows.");
+    }
+    if (!g_gradeError.empty()) {
+        ImGui::TextColored(ImVec4(1, 0.4f, 0.4f, 1), "%s", g_gradeError.c_str());
+    }
+    const std::string key = StageKey(f->mission, f->stage);
+    const std::string plain = std::to_string(f->mission) + "_" + std::to_string(f->stage);
+    // The entry this stage uses: its variant's, else the plain stage's.
+    std::string entryKey;
+    const Entry* entry = nullptr;
+    auto lookUp = [&] {
+        entryKey = g_gradeFile.stages.count(key) != 0 ? key : plain;
+        auto found = g_gradeFile.stages.find(entryKey);
+        entry = found != g_gradeFile.stages.end() ? &found->second : nullptr;
+    };
+    lookUp();
+    ImGui::Text("Stage %s: %s", key.c_str(),
+                entry == nullptr ? "the default"
+                : entry->original ? (entryKey == key ? "original (no grade)" : "original, from its day entry")
+                                  : (entryKey == key ? "its own changes" : "its day entry's changes"));
+    int editing = g_gradeEditDefault ? 1 : 0;
+    ImGui::RadioButton("Edit this stage", &editing, 0);
+    ImGui::SameLine();
+    ImGui::RadioButton("Edit the default", &editing, 1);
+    g_gradeEditDefault = editing == 1;
+    bool compare = frontline::gx::GradeCompare();
+    if (ImGui::Checkbox("Compare (left half original)", &compare)) {
+        frontline::gx::SetGradeCompare(compare);
+    }
+
+    gx::Grade values;
+    unsigned fields = kAllFields;
+    bool editable = true;
+    if (g_gradeEditDefault) {
+        values = g_gradeFile.fallback;
+    } else {
+        // The stage's: its own entry's fields, else the default's. A new entry
+        // is made for `key` (the variant playing) on the first change.
+        bool original = entry != nullptr && entry->original;
+        if (ImGui::Checkbox("Original (no grade, as D-Day)", &original)) {
+            Entry& e = g_gradeFile.stages[key];
+            e = Entry();
+            e.original = original;
+            if (!original) {
+                g_gradeFile.stages.erase(key);
+            }
+            g_gradeDirty = true;
+            lookUp();
+        }
+        editable = !original;
+        Resolve(g_gradeFile, f->mission, f->stage, &values);
+        fields = entry != nullptr && !entry->original ? entry->fields : 0;
+        if (entry != nullptr) {
+            ImGui::SameLine();
+            if (ImGui::Button("Use default")) {
+                g_gradeFile.stages.erase(entryKey);
+                g_gradeDirty = true;
+                lookUp();
+            }
+        }
+    }
+
+    ImGui::BeginDisabled(!editable);
+    gx::Grade edited = values;
+    unsigned touched = 0;
+    auto slider = [&](const char* label, float* v, float lo, float hi, unsigned bit, const char* tip) {
+        const bool own = g_gradeEditDefault || (fields & bit) != 0;
+        if (!own) {
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.6f, 0.6f, 0.6f, 1));
+        }
+        if (ImGui::SliderFloat(label, v, lo, hi, "%.3f")) {
+            touched |= bit;
+        }
+        if (!own) {
+            ImGui::PopStyleColor();
+        }
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("%s%s", tip, own ? "" : "\n(gray: the default's; a change makes it this stage's)");
+        }
+    };
+    slider("Temperature", &edited.temperature, -0.3f, 0.3f, kTemperature, "+ warmer, - cooler (white balance)");
+    slider("Tint", &edited.tint, -0.3f, 0.3f, kTint, "+ greener, - more magenta (white balance)");
+    slider("Exposure", &edited.exposure, 0.5f, 1.5f, kExposure, "Times every channel");
+    slider("Contrast", &edited.contrast, 0.5f, 1.5f, kContrast, "Around a mid gray");
+    slider("Saturation", &edited.saturation, 0.0f, 2.0f, kSaturation, "1 unchanged, 0 gray");
+    slider("Vibrance", &edited.vibrance, 0.0f, 1.0f, kVibrance, "More saturation for the least colorful pixels");
+    if (ImGui::DragFloat3("Shadows tint", edited.shadows, 0.001f, -0.1f, 0.1f, "%.3f")) {
+        touched |= kShadows;
+    }
+    if (ImGui::DragFloat3("Highlights tint", edited.highlights, 0.001f, -0.1f, 0.1f, "%.3f")) {
+        touched |= kHighlights;
+    }
+    ImGui::EndDisabled();
+    if (touched != 0) {
+        if (g_gradeEditDefault) {
+            g_gradeFile.fallback = edited;
+        } else {
+            Entry& e = g_gradeFile.stages[g_gradeFile.stages.count(key) != 0 ? key : entryKey];
+            if (entry == nullptr) {  // a new entry: for the version playing
+                e = Entry();
+            }
+            e.original = false;
+            e.fields |= touched;
+            e.values = edited;
+        }
+        g_gradeDirty = true;
+    }
+
+    if (ImGui::Button(g_gradeDirty ? "Save grade.json *" : "Save grade.json")) {
+        g_gradeError.clear();
+        if (Write(g_gradeFile, g_gradeError)) {
+            g_gradeDirty = false;
+        }
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Reload")) {
+        LoadGradeFile();
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Original values")) {
+        if (g_gradeEditDefault) {
+            g_gradeFile.fallback = gx::Grade();
+        } else {
+            Entry& e = g_gradeFile.stages[key];
+            e = Entry();
+            e.fields = kAllFields;
+        }
+        g_gradeDirty = true;
+    }
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("Sets every value to its no-change one (this stage's entry, or the default)");
+    }
+    SendGradePreview(f);
+}
+
 // The Viewmodel window: Rewritten's iron sights for the gun in the player's
 // hand (docs/port/iron-sights-plan.md). It holds the gun raised, tunes the gun's sight entry live, and copies it as a line for
 // game/native/ironsights.cpp's table. Edits are kept per gun here and sent
@@ -1963,6 +2152,7 @@ void LevelWindow(const NativeEditorFrame* f) {
     ImGui::SameLine();
     ImGui::TextDisabled("(Save or Apply in Editor)");
     LightingControls(f, doc);
+    GradeControls(f);
     ImGui::EndDisabled();
 
     ImGui::Checkbox("Show light volumes", &g_showVolumes);

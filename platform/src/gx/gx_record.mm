@@ -87,6 +87,7 @@ struct FrameRecord {
     uint32_t numFrag, fragCapacity;
     RecordedPass* passes;
     uint32_t numPasses, passCapacity;
+    GradeUniforms grade;  // RecordGrade's (one a frame)
     Chunk** chunks;
     uint32_t numChunks, chunkCapacity;
 };
@@ -151,6 +152,21 @@ void RecordDraw(FrameRecord* r, const RecordedDraw& draw, const FragUniforms& fr
             CFRetain(d.textures[m]);
         }
     }
+}
+
+void RecordGrade(FrameRecord* r, id<MTLRenderPipelineState> pipeline, id<MTLDepthStencilState> depth,
+                 const MTLViewport& viewport, const MTLScissorRect& scissor, const GradeUniforms& uniforms) {
+    Grow(r->draws, r->numDraws, r->drawCapacity);
+    RecordedDraw& d = r->draws[r->numDraws++];
+    std::memset(&d, 0, sizeof(d));
+    d.pipeline = pipeline;
+    d.depth = depth;
+    d.cull = MTLCullModeNone;
+    d.viewport = viewport;
+    d.scissor = scissor;
+    d.cls = kDrawScreen;
+    d.grade = true;
+    r->grade = uniforms;
 }
 
 void RecordCopy(FrameRecord* r, uint32_t x, uint32_t y, uint32_t width, uint32_t height) {
@@ -301,6 +317,23 @@ id<MTLTexture> ReplayFrame(id<MTLCommandBuffer> commands, FrameRecord* r, const 
         bound.frag = ~0u;
         for (uint32_t i = r->numPasses != 0 ? pass.firstDraw : 0; i < end; i++) {
             const RecordedDraw& d = r->draws[i];
+            if (d.grade) {
+                [encoder setRenderPipelineState:d.pipeline];
+                [encoder setDepthStencilState:d.depth];
+                [encoder setCullMode:d.cull];
+                [encoder setViewport:d.viewport];
+                [encoder setScissorRect:d.scissor];
+                [encoder setFragmentBytes:&r->grade length:sizeof(r->grade) atIndex:0];
+                [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+                bound.pipeline = d.pipeline;
+                bound.depth = d.depth;
+                bound.cull = d.cull;
+                bound.viewport = d.viewport;
+                bound.scissor = d.scissor;
+                bound.viewportSet = bound.scissorSet = true;
+                bound.frag = ~0u;
+                continue;
+            }
             if (bound.pipeline != d.pipeline) {
                 [encoder setRenderPipelineState:d.pipeline];
                 bound.pipeline = d.pipeline;

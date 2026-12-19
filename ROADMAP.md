@@ -33,12 +33,12 @@ An Alpha build of the game exists, I want to port this over
 
 ### Weapons
 
-- GPM1: SMG Adjustments: swap the Thompson to a 30 round clip instead of 20, Slower fire rate on the MP40
-- GPM2: Machine gun Adjustments: Faster fire rate on MG42 Machine gun emplacements, Slower fire rate on the Browning Machine gun emplacement, Slower fire rate on the enemy tank machine guns
-- GPM3: Silenced pistol adjustments: swap to a 10 round clip instead of 7, Rename to "High Standard HDM"
-- GPM4: Shotgun: Swap to 5 round max capacity load instead of 8, Rename to "Winchester 1897", Shotgun hammer is broken, it moves up and down simply by walking around, Increased damage range more functional similar to how shotguns work in a real world scenario
-- GPM5: Different reload animation for weapons when magazine is not empty
-- GPM6: Reloading a weapon when the magazine is not empty will show a N + 1 ammo count, to account for the round in the chamber
+- ✅ GPM1: SMG Adjustments: swap the Thompson to a 30 round clip instead of 20, Slower fire rate on the MP40 (Done: the Rewritten weapons setting; see docs/port/rewritten-weapons-plan.md)
+- ✅ GPM2: Machine gun Adjustments: Faster fire rate on MG42 Machine gun emplacements, Slower fire rate on the Browning Machine gun emplacement, Slower fire rate on the enemy tank machine guns (Done: the Rewritten weapons setting; see docs/port/rewritten-weapons-plan.md)
+- ✅ GPM3: Silenced pistol adjustments: swap to a 10 round clip instead of 7, Rename to "High Standard HDM" (Done: the Rewritten weapons setting; see docs/port/rewritten-weapons-plan.md)
+- ✅ GPM4: Shotgun: Swap to 5 round max capacity load instead of 8, Rename to "Winchester 1897", Shotgun hammer is broken, it moves up and down simply by walking around, Increased damage range more functional similar to how shotguns work in a real world scenario (Done: the Rewritten weapons setting; see docs/port/rewritten-weapons-plan.md)
+- ✅ GPM5: Different reload animation for weapons when magazine is not empty (Done: the Rewritten weapons setting; see docs/port/rewritten-weapons-plan.md)
+- ✅ GPM6: Reloading a weapon when the magazine is not empty will show a N + 1 ammo count, to account for the round in the chamber (Done: the Rewritten weapons setting; see docs/port/rewritten-weapons-plan.md)
 
 ### Graphics
 
@@ -48,7 +48,7 @@ An Alpha build of the game exists, I want to port this over
 - GR4: Shadow Maps
 - GR5: Volumetric smoke and fog, better looking water
 - GR6: Spacial audio with Airpods
-- GR7: A brighter more saturated color palette (Applies outside of the D-Day mission)
+- ✅ GR7: A brighter more saturated color palette (Applies outside of the D-Day mission) (Done: the Color palette setting; see docs/port/color-palette-plan.md)
 
 
 
