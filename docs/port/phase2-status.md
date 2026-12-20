@@ -64,7 +64,7 @@ Play saves the choices (user defaults `gameMode`, `renderLines`, `widescreen`, `
 
 ### Widescreen (Rewritten, levels only)
 
-**Width:** the picture is the display's shape on the 480-line screen, to a multiple of 16: 768 for 16:10, 848 for 16:9, up to 1136 for about 21:9.
+**Width:** the picture is the display's shape on the game's 448 drawn lines, to a multiple of 16: 720 for 16:10, 800 for 16:9, up to 1136 for about 21:9. Those lines fill the screen's height, past the console's overscan bands (2026-12-19; it was the shape on the 480-line screen, which left 16-line black bars above and below), and the resolution counts them: 1080p renders 1080 lines.
 
 **When it applies:**
 - It starts after a level has loaded (`CScreen::NativeSetRenderWidth`, called from `Moh2.cpp`). The loading screen, the shell and the boot movies stay 4:3, and each level is a fresh process.

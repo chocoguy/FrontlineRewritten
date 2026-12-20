@@ -307,6 +307,14 @@ DVDDiskID* DVDGetCurrentDiskID(void) {
 
 }  // extern "C"
 
+const char* frontline::os::DiscHostPath(const char* discPath) {
+    if (g_entries == nullptr) {
+        return nullptr;
+    }
+    const s32 n = DVDConvertPathToEntrynum(discPath);
+    return n >= 0 ? g_entries[n].host : nullptr;
+}
+
 // Rebooting (os/reboot.cpp): reads not started are dropped, and the one being
 // read finishes first (its interrupt is then queued, and dropped with the
 // rest). The file list and open files stay.

@@ -7,6 +7,7 @@
 #include "ea/real.h"
 #include "core/Memory.h"
 #include "core/Main.h"
+#include "world/imports/Imports.h"
 
 // Functions are defined in the reverse of their order in the binary: the
 // compiler emits them backwards, and callers can only inline what precedes them.
@@ -71,6 +72,10 @@ void TLT_Init(int mission, int level) {
     sprintf(levelPath, "data/%d/%d_%d/%s", mission, mission, level, szTLT_LevelBigFileName);
     g_pLevelBigFile = TLT_LoadFileNormal(levelPath, &g_LevelBigFileSize, 0);
     TLT_LoadLevelContentsFile(mission, level);
+    // Rewritten: records imported from other stages join the stage's own.
+    g_pLevelFileContentsArray =
+        frontline::imports::MergeRecords(g_pLevelFileContentsArray, g_pNumLevelFileContents, &g_pNumLevelFileContents);
+    g_pLevelFileContentsEndMarker = g_pLevelFileContentsArray + g_pNumLevelFileContents;
 
     if (g_CompartmentBigFile != 0) {
         FILESYS_delbigsync(g_CompartmentBigFile, 100);
@@ -79,7 +84,8 @@ void TLT_Init(int mission, int level) {
     FILESYS_addbigsync(compPath, 0x400, 100, &g_CompartmentBigFile);
     g_pCompartmentBigFileHeader = FILE_loadbigheader(compPath, 0x400);
 
-    g_Repository.reserve(BIG_count(g_pLevelBigFile) + 1);
+    // Room for files borrowed from other stages too (the map never grows).
+    g_Repository.reserve(BIG_count(g_pLevelBigFile) + 1 + frontline::imports::kMaxFiles);
 }
 
 void TLT_Shutdown() {
@@ -112,13 +118,17 @@ void* TLT_LoadFileNormal(const char* path, int* size, int flags) {
     return FILE_loadz(buf, flags | 0x400);
 }
 
-// Level archive first, then the disc.
+// Level archive first, then the disc, then (Rewritten) a file an import may
+// borrow from another stage's archive (world/imports/Imports.h).
 void* TLT_LoadFileFromLevelBigFile(const char* path, int* size) {
     const char* file = StripDevice(path);
     void* data = LoadFromBig(g_pLevelBigFile, StripDirectories(file), size);
 
     if (data == NULL) {
         data = TLT_LoadFileNormal(file, size, 0);
+    }
+    if (data == NULL) {
+        data = frontline::imports::LoadBorrowed(file, size);
     }
     return data;
 }
@@ -193,11 +203,13 @@ LevelFileContentsStruct_* TLT_FindNextResourceByTypeAndVal(TLTResourceID type, i
     }
 }
 
-// Frees `data` unless it lives inside one of the loaded archives.
+// Frees `data` unless it lives inside one of the loaded archives or is a
+// borrowed file (shared, kept for the level).
 void TLT_CloseFile(void* data) {
     if ((data < g_pLevelBigFile || data >= (u8*)g_pLevelBigFile + g_LevelBigFileSize) &&
         (data < g_pShellBriefingLogBigFile ||
-         data >= (u8*)g_pShellBriefingLogBigFile + g_ShellBriefingLogBigFileSize)) {
+         data >= (u8*)g_pShellBriefingLogBigFile + g_ShellBriefingLogBigFileSize) &&
+        !frontline::imports::OwnsFile(data)) {
         MEM_free(data);
     }
 }
@@ -266,39 +278,23 @@ void TLT_InitResourceType(void (*init)(LevelFileContentsStruct_*), TLTResourceID
     }
 }
 
-void TLT_LoadLevelContentsFile(int, int) {
-    char path[256];
-    int size;
-    TLTLevelContentsHeader* header;
+// Byte-swaps a loaded levelfile.lfc's header and resources and turns their
+// offsets into pointers, in place (once); returns the resources (the count in
+// header->numResources). Also used for other stages' files (world/imports).
+LevelFileContentsStruct_* TLT_RelocateLevelContents(TLTLevelContentsHeader* header) {
     LevelFileContentsStruct_* res;
+    LevelFileContentsStruct_* array;
     int i;
     int j;
-
-    strcpy(path, szTLT_LevelContentsFileName);
-    header = (TLTLevelContentsHeader*)TLT_LoadFileFromLevelBigFile(path, &size);
 
     EndianSwap(header->version);
     EndianSwap(header->checksum);
     EndianSwap(header->numResources);
     EndianSwap(header->resources);
-    if (header->version != TLT_CONTENTS_VERSION) {
-        DebugMsg("Error: version check failed on level contents file\n");
-        DebugMsg("       Engine is version %d.  File is version %d.\n", TLT_CONTENTS_VERSION,
-                 header->version);
-    }
-    if (header->checksum != TLT_CONTENTS_CHECKSUM) {
-        DebugMsg("Error: checksum failed on level contents file\n");
-        DebugMsg("       Engine checksum = %d.  File checksum = %d.\n", TLT_CONTENTS_CHECKSUM,
-                 header->checksum);
-        DebugMsg("Use Toilet to generate a new tltheader.h for the engine or get a new "
-                 "definition.crd and reprocess your level\n");
-    }
-
     header->resources += (u32)PTR_TO_ADDR(header);
-    g_pLevelFileContentsArray = ADDR_TO_PTR(LevelFileContentsStruct_, header->resources);
-    g_pNumLevelFileContents = header->numResources;
+    array = ADDR_TO_PTR(LevelFileContentsStruct_, header->resources);
     for (i = 0; i < header->numResources; i++) {
-        res = &g_pLevelFileContentsArray[i];
+        res = &array[i];
         EndianSwap(res->type);
         EndianSwap(res->numFields);
         EndianSwap(res->fields);
@@ -313,6 +309,32 @@ void TLT_LoadLevelContentsFile(int, int) {
             }
         }
     }
+    return array;
+}
+
+void TLT_LoadLevelContentsFile(int, int) {
+    char path[256];
+    int size;
+    TLTLevelContentsHeader* header;
+
+    strcpy(path, szTLT_LevelContentsFileName);
+    header = (TLTLevelContentsHeader*)TLT_LoadFileFromLevelBigFile(path, &size);
+
+    g_pLevelFileContentsArray = TLT_RelocateLevelContents(header);
+    if (header->version != TLT_CONTENTS_VERSION) {
+        DebugMsg("Error: version check failed on level contents file\n");
+        DebugMsg("       Engine is version %d.  File is version %d.\n", TLT_CONTENTS_VERSION,
+                 header->version);
+    }
+    if (header->checksum != TLT_CONTENTS_CHECKSUM) {
+        DebugMsg("Error: checksum failed on level contents file\n");
+        DebugMsg("       Engine checksum = %d.  File checksum = %d.\n", TLT_CONTENTS_CHECKSUM,
+                 header->checksum);
+        DebugMsg("Use Toilet to generate a new tltheader.h for the engine or get a new "
+                 "definition.crd and reprocess your level\n");
+    }
+
+    g_pNumLevelFileContents = header->numResources;
     g_pLevelFileContentsEndMarker = g_pLevelFileContentsArray + header->numResources;
 }
 

@@ -14,6 +14,7 @@
 #include "render/Sprite.h"
 #include "collision/VolBox.h"
 #include "world/LevelFile.h"
+#include "world/imports/Imports.h"
 #include "core/Endian.h"
 #include "core/Memory.h"
 #include "math/MathFun.h"
@@ -201,6 +202,46 @@ CAnimObject* CAnimObjectFactory::AllocateObject(unsigned long crc, EObjectClass 
     return obj;
 }
 
+// Rewritten: a definition's mesh file. An imported part bound with its
+// stage's pack gets that stage's own copy, since binding writes the textures
+// into the mesh (world/imports/Imports.h); everything else comes from the
+// repository as before.
+static void* LoadDefinitionMesh(const frontline::imports::PartSource* part, const char* name, int* size,
+                                bool* loaded) {
+    if (part != NULL && part->pack != NULL) {
+        return frontline::imports::LoadFromStage(name, part->mission, part->stage, size, loaded);
+    }
+    return TLT_LoadFromRepository(name, size, loaded);
+}
+
+// Rewritten: an imported first-person gun binds with its own stage's pack,
+// but its arm (the parts using "GI_256", or D-Day's "Norm_256") is the
+// player's sleeve, so it takes the level's own arm texture instead.
+static void BindImportedGun(CDMesh* mesh, CTexturePack* pack, CTexturePack* levelPack) {
+    enum { kMaxParts = 64 };
+    bool arm[kMaxParts];
+    u32 n = mesh->m_numParts < kMaxParts ? mesh->m_numParts : kMaxParts;
+    for (u32 i = 0; i < n; i++) {
+        char* name = mesh->m_textureNames[(u32)PTR_TO_ADDR(mesh->m_parts[i].m_texture)];
+        arm[i] = stricmp(name, "GI_256") == 0 || stricmp(name, "Norm_256") == 0;
+    }
+    mesh->BindTextures(pack, NULL);
+    CTexture* levelArm = NULL;
+    if (levelPack != NULL) {
+        levelArm = levelPack->FindTexture((char*)"GI_256");
+        if (levelArm == NULL) {
+            levelArm = levelPack->FindTexture((char*)"Norm_256");
+        }
+    }
+    if (levelArm != NULL) {
+        for (u32 i = 0; i < n; i++) {
+            if (arm[i]) {
+                mesh->m_parts[i].m_texture = levelArm;
+            }
+        }
+    }
+}
+
 // A first-person weapon: skeleton and mesh only.
 void CAnimObjectFactory::InitPlayerWeaponFromLevelContentsStruct(LevelFileContentsStruct_* res, int index) {
     CAnimObjDef* def;
@@ -209,8 +250,14 @@ void CAnimObjectFactory::InitPlayerWeaponFromLevelContentsStruct(LevelFileConten
     m_defs[index].m_pResource = res;
     m_defs[index].m_crc = RES_FIELD(res, 7);
     m_defs[index].m_nodeState = -1;
+    // Rewritten: an imported gun binds with its own stage's pack, on its own
+    // copy of its mesh (world/imports/Imports.h).
+    frontline::imports::RecordParts parts;
+    bool imported = frontline::imports::PartsFor(res, &parts);
+    CTexturePack* pack = imported && parts.body.pack != NULL ? parts.body.pack : m_pTextures;
+    m_defs[index].m_pPack = pack;
     char* meshFile = RES_STRING(res, 1);
-    m_defs[index].m_pMesh = (CDMesh*)TLT_LoadFromRepository(meshFile, &size, &loaded);
+    m_defs[index].m_pMesh = (CDMesh*)LoadDefinitionMesh(imported ? &parts.body : NULL, meshFile, &size, &loaded);
     CDMesh* mesh = m_defs[index].m_pMesh;
     if (mesh != NULL && !MeshFormatOK(mesh)) {
         printf("WARNING! \"%s\" has an incompatible format for this executable. File ignored.\n", meshFile);
@@ -222,7 +269,11 @@ void CAnimObjectFactory::InitPlayerWeaponFromLevelContentsStruct(LevelFileConten
         if (!loaded) {
             CharRelocateSkeleton(m_defs[index].m_pSkel);
         }
-        m_defs[index].m_pMesh->BindTextures(m_pTextures, NULL);
+        if (pack != m_pTextures) {
+            BindImportedGun(m_defs[index].m_pMesh, pack, m_pTextures);
+        } else {
+            m_defs[index].m_pMesh->BindTextures(pack, NULL);
+        }
         def = &m_defs[index];
         def->m_pMesh->BindSkeleton(def->m_pSkel);
     } else {
@@ -247,15 +298,26 @@ void CAnimObjectFactory::InitAnimObjectFromLevelContentsStruct(LevelFileContents
     m_defs[index].m_pResource = res;
     m_defs[index].m_crc = RES_FIELD(res, 14);
     m_defs[index].m_nodeState = RES_FIELD(res, 6);
-    m_defs[index].m_pMesh = (CDMesh*)TLT_LoadFromRepository(RES_STRING(res, 1), &size, &loaded);
+    // Rewritten: an imported soldier's parts and textures come from their own
+    // stages (world/imports/Imports.h).
+    frontline::imports::RecordParts parts;
+    bool imported = frontline::imports::PartsFor(res, &parts);
+    CTexturePack* pack = imported && parts.body.pack != NULL ? parts.body.pack : m_pTextures;
+    CTexturePack* uniformPack = imported && parts.uniform.pack != NULL ? parts.uniform.pack : m_pTextures;
+    CTexturePack* facePack = imported && parts.face.pack != NULL ? parts.face.pack : m_pTextures;
+    CTexturePack* faceTexturePack =
+        imported && parts.faceTexture.pack != NULL ? parts.faceTexture.pack : m_pTextures;
+    m_defs[index].m_pPack = pack;
+    m_defs[index].m_pMesh = (CDMesh*)LoadDefinitionMesh(imported ? &parts.body : NULL, RES_STRING(res, 1), &size,
+                                                        &loaded);
     if (m_defs[index].m_pMesh != NULL) {
-        if (m_pTextures != NULL && RES_STRING(res, 2) != NULL) {
-            m_defs[index].m_pBodyTexture = m_pTextures->FindTexture(RES_STRING(res, 2));
+        if (uniformPack != NULL && RES_STRING(res, 2) != NULL) {
+            m_defs[index].m_pBodyTexture = uniformPack->FindTexture(RES_STRING(res, 2));
         } else {
             m_defs[index].m_pBodyTexture = NULL;
         }
-        if (m_pTextures != NULL && RES_STRING(res, 4) != NULL) {
-            m_defs[index].m_pFaceTexture = m_pTextures->FindTexture(RES_STRING(res, 4));
+        if (faceTexturePack != NULL && RES_STRING(res, 4) != NULL) {
+            m_defs[index].m_pFaceTexture = faceTexturePack->FindTexture(RES_STRING(res, 4));
         } else {
             m_defs[index].m_pFaceTexture = NULL;
         }
@@ -277,7 +339,7 @@ void CAnimObjectFactory::InitAnimObjectFromLevelContentsStruct(LevelFileContents
         if (!loaded) {
             CharRelocateSkeleton(m_defs[index].m_pSkel);
         }
-        m_defs[index].m_pMesh->BindTextures(m_pTextures, RES_STRING(res, 2));
+        m_defs[index].m_pMesh->BindTextures(pack, RES_STRING(res, 2));
         def = &m_defs[index];
         def->m_pMesh->BindSkeleton(def->m_pSkel);
     } else {
@@ -291,7 +353,8 @@ void CAnimObjectFactory::InitAnimObjectFromLevelContentsStruct(LevelFileContents
     // The face (a morph mesh).
     if (RES_STRING(res, 3) != NULL) {
         m_defs[index].m_moodTarget = RES_FIELD(res, 5);
-        m_defs[index].m_pFaceMesh = (CDMesh*)TLT_LoadFromRepository(RES_STRING(res, 3), &size, &loaded);
+        m_defs[index].m_pFaceMesh =
+            (CDMesh*)LoadDefinitionMesh(imported ? &parts.face : NULL, RES_STRING(res, 3), &size, &loaded);
         if (!MeshFormatOK(m_defs[index].m_pFaceMesh)) {
             printf("WARNING! \"%s\" has an incompatible format for this executable. File ignored.\n",
                    RES_STRING(res, 3));
@@ -302,7 +365,7 @@ void CAnimObjectFactory::InitAnimObjectFromLevelContentsStruct(LevelFileContents
             CDMesh* face = m_defs[index].m_pFaceMesh;
             if (face != NULL) {
                 face->Init(0);
-                m_defs[index].m_pFaceMesh->BindTextures(m_pTextures, RES_STRING(res, 4));
+                m_defs[index].m_pFaceMesh->BindTextures(facePack, RES_STRING(res, 4));
                 def = &m_defs[index];
                 def->m_pFaceMesh->BindSkeleton(def->m_pSkel);
             }

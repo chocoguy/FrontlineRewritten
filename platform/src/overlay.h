@@ -21,6 +21,13 @@
 //       "ambient": { "color": [r, g, b], "intensity": 0.4 },
 //       "lights": [ { "dir": [x, y, z], "color": [r, g, b], "intensity": 0.5 }, null, null ],
 //       "worldTint": [0.3, 0.35, 0.5], "skyTint": [...], "volumeTint": [...]
+//     },
+//     "imports": {
+//       "weapons": [ { "type": 22, "from": "4_2", "name": "ENEMYSTG44" },
+//                    { "type": 24, "from": "2_3", "player": true, "name": "STG-44" } ],
+//       "soldiers": [ { "from": "1_2", "crc": "FA80585F", "alias": "officer_1_2", "name": "..." } ],
+//       "props": [ { "from": "2_2", "crc": "D4F81A06" } ],
+//       "types": [ "kriegsmarine_officer" ]
 //     }
 //   }
 // "at" is the record's position on the disc: with "record" (or "clone") and
@@ -38,9 +45,38 @@
 // vertex colors, "skyTint" the sky box, "volumeTint" the light volumes'
 // lights (characters and props indoors).
 //
+// "imports" lists what the stage borrows from other stages (frontline/overlay.h,
+// NativeLevelImports; tools/assets.py shows what each would pull in). A
+// weapon is named by its "type" (its index in weapbul_*.dat, as tools/assets.py
+// catalog enemy-guns lists them) or its "crc"; "from" is the donor stage
+// (its gun bank: the gun's fire and reloads sound as there), "name" a note
+// for people. "player": true also brings the player's first-person version
+// (its levelfile.lfc record, model and pack from "from", which is then
+// needed); the player still has to be given it. A soldier type or prop
+// is its record's "crc" in stage "from" (both needed); a stage that has the
+// CRC already keeps its own unless "alias" names the copy (its CRC is the
+// name's crc32, as tools/assets.py crc prints; put that CRC in a soldier's
+// kind to use it). "types" names composed soldier types from
+// soldier-types.json (below); a type's CRC is its name's crc32. The editor's
+// Imports window edits the block. FRONTLINE_IMPORTS=<file>
+// replaces every stage's block with that file's "imports" block (for tests).
+//
 // Variants: <mission>_<stage>.<variant>.json (e.g. 6_2.night.json) is a whole
 // overlay of its own, used instead of the plain file when the Time of day
 // setting asks for that variant and the stage has one.
+//
+// soldier-types.json, kept with the overlays, defines composed soldier types
+// (NativeSoldierTypes) any stage can import by name:
+//   { "format": "frontline-soldier-types", "version": 1,
+//     "types": [ { "name": "kriegsmarine_officer", "base": "1_2:FA80585F",
+//                  "body": "1_2:BM16.dmf", "uniform": "1_2:BT10",
+//                  "face": "1_3:UHM1_3.dmf", "faceTexture": "1_3:HT00",
+//                  "headgear": "2_3:GM04GT10_SideCapGermanKrieg.msh" (or "none"),
+//                  "headgearOffset": [x, y, z], "voice": "1_2", "note": "..." } ] }
+// "base" (a soldier record, <stage>:<CRC>) gives everything a part doesn't
+// replace: the skeleton, hit boxes, helmet settings. A part is
+// "<stage>:<file or pack texture>"; the body mesh binds with its stage's pack.
+// tools/assets.py check validates the file.
 //
 // Where they're read from, the first that has the stage's file:
 //   FRONTLINE_OVERLAYS=<folder>; the source tree's content/levels (builds
@@ -110,13 +146,41 @@ std::string WritePath(int mission, int stage);
 std::string ContentReadPath(const std::string& name);
 std::string ContentWritePath(const std::string& name);
 
+// One entry of the "imports" block.
+struct Import {
+    int kind = 0;  // NATIVE_IMPORT_*
+    int fromMission = 0, fromStage = 0;
+    int weaponType = -1;
+    uint32_t crc = 0;
+    uint32_t alias = 0;
+    bool player = false;
+    std::string name;       // "name" (a note); a composed type's name for NATIVE_IMPORT_TYPE
+    std::string aliasName;  // "alias" (alias is its crc32)
+    bool operator==(const Import& o) const;
+};
+
 struct File {
     std::vector<Edit> edits;  // the edits to records, then the clones, in order
     int maxActiveSoldiers = 0;
     Lighting lighting;
+    std::vector<Import> imports;  // weapons, soldiers, props, types: in the order read
 };
 
 bool Read(const std::string& path, File& file, std::string& error);
 bool Write(const std::string& path, int mission, int stage, const File& file, std::string& error);
+
+// soldier-types.json as text, for the editor: each part as the file has it
+// ("<stage>:<name>", "" to keep the base's; headgear also "none").
+struct SoldierTypeText {
+    std::string name, base, body, uniform, face, faceTexture, headgear, voice, note;
+    bool hasHeadgearOffset = false;
+    float headgearOffset[3] = {0, 0, 0};
+    bool operator==(const SoldierTypeText& o) const;
+};
+bool ReadSoldierTypesText(const std::string& path, std::vector<SoldierTypeText>& types, std::string& error);
+bool WriteSoldierTypesText(const std::string& path, const std::vector<SoldierTypeText>& types, std::string& error);
+// Whether the game would take the type (the file's rules; not whether its
+// parts exist on the disc), with the reason if not.
+bool CheckSoldierType(const SoldierTypeText& type, std::string& error);
 
 }  // namespace frontline::overlay

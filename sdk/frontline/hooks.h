@@ -30,8 +30,9 @@ int NativeWarpStage(int* mission, int* stage, int* difficulty);
 int NativeWarpPending(void);
 
 // The width of the picture the game renders in a level, in the console's
-// pixels: 640 (4:3), or wider for widescreen (a multiple of 16: 768 for
-// 16:10, 848 for 16:9). Its 2D stays a 640 x 448 screen in the middle.
+// pixels: 640 (4:3), or wider for widescreen (a multiple of 16: 720 for
+// 16:10, 800 for 16:9), its 448 lines filling the screen's height. Its 2D
+// stays a 640 x 448 screen in the middle.
 int NativeRenderWidth(void);
 
 // The draw distance: times the level's own, for its far plane and fog alike

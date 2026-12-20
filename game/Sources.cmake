@@ -54,6 +54,10 @@ set(FRONTLINE_GAME_SOURCES
     world/StaticObjectFactory.cpp
     world/WorldObject.cpp
     world/WorldVolume.cpp
+    world/imports/DiscIndex.cpp
+    world/imports/Imports.cpp
+    world/imports/Records.cpp
+    world/imports/Sounds.cpp
     # collision/
     collision/CDBGeometry.cpp
     collision/CDBObject.cpp

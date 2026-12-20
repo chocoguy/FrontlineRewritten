@@ -103,4 +103,9 @@ void ResetEditor();  // the level editor's frames, camera and selection (editor/
 void ForgetLoaderBlock();
 void ForgetGxRunSettings();
 
+// dvd.cpp: the host file a disc path (e.g. "data/4/4_2/level.viv") is read
+// from, or null if the disc has no such file (or isn't indexed yet). Any
+// thread, once DVDInit has run.
+const char* DiscHostPath(const char* discPath);
+
 }  // namespace frontline::os

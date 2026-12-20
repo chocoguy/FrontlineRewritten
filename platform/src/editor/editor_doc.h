@@ -47,6 +47,11 @@ public:
     // (LightingChanged); the light volume tint needs a restart.
     const overlay::Lighting& Lighting() const { return m_state.lighting; }
     overlay::Lighting& EditLighting() { return m_state.lighting; }
+    // What the stage borrows from other stages (the "imports" block; I7).
+    // Changes apply on Apply, as edits do.
+    const std::vector<overlay::Import>& Imports() const { return m_state.imports; }
+    std::vector<overlay::Import>& EditImports() { return m_state.imports; }
+
     // The variant this document is ("" or "night"), as overlay::Variant() was
     // when it was loaded.
     const std::string& Variant() const { return m_variant; }
@@ -74,6 +79,7 @@ private:
         std::vector<overlay::Edit> clones;
         int maxActiveSoldiers = 0;
         overlay::Lighting lighting;
+        std::vector<overlay::Import> imports;
     };
     static bool Same(const State& a, const State& b);
 
@@ -90,6 +96,29 @@ private:
     std::string m_path;
     std::string m_variant;
 };
+
+// soldier-types.json, the composed soldier types every stage can import by
+// name (overlay.h). One for the whole editor; saved by itself (a stage uses
+// a type once its overlay imports it, and the game reads the file at boot).
+class TypesDocument {
+public:
+    std::vector<overlay::SoldierTypeText> types;
+    std::string status;
+
+    void Load();  // the file as it is now (an empty list without one)
+    bool Save();
+    bool Dirty() const { return !(types == m_saved); }
+    bool Pending() const { return !(m_saved == m_applied); }  // saved since the game last read it
+    void MarkApplied() { m_applied = m_saved; }
+    const std::string& Path() const { return m_path; }
+    // The saved type of that name (what Apply would give the game), or null.
+    const overlay::SoldierTypeText* Saved(const std::string& name) const;
+
+private:
+    std::vector<overlay::SoldierTypeText> m_saved, m_applied;
+    std::string m_path;
+};
+TypesDocument& Types();
 
 // The document of stage <mission>_<stage> in the variant the Time of day
 // setting asks for, loaded the first time it's asked for. Documents of other

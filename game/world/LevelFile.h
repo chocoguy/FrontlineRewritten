@@ -46,6 +46,7 @@ extern int g_ShellBriefingLogBigFileSize;
 
 void* TLT_LoadFromRepository(const char* path, int* size, bool* alreadyLoaded);  // 0x8001CCA8
 void TLT_LoadLevelContentsFile(int mission, int level);                          // 0x8001CEE4
+LevelFileContentsStruct_* TLT_RelocateLevelContents(TLTLevelContentsHeader* header);  // natively split out
 void* TLT_LoadFileNormal(const char* path, int* size, int flags);                // 0x8001D308
 void TLT_InitResourceType(void (*init)(LevelFileContentsStruct_*), TLTResourceID type);  // 0x8001D394
 int GetCompartmentSizeFromIndex(int index);                                      // 0x8001D4A4

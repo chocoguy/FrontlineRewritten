@@ -155,20 +155,26 @@ bool frontline::AmbientOcclusion() { return Settled() && g_ambientOcclusion; }
 
 int frontline::MsaaSamples() { return Settled() && g_msaa >= 4 ? 4 : 1; }
 
+// The lines on the 480-line screen at 4:3. In widescreen a level's 448 drawn
+// lines fill the screen's height (NativeRenderWidth), so they are what the
+// resolution's lines count.
 float frontline::RenderScale() {
-    if (!Settled() || g_lines <= 480) {
+    int screen = g_aspect > 4.0f / 3.0f ? 448 : 480;
+    if (!Settled() || g_lines <= screen) {
         return 1.0f;
     }
-    return (g_lines > 2160 ? 2160 : g_lines) / 480.0f;
+    return (g_lines > 2160 ? 2160 : g_lines) / (float)screen;
 }
 
-// The aspect's width on the 480-line screen, to a multiple of 16 (the frame
-// buffer's stride), between 4:3 and about 21:9.
+// The aspect's width on the game's 448 drawn lines, to a multiple of 16 (the
+// frame buffer's stride), between 4:3 and about 21:9. The display stretches
+// those lines over the whole height, past the 16-line overscan bands the
+// console leaves at the top and bottom of its 480.
 extern "C" int NativeRenderWidth(void) {
     if (!Settled() || g_aspect <= 4.0f / 3.0f) {
         return 640;
     }
-    int width = (int)std::lround(480 * g_aspect / 16) * 16;
+    int width = (int)std::lround(448 * g_aspect / 16) * 16;
     return width < 640 ? 640 : width > 1136 ? 1136 : width;
 }
 

@@ -64,7 +64,7 @@ def read_table(data):
             spread, sound, hand, noise = struct.unpack_from("<fhhf", p, 0x44)
             weapons[t] = dict(crc=crc, clip=clip, rate=rate, speed=speed, bullet=bullet,
                               projectile=projectile, pellets=pellets, max=max_ammo, spread=spread,
-                              sound=sound, model=p[0x14:0x28].split(b"\0")[0].decode("latin1"))
+                              sound=sound, hand=hand, noise=noise, model=p[0x14:0x28].split(b"\0")[0].decode("latin1"))
             at += 2 + 0x52
         elif kind == 2:
             damage, life = struct.unpack_from("<fh", p, 0x30)

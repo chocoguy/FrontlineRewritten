@@ -186,7 +186,7 @@ enum Settings {
         guard let aspect, aspect > 4.0 / 3.0 else {
             return 640
         }
-        return min(1136, max(640, Int((480 * aspect / 16).rounded()) * 16))
+        return min(1136, max(640, Int((448 * aspect / 16).rounded()) * 16))
     }
 
     /// Hands the game the setup screen's settings, for the whole run; call

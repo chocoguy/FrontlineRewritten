@@ -24,6 +24,9 @@
 //   colors, the sky and the light volumes (indoors). It previews at once
 //   (the volume tint on Apply); a Night variant is a file of its own.
 // - light volumes drawn as boxes; an animated light's steady color.
+// I7 of the imports plan (editor_imports.mm): the Imports window (what the
+// stage borrows from other stages, browsing them, soldier-types.json), and a
+// placed soldier's look and guns picked by name in the Inspector.
 //
 // FRONTLINE_EDITOR_SELECT=<record> selects a record from the start, and
 // FRONTLINE_EDITOR_FREEZE=0 / FRONTLINE_EDITOR_FREECAM=0 start those off (for
@@ -45,6 +48,7 @@
 #include <vector>
 
 #include "editor/editor_doc.h"
+#include "editor/editor_imports.h"
 #include "grade.h"
 #include "gx/gx_grade.h"
 #include "gx/gx_tint.h"
@@ -1448,6 +1452,74 @@ void SteadyLight(const NativeEditorFrame* f, Document* doc, const NativeEditorPl
     }
 }
 
+// A placed soldier's look and guns, picked by name (I7): the stage's own and
+// what it imports. Picking a gun the stage lacks imports its model.
+void SoldierPickers(const NativeEditorFrame* f, Document* doc, const NativeEditorPlaced& p) {
+    struct Pick {
+        int offset;
+        const char* name;
+        bool gun;
+    };
+    static const Pick kPicks[] = {
+        {0x48, "kind", false}, {0x98, "gun 1", true}, {0x9C, "gun 2", true}, {0xA0, "gun 3", true}};
+    const Edit* e = doc->FindFor(p);
+    if (!ImGui::BeginTable("soldier", 3, ImGuiTableFlags_SizingFixedFit)) {
+        return;
+    }
+    for (const Pick& pick : kPicks) {
+        const Field field = {pick.offset, 'I', pick.name};
+        uint32_t raw = 0;
+        if (pick.offset + 4 > p.size || !FieldValue(f, e, p, field, &raw)) {
+            continue;
+        }
+        const bool edited = FindSet(e, pick.offset) != nullptr;
+        ImGui::PushID(pick.offset);
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::AlignTextToFramePadding();
+        if (edited) {
+            ImGui::TextColored(ImVec4(0.3f, 0.9f, 1, 1), "%s", pick.name);
+        } else {
+            ImGui::TextUnformatted(pick.name);
+        }
+        ImGui::TableNextColumn();
+        ImGui::SetNextItemWidth(250);
+        uint32_t picked = raw;
+        const bool chosen = pick.gun ? frontline::editor::GunCombo("##v", *doc, raw, &picked)
+                                     : frontline::editor::LookCombo("##v", *doc, raw, &picked);
+        if (chosen && picked != raw) {
+            const std::string label =
+                std::string(pick.name) + ": " +
+                (pick.gun ? frontline::editor::GunName(picked) : frontline::editor::LookName(*doc, picked));
+            SetValue(doc, p, pick.offset, 4, picked, label.c_str());
+            // SetValue keeps a set's first name; this one says what it is now.
+            for (auto& set : doc->EditFor(p).sets) {
+                if (set.offset == pick.offset) {
+                    set.field = label;
+                }
+            }
+            int m = 0, st = 0;
+            if (pick.gun && frontline::editor::ImportGunIfNeeded(*doc, picked, &m, &st)) {
+                char line[128];
+                std::snprintf(line, sizeof(line), "Imported %s's model from %d_%d (Imports window)",
+                              frontline::editor::GunName(picked).c_str(), m, st);
+                doc->status = line;
+            }
+        }
+        ImGui::TableNextColumn();
+        if (edited) {
+            if (ImGui::SmallButton("x")) {
+                ClearValue(doc, p, pick.offset);
+            }
+            if (ImGui::IsItemHovered()) {
+                ImGui::SetTooltip("Back to the record's own value");
+            }
+        }
+        ImGui::PopID();
+    }
+    ImGui::EndTable();
+}
+
 void PlacedInspector(const NativeEditorFrame* f, const NativeEditorPlaced& p) {
     Document* doc = DocumentOf(f);
     if (p.clone >= 0) {
@@ -1490,6 +1562,9 @@ void PlacedInspector(const NativeEditorFrame* f, const NativeEditorPlaced& p) {
     if (f->selected != p.index || f->selectedSize <= 0) {
         ImGui::TextDisabled("(record bytes next frame)");
         return;
+    }
+    if (p.type == 3 && ImGui::CollapsingHeader("Soldier", ImGuiTreeNodeFlags_DefaultOpen)) {
+        SoldierPickers(f, doc, p);
     }
     if (ImGui::CollapsingHeader("Fields", ImGuiTreeNodeFlags_DefaultOpen)) {
         if (ImGui::BeginTable("fields", 3, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_RowBg)) {
@@ -2542,6 +2617,7 @@ void frontline::editor::BuildUI(const NativeEditorFrame* f, const PictureRect& p
         // overlay as saved. The camera and the selection stay for the same
         // stage; another stage resets them below.
         frontline::editor::ForEachDocument(MarkApplied);
+        frontline::editor::Types().MarkApplied();
         g_previewValid = false;  // the game applied the files' lighting anew
     }
     if (f != nullptr && (f->mission != g_lastMission || f->stage != g_lastStage)) {
@@ -2583,6 +2659,8 @@ void frontline::editor::BuildUI(const NativeEditorFrame* f, const PictureRect& p
     LevelWindow(f);
     ViewmodelWindow(f, picture);
     SquadWindow(f);
+    frontline::editor::ImportsWindow(f != nullptr ? f->mission : 0, f != nullptr ? f->stage : 0,
+                                     f != nullptr ? f->difficulty : 0, DocumentOf(f));
     if (f != nullptr) {
         SendLightingPreview(f, DocumentOf(f));
         Shortcuts(f);

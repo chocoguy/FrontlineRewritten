@@ -5,6 +5,7 @@
 #include "world/StaticObjectFactory.h"
 #include "render/Sprite.h"
 #include "world/LevelFile.h"
+#include "world/imports/Imports.h"
 #include "core/Memory.h"
 #include "ui/ShellMenu.h"
 #include "core/Main.h"
@@ -285,6 +286,10 @@ void CWeaponFactory::Reset() {
 // Types sharing an icon share the sprite.
 void CWeaponFactory::Init() {
     LoadWeaponParameters();
+    // Rewritten: an imported gun's icon and model may come from another stage.
+    for (int i = 0; i < m_numTypes; i++) {
+        frontline::imports::AllowWeaponFiles(i, m_props[i].m_crc, m_props[i].m_modelName, m_props[i].m_iconName);
+    }
     for (int i = 0; i < m_numTypes; i++) {
         m_props[i].m_pIcon = NULL;
         char* name = m_props[i].m_iconName;

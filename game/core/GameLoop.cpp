@@ -9,6 +9,7 @@
 #include "frontline/hooks.h"
 #include "frontline/limits.h"
 #include "frontline/overlay.h"
+#include "world/imports/Imports.h"
 #include "render/BlobShadows.h"
 #include "ai/AIFilter.h"
 #include "ui/ControllerConfig.h"
@@ -210,6 +211,9 @@ void Gameloop_Init(GameloopProgressFn progress, CSprite*, CSprite* sprite) {
     } else {
         g_NumPlayers = 1;
     }
+    // Rewritten: what the stage borrows from other stages (world/imports/Imports.h);
+    // the features' level-start hooks below may add to it.
+    frontline::imports::LevelStart(mission, stage, g_bInMultiplayerMode);
 
     SoundClose();
     SoundInit((ESoundMode)g_Shell.GetSoundModeValue());
@@ -273,7 +277,9 @@ void Gameloop_Init(GameloopProgressFn progress, CSprite*, CSprite* sprite) {
     } else {
         // With room for the bodies Rewritten keeps (world/Corpses.h), and for
         // more soldiers than the GameCube's 25 (frontline/limits.h).
-        g_AnimObjFactory.Init(0x1A + (NATIVE_MAX_ACTORS - 25) + NativeCorpseSlots(), NULL);
+        g_AnimObjFactory.Init(0x1A + (NATIVE_MAX_ACTORS - 25) + NativeCorpseSlots() +
+                                  frontline::imports::ImportedCount(0x13),  // imported player guns
+                              NULL);
     }
     CStaticObjectFactory::Init();
     g_BulletFactory.Init();

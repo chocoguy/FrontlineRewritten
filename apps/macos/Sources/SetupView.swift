@@ -127,10 +127,11 @@ struct SetupView: View {
         return discFolder.isEmpty ? "Not chosen" : "Not found"
     }
 
-    /// "1080p · 1904 × 1008 (2.25×)": the render size at this resolution.
+    /// "1080p · 1920 × 1080 (2.41×)": the render size at this resolution
+    /// (as RenderScale works it out: widescreen's 448 lines fill the height).
     private func label(_ name: String, lines: Int) -> String {
-        let scale = Double(lines) / 480
         let width = Settings.renderWidth(aspect: widescreen ? Settings.screenAspect : nil)
+        let scale = Double(lines) / (width > 640 ? 448 : 480)
         let size = "\(Int((Double(width) * scale).rounded())) × \(Int((448 * scale).rounded()))"
         if lines == 480 {
             return "\(name) · \(size)"

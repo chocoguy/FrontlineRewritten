@@ -1186,7 +1186,7 @@ void UserInterface::Draw(float dt) {
             NativeGrenadeIndicator(player);
             // Widescreen: the ammo and weapon name out at the right edge, the
             // compass at the left, no further out than at 16:9.
-            float shift = g_nativeWideMargin < 104.0f ? g_nativeWideMargin : 104.0f;
+            float shift = g_nativeWideMargin < 80.0f ? g_nativeWideMargin : 80.0f;
             g_nativeHudShift = shift;
             DrawBulletStats();
             g_nativeHudShift = -shift;

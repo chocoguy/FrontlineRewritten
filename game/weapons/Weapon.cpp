@@ -1,5 +1,6 @@
 // CWeapon: held guns and throwables.
 #include "weapons/Weapon.h"
+#include "world/imports/Imports.h"
 #include "ai/enhanced/EnhancedAI.h"
 #include "frontline/hooks.h"
 #include "render/Lighting.h"
@@ -205,7 +206,11 @@ void CWeapon::FireBullet() {
         sound[2] = 1;
         sound[7] = m_clipAmmo;
         int stop = 9;
+        // Rewritten: a gun imported from another stage sounds as it does there.
+        int route = frontline::imports::GunRoute(m_weaponType, m_pProperties->m_crc);
+        frontline::imports::RouteNextSound(route);
         AEMS_SendEvent(&stop);
+        frontline::imports::RouteNextSound(route);
         AEMS_SendEvent(sound);
     }
     // The player's grenade without a cooked fuse: the pin sound.

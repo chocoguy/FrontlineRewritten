@@ -53,6 +53,9 @@ public:
     /* 0x44 */ u32 m_crc;
     /* 0x48 */ LevelFileContentsStruct_* m_pResource;
     /* 0x4C */ u32 unk_0x4C;
+    // Rewritten: the pack its textures come from (the level's, or an
+    // imported record's donor stage's; world/imports/Imports.h).
+    CTexturePack* m_pPack;
 };
 
 // size 0x1C

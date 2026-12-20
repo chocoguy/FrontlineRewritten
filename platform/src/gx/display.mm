@@ -144,20 +144,21 @@ void Encode(id<MTLCommandBuffer> commands, id<MTLTexture> target, const frontlin
         if (yuv) {
             texture = YuvTexture(frame);
         }
-        // The screen (4:3, or wider for a widescreen level: the frame's width
-        // on the 480-line screen, at whatever resolution it was rendered),
-        // and the frame's lines on its 480. It fits in the picture size's
-        // share of the target, centered.
+        // The screen: 4:3, with the frame's lines on its 480 (the console's
+        // overscan bands above and below the 448 it draws). A widescreen
+        // level's frame is wider than 640 of the console's pixels and is the
+        // whole screen: its lines fill the height, no bands. It fits in the
+        // picture size's share of the target, centered.
         double size = g_pictureSize.load(std::memory_order_relaxed);
         double w = target.width * size, h = target.height * size;
         double screenW = std::min(w, h * 4 / 3), screenH = screenW * 3 / 4;
-        uint64_t wide = yuv ? 0 : (uint64_t)texture.width * frame.height, tall = (uint64_t)texture.height * 480;
-        if (wide * 3 > tall * 4) {
-            double aspect = (double)wide / tall;
-            screenW = std::min(w, h * aspect);
-            screenH = screenW / aspect;
-        }
         double frameH = screenH * std::min(1.0, frame.height / 480.0);
+        uint64_t wide = yuv ? 0 : (uint64_t)texture.width * frame.height, tall = (uint64_t)texture.height * 640;
+        if (wide > tall) {
+            double aspect = (double)texture.width / texture.height;
+            screenW = std::min(w, h * aspect);
+            screenH = frameH = screenW / aspect;
+        }
         if (!yuv) {
             frontline::gx::SetDisplayShrinks(screenW < texture.width || frameH < texture.height);
         }

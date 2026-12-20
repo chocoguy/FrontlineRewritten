@@ -526,6 +526,17 @@ void SNDAEMS_linkbank();
 void SNDAEMSI_linkstream();
 void SNDAEMSI_streamupdatestatus(AEMSCOMPDYNAMICPLAYER* d);
 int SNDAEMSI_addmodulebank(void* data, char* streamFile, int streamOffset, void* (*alloc)(void*, int, int));
+
+// Rewritten: cross-stage imports' sounds (game/world/imports/Sounds.cpp). A
+// donor stage's module bank is added beside the stage's own under a bank id
+// of its own (so no event link resolves to it); SNDAEMS_NativeAddDonor then
+// resolves every link of bank `fromId` (the id the donor's file had: its kind,
+// e.g. 692 for a GunBnk) against it, and returns the donor's number (or -1).
+// SNDAEMS_NativeRoute(donor) sends the next begun event's links of that kind
+// to the donor's bank instead of the stage's; the handle stays routed for its
+// updates and end. -1 routes nothing. The donors go with the system.
+int SNDAEMS_NativeAddDonor(int slot, u16 fromId);
+void SNDAEMS_NativeRoute(int donor);
 int SNDAEMSI_asyncloadmodulebank(char* file, int offset, char* streamFile, int streamOffset, void* buffer,
                                  int size, void* (*alloc)(int));
 

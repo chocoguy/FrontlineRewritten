@@ -16,6 +16,7 @@
 #include "render/Screen.h"
 #include "ui/UserMessages.h"
 #include "world/LevelFile.h"
+#include "world/imports/Imports.h"
 #include "core/Memory.h"
 #include "math/Matrix.h"
 #include "math/Vector.h"
@@ -448,6 +449,8 @@ void PlayReloadSound(long sound, CAnimObject* obj) {
     event[1] = sound + 0x65;
     event[2] = azimuth;
     event[3] = distance;
+    // Rewritten: an imported gun reloads as it sounds in its own stage.
+    frontline::imports::RouteNextSound(frontline::imports::ReloadRoute(obj));
     SendEvent(event);
 }
 
@@ -1005,6 +1008,7 @@ void LoadLevelSoundModules(int mission, int stage) {
         }
     }
     g_soundMapSingleton.Init(mission, stage);
+    frontline::imports::LoadSoundBanks();  // Rewritten: banks borrowed from other stages
     g_AEMSOneShotLoadState = 0;
     g_AEMSOneShotMemOffset = 0;
 }
@@ -1028,7 +1032,7 @@ int SoundInit(ESoundMode mode) {
     SNDSYS_vectortoreal();
     SNDSYSOPTS opts;
     SNDSYS_getopts(&opts);
-    opts.caps.maxBanks = 8;
+    opts.caps.maxBanks = 16;  // Rewritten: room for donor stages' banks (world/imports/Sounds.cpp)
     opts.caps.unk_0x0 = 0x200;
     opts.caps.speakers = 2;
     opts.caps.unk_0x1F = 0;

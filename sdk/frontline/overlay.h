@@ -102,6 +102,67 @@ int NativeLevelOwnLighting(NativeLevelLighting* out);
 // the file's clones, counting skipped and deleted ones), or -1.
 int NativeOverlayCloneOrdinal(int record);
 
+// Cross-stage imports: what a stage borrows from other stages (the game side
+// is game/world/imports/). They come from the overlay's "imports" block, or,
+// for every stage, from the "imports" block of the file FRONTLINE_IMPORTS
+// names (for tests).
+enum {
+    // An enemy gun: its model (borrowed from any stage that has the file) and
+    // later its gun bank (from the donor stage).
+    NATIVE_IMPORT_WEAPON = 1,
+    // A soldier type (levelfile.lfc type 9) or a static object (type 0xA) of
+    // the donor stage: its record joins the stage's own, its files borrowed.
+    NATIVE_IMPORT_SOLDIER = 2,
+    NATIVE_IMPORT_PROP = 3,
+    // A composed soldier type (content/levels/soldier-types.json): crc is its
+    // name's crc32, the CRC a soldier's kind uses.
+    NATIVE_IMPORT_TYPE = 4,
+};
+
+typedef struct {
+    int kind;                    // NATIVE_IMPORT_*
+    int fromMission, fromStage;  // the donor stage (soldiers and props need one); 0, 0: any stage that has it
+    int weaponType;              // weapons: the weapon type (its index in weapbul_*.dat), or -1
+    unsigned int crc;            // weapons: the weapon CRC, or 0 (either names the gun); records: the record's CRC
+    unsigned int alias;          // records: the CRC the copy gets instead (0: its own); lets a stage
+                                 // have a donor's version of a CRC it already has
+    int player;                  // weapons: the player's first-person gun too (its record from the donor)
+} NativeImport;
+
+// Platform: stage <mission>_<stage>'s imports (0 without any). The array
+// stays valid until the next call.
+int NativeLevelImports(int mission, int stage, const NativeImport** imports);
+
+// A part of a composed soldier type: a file or pack texture of stage
+// <mission>_<stage>; mission 0 keeps the base's.
+typedef struct {
+    int mission, stage;
+    char name[64];
+} NativeTypePart;
+
+// A composed soldier type: a base soldier record (any stage's), with parts
+// from other stages. The body mesh binds with its stage's pack (its other
+// parts' textures); the uniform, face and face texture come from theirs.
+typedef struct {
+    unsigned int crc;  // crc32 of the name
+    char name[48];
+    int baseMission, baseStage;
+    unsigned int baseCrc;
+    NativeTypePart body;         // .dmf
+    NativeTypePart uniform;      // the body's "mohf_body" texture
+    NativeTypePart face;         // .dmf (morphing head)
+    NativeTypePart faceTexture;  // the face's texture
+    NativeTypePart headgear;     // .msh
+    int noHeadgear;              // 1: bareheaded
+    int hasHeadgearOffset;
+    float headgearOffset[3];     // metres from the head joint
+    int voiceMission, voiceStage;  // later (sounds): whose voice bank; 0: the base's stage
+} NativeSoldierType;
+
+// Platform: every composed soldier type (0 without the file). The array stays
+// valid until the next call.
+int NativeSoldierTypes(const NativeSoldierType** types);
+
 #ifdef __cplusplus
 }
 #endif

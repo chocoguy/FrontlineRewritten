@@ -9,6 +9,15 @@ A file can also relight its stage (fog, sky, lights, tints; the `"level"` block)
 `<stage>.night.json` is the stage's night version, used instead of the plain file when Rewritten's
 Time of day setting is Night.
 
+A file can also borrow from other stages (the `"imports"` block): soldier types, props, enemy guns
+(with their fire sounds) and the player's first-person guns. They load from their home stage with
+its textures and sounds, even in stages that lack them. `soldier-types.json`, when present, defines
+composed soldier types: a base soldier with parts (body, uniform, face, headgear, voice) from any
+stage, which a stage imports by name. Placed soldiers use what's imported through their kind and gun
+fields. The level editor's Imports window browses the stages and edits both files; `tools/assets.py`
+lists what each stage holds, what an import pulls in, and checks the types file. The design and
+format are in [docs/port/imports-plan.md](../../docs/port/imports-plan.md).
+
 `grade.json` is Rewritten's color palette (ROADMAP GR7): the color grade every stage gets with the
 Color palette setting on Vivid, each stage's changes to it, and `"original"` for the stages that keep
 the original picture (D-Day). Its format is in `platform/src/grade.h`; the level editor's Level

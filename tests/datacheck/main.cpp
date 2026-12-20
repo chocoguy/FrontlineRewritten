@@ -26,6 +26,7 @@
 #include "bpd.h"
 #include "check.h"
 #include "font.h"
+#include "imports.h"
 #include "messages.h"
 #include "mpf.h"
 #include "scr.h"
@@ -471,6 +472,7 @@ int main(int argc, char** argv) {
     FontStats fontStats;
     MpfStats mpfStats;
     BpdStats bpdStats;
+    ImportsStats importsStats;
     for (auto& entry : fs::recursive_directory_iterator(data)) {
         if (entry.path().extension() == ".abk") {
             std::ifstream in(entry.path(), std::ios::binary);
@@ -495,7 +497,11 @@ int main(int argc, char** argv) {
         if (entry.path().extension() != ".viv") {
             continue;
         }
-        for (auto& e : ReadViv(entry.path())) {
+        std::vector<VivEntry> entries = ReadViv(entry.path());
+        if (entry.path().filename() == "level.viv") {
+            AddImportsStage(entry.path().parent_path().filename().string(), entries, importsStats);
+        }
+        for (auto& e : entries) {
             std::string ext = e.name.size() > 4 ? e.name.substr(e.name.size() - 4) : "";
             uint8_t* mark = g_next;
             bool ok = true;
@@ -582,6 +588,7 @@ int main(int argc, char** argv) {
         std::printf(" %d:%ld", type, count);
     }
     std::printf("\n");
+    CheckImports(importsStats);
     std::printf("%s (%d failures)\n", g_failures ? "FAILED" : "ok", g_failures);
     return g_failures ? 1 : 0;
 }

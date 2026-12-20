@@ -365,6 +365,24 @@ An overlay can now relight a stage, and a stage can have a night version of its 
 - The iOS/tvOS builds of these files, and the Time of day picker on those setup screens.
 - Whether the added light lights the world and characters as expected (only that it's made).
 
+## Imports window (I7 of the imports plan, 2026-12-19)
+
+The editor can now say what a stage borrows from other stages (the overlay's `"imports"` block; `platform/src/overlay.h` has the format, `content/levels/README.md` the overview) without editing JSON by hand.
+
+**The Imports window** (collapsed at first, below Squad; `platform/src/editor/editor_imports.mm`):
+- **This stage's imports:** the block as it will be saved. Each entry has its options: a soldier's or prop's alias (needed when the stage already has that CRC, flagged "here already"), and a gun's "first person" switch (only when its donor stage has the player version). The x button removes an entry.
+- **Browse a stage:** another stage's soldiers, enemy guns, player guns and props, with a filter. Each row says "here" (the stage has it), "imported", or offers **Import**. A soldier the stage already has can be imported as a **Copy** under an alias. Importing a player gun turns an existing enemy import of the same gun into the whole gun.
+- **Soldier types:** `soldier-types.json`'s composed types. Each has a "used here" checkbox, which adds or removes the stage's import of it, and an editor: the base (a stage, then one of its soldiers), each part (the base's, or a stage and one of the names its soldiers use, or any name typed in; headgear also "none"), the headgear offset, the voice stage and a note. Problems show in red: the file's rules, a name whose CRC is a disc soldier's, a duplicate name, and a base, body, face or headgear the named stage lacks. Uniform and face textures aren't checked against the packs. The file is saved by itself ("Save types").
+- **Apply** saves the overlay (and the types file if changed), then restarts the stage. Imports changes undo with the stage's other edits; the types file has Revert.
+
+**The Inspector** has a **Soldier** section for placed soldiers: **kind** (the look at 0x48: the stage's own soldier types, then what it imports) and **gun 1–3** (0x98, 0x9C, 0xA0: every weapon with an enemy model, by name). Picking a gun the stage neither has nor imports adds a weapon import from the first stage with the model, which also gives its fire sound.
+
+**Where the lists come from:** `platform/src/editor/editor_catalog.mm` reads each stage's `level.viv` directory, `levelfile.lfc` records and the weapon table straight from the disc folder (`frontline::os::DiscHostPath`), once per stage, so browsing never touches the game's heap. Opening the gun list the first time reads every stage's records (a fraction of a second).
+
+**Checked (headless, 2026-12-19):** on 6_2 with a test overlay (a weapon, a soldier, a prop and the three I4 test types) and record 31 selected, display dumps show the imports table, 1_1's 21 soldiers, 3 player guns and 52 props, the Inspector's kind as "[type] mixed_officer_test" and gun 1 as the Thompson, and the type editor with `broken_test` flagged. Saving from the window wrote the overlay and `soldier-types.json` back identical to what was read (imports, edits, types).
+
+**Not checked:** clicking through any of it in the real app (combos, Import buttons, Apply), since a headless run can't click.
+
 ## What the .bpd holds (found 2026-12-12)
 
 **The file is little-endian on the disc.** The GameCube build swaps it at load; native builds use it as is.

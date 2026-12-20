@@ -5,6 +5,7 @@
 // check, mounted-gun points), the hint and prompt text, and fog/vibration/
 // particle/sound helpers.
 #include "script/BuiltIns.h"
+#include "world/imports/Imports.h"
 #include "ai/enhanced/EnhancedAI.h"
 #include "ui/HitMarkers.h"
 #include "weapons/EnemyGrenades.h"
@@ -3007,6 +3008,10 @@ void BIFunc_AEMSEvent(int** sp, void* self) {
             tracked = data[1] == 1;
             break;
         }
+    }
+    // Rewritten: an imported soldier type's voice comes from its own stage.
+    if (soldier != NULL && data[0] == 8 && (mode == 0 || mode == 1)) {
+        frontline::imports::RouteNextSound(frontline::imports::VoiceRoute((u32)g_pBSObject->m_trigger->m_data->field_0x48));
     }
     switch (mode) {
     case 0:

@@ -47,7 +47,7 @@ bool SameEdit(const overlay::Edit& a, const overlay::Edit& b) {
 
 bool Document::Same(const State& a, const State& b) {
     if (a.maxActiveSoldiers != b.maxActiveSoldiers || a.edits.size() != b.edits.size() ||
-        a.clones.size() != b.clones.size() || !(a.lighting == b.lighting)) {
+        a.clones.size() != b.clones.size() || !(a.lighting == b.lighting) || !(a.imports == b.imports)) {
         return false;
     }
     for (auto ia = a.edits.begin(), ib = b.edits.begin(); ia != a.edits.end(); ++ia, ++ib) {
@@ -87,9 +87,10 @@ void Document::Load(int m, int s) {
             }
             m_state.maxActiveSoldiers = file.maxActiveSoldiers;
             m_state.lighting = file.lighting;
+            m_state.imports = file.imports;
             char line[512];
-            std::snprintf(line, sizeof(line), "Loaded %zu edit(s) and %zu clone(s) from %s", m_state.edits.size(),
-                          m_state.clones.size(), read.c_str());
+            std::snprintf(line, sizeof(line), "Loaded %zu edit(s), %zu clone(s) and %zu import(s) from %s",
+                          m_state.edits.size(), m_state.clones.size(), m_state.imports.size(), read.c_str());
             status = line;
         } else {
             status = "Couldn't read " + read + ": " + error;
@@ -115,8 +116,9 @@ bool Document::Save() {
     }
     file.maxActiveSoldiers = m_state.maxActiveSoldiers;
     file.lighting = m_state.lighting;
+    file.imports = m_state.imports;
     std::string error;
-    if (file.edits.empty() && file.maxActiveSoldiers == 0 && file.lighting.game.flags == 0) {
+    if (file.edits.empty() && file.maxActiveSoldiers == 0 && file.lighting.game.flags == 0 && file.imports.empty()) {
         std::remove(m_path.c_str());
         m_saved = m_state;
         status = "Nothing left: removed " + m_path;
@@ -128,8 +130,8 @@ bool Document::Save() {
     }
     m_saved = m_state;
     char line[512];
-    std::snprintf(line, sizeof(line), "Saved %zu edit(s) and %zu clone(s) to %s", m_state.edits.size(),
-                  m_state.clones.size(), m_path.c_str());
+    std::snprintf(line, sizeof(line), "Saved %zu edit(s), %zu clone(s) and %zu import(s) to %s", m_state.edits.size(),
+                  m_state.clones.size(), m_state.imports.size(), m_path.c_str());
     status = line;
     return true;
 }
@@ -271,6 +273,56 @@ Document& DocumentFor(int mission, int stage) {
         it->second.Load(mission, stage);
     }
     return it->second;
+}
+
+void TypesDocument::Load() {
+    types.clear();
+    m_path = overlay::ContentWritePath("soldier-types.json");
+    const std::string read = overlay::ContentReadPath("soldier-types.json");
+    if (read.empty()) {
+        status = "No soldier-types.json yet";
+    } else {
+        std::string error;
+        status = overlay::ReadSoldierTypesText(read, types, error)
+                     ? "Loaded " + std::to_string(types.size()) + " type(s) from " + read
+                     : "Couldn't read " + read + ": " + error;
+    }
+    m_saved = types;
+    m_applied = types;
+}
+
+bool TypesDocument::Save() {
+    if (m_path.empty()) {
+        status = "This build can't save content files (set FRONTLINE_OVERLAYS)";
+        return false;
+    }
+    std::string error;
+    if (!overlay::WriteSoldierTypesText(m_path, types, error)) {
+        status = "Couldn't save " + m_path + ": " + error;
+        return false;
+    }
+    m_saved = types;
+    status = "Saved " + std::to_string(types.size()) + " type(s) to " + m_path;
+    return true;
+}
+
+const overlay::SoldierTypeText* TypesDocument::Saved(const std::string& name) const {
+    for (const auto& t : m_saved) {
+        if (t.name == name) {
+            return &t;
+        }
+    }
+    return nullptr;
+}
+
+TypesDocument& Types() {
+    static TypesDocument doc;
+    static bool loaded = false;
+    if (!loaded) {
+        loaded = true;
+        doc.Load();
+    }
+    return doc;
 }
 
 void ForEachDocument(void (*fn)(Document&)) {
