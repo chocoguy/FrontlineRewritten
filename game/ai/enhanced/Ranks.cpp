@@ -586,24 +586,7 @@ void GatherSoldiers() {
     for (int h = 0; h < numHand; h++) {
         for (int i = 0; i < g_numSoldiers; i++) {
             Soldier& s = g_soldiers[i];
-            const int ordinal = NativeOverlayCloneOrdinal(s.record);
-            bool match;
-            if (hand[h].clone) {
-                match = ordinal == hand[h].record;
-            } else {
-                match = ordinal < 0 && s.record == hand[h].record && *(const u32*)s.data == hand[h].classCRC;
-                if (match && !Near(s.data->m_position, hand[h].at)) {
-                    // Moved by the overlay: its disc position is the move edit's "at".
-                    match = false;
-                    const NativeOverlayEdit* edits2 = NULL;
-                    const int n = NativeLevelOverlay(g_mission, g_stage, &edits2);
-                    for (int e = 0; e < n && !match; e++) {
-                        match = !(edits2[e].flags & NATIVE_OVERLAY_CLONE) && edits2[e].record == s.record &&
-                                (edits2[e].flags & NATIVE_OVERLAY_MOVE) && Near(edits2[e].at, hand[h].at);
-                    }
-                }
-            }
-            if (match) {
+            if (NativeRecordIs(s.record, hand[h].record, hand[h].clone != 0, hand[h].classCRC, hand[h].at)) {
                 s.handRank = hand[h].rank;
             }
         }
@@ -1289,4 +1272,31 @@ extern "C" int NativeRankOfRecord(int record) {
         return NATIVE_RANK_NONE;
     }
     return g_rankOf[record];
+}
+
+bool NativeRecordIs(int record, int handRecord, bool clone, unsigned int classCRC, const float at[3]) {
+    if (record < 0 || record >= g_pNumTriggers || g_pTriggerObjects[record].m_data == NULL) {
+        return false;
+    }
+    const int ordinal = NativeOverlayCloneOrdinal(record);
+    if (clone) {
+        return ordinal == handRecord;
+    }
+    const TriggerObjectData_struct* data = g_pTriggerObjects[record].m_data;
+    if (ordinal >= 0 || record != handRecord || *(const u32*)data != classCRC) {
+        return false;
+    }
+    if (Near(data->m_position, at)) {
+        return true;
+    }
+    // Moved by the overlay: its disc position is the move edit's "at".
+    const NativeOverlayEdit* edits = NULL;
+    const int n = NativeLevelOverlay(g_mission, g_stage, &edits);  // set at level start, ranks on or off
+    for (int e = 0; e < n; e++) {
+        if (!(edits[e].flags & NATIVE_OVERLAY_CLONE) && edits[e].record == record &&
+            (edits[e].flags & NATIVE_OVERLAY_MOVE) && Near(edits[e].at, at)) {
+            return true;
+        }
+    }
+    return false;
 }

@@ -83,7 +83,14 @@
 //   or a rusher); "moving to cover" from a soldier sent on a bound, flank or
 //   fall back; "grenade" from a flusher. At most one per squad every
 //   barkRest, and only from a soldier whose own gate would let the line
-//   play (so none is spent on silence).
+//   play (so none is spent on silence). With the speech director on (S3,
+//   SpeechDirector.cpp) the same barks go to it instead: a contact or
+//   callout line, or a shout of the soldier's own voice set (event 15).
+//   With it, the squad's moments also speak (S4, SpeakFor and the order
+//   sites): alerted, a suspicious line; first contact, the leader's alarm;
+//   a search, hold, assault or flush, the leader's order, and the rush and
+//   the flush throw wait for his voice (SpeechOrder); the player just hid,
+//   a callout. The rushers' shout waits for the rush.
 //
 // - Leaders (ranks, K3; frontline/ranks.h): each fireteam and squad keeps a
 //   leader, its most senior member (officer, NCO, then an acting leader:
@@ -172,15 +179,23 @@ const int kHeardEvent = 0x34;       // a heard noise (Alert and the other unenga
 // names, which plays a category of line unless that soldier's own gate (a
 // thread 2 global, re-armed by a timer) says it spoke lately.
 const int kVoiceEvent = 37;
+// With the speech director (SpeechDirector.cpp) the barks are its intents
+// instead: event 37's lines come from the stage's VocBnk, a placeholder in
+// most stages, so they're silent there (speech plan S0).
 struct Voice {
     int state;
     int gate;
     const char* what;
+    int intent;  // SpeechIntent
 };
-const Voice kShout = {8, 6, "combat shout"};      // category 3, re-armed after 8-12 s
-const Voice kMoving = {11, 9, "moving to cover"}; // category 4, 3-4 s
-const Voice kGrenade = {13, 10, "grenade"};       // category 5, 10 s
+const Voice kShout = {8, 6, "combat shout", SAY_CONTACT};      // category 3, re-armed after 8-12 s
+const Voice kMoving = {11, 9, "moving to cover", SAY_MOVING};  // category 4, 3-4 s
+const Voice kGrenade = {13, 10, "grenade", SAY_GRENADE};       // category 5, 10 s
+const Voice kAssaultShout = {8, 6, "combat shout", SAY_ASSAULT};
 const float kBarkFor = 2.0f;        // s a state change's bark waits for a speaker
+const float kAlarmAfter = 1.5f;     // s after first contact before the leader's alarm
+const float kHoldRest = 30.0f;      // s between a squad's "hold" orders
+const float kCalloutRest = 15.0f;   // s between a squad's callouts
 const int kGaveUpCharging = 25;     // logic thread global: a charge found no way, for a while
 
 struct Team {
@@ -220,6 +235,13 @@ struct Squad {
     float regroupUntil;  // leaderless after losing him until then (0: not regrouping)
     float orderCredit;   // tempo: a think with 1 or more gives orders
     bool ordersNow;      // this think gives orders
+    // Speech (S4, SpeechDirector.cpp)
+    bool alarmed;        // its leader has raised the alarm (once)
+    float assaultGoAt;   // the assault's rush starts then (after the order's line), 0 not ordered yet
+    float flushGoAt;     // the same for a flush grenade
+    float nextHold;      // the leader's next "hold your fire"
+    float nextCallout;
+    int wasSeeing;       // members who saw him at the last think
 };
 
 // What leads a squad, for its tempo.
@@ -585,6 +607,49 @@ int SquadLead(const Squad& squad) { return LeadKind(squad.leader != NULL ? Find(
 // Whether a member may be given a new move: his team has a leader.
 bool Ordered(const State* s) { return s->team <= 0 || s_teams[s->team - 1].leader != NULL; }
 
+State* LeaderOf(const Squad& squad) { return squad.leader != NULL ? Find(squad.leader) : NULL; }
+
+// The member nearest the player, or NULL.
+State* NearestMember(int q) {
+    CAIObject* player = PlayerAI();
+    State* best = NULL;
+    float bestD = 1e30f;
+    for (int i = 0; i < s_numMembers && player != NULL; i++) {
+        State* s = s_members[i].s;
+        float d = DistanceXY(s_members[i].at, ToVec(player->m_position));
+        if (s->squadId == q + 1 && d < bestD) {
+            bestD = d;
+            best = s;
+        }
+    }
+    return best;
+}
+
+// What a state change has said (speech S4): alerted, one of them says he
+// heard something; first contact, the leader raises the alarm a moment after
+// the contact shout (once); a search, the leader orders it. A leaderless
+// squad gives no orders and raises no alarm.
+void SpeakFor(int q, Squad& squad, int state, float now) {
+    if (!SpeechOn()) {
+        return;
+    }
+    if (state == SQUAD_ALERTED && squad.state == SQUAD_UNAWARE) {
+        State* s = NearestMember(q);
+        if (s != NULL) {
+            SpeechSay(s, SAY_SUSPICIOUS, "his squad alerted");
+        }
+    }
+    State* leader = LeaderOf(squad);
+    if (state == SQUAD_ENGAGE && !squad.alarmed && leader != NULL &&
+        (squad.state == SQUAD_UNAWARE || squad.state == SQUAD_ALERTED)) {
+        squad.alarmed = true;
+        SpeechLater(leader, SAY_ALARM, kAlarmAfter, "first contact");
+    }
+    if (state == SQUAD_SEARCH && leader != NULL) {
+        SpeechOrder(leader, SAY_SEARCH, "a search");
+    }
+}
+
 void SetState(int q, Squad& squad, int state, float now) {
     if (squad.state == state) {
         return;
@@ -597,6 +662,7 @@ void SetState(int q, Squad& squad, int state, float now) {
         squad.barkFor = state + 1;
         squad.barkForSince = now;
     }
+    SpeakFor(q, squad, state, now);
     squad.state = state;
     squad.stateSince = now;
     squad.chargersPicked = false;
@@ -669,9 +735,12 @@ void ClearOrder(State* s) { s->orderCover = 0; }
 
 bool Handles(const State* s, int thread, int event);
 
-// Whether its line would play now: a voice thread that takes the event, and
-// its gate open.
+// Whether its line would play now: with the speech director, whether it
+// lets him speak; else a voice thread that takes the event, and its gate open.
 bool CanSpeak(const State* s, const Voice& v) {
+    if (SpeechOn()) {
+        return SpeechCanSay(s);
+    }
     BSObject* script = ScriptOf(s->ai);
     if (script == NULL || script->m_class == NULL || script->m_class->m_numThreads < 3 || !Alive(s->ai) ||
         !Handles(s, 2, kVoiceEvent)) {
@@ -687,8 +756,17 @@ bool Bark(State* s, const Voice& v, const char* why, float now) {
         return false;
     }
     Squad& squad = s_squads[s->squadId - 1];
-    if (now < squad.nextBark || !CanSpeak(s, v)) {
+    if (now < squad.nextBark || (!SpeechOn() && !CanSpeak(s, v))) {
         return false;
+    }
+    if (SpeechOn()) {
+        // The director says it (a line or a shout of his voice set).
+        if (!SpeechSay(s, v.intent, why)) {
+            return false;
+        }
+        squad.nextBark = now + g_profile.barkRest;
+        Trace("%p (squad %d) barks: %s, for %s", s->ai, s->squadId, v.what, why);
+        return true;
     }
     squad.nextBark = now + g_profile.barkRest;
     BSObject* script = ScriptOf(s->ai);
@@ -947,9 +1025,28 @@ void Suppress(int q, Squad& squad, CAIObject* player) {
             suppressing++;
         }
     }
+    bool justHid = hidden && squad.wasSeeing > 0;
+    squad.wasSeeing = squad.seeing;
     if (!hidden) {
         return;
     }
+    // He just went out of sight: the one who lost him last calls out where
+    // (speech S4).
+    if (justHid && SpeechOn() && now >= squad.nextCallout) {
+        State* caller = NULL;
+        for (int i = 0; i < s_numMembers; i++) {
+            State* s = s_members[i].s;
+            if (s->squadId == q + 1 && s->ai->m_pTarget == player && s->hiddenSince >= 0.0f &&
+                now - s->hiddenSince < 2.0f && (caller == NULL || s->hiddenSince > caller->hiddenSince) &&
+                SpeechCanSay(s)) {
+                caller = s;
+            }
+        }
+        if (caller != NULL && SpeechSay(caller, SAY_CALLOUT, "he hid")) {
+            squad.nextCallout = now + kCalloutRest;
+        }
+    }
+    int wasSuppressing = suppressing;
     for (int i = 0; i < s_numMembers && suppressing < g_profile.suppressors; i++) {
         State* s = s_members[i].s;
         if (s->squadId != q + 1 || Suppressing(s) || s->orderCover != 0 || s->ai->m_pTarget != player) {
@@ -965,6 +1062,12 @@ void Suppress(int q, Squad& squad, CAIObject* player) {
         s->job = NATIVE_EDITOR_JOB_OVERWATCH;
         suppressing++;
         Trace("%p suppresses where squad %d last saw the player (%.1f s ago)", s->ai, q + 1, now - squad.knownTime);
+    }
+    // The first suppressors of a spell: the leader tells them to wait for a
+    // clear shot (speech S4).
+    if (wasSuppressing == 0 && suppressing > 0 && SpeechOn() && now >= squad.nextHold && LeaderOf(squad) != NULL) {
+        squad.nextHold = now + kHoldRest;
+        SpeechOrder(LeaderOf(squad), SAY_HOLD, "suppressing");
     }
 }
 
@@ -1077,6 +1180,7 @@ void StartCharge(State* s, float now) {
 // The closest Roamers rush him while the rest keep firing.
 void Assault(int q, Squad& squad, CAIObject* player, float now) {
     if (squad.state != SQUAD_ASSAULT) {
+        squad.assaultGoAt = 0.0f;
         for (int i = 0; i < s_numMembers; i++) {
             State* s = s_members[i].s;
             if (s->squadId == q + 1 && s->chargeUntil > 0.0f) {
@@ -1085,8 +1189,18 @@ void Assault(int q, Squad& squad, CAIObject* player, float now) {
         }
         return;
     }
+    if (!squad.chargersPicked && Orders(squad) && SpeechOn()) {
+        // The leader orders it; the rush follows his voice.
+        if (squad.assaultGoAt <= 0.0f) {
+            squad.assaultGoAt = now + SpeechOrder(LeaderOf(squad), SAY_ASSAULT_ORDER, "an assault");
+        }
+        if (now < squad.assaultGoAt) {
+            return;
+        }
+    }
     if (!squad.chargersPicked && Orders(squad)) {
         squad.chargersPicked = true;
+        squad.assaultGoAt = 0.0f;
         int want = g_profile.chargers < squad.count - 1 ? g_profile.chargers : squad.count - 1;
         Vec3 at = ToVec(player->m_position);
         for (int n = 0; n < want; n++) {
@@ -1166,6 +1280,7 @@ void Flush(int q, Squad& squad, CAIObject* player, float now) {
     float hidden = now - squad.knownTime;
     if (g_profile.flushAfter <= 0.0f || squad.state != SQUAD_ENGAGE || !squad.known || squad.seeing > 0 ||
         hidden < g_profile.flushAfter || now < squad.nextFlush || !Orders(squad)) {
+        squad.flushGoAt = 0.0f;
         return;
     }
     // The nearest whose state checks for a throw on 0xAA at once, or failing
@@ -1197,6 +1312,16 @@ void Flush(int q, Squad& squad, CAIObject* player, float now) {
     }
     if (best < 0) {
         return;
+    }
+    // The leader orders it (speech S4); the throw follows his voice.
+    if (SpeechOn()) {
+        if (squad.flushGoAt <= 0.0f) {
+            squad.flushGoAt = now + SpeechOrder(LeaderOf(squad), SAY_FLUSH, "a flush");
+        }
+        if (now < squad.flushGoAt) {
+            return;
+        }
+        squad.flushGoAt = 0.0f;
     }
     State* s = s_members[best].s;
     squad.nextFlush = now + kFlushRest;
@@ -1419,6 +1544,9 @@ void SquadBarks(int q, Squad& squad, CAIObject* player, float now) {
         return;
     }
     bool assault = squad.barkFor == SQUAD_ASSAULT + 1;
+    if (assault && SpeechOn() && !squad.chargersPicked) {
+        return;  // the rushers shout once the leader's order has sent them
+    }
     Vec3 at = ToVec(player->m_position);
     for (int pass = 0; pass < 2; pass++) {
         State* best = NULL;
@@ -1435,9 +1563,26 @@ void SquadBarks(int q, Squad& squad, CAIObject* player, float now) {
                 best = s;
             }
         }
-        if (best != NULL && Bark(best, kShout, assault ? "an assault" : "contact", now)) {
+        if (best != NULL && Bark(best, assault ? kAssaultShout : kShout, assault ? "an assault" : "contact", now)) {
             squad.barkFor = 0;
             return;
+        }
+    }
+    // Nobody may speak now: the director says why (traced), and the bark
+    // waits (kBarkFor) for a speaker.
+    if (SpeechOn()) {
+        State* nearest = NULL;
+        float bestD = 1e30f;
+        for (int i = 0; i < s_numMembers; i++) {
+            State* s = s_members[i].s;
+            float d = DistanceXY(s_members[i].at, at);
+            if (s->squadId == q + 1 && s->ai->m_pTarget == player && d < bestD) {
+                bestD = d;
+                nearest = s;
+            }
+        }
+        if (nearest != NULL) {
+            SpeechSay(nearest, assault ? SAY_ASSAULT : SAY_CONTACT, assault ? "an assault" : "contact");
         }
     }
 }
@@ -1774,6 +1919,18 @@ float Spacing(const State* self, const Vec3& spot) {
         }
     }
     return penalty;
+}
+
+int SquadStateOf(const State* s) {
+    return s != NULL && s->squadId > 0 ? s_squads[s->squadId - 1].state : -1;
+}
+
+State* SquadLeaderOf(const State* s) {
+    if (s == NULL || s->squadId <= 0) {
+        return NULL;
+    }
+    CAIObject* leader = s_squads[s->squadId - 1].leader;
+    return leader != NULL ? Find(leader) : NULL;
 }
 
 bool SquadCenterOf(const State* s, Vec3* out) {

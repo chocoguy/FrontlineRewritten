@@ -48,7 +48,7 @@ bool SameEdit(const overlay::Edit& a, const overlay::Edit& b) {
 bool Document::Same(const State& a, const State& b) {
     if (a.maxActiveSoldiers != b.maxActiveSoldiers || a.edits.size() != b.edits.size() ||
         a.clones.size() != b.clones.size() || !(a.lighting == b.lighting) || !(a.imports == b.imports) ||
-        a.ranks.size() != b.ranks.size() || a.rankBranches != b.rankBranches) {
+        a.ranks.size() != b.ranks.size() || a.rankBranches != b.rankBranches || !(a.speech == b.speech)) {
         return false;
     }
     for (size_t i = 0; i < a.ranks.size(); i++) {
@@ -99,6 +99,7 @@ void Document::Load(int m, int s) {
             m_state.imports = file.imports;
             m_state.ranks = file.ranks;
             m_state.rankBranches = file.rankBranches;
+            m_state.speech = file.speech;
             char line[512];
             std::snprintf(line, sizeof(line), "Loaded %zu edit(s), %zu clone(s) and %zu import(s) from %s",
                           m_state.edits.size(), m_state.clones.size(), m_state.imports.size(), read.c_str());
@@ -130,9 +131,10 @@ bool Document::Save() {
     file.imports = m_state.imports;
     file.ranks = m_state.ranks;
     file.rankBranches = m_state.rankBranches;
+    file.speech = m_state.speech;
     std::string error;
     if (file.edits.empty() && file.maxActiveSoldiers == 0 && file.lighting.game.flags == 0 && file.imports.empty() &&
-        file.ranks.empty() && file.rankBranches.empty()) {
+        file.ranks.empty() && file.rankBranches.empty() && file.speech.empty()) {
         std::remove(m_path.c_str());
         m_saved = m_state;
         status = "Nothing left: removed " + m_path;
@@ -206,6 +208,43 @@ void Document::SetRank(const NativeEditorPlaced& p, const std::string& rank) {
     if (!rank.empty()) {
         id.rank = rank;
         list.push_back(id);
+    }
+}
+
+const overlay::SpeechEntry* Document::SpeechFor(const NativeEditorPlaced& p) const {
+    for (const overlay::SpeechEntry& e : m_state.speech) {
+        if (e.clone == (p.clone >= 0) && e.record == (p.clone >= 0 ? p.clone : p.index)) {
+            return &e;
+        }
+    }
+    return nullptr;
+}
+
+overlay::SpeechEntry* Document::SpeechEdit(const NativeEditorPlaced& p) {
+    for (overlay::SpeechEntry& e : m_state.speech) {
+        if (e.clone == (p.clone >= 0) && e.record == (p.clone >= 0 ? p.clone : p.index)) {
+            return &e;
+        }
+    }
+    overlay::RankEntry id;  // the same identity a hand-set rank has
+    if (!RankIdentity(p, &id)) {
+        return nullptr;
+    }
+    overlay::SpeechEntry e;
+    e.record = id.record;
+    e.clone = id.clone;
+    e.classCRC = id.classCRC;
+    std::memcpy(e.at, id.at, sizeof(e.at));
+    m_state.speech.push_back(e);
+    return &m_state.speech.back();
+}
+
+void Document::PruneSpeech() {
+    auto& list = m_state.speech;
+    for (size_t i = list.size(); i-- > 0;) {
+        if (list[i].lines.empty() && list[i].voice == 0) {
+            list.erase(list.begin() + (long)i);
+        }
     }
 }
 

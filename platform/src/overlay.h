@@ -70,6 +70,17 @@
 // contractor, grunt, guard, nco or officer. A clone is named by its ordinal
 // among the file's clones (counting deleted ones), "at" being its source's.
 //
+// "speech" gives soldiers their own lines (the speech director, frontline/speech.h;
+// line ids are content/speech/lines.json's):
+//   "speech": { "records": [ { "record": 12 (or "clone": 0), "class": "3A5E75AD",
+//                              "at": [...], "lines": ["3_1:0:24", ...], "only": false,
+//                              "voice": 3, "note": "..." } ] }
+// Soldiers are named as in "ranks". His lines are his alone in the stage (no one
+// else says them); he says them when their category's moment comes (a line of a
+// category with no moment, such as story, as a calm mutter), whatever the
+// stage's fit tags. "only": he says no other lines (shouts still). "voice": his
+// shouts come from the stage's Load<voice>.abk voice set.
+//
 // Variants: <mission>_<stage>.<variant>.json (e.g. 6_2.night.json) is a whole
 // overlay of its own, used instead of the plain file when the Time of day
 // setting asks for that variant and the stage has one.
@@ -178,6 +189,19 @@ struct RankEntry {
     std::string note;
 };
 
+// One entry of the "speech" block.
+struct SpeechEntry {
+    int record = -1;  // the record, or the clone's ordinal
+    bool clone = false;
+    uint32_t classCRC = 0;
+    float at[3] = {0, 0, 0};
+    std::vector<std::string> lines;  // line ids
+    bool only = false;
+    int voice = 0;  // a Load bank of the stage, 0 the director's choice
+    std::string note;
+    bool operator==(const SpeechEntry& o) const;
+};
+
 struct File {
     std::vector<Edit> edits;  // the edits to records, then the clones, in order
     int maxActiveSoldiers = 0;
@@ -185,6 +209,7 @@ struct File {
     std::vector<Import> imports;  // weapons, soldiers, props, types: in the order read
     std::vector<RankEntry> ranks;           // "ranks" "records"
     std::vector<std::string> rankBranches;  // "ranks" "branches" (empty: the stage's own)
+    std::vector<SpeechEntry> speech;        // "speech" "records"
 };
 
 bool Read(const std::string& path, File& file, std::string& error);

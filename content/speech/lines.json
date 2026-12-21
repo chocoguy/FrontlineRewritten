@@ -551,14 +551,15 @@
     {
       "category" : "opener",
       "fit" : [
-        "navy",
-        "docks"
+        "1"
       ],
       "hash" : "4f72bc2ef85471af",
       "id" : "1_1:0:18",
       "ranks" : [
         "grunt",
-        "nco"
+        "guard",
+        "nco",
+        "officer"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -566,8 +567,7 @@
     {
       "category" : "reply",
       "fit" : [
-        "navy",
-        "uboat"
+        "1"
       ],
       "hash" : "ce8b787aa47c415e",
       "id" : "1_1:0:19",
@@ -582,15 +582,14 @@
     {
       "category" : "opener",
       "fit" : [
-        "navy",
-        "person:scharff"
+        "1"
       ],
       "hash" : "a9daaeebf1f39368",
       "id" : "1_1:0:20",
       "ranks" : [
         "grunt",
-        "guard",
-        "nco"
+        "nco",
+        "officer"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -598,11 +597,12 @@
     {
       "category" : "reply",
       "fit" : [
-        "person:gunther"
+
       ],
       "hash" : "bc34b2b707732b22",
       "id" : "1_2:0:10",
       "ranks" : [
+        "contractor",
         "grunt",
         "guard",
         "nco"
@@ -657,7 +657,7 @@
     {
       "category" : "ack",
       "fit" : [
-        "navy"
+
       ],
       "hash" : "a6dccc90035472b4",
       "id" : "1_2:0:16",
@@ -670,7 +670,7 @@
       "voice" : ""
     },
     {
-      "category" : "pa",
+      "category" : "story",
       "fit" : [
         "navy",
         "uboat"
@@ -684,7 +684,7 @@
       "voice" : ""
     },
     {
-      "category" : "pa",
+      "category" : "story",
       "fit" : [
         "navy",
         "uboat"
@@ -698,7 +698,7 @@
       "voice" : ""
     },
     {
-      "category" : "pa",
+      "category" : "story",
       "fit" : [
         "navy",
         "uboat"
@@ -728,8 +728,7 @@
     {
       "category" : "work",
       "fit" : [
-        "docks",
-        "person:scharff"
+        "1"
       ],
       "hash" : "75454b6ee301b546",
       "id" : "1_2:0:4",
@@ -749,7 +748,10 @@
       "id" : "1_2:0:5",
       "ranks" : [
         "contractor",
-        "grunt"
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -771,12 +773,12 @@
     {
       "category" : "opener",
       "fit" : [
-        "navy",
-        "uboat"
+        "1"
       ],
       "hash" : "bebe5c857da0f063",
       "id" : "1_2:0:7",
       "ranks" : [
+        "contractor",
         "grunt",
         "guard"
       ],
@@ -791,6 +793,7 @@
       "hash" : "5e386fda3106b72c",
       "id" : "1_2:0:8",
       "ranks" : [
+        "contractor",
         "grunt",
         "guard"
       ],
@@ -805,6 +808,7 @@
       "hash" : "871d4538dfa469d9",
       "id" : "1_2:0:9",
       "ranks" : [
+        "contractor",
         "grunt",
         "guard",
         "nco"
@@ -837,7 +841,9 @@
       "pool" : true,
       "ranks" : [
         "grunt",
-        "guard"
+        "guard",
+        "nco",
+        "officer"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -860,11 +866,12 @@
     {
       "category" : "reply",
       "fit" : [
-        "person:fritz"
+
       ],
       "hash" : "9e592a73476b29af",
       "id" : "1_3:0:10",
       "ranks" : [
+        "contractor",
         "grunt",
         "guard"
       ],
@@ -879,6 +886,7 @@
       "hash" : "e91dc0c161fc96c4",
       "id" : "1_3:0:11",
       "ranks" : [
+        "contractor",
         "grunt",
         "guard"
       ],
@@ -895,7 +903,8 @@
       "ranks" : [
         "grunt",
         "guard",
-        "nco"
+        "nco",
+        "officer"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -903,7 +912,7 @@
     {
       "category" : "reply",
       "fit" : [
-        "person:sturmgeist"
+        "1"
       ],
       "hash" : "c78c06a327e6b653",
       "id" : "1_3:0:13",
@@ -916,16 +925,14 @@
       "voice" : ""
     },
     {
-      "category" : "ack",
+      "category" : "story",
       "fit" : [
-        "person:sturmgeist"
+
       ],
       "hash" : "62d238aba9c05bf6",
       "id" : "1_3:0:14",
       "ranks" : [
-        "grunt",
-        "guard",
-        "nco"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -946,31 +953,27 @@
       "voice" : ""
     },
     {
-      "category" : "chatter",
+      "category" : "story",
       "fit" : [
 
       ],
       "hash" : "023e7fda8641c218",
       "id" : "1_3:0:16",
       "ranks" : [
-        "grunt",
-        "guard",
-        "nco"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
     },
     {
-      "category" : "reply",
+      "category" : "story",
       "fit" : [
         "place:gotha"
       ],
       "hash" : "e4fc7248290c1733",
       "id" : "1_3:0:17",
       "ranks" : [
-        "grunt",
-        "guard",
-        "nco"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -1096,7 +1099,7 @@
     {
       "category" : "chatter",
       "fit" : [
-        "person:sturmgeist"
+        "1"
       ],
       "hash" : "86be26004ff109d7",
       "id" : "1_3:0:28",
@@ -1111,7 +1114,7 @@
     {
       "category" : "opener",
       "fit" : [
-        "docks"
+        "1"
       ],
       "hash" : "93a77ce71ecad765",
       "id" : "1_3:0:4",
@@ -1125,7 +1128,7 @@
     {
       "category" : "reply",
       "fit" : [
-        "docks"
+        "1"
       ],
       "hash" : "677268b9018d416e",
       "id" : "1_3:0:5",
@@ -1137,15 +1140,14 @@
       "voice" : ""
     },
     {
-      "category" : "work",
+      "category" : "story",
       "fit" : [
-
+        "1"
       ],
       "hash" : "aff4cad67bd1c4c6",
       "id" : "1_3:0:6",
       "ranks" : [
-        "contractor",
-        "grunt"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -1179,29 +1181,27 @@
       "voice" : ""
     },
     {
-      "category" : "reply",
+      "category" : "story",
       "fit" : [
-        "person:kurt"
+        "1"
       ],
       "hash" : "2af43d0b1d514e79",
       "id" : "1_3:0:7",
       "ranks" : [
-        "grunt",
-        "guard"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
     },
     {
-      "category" : "reply",
+      "category" : "story",
       "fit" : [
-
+        "1"
       ],
       "hash" : "5f4cae49f175cca5",
       "id" : "1_3:0:8",
       "ranks" : [
-        "grunt",
-        "guard"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -1259,7 +1259,7 @@
     {
       "category" : "reply",
       "fit" : [
-        "countryside"
+        "2"
       ],
       "hash" : "16b80c821a8f8867",
       "id" : "2_1:0:10",
@@ -1274,7 +1274,7 @@
     {
       "category" : "work",
       "fit" : [
-        "tanks"
+
       ],
       "hash" : "efe8a3c52ac08493",
       "id" : "2_1:0:12",
@@ -1288,7 +1288,7 @@
     {
       "category" : "work",
       "fit" : [
-        "tanks"
+
       ],
       "hash" : "928ef18ed4304e2a",
       "id" : "2_1:0:13",
@@ -1341,7 +1341,7 @@
     {
       "category" : "alarm",
       "fit" : [
-        "tanks"
+        "2"
       ],
       "hash" : "9e2a9fe889a95109",
       "id" : "2_1:0:17",
@@ -1353,7 +1353,7 @@
       "voice" : ""
     },
     {
-      "category" : "work",
+      "category" : "opener",
       "fit" : [
 
       ],
@@ -1361,7 +1361,8 @@
       "id" : "2_1:0:4",
       "ranks" : [
         "contractor",
-        "grunt"
+        "grunt",
+        "nco"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -1381,14 +1382,18 @@
       "voice" : ""
     },
     {
-      "category" : "story",
+      "category" : "alarm",
       "fit" : [
 
       ],
       "hash" : "7220b08bee191f43",
       "id" : "2_1:0:53",
       "ranks" : [
-
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
       ],
       "speaker" : "scene",
       "voice" : ""
@@ -1407,16 +1412,14 @@
       "voice" : ""
     },
     {
-      "category" : "grenade",
+      "category" : "story",
       "fit" : [
 
       ],
       "hash" : "d853ac216075e7c0",
       "id" : "2_1:0:59",
       "ranks" : [
-        "grunt",
-        "guard",
-        "nco"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -1430,22 +1433,21 @@
       "id" : "2_1:0:6",
       "ranks" : [
         "contractor",
-        "grunt"
+        "grunt",
+        "nco"
       ],
       "speaker" : "enemy",
       "voice" : ""
     },
     {
-      "category" : "grenade",
+      "category" : "story",
       "fit" : [
 
       ],
       "hash" : "48b2a3195d36a0bc",
       "id" : "2_1:0:60",
       "ranks" : [
-        "grunt",
-        "guard",
-        "nco"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -1459,8 +1461,7 @@
       "id" : "2_1:0:7",
       "ranks" : [
         "grunt",
-        "guard",
-        "nco"
+        "guard"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -1474,8 +1475,7 @@
       "id" : "2_1:0:8",
       "ranks" : [
         "grunt",
-        "guard",
-        "nco"
+        "guard"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -1483,7 +1483,7 @@
     {
       "category" : "opener",
       "fit" : [
-        "countryside"
+        "2"
       ],
       "hash" : "3a04005f8edf0054",
       "id" : "2_1:0:9",
@@ -1511,14 +1511,17 @@
       "voice" : ""
     },
     {
-      "category" : "story",
+      "category" : "chatter",
       "fit" : [
-        "netherlands"
+        "2"
       ],
       "hash" : "a266a5909f12b70b",
       "id" : "2_2:0:11",
       "ranks" : [
-
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
       ],
       "speaker" : "scene",
       "voice" : ""
@@ -1603,9 +1606,9 @@
       "voice" : ""
     },
     {
-      "category" : "opener",
+      "category" : "chatter",
       "fit" : [
-        "pub"
+
       ],
       "hash" : "0f7e67859a842082",
       "id" : "2_2:0:4",
@@ -1650,7 +1653,7 @@
     {
       "category" : "reply",
       "fit" : [
-        "pub"
+
       ],
       "hash" : "639cb9a9aa638f40",
       "id" : "2_2:0:5",
@@ -1665,7 +1668,7 @@
     {
       "category" : "reply",
       "fit" : [
-        "pub"
+
       ],
       "hash" : "c6a17e7d6daab69e",
       "id" : "2_2:0:6",
@@ -1680,7 +1683,7 @@
     {
       "category" : "opener",
       "fit" : [
-        "pub"
+
       ],
       "hash" : "83a35a31a8f27666",
       "id" : "2_2:0:7",
@@ -1695,7 +1698,7 @@
     {
       "category" : "reply",
       "fit" : [
-        "pub"
+
       ],
       "hash" : "6837d3005ef39b8b",
       "id" : "2_2:0:8",
@@ -1717,7 +1720,8 @@
       "pool" : true,
       "ranks" : [
         "grunt",
-        "guard"
+        "guard",
+        "nco"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -1847,7 +1851,7 @@
     {
       "category" : "suspicious",
       "fit" : [
-        "pub"
+
       ],
       "hash" : "d87a2d80c851b296",
       "id" : "2_2:9:18",
@@ -1864,7 +1868,7 @@
     {
       "category" : "suspicious",
       "fit" : [
-        "pub"
+
       ],
       "hash" : "1129ec76959c915a",
       "id" : "2_2:9:19",
@@ -1881,7 +1885,7 @@
     {
       "category" : "chatter",
       "fit" : [
-        "pub"
+
       ],
       "hash" : "68880bec7a1e7cb6",
       "id" : "2_2:9:20",
@@ -1894,16 +1898,14 @@
       "voice" : ""
     },
     {
-      "category" : "chatter",
+      "category" : "story",
       "fit" : [
         "night"
       ],
       "hash" : "bb4a0a10f6a377db",
       "id" : "2_2:9:21",
       "ranks" : [
-        "grunt",
-        "guard",
-        "nco"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -1961,14 +1963,17 @@
       "voice" : ""
     },
     {
-      "category" : "story",
+      "category" : "reply",
       "fit" : [
 
       ],
       "hash" : "35bc8c19187a7a9d",
       "id" : "2_2:9:9",
       "ranks" : [
-
+        "contractor",
+        "grunt",
+        "guard",
+        "nco"
       ],
       "speaker" : "scene",
       "voice" : ""
@@ -1976,7 +1981,7 @@
     {
       "category" : "opener",
       "fit" : [
-        "party"
+        "2"
       ],
       "hash" : "06300966fa3e034f",
       "id" : "2_3:0:10",
@@ -1991,7 +1996,7 @@
     {
       "category" : "reply",
       "fit" : [
-        "party"
+        "2"
       ],
       "hash" : "17cbb70168afe5b2",
       "id" : "2_3:0:11",
@@ -2006,7 +2011,7 @@
     {
       "category" : "reply",
       "fit" : [
-        "party"
+        "2"
       ],
       "hash" : "57c8ed1125b27a1b",
       "id" : "2_3:0:12",
@@ -2021,7 +2026,7 @@
     {
       "category" : "reply",
       "fit" : [
-        "party"
+        "2"
       ],
       "hash" : "860e7afb77a4dc95",
       "id" : "2_3:0:13",
@@ -2036,8 +2041,7 @@
     {
       "category" : "opener",
       "fit" : [
-        "party",
-        "person:ratter"
+        "2"
       ],
       "hash" : "db441ef9c89046ce",
       "id" : "2_3:0:14",
@@ -2052,7 +2056,7 @@
     {
       "category" : "reply",
       "fit" : [
-        "party"
+        "2"
       ],
       "hash" : "b8c808fb22d2caee",
       "id" : "2_3:0:15",
@@ -2067,12 +2071,16 @@
     {
       "category" : "chatter",
       "fit" : [
-        "kitchen"
+
       ],
       "hash" : "208d46f9c91f2d33",
       "id" : "2_3:0:16",
       "ranks" : [
-        "contractor"
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -2080,14 +2088,13 @@
     {
       "category" : "chatter",
       "fit" : [
-        "party"
+
       ],
       "hash" : "9c0f40db66f77107",
       "id" : "2_3:0:17",
       "ranks" : [
-        "grunt",
-        "guard",
-        "nco"
+        "nco",
+        "officer"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -2187,12 +2194,13 @@
     {
       "category" : "work",
       "fit" : [
-        "kitchen"
+        "2"
       ],
       "hash" : "ef8f2640195596ba",
       "id" : "2_3:0:4",
       "ranks" : [
-        "contractor"
+        "contractor",
+        "grunt"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -2278,12 +2286,16 @@
     {
       "category" : "work",
       "fit" : [
-        "kitchen"
+
       ],
       "hash" : "48fc39c8bf324cd2",
       "id" : "2_3:0:5",
       "ranks" : [
-        "contractor"
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -2315,64 +2327,53 @@
       "voice" : ""
     },
     {
-      "category" : "contact",
+      "category" : "story",
       "fit" : [
 
       ],
       "hash" : "d9cb3a07a6baad43",
       "id" : "2_3:0:53",
       "ranks" : [
-        "contractor",
-        "grunt",
-        "guard",
-        "nco",
-        "officer"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
     },
     {
-      "category" : "challenge",
+      "category" : "story",
       "fit" : [
 
       ],
       "hash" : "84714c09d0571196",
       "id" : "2_3:0:54",
       "ranks" : [
-        "grunt",
-        "guard",
-        "nco",
-        "officer"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
     },
     {
-      "category" : "challenge",
+      "category" : "story",
       "fit" : [
 
       ],
       "hash" : "0e55ccb03fcdeb74",
       "id" : "2_3:0:55",
       "ranks" : [
-        "grunt",
-        "guard",
-        "nco",
-        "officer"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
     },
     {
-      "category" : "taunt",
+      "category" : "story",
       "fit" : [
 
       ],
       "hash" : "36fb75ca2f44b41b",
       "id" : "2_3:0:56",
       "ranks" : [
-        "grunt",
-        "guard"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -2408,7 +2409,7 @@
     {
       "category" : "work",
       "fit" : [
-        "kitchen"
+        "2"
       ],
       "hash" : "fe171a7fc3be7afc",
       "id" : "2_3:0:6",
@@ -2466,12 +2467,14 @@
     {
       "category" : "work",
       "fit" : [
-        "kitchen"
+
       ],
       "hash" : "ba6fdc5b2d0fa514",
       "id" : "2_3:0:7",
       "ranks" : [
-        "contractor"
+        "contractor",
+        "grunt",
+        "guard"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -2543,14 +2546,13 @@
     {
       "category" : "melee",
       "fit" : [
-        "kitchen"
+        "chef"
       ],
       "hash" : "c38ef11433476dee",
       "id" : "2_3:3:201",
       "pool" : true,
       "ranks" : [
-        "contractor",
-        "grunt"
+        "contractor"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -2558,14 +2560,13 @@
     {
       "category" : "melee",
       "fit" : [
-        "kitchen"
+        "chef"
       ],
       "hash" : "d1d0bc4513380681",
       "id" : "2_3:3:202",
       "pool" : true,
       "ranks" : [
-        "contractor",
-        "grunt"
+        "contractor"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -2573,14 +2574,13 @@
     {
       "category" : "melee",
       "fit" : [
-        "kitchen"
+        "chef"
       ],
       "hash" : "6462c02382d913a8",
       "id" : "2_3:3:203",
       "pool" : true,
       "ranks" : [
-        "contractor",
-        "grunt"
+        "contractor"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -2588,14 +2588,13 @@
     {
       "category" : "melee",
       "fit" : [
-        "kitchen"
+        "chef"
       ],
       "hash" : "5164b5a8cd14dca4",
       "id" : "2_3:3:204",
       "pool" : true,
       "ranks" : [
-        "contractor",
-        "grunt"
+        "contractor"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -2603,14 +2602,13 @@
     {
       "category" : "melee",
       "fit" : [
-        "kitchen"
+        "chef"
       ],
       "hash" : "d780525bbc8172eb",
       "id" : "2_3:3:205",
       "pool" : true,
       "ranks" : [
-        "contractor",
-        "grunt"
+        "contractor"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -2618,14 +2616,13 @@
     {
       "category" : "melee",
       "fit" : [
-        "kitchen"
+        "chef"
       ],
       "hash" : "40facd250bcad0ab",
       "id" : "2_3:3:206",
       "pool" : true,
       "ranks" : [
-        "contractor",
-        "grunt"
+        "contractor"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -2702,7 +2699,7 @@
     {
       "category" : "chatter",
       "fit" : [
-        "bridge"
+        "3"
       ],
       "hash" : "1d9b798f0077810a",
       "id" : "3_1:0:10",
@@ -2717,7 +2714,7 @@
     {
       "category" : "reply",
       "fit" : [
-        "bridge"
+        "3"
       ],
       "hash" : "e10cdcaa13276793",
       "id" : "3_1:0:11",
@@ -2732,7 +2729,7 @@
     {
       "category" : "opener",
       "fit" : [
-        "checkpoint"
+        "3"
       ],
       "hash" : "beae847c911c3257",
       "id" : "3_1:0:12",
@@ -2747,7 +2744,7 @@
     {
       "category" : "reply",
       "fit" : [
-        "checkpoint"
+        "3"
       ],
       "hash" : "df03bb307c3c8b6e",
       "id" : "3_1:0:13",
@@ -2762,7 +2759,7 @@
     {
       "category" : "reply",
       "fit" : [
-        "checkpoint"
+        "3"
       ],
       "hash" : "a335cafbe05cc0e0",
       "id" : "3_1:0:14",
@@ -2777,7 +2774,7 @@
     {
       "category" : "opener",
       "fit" : [
-        "water"
+        "3"
       ],
       "hash" : "3b2e3bcb58cb4830",
       "id" : "3_1:0:15",
@@ -2792,7 +2789,7 @@
     {
       "category" : "reply",
       "fit" : [
-
+        "3"
       ],
       "hash" : "8016d483a69e0881",
       "id" : "3_1:0:16",
@@ -3049,13 +3046,14 @@
     {
       "category" : "work",
       "fit" : [
-        "explosives"
+
       ],
       "hash" : "d54dae00c6355c40",
       "id" : "3_1:0:4",
       "ranks" : [
         "contractor",
-        "grunt"
+        "grunt",
+        "nco"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -3078,13 +3076,15 @@
     {
       "category" : "work",
       "fit" : [
-        "explosives"
+
       ],
       "hash" : "1c0b706e6353157e",
       "id" : "3_1:0:5",
       "ranks" : [
         "contractor",
-        "grunt"
+        "grunt",
+        "guard",
+        "nco"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -3092,13 +3092,15 @@
     {
       "category" : "work",
       "fit" : [
-        "explosives"
+
       ],
       "hash" : "6580dfd513d3aed0",
       "id" : "3_1:0:6",
       "ranks" : [
         "contractor",
-        "grunt"
+        "grunt",
+        "guard",
+        "nco"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -3106,7 +3108,7 @@
     {
       "category" : "chatter",
       "fit" : [
-        "bridge"
+        "3"
       ],
       "hash" : "839b5e413c17c76f",
       "id" : "3_1:0:7",
@@ -3121,7 +3123,7 @@
     {
       "category" : "opener",
       "fit" : [
-        "fog"
+        "3"
       ],
       "hash" : "80b97d63fc734c31",
       "id" : "3_1:0:8",
@@ -3136,7 +3138,7 @@
     {
       "category" : "reply",
       "fit" : [
-
+        "3"
       ],
       "hash" : "4f444af2fcf583d7",
       "id" : "3_1:0:9",
@@ -3461,8 +3463,10 @@
       "hash" : "cc7cb00a04eb0df2",
       "id" : "3_2:0:34",
       "ranks" : [
+        "contractor",
         "grunt",
-        "guard"
+        "guard",
+        "nco"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -4017,7 +4021,8 @@
       "id" : "3_2:0:74",
       "ranks" : [
         "grunt",
-        "guard"
+        "guard",
+        "nco"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -4076,7 +4081,8 @@
       "ranks" : [
         "grunt",
         "guard",
-        "nco"
+        "nco",
+        "officer"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -4097,86 +4103,66 @@
       "voice" : ""
     },
     {
-      "category" : "suspicious",
+      "category" : "story",
       "fit" : [
 
       ],
       "hash" : "f2fec1c1f1d7e71c",
       "id" : "3_3:0:16",
       "ranks" : [
-        "contractor",
-        "grunt",
-        "guard",
-        "nco",
-        "officer"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
     },
     {
-      "category" : "suspicious",
+      "category" : "story",
       "fit" : [
 
       ],
       "hash" : "8653bbb22748967a",
       "id" : "3_3:0:17",
       "ranks" : [
-        "contractor",
-        "grunt",
-        "guard",
-        "nco",
-        "officer"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
     },
     {
-      "category" : "suspicious",
+      "category" : "story",
       "fit" : [
 
       ],
       "hash" : "cd519dea1d6e1af6",
       "id" : "3_3:0:18",
       "ranks" : [
-        "contractor",
-        "grunt",
-        "guard",
-        "nco",
-        "officer"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
     },
     {
-      "category" : "suspicious",
+      "category" : "story",
       "fit" : [
 
       ],
       "hash" : "4e49416cca306504",
       "id" : "3_3:0:19",
       "ranks" : [
-        "contractor",
-        "grunt",
-        "guard",
-        "nco",
-        "officer"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
     },
     {
-      "category" : "suspicious",
+      "category" : "story",
       "fit" : [
 
       ],
       "hash" : "c7f5247a85473000",
       "id" : "3_3:0:23",
       "ranks" : [
-        "contractor",
-        "grunt",
-        "guard",
-        "nco",
-        "officer"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -4308,14 +4294,15 @@
       "voice" : ""
     },
     {
-      "category" : "story",
+      "category" : "contact",
       "fit" : [
-        "person:patterson"
+
       ],
       "hash" : "9b30a706d9219154",
       "id" : "4_1:0:16",
       "ranks" : [
-
+        "nco",
+        "officer"
       ],
       "speaker" : "scene",
       "voice" : ""
@@ -4394,14 +4381,17 @@
       "voice" : ""
     },
     {
-      "category" : "story",
+      "category" : "taunt",
       "fit" : [
 
       ],
       "hash" : "249e02fbd801b24a",
       "id" : "4_1:0:24",
       "ranks" : [
-
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
       ],
       "speaker" : "scene",
       "voice" : ""
@@ -4596,29 +4586,27 @@
     {
       "category" : "melee",
       "fit" : [
-        "kitchen"
+        "chef"
       ],
       "hash" : "cb2e772933d8c414",
       "id" : "4_1:5:228",
       "pool" : true,
       "ranks" : [
-        "contractor",
-        "grunt"
+        "contractor"
       ],
       "speaker" : "enemy",
       "voice" : ""
     },
     {
-      "category" : "taunt",
+      "category" : "melee",
       "fit" : [
-
+        "chef"
       ],
       "hash" : "bfb42c858aec00bb",
       "id" : "4_1:5:229",
       "pool" : true,
       "ranks" : [
-        "grunt",
-        "guard"
+        "contractor"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -4626,14 +4614,13 @@
     {
       "category" : "melee",
       "fit" : [
-        "kitchen"
+        "chef"
       ],
       "hash" : "044f59e2e28ee5e9",
       "id" : "4_1:5:233",
       "pool" : true,
       "ranks" : [
-        "contractor",
-        "grunt"
+        "contractor"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -4641,14 +4628,13 @@
     {
       "category" : "melee",
       "fit" : [
-        "kitchen"
+        "chef"
       ],
       "hash" : "4d631e887bb11699",
       "id" : "4_1:5:234",
       "pool" : true,
       "ranks" : [
-        "contractor",
-        "grunt"
+        "contractor"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -4656,14 +4642,13 @@
     {
       "category" : "melee",
       "fit" : [
-        "kitchen"
+        "chef"
       ],
       "hash" : "2f4dccc207c19d20",
       "id" : "4_1:5:235",
       "pool" : true,
       "ranks" : [
-        "contractor",
-        "grunt"
+        "contractor"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -4671,14 +4656,13 @@
     {
       "category" : "melee",
       "fit" : [
-        "kitchen"
+        "chef"
       ],
       "hash" : "554bd8f2348da017",
       "id" : "4_1:5:236",
       "pool" : true,
       "ranks" : [
-        "contractor",
-        "grunt"
+        "contractor"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -4920,7 +4904,10 @@
       "hash" : "8f1ae11111953586",
       "id" : "5_1:0:10",
       "ranks" : [
-        "contractor"
+        "contractor",
+        "grunt",
+        "guard",
+        "nco"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -4933,7 +4920,10 @@
       "hash" : "1c8a9d02a7a32109",
       "id" : "5_1:0:11",
       "ranks" : [
-        "contractor"
+        "contractor",
+        "grunt",
+        "guard",
+        "nco"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -4946,7 +4936,9 @@
       "hash" : "f489d85d10909f3d",
       "id" : "5_1:0:12",
       "ranks" : [
-        "contractor"
+        "contractor",
+        "grunt",
+        "guard"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -4959,7 +4951,10 @@
       "hash" : "20f3cbdeb26d355f",
       "id" : "5_1:0:13",
       "ranks" : [
-        "contractor"
+        "contractor",
+        "grunt",
+        "guard",
+        "nco"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -4981,7 +4976,7 @@
     {
       "category" : "taunt",
       "fit" : [
-        "train"
+        "4"
       ],
       "hash" : "128d2c6c586ef66a",
       "id" : "5_1:0:15",
@@ -4995,7 +4990,7 @@
     {
       "category" : "callout",
       "fit" : [
-        "scaffolding"
+        "4"
       ],
       "hash" : "1a30be727e2a1bce",
       "id" : "5_1:0:16",
@@ -5010,7 +5005,7 @@
     {
       "category" : "hold",
       "fit" : [
-        "fuel"
+        "4"
       ],
       "hash" : "730b86a0f88493d4",
       "id" : "5_1:0:17",
@@ -5056,7 +5051,7 @@
     {
       "category" : "alarm",
       "fit" : [
-        "lab"
+        "5"
       ],
       "hash" : "0e903fd137939a82",
       "id" : "5_1:0:23",
@@ -5070,14 +5065,15 @@
     {
       "category" : "callout",
       "fit" : [
-        "controlroom"
+        "5"
       ],
       "hash" : "ddac2f8e17fcd0af",
       "id" : "5_1:0:24",
       "ranks" : [
         "grunt",
         "guard",
-        "nco"
+        "nco",
+        "officer"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -5085,7 +5081,7 @@
     {
       "category" : "alarm",
       "fit" : [
-        "engineroom"
+        "5"
       ],
       "hash" : "4fbe89ce1dccf9bd",
       "id" : "5_1:0:25",
@@ -5099,7 +5095,7 @@
     {
       "category" : "alarm",
       "fit" : [
-        "mine"
+        "5"
       ],
       "hash" : "52964651fa25debf",
       "id" : "5_1:0:26",
@@ -5113,7 +5109,7 @@
     {
       "category" : "callout",
       "fit" : [
-        "explosives"
+        "5"
       ],
       "hash" : "77bd83c7f916acc8",
       "id" : "5_1:0:27",
@@ -5143,7 +5139,7 @@
     {
       "category" : "work",
       "fit" : [
-        "lab"
+        "5"
       ],
       "hash" : "37433f196bf51ed6",
       "id" : "5_1:0:4",
@@ -5156,7 +5152,7 @@
     {
       "category" : "work",
       "fit" : [
-        "lab"
+        "5"
       ],
       "hash" : "ce8dc42fe8aaa086",
       "id" : "5_1:0:5",
@@ -5169,7 +5165,7 @@
     {
       "category" : "work",
       "fit" : [
-        "lab"
+        "5"
       ],
       "hash" : "f7a3b49a4d2e55cc",
       "id" : "5_1:0:6",
@@ -5182,7 +5178,7 @@
     {
       "category" : "work",
       "fit" : [
-        "lab"
+        "5"
       ],
       "hash" : "179fbceb22e61cb6",
       "id" : "5_1:0:7",
@@ -5195,8 +5191,7 @@
     {
       "category" : "work",
       "fit" : [
-        "lab",
-        "person:goerthe"
+        "5"
       ],
       "hash" : "c2c58613a182a5b1",
       "id" : "5_1:0:8",
@@ -5209,7 +5204,7 @@
     {
       "category" : "work",
       "fit" : [
-        "lab"
+        "5"
       ],
       "hash" : "0de9ae2b827902af",
       "id" : "5_1:0:9",
@@ -5222,14 +5217,13 @@
     {
       "category" : "melee",
       "fit" : [
-        "kitchen"
+        "chef"
       ],
       "hash" : "402d925556b57966",
       "id" : "5_1:3:200",
       "pool" : true,
       "ranks" : [
-        "contractor",
-        "grunt"
+        "contractor"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -5237,14 +5231,13 @@
     {
       "category" : "melee",
       "fit" : [
-        "kitchen"
+        "chef"
       ],
       "hash" : "1d239a9883c9f56f",
       "id" : "5_1:3:203",
       "pool" : true,
       "ranks" : [
-        "contractor",
-        "grunt"
+        "contractor"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -5252,14 +5245,13 @@
     {
       "category" : "melee",
       "fit" : [
-        "kitchen"
+        "chef"
       ],
       "hash" : "7518a34625183404",
       "id" : "5_1:3:204",
       "pool" : true,
       "ranks" : [
-        "contractor",
-        "grunt"
+        "contractor"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -5346,46 +5338,40 @@
       "voice" : ""
     },
     {
-      "category" : "callout",
+      "category" : "story",
       "fit" : [
-        "minecart"
+        "5"
       ],
       "hash" : "216205c5e5c5b00b",
       "id" : "5_2:0:4",
       "ranks" : [
-        "grunt",
-        "guard",
-        "nco"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
     },
     {
-      "category" : "callout",
+      "category" : "story",
       "fit" : [
         "minecart"
       ],
       "hash" : "c166ed4f1e8b3439",
       "id" : "5_2:0:5",
       "ranks" : [
-        "grunt",
-        "guard",
-        "nco"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
     },
     {
-      "category" : "callout",
+      "category" : "story",
       "fit" : [
         "minecart"
       ],
       "hash" : "eec95ce1152b63ae",
       "id" : "5_2:0:6",
       "ranks" : [
-        "grunt",
-        "guard",
-        "nco"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -5498,7 +5484,7 @@
     {
       "category" : "alarm",
       "fit" : [
-        "hoix"
+        "5"
       ],
       "hash" : "c392197777e46f8a",
       "id" : "5_3:0:17",
@@ -5512,13 +5498,15 @@
     {
       "category" : "taunt",
       "fit" : [
-        "person:patterson"
+
       ],
       "hash" : "95dd0d67b7f77a94",
       "id" : "5_3:0:18",
       "ranks" : [
         "grunt",
-        "guard"
+        "guard",
+        "nco",
+        "officer"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -5533,7 +5521,8 @@
       "ranks" : [
         "grunt",
         "guard",
-        "nco"
+        "nco",
+        "officer"
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -5541,7 +5530,7 @@
     {
       "category" : "search",
       "fit" : [
-        "trenches"
+
       ],
       "hash" : "7435c76872b2c144",
       "id" : "5_3:0:20",
@@ -5685,43 +5674,40 @@
       "voice" : ""
     },
     {
-      "category" : "taunt",
+      "category" : "story",
       "fit" : [
 
       ],
       "hash" : "c44d866093471823",
       "id" : "5_4:0:18",
       "ranks" : [
-        "grunt",
-        "guard"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
     },
     {
-      "category" : "taunt",
+      "category" : "story",
       "fit" : [
 
       ],
       "hash" : "a8e6cf4d88bf75f4",
       "id" : "5_4:0:19",
       "ranks" : [
-        "grunt",
-        "guard"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
     },
     {
-      "category" : "taunt",
+      "category" : "story",
       "fit" : [
         "plane"
       ],
       "hash" : "030f8aed08357d53",
       "id" : "5_4:0:20",
       "ranks" : [
-        "grunt",
-        "guard"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -5837,7 +5823,7 @@
       "voice" : ""
     },
     {
-      "category" : "melee",
+      "category" : "story",
       "fit" : [
 
       ],
@@ -5845,14 +5831,13 @@
       "id" : "5_4:3:45",
       "pool" : true,
       "ranks" : [
-        "contractor",
-        "grunt"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
     },
     {
-      "category" : "melee",
+      "category" : "story",
       "fit" : [
 
       ],
@@ -5860,14 +5845,13 @@
       "id" : "5_4:3:47",
       "pool" : true,
       "ranks" : [
-        "contractor",
-        "grunt"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
     },
     {
-      "category" : "melee",
+      "category" : "story",
       "fit" : [
 
       ],
@@ -5875,14 +5859,13 @@
       "id" : "5_4:3:49",
       "pool" : true,
       "ranks" : [
-        "contractor",
-        "grunt"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
     },
     {
-      "category" : "melee",
+      "category" : "story",
       "fit" : [
 
       ],
@@ -5890,8 +5873,7 @@
       "id" : "5_4:3:50",
       "pool" : true,
       "ranks" : [
-        "contractor",
-        "grunt"
+
       ],
       "speaker" : "enemy",
       "voice" : ""
@@ -5990,8 +5972,30 @@
     {
       "first" : "address",
       "then" : "ack"
+    },
+    {
+      "first" : "work",
+      "then" : "work"
     }
   ],
+  "sceneScripts" : [
+    "Pub_",
+    "Sturm",
+    "Captain",
+    "Cardplayers",
+    "CardPlayer",
+    "Interrogation",
+    "DDay",
+    "Soldier_Say",
+    "DudeThatShootsConner",
+    "MicroPhoneGuy",
+    "TruckDriver",
+    "Drunk_Nazi",
+    "AskForPapers",
+    "DisguiseGuard",
+    "Soldier_BunkBed"
+  ],
+  "sceneScriptsNote" : "scripts (any part of the name, any case) whose soldiers act in a scene of their own: never picked for chatter",
   "stages" : {
     "1_1" : [
       "navy",

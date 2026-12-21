@@ -2,6 +2,9 @@
 
 #include "audio/Speak.h"
 
+#include "script/BuiltIns.h"
+#include "script/ScriptObject.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -29,6 +32,8 @@ enum {
     kRangeScale = 256,    // 1.0
 };
 
+bool s_speaking;
+
 int Trace(ISceneNode* speaker, const Line& line, int route, int handle) {
     if (Tracing()) {
         fprintf(stderr, "[speech] %p says %d_%d bank %d line %d:%d%s: handle %d\n", (void*)speaker, line.mission,
@@ -38,6 +43,8 @@ int Trace(ISceneNode* speaker, const Line& line, int route, int handle) {
 }
 
 }  // namespace
+
+bool Speaking() { return s_speaking; }
 
 bool Tracing() {
     static const bool on = [] {
@@ -62,7 +69,7 @@ bool CanSay(const Line& line) {
     return imports::SpeechRoute(line.mission, line.stage, line.bank) != imports::kSpeechMissing;
 }
 
-int Speak(ISceneNode* speaker, const Line& line, int volume) {
+int Speak(ISceneNode* speaker, const Line& line, int volume, bool asScene) {
     if (speaker == NULL || line.variant < 0 || line.variant > 127 || line.category < 1 || line.category > 10) {
         return -1;
     }
@@ -90,7 +97,37 @@ int Speak(ISceneNode* speaker, const Line& line, int volume) {
     parms.m_rangeScale = kRangeScale;
     // PlayScriptedSound makes the speaker the one whose face the line moves.
     imports::RouteNextSound(route >= 0 ? route : -1);
-    return Trace(speaker, line, route, PlayScriptedSound(speaker, pos, parms, -1, NULL));
+    s_speaking = !asScene;
+    int handle = PlayScriptedSound(speaker, pos, parms, -1, NULL);
+    s_speaking = false;
+    return Trace(speaker, line, route, handle);
+}
+
+int Shout(ISceneNode* speaker, int donor, int category) {
+    if (speaker == NULL || donor < 0 || category < 1 || category > 10) {
+        return -1;
+    }
+    // As a soldier script's AEMSEvent: {15, category, variant, azimuth,
+    // volume, 0}, tracked on the soldier by the schedule (which keeps its
+    // azimuth and volume up to date as he moves).
+    int event[6] = {15, category, 1, 0, kVolume, 0};
+    int azimuthIndex, volumeIndex, pitchIndex, size;
+    GetAEMSStructureValues(15, &azimuthIndex, &volumeIndex, &pitchIndex, &size);
+    AEMS_SetObject(speaker->AsSoldierObject());
+    imports::RouteNextSound(donor);
+    s_speaking = true;
+    int handle = AEMS_BeginEvent(event);
+    s_speaking = false;
+    if (handle >= 0) {
+        CVector3 pos;
+        speaker->GetPosition(pos);
+        g_SoundSchedule.AddSound(SoundSchedule::SOUND_ON_NODE, speaker, &pos, event, size, handle, azimuthIndex,
+                                 volumeIndex, pitchIndex, speaker->GetScriptObject(), (EBSEventEnum)-1, 1.0f, true, 0);
+    }
+    if (Tracing()) {
+        fprintf(stderr, "[speech] %p shouts %d (voice route %d): handle %d\n", (void*)speaker, category, donor, handle);
+    }
+    return handle;
 }
 
 void Audition(int mission, int stage, int bank, int patch, bool stop, char* status, int size) {

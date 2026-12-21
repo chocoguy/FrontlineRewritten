@@ -8,6 +8,8 @@ final class Presenter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable
     private let link: CAMetalDisplayLink
     /// A refresh rate range set from the main thread, for the display thread to apply.
     private let pendingRange = OSAllocatedUnfairLock<CAFrameRateRange?>(initialState: nil)
+    /// Held while a frame presents (see `metalDisplayLink(_:needsUpdate:)`).
+    private let presenting = OSAllocatedUnfairLock()
 
     init(layer: CAMetalLayer) {
         link = CAMetalDisplayLink(metalLayer: layer)
@@ -36,12 +38,20 @@ final class Presenter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable
     }
 
     func metalDisplayLink(_ link: CAMetalDisplayLink, needsUpdate update: CAMetalDisplayLink.Update) {
-        if let range = pendingRange.withLock({ (pending: inout CAFrameRateRange?) -> CAFrameRateRange? in
-            defer { pending = nil }
-            return pending
-        }) {
-            link.preferredFrameRateRange = range
+        // One frame at a time. Core Animation sometimes delivers this on the
+        // main thread too (a deferred display link, flushed with a main-thread
+        // transaction: seen when the window lost focus), alongside the display
+        // thread; the game's display and the level editor's ImGui frame must
+        // not run twice at once. An update that arrives while another presents
+        // is skipped (its drawable goes unused).
+        presenting.withLockIfAvailableUnchecked {
+            if let range = pendingRange.withLock({ (pending: inout CAFrameRateRange?) -> CAFrameRateRange? in
+                defer { pending = nil }
+                return pending
+            }) {
+                link.preferredFrameRateRange = range
+            }
+            FrontlinePresent(update.drawable, update.targetPresentationTimestamp)
         }
-        FrontlinePresent(update.drawable, update.targetPresentationTimestamp)
     }
 }

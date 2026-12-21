@@ -38,6 +38,14 @@ void NativeAILevelStart(int difficulty, bool multiplayer);
 // speech banks the stage needs join the imports (Speech.cpp).
 void NativeSpeechLevelStart(int mission, int stage, bool multiplayer);
 
+// The speech director (SpeechDirector.cpp). A soldier script's own shout
+// (AEMS event 15, from BIFunc_AEMSEvent): the donor its voice bank is routed
+// to, so every shout of a soldier is in one voice, or -1 to leave it alone.
+int NativeSpeechShoutRoute(BSObject* script);
+// A script said a line of dialogue (event 7 or 0xE, category 1): the director
+// keeps quiet for a while so it doesn't talk over a scene.
+void NativeSpeechSceneLine();
+
 // The AI object list: an object was added (CAIObject::Init, after its
 // one-time settings), removed, or the whole list was reset (level restart).
 void NativeAIAdded(CAIObject* ai);
@@ -47,6 +55,16 @@ void NativeAIReset();
 // CreateGerman, once a soldier is made (its AI object added): its rank
 // (NATIVE_RANK_*, frontline/ranks.h), which the squads use to pick leaders.
 void NativeAISetRank(ISceneNode* soldier, int rank);
+
+// CreateGerman: the placement record a soldier was made from (the speech
+// director's assignments name soldiers by it).
+void NativeAISetRecord(ISceneNode* soldier, int record);
+
+// Ranks.cpp: whether placement record `record` is the one an overlay entry
+// names (a hand-set rank's or a speech assignment's): a clone by its
+// ordinal, a disc record by index, class and disc position (a moved one's
+// move edit has it).
+bool NativeRecordIs(int record, int handRecord, bool clone, unsigned int classCRC, const float at[3]);
 
 // Each soldier's AI update, before it aims: refreshes whether the target is
 // really visible and restarts the aim error after the target was hidden.

@@ -705,6 +705,74 @@ static bool ReadRanks(id block, frontline::overlay::File& file, std::string& err
     return true;
 }
 
+bool frontline::overlay::SpeechEntry::operator==(const SpeechEntry& o) const {
+    return record == o.record && clone == o.clone && classCRC == o.classCRC && lines == o.lines && only == o.only &&
+           voice == o.voice && note == o.note && std::memcmp(at, o.at, sizeof(at)) == 0;
+}
+
+// The "speech" block (see overlay.h); false (with `error`) if an entry is malformed.
+static bool ReadSpeech(id block, frontline::overlay::File& file, std::string& error) {
+    if (block == nil) {
+        return true;
+    }
+    if (![block isKindOfClass:NSDictionary.class]) {
+        error = "\"speech\" isn't an object";
+        return false;
+    }
+    id records = ((NSDictionary*)block)[@"records"];
+    if (records != nil && ![records isKindOfClass:NSArray.class]) {
+        error = "\"speech\" \"records\" isn't a list";
+        return false;
+    }
+    int n = 0;
+    for (id item in (NSArray*)records) {
+        n++;
+        frontline::overlay::SpeechEntry r;
+        long long record = -1;
+        const std::string what = "\"speech\" record " + std::to_string(n);
+        if (![item isKindOfClass:NSDictionary.class]) {
+            error = what + " isn't an object";
+            return false;
+        }
+        NSDictionary* e = item;
+        r.clone = e[@"clone"] != nil;
+        if (!Integer(r.clone ? e[@"clone"] : e[@"record"], &record) || record < 0 || !Floats(e[@"at"], r.at, 3) ||
+            ![e[@"lines"] isKindOfClass:NSArray.class]) {
+            error = what + " needs \"record\" (or \"clone\"), \"at\" [3] and \"lines\"";
+            return false;
+        }
+        r.record = (int)record;
+        for (id l in (NSArray*)e[@"lines"]) {
+            if (![l isKindOfClass:NSString.class]) {
+                error = what + ": \"lines\" holds a non-string";
+                return false;
+            }
+            r.lines.push_back([(NSString*)l UTF8String]);
+        }
+        id cls = e[@"class"];
+        if ([cls isKindOfClass:NSString.class]) {
+            r.classCRC = (uint32_t)std::strtoul([(NSString*)cls UTF8String], nullptr, 16);
+        } else if ([cls isKindOfClass:NSNumber.class]) {
+            r.classCRC = [(NSNumber*)cls unsignedIntValue];
+        } else {
+            error = what + " needs \"class\"";
+            return false;
+        }
+        r.only = [e[@"only"] isKindOfClass:NSNumber.class] && [(NSNumber*)e[@"only"] boolValue];
+        long long voice = 0;
+        if (e[@"voice"] != nil && (!Integer(e[@"voice"], &voice) || voice < 0 || voice > 10)) {
+            error = what + ": \"voice\" is a Load bank number (1-10)";
+            return false;
+        }
+        r.voice = (int)voice;
+        if ([e[@"note"] isKindOfClass:NSString.class]) {
+            r.note = [(NSString*)e[@"note"] UTF8String];
+        }
+        file.speech.push_back(r);
+    }
+    return true;
+}
+
 bool frontline::overlay::Read(const std::string& path, File& file, std::string& error) {
     file = File();
     std::vector<Edit>& edits = file.edits;
@@ -806,6 +874,9 @@ bool frontline::overlay::Read(const std::string& path, File& file, std::string& 
             }
         }
         if (!ReadImports(root[@"imports"], file, error)) {
+            return false;
+        }
+        if (!ReadSpeech(root[@"speech"], file, error)) {
             return false;
         }
         if (!ReadRanks(root[@"ranks"], file, error)) {
@@ -945,6 +1016,31 @@ bool frontline::overlay::Write(const std::string& path, int mission, int stage, 
                 block[@"records"] = records;
             }
             root[@"ranks"] = block;
+        }
+        if (!file.speech.empty()) {
+            NSMutableArray* records = [NSMutableArray array];
+            for (const SpeechEntry& r : file.speech) {
+                NSMutableDictionary* d = [NSMutableDictionary dictionary];
+                d[r.clone ? @"clone" : @"record"] = @(r.record);
+                d[@"class"] = [NSString stringWithFormat:@"%08X", r.classCRC];
+                d[@"at"] = FloatArray(r.at, 3);
+                NSMutableArray* lines = [NSMutableArray array];
+                for (const std::string& l : r.lines) {
+                    [lines addObject:@(l.c_str())];
+                }
+                d[@"lines"] = lines;
+                if (r.only) {
+                    d[@"only"] = @YES;
+                }
+                if (r.voice > 0) {
+                    d[@"voice"] = @(r.voice);
+                }
+                if (!r.note.empty()) {
+                    d[@"note"] = @(r.note.c_str());
+                }
+                [records addObject:d];
+            }
+            root[@"speech"] = @{@"records" : records};
         }
         NSError* jsonError = nil;
         NSData* data = [NSJSONSerialization

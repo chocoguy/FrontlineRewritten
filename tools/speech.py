@@ -10,6 +10,9 @@
                                           catalog (sources exist, subtitles match, tags known);
                                           exit 1 on a problem
         [--lines FILE]
+    tools/speech.py addresses             writes content/speech/addresses.json from the catalog:
+                                          how the game says each tagged line (the runtime
+                                          reads it beside lines.json; check says when it's stale)
 
 How a line is addressed (found in S0/S1; docs/port/speech-plan.md):
 - A stage's ScrBnk is AEMS event 7 {7, category, variant, ...}: the category
@@ -59,6 +62,7 @@ BUILD = ROOT / "build/speech"
 RAW = BUILD / "raw"
 HEADLESS = ROOT / "build/ninja/apps/headless/frontline_headless"
 LINES = ROOT / "content/speech/lines.json"
+ADDRESSES = ROOT / "content/speech/addresses.json"
 LOAD_BANKS = range(1, 11)
 VOICE_CATEGORIES = {1: "pain", 2: "death", 3: "shout", 4: "cover", 5: "grenade", 6: "suspicious",
                     7: "melee", 8: "alarm", 9: "fall", 10: "other"}
@@ -320,8 +324,11 @@ def cmd_catalog(args):
             raise SystemExit(f"{s}: not a single-player stage with speech banks")
     lines, stats = build(stages, args.rerun)
     BUILD.mkdir(parents=True, exist_ok=True)
-    (BUILD / "catalog.json").write_text(json.dumps({"format": "frontline-speech-catalog", "version": 1,
-                                                    "lines": lines}, indent=1, ensure_ascii=False) + "\n")
+    # Written whole, then swapped in: the editor's Speech window may read it any time.
+    tmp = BUILD / "catalog.json.tmp"
+    tmp.write_text(json.dumps({"format": "frontline-speech-catalog", "version": 1,
+                               "lines": lines}, indent=1, ensure_ascii=False) + "\n")
+    os.replace(tmp, BUILD / "catalog.json")
     subtitled = [l for l in lines if l["text"]]
     reachable = {(s["stage"], s["bank"], s["patch"]) for l in lines for s in l["sources"]}
     on_disc = subtitled_on_disc(stages)
@@ -376,6 +383,56 @@ RANKS = ("contractor", "grunt", "guard", "nco", "officer")
 SPEAKERS = ("enemy", "civilian", "loudspeaker", "scene")
 NEVER_REUSED = ("story", "pa", "civilian")
 SLOTS = "ABC"
+# Fit tags that describe the speaker, not the stage: a "chef" line is said only
+# by a cook (a soldier on a Cook* script or in a cook's look).
+SPEAKER_TAGS = ("chef",)
+
+
+def mission_tag(t):
+    """A fit tag that is a mission's folder number ("2": only in DATA/2's stages,
+    Needle in a Haystack), or None."""
+    return int(t) if t.isdigit() else None
+
+
+def addresses_doc(doc, catalog):
+    """content/speech/addresses.json: for each line lines.json tags, its length and every
+    source with how it is said (stage, bank, event, category, variant, and 1 if a script
+    of that stage already says it there); and per stage the
+    Load banks with a full voice set (event 15, variant 1 draws each category's main range)."""
+    out = {}
+    for e in doc.get("lines", []):
+        c = catalog.get(e.get("id"))
+        if c is None:
+            continue
+        sources = []
+        for s in c["sources"]:
+            if s["says"]:
+                ev, cat, var = s["says"][0]
+                sources.append([s["stage"], s["bank"], ev, cat, var, int(bool(s["scripted"]))])
+        out[e["id"]] = {"seconds": c["seconds"], "sources": sources}
+    full = set(VOICE_CATEGORIES.values())
+    sets = collections.defaultdict(set)
+    for v in doc.get("voiceSets", []):
+        if full <= set(v.get("shouts", {})):
+            stage, bank = v["source"].split(":")
+            sets[stage].add(int(bank))
+    return {"format": "frontline-speech-addresses", "version": 1,
+            "note": "written by tools/speech.py addresses from build/speech/catalog.json; don't edit",
+            "lines": out, "voiceSets": {st: sorted(b) for st, b in sorted(sets.items())}}
+
+
+def read_catalog():
+    path = BUILD / "catalog.json"
+    if not path.exists():
+        raise SystemExit(f"no {path}: run tools/speech.py catalog first")
+    return {l["id"]: l for l in json.loads(path.read_text())["lines"]}
+
+
+def cmd_addresses(args):
+    doc = json.loads(LINES.read_text())
+    text = json.dumps(addresses_doc(doc, read_catalog()), indent=1, sort_keys=True) + "\n"
+    ADDRESSES.write_text(text)
+    print(f"wrote {ADDRESSES.relative_to(ROOT)} ({len(text) // 1024} KB)")
 
 
 def cmd_check(args):
@@ -388,10 +445,8 @@ def cmd_check(args):
         doc = json.loads(args.lines.read_text())
     except (OSError, ValueError) as e:
         raise SystemExit(f"{args.lines}: {e}")
-    catalog_path = BUILD / "catalog.json"
-    if not catalog_path.exists():
-        raise SystemExit(f"no {catalog_path}: run tools/speech.py catalog first")
-    catalog = {l["id"]: l for l in json.loads(catalog_path.read_text())["lines"]}
+    catalog = read_catalog()
+    notes = []
     if doc.get("format") != "frontline-speech-lines" or doc.get("version") != 1:
         bad("format: not frontline-speech-lines version 1")
     categories = doc.get("categories", {})
@@ -401,6 +456,7 @@ def cmd_check(args):
         if st not in all_stages:
             bad(f"stages: {st} is not a single-player stage with speech banks")
     stage_tags = {t for tags in stages.values() for t in tags}
+    missions = {int(st.split("_")[0]) for st in all_stages}
     voices = {v.get("id") for v in doc.get("voices", [])}
     for v in doc.get("voices", []):
         if not v.get("id"):
@@ -429,7 +485,11 @@ def cmd_check(args):
         if e.get("speaker") not in SPEAKERS:
             bad(f"{lid}: speaker {e.get('speaker')!r}")
         for t in e.get("fit", []):
-            if not t.startswith("person:") and t not in stage_tags:
+            m = mission_tag(t)
+            if m is not None:
+                if m not in missions:
+                    bad(f"{lid}: fit tag {t!r}: no mission {m}")
+            elif not t.startswith("person:") and t not in stage_tags and t not in SPEAKER_TAGS:
                 bad(f"{lid}: fit tag {t!r} isn't any stage's (\"stages\")")
         if e.get("voice") and e["voice"] not in voices:
             bad(f"{lid}: voice {e['voice']!r} isn't in \"voices\"")
@@ -450,7 +510,7 @@ def cmd_check(args):
             if lid not in lines:
                 bad(f"conversation {cid}: {lid} isn't a tagged line")
             elif lines[lid].get("category") in NEVER_REUSED:
-                bad(f"conversation {cid}: {lid} is a {lines[lid]['category']} line")
+                notes.append(f"conversation {cid}: never said ({lid} is a {lines[lid]['category']} line)")
     for pat in doc.get("patterns", []):
         for k in ("first", "then"):
             if pat.get(k) not in categories:
@@ -469,6 +529,14 @@ def cmd_check(args):
     print(f"{args.lines.relative_to(ROOT) if args.lines.is_relative_to(ROOT) else args.lines}: {len(lines)} lines "
           f"({usable} usable), {len(doc.get('conversations', []))} conversations, "
           f"{len(doc.get('voiceSets', []))} voice sets, {len(voices)} voices ({tagged} lines voice-tagged)")
+    try:
+        stale = json.loads(ADDRESSES.read_text()) != addresses_doc(doc, catalog)
+    except (OSError, ValueError):
+        stale = True
+    if stale:
+        bad(f"{ADDRESSES.relative_to(ROOT)} is missing or out of date: run tools/speech.py addresses")
+    for n in sorted(set(notes)):
+        print("  note: " + n)
     for p in problems:
         print("  " + p)
     print(f"{len(problems)} problem(s)")
@@ -484,8 +552,9 @@ def main():
     c.add_argument("--list", action="store_true")
     k = sub.add_parser("check")
     k.add_argument("--lines", type=Path, default=LINES)
+    sub.add_parser("addresses")
     args = p.parse_args()
-    return {"catalog": cmd_catalog, "check": cmd_check}[args.cmd](args) or 0
+    return {"catalog": cmd_catalog, "check": cmd_check, "addresses": cmd_addresses}[args.cmd](args) or 0
 
 
 if __name__ == "__main__":

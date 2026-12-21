@@ -217,6 +217,21 @@ bool PlayerPressed() {
     if (player == NULL || ai == NULL) {
         return false;
     }
+    // FRONTLINE_AI_PRESSED_TEST=<s>[,<s>...]: he counts as reloading for 3 s
+    // from each AI second given, and not otherwise (headless, he reads as
+    // reloading from the start and never stops).
+    static const char* test = getenv("FRONTLINE_AI_PRESSED_TEST");
+    if (test != NULL && *test != 0) {
+        for (const char* p = test; p != NULL && *p != 0;) {
+            float at = (float)strtod(p, (char**)&p);
+            if (Now() >= at && Now() < at + 3.0f) {
+                return true;
+            }
+            p = strchr(p, ',');
+            p = p != NULL ? p + 1 : NULL;
+        }
+        return false;
+    }
     CWeapon* weapon = player->GetCurrentWeapon();
     return (weapon != NULL && weapon->m_bReloading) || ai->m_status.m_vars[AISTATUS_HEALTH] <= 5;
 }

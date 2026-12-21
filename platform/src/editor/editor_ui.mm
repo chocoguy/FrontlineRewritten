@@ -51,6 +51,7 @@
 #include "editor/editor_doc.h"
 #include "editor/editor_imports.h"
 #include "editor/editor_speech.h"
+#include "frontline/speech.h"
 #include "grade.h"
 #include "gx/gx_grade.h"
 #include "gx/gx_tint.h"
@@ -392,6 +393,12 @@ float Yaw(const float q[4]) {
 
 using frontline::editor::Document;
 using frontline::overlay::Edit;
+namespace overlay = frontline::overlay;
+using frontline::editor::SpeechCategoryList;
+using frontline::editor::SpeechLineBrief;
+using frontline::editor::SpeechLineFind;
+using frontline::editor::SpeechLineList;
+using frontline::editor::SpeechPlay;
 
 enum class Gizmo { Select, Move, Rotate };
 Gizmo g_gizmo = Gizmo::Move;
@@ -1504,6 +1511,156 @@ void RankPicker(const NativeEditorFrame* f, Document* doc, const NativeEditorPla
     }
 }
 
+// A placed soldier's own lines (the overlay's "speech" block): lines only he
+// says in this stage, when their category's moment comes, whatever the
+// stage's fit tags; "only these" keeps him to them (his shouts still play);
+// a voice pins his shouts to one of the stage's Load banks.
+char g_speechFilter[64];
+int g_speechCategory;  // 0 all, else SpeechCategoryList()[i - 1]
+
+void SpeechSection(const NativeEditorFrame* f, Document* doc, const NativeEditorPlaced& p) {
+    if (!ImGui::TreeNodeEx("own lines", ImGuiTreeNodeFlags_DefaultOpen)) {
+        return;
+    }
+    const overlay::SpeechEntry* e = doc->SpeechFor(p);
+    const ImVec4 own(0.3f, 0.9f, 1, 1);
+    const ImVec4 dim(0.6f, 0.6f, 0.6f, 1);
+    if (e == nullptr || e->lines.empty()) {
+        ImGui::TextColored(dim, "None: he says what his rank and the stage allow.");
+    }
+    int remove = -1;
+    if (e != nullptr) {
+        for (int i = 0; i < (int)e->lines.size(); i++) {
+            ImGui::PushID(i);
+            if (ImGui::SmallButton(">")) {
+                SpeechPlay(e->lines[i]);
+            }
+            ImGui::SameLine();
+            const SpeechLineBrief* b = SpeechLineFind(e->lines[i]);
+            ImGui::TextColored(own, "%s", e->lines[i].c_str());
+            ImGui::SameLine();
+            ImGui::TextColored(dim, "%s", b != nullptr ? b->category.c_str() : "not in lines.json");
+            ImGui::SameLine();
+            ImGui::TextUnformatted(b != nullptr ? b->text.c_str() : "");
+            ImGui::SameLine();
+            if (ImGui::SmallButton("x")) {
+                remove = i;
+            }
+            ImGui::PopID();
+        }
+    }
+    if (remove >= 0) {
+        doc->Checkpoint();
+        doc->SpeechEdit(p)->lines.erase(doc->SpeechEdit(p)->lines.begin() + remove);
+        doc->PruneSpeech();
+        e = doc->SpeechFor(p);
+    }
+    bool only = e != nullptr && e->only;
+    ImGui::BeginDisabled(e == nullptr || e->lines.empty());
+    if (ImGui::Checkbox("only these lines", &only)) {
+        doc->Checkpoint();
+        doc->SpeechEdit(p)->only = only;
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    int voice = e != nullptr ? e->voice : 0;
+    char voiceLabel[48];
+    std::snprintf(voiceLabel, sizeof(voiceLabel), voice > 0 ? "Load%d's voice set" : "the director's choice", voice);
+    ImGui::SetNextItemWidth(170);
+    if (ImGui::BeginCombo("shouts", voiceLabel)) {
+        for (int v = 0; v <= 10; v++) {
+            char label[48];
+            std::snprintf(label, sizeof(label), v > 0 ? "Load%d's voice set" : "the director's choice", v);
+            if (ImGui::Selectable(label, voice == v) && voice != v) {
+                doc->Checkpoint();
+                if (overlay::SpeechEntry* w = doc->SpeechEdit(p)) {
+                    w->voice = v;
+                }
+                doc->PruneSpeech();
+            }
+        }
+        ImGui::EndCombo();
+    }
+    if (e != nullptr) {
+        char note[128];
+        std::snprintf(note, sizeof(note), "%s", e->note.c_str());
+        ImGui::SetNextItemWidth(-1);
+        if (ImGui::InputTextWithHint("##speechnote", "note (who he is)", note, sizeof(note))) {
+            doc->Checkpoint(0x5E5C0001u + (uint32_t)p.index);
+            doc->SpeechEdit(p)->note = note;
+        }
+    }
+    // Adding: the lines, filtered by category and text.
+    const std::vector<std::string>& cats = SpeechCategoryList();
+    ImGui::SetNextItemWidth(120);
+    if (ImGui::BeginCombo("##speechcat", g_speechCategory == 0 || g_speechCategory > (int)cats.size()
+                                             ? "all categories"
+                                             : cats[g_speechCategory - 1].c_str())) {
+        if (ImGui::Selectable("all categories", g_speechCategory == 0)) {
+            g_speechCategory = 0;
+        }
+        for (int i = 0; i < (int)cats.size(); i++) {
+            if (ImGui::Selectable(cats[i].c_str(), g_speechCategory == i + 1)) {
+                g_speechCategory = i + 1;
+            }
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(-1);
+    ImGui::InputTextWithHint("##speechfind", "find a line to add (text or id)", g_speechFilter,
+                             sizeof(g_speechFilter));
+    if (ImGui::BeginChild("speechadd", ImVec2(0, 130), true)) {
+        const std::string cat = g_speechCategory > 0 && g_speechCategory <= (int)cats.size()
+                                    ? cats[g_speechCategory - 1]
+                                    : std::string();
+        const std::string find = g_speechFilter;
+        int shown = 0;
+        for (const SpeechLineBrief& b : SpeechLineList()) {
+            if (!cat.empty() && b.category != cat) {
+                continue;
+            }
+            if (!find.empty() && strcasestr(b.text.c_str(), find.c_str()) == nullptr &&
+                b.id.find(find) == std::string::npos) {
+                continue;
+            }
+            bool has = false;
+            for (const std::string& l : e != nullptr ? e->lines : std::vector<std::string>()) {
+                has = has || l == b.id;
+            }
+            ImGui::PushID(b.id.c_str());
+            if (ImGui::SmallButton(">")) {
+                SpeechPlay(b.id);
+            }
+            ImGui::SameLine();
+            ImGui::BeginDisabled(has || (e != nullptr && (int)e->lines.size() >= NATIVE_SPEECH_MAX_ASSIGNED));
+            if (ImGui::SmallButton("+")) {
+                doc->Checkpoint();
+                if (overlay::SpeechEntry* w = doc->SpeechEdit(p)) {
+                    w->lines.push_back(b.id);
+                }
+                e = doc->SpeechFor(p);
+            }
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            ImGui::TextColored(dim, "%-12s %-10s", b.id.c_str(), b.category.c_str());
+            ImGui::SameLine();
+            ImGui::TextUnformatted(b.text.c_str());
+            ImGui::PopID();
+            if (++shown >= 200) {
+                ImGui::TextColored(dim, "... narrow the filter");
+                break;
+            }
+        }
+    }
+    ImGui::EndChild();
+    if (e != nullptr) {
+        ImGui::TextDisabled("His lines are his alone in this stage; applies when the stage restarts (Apply).");
+    }
+    (void)f;
+    ImGui::TreePop();
+}
+
 // A placed soldier's look and guns, picked by name (I7): the stage's own and
 // what it imports. Picking a gun the stage lacks imports its model.
 void SoldierPickers(const NativeEditorFrame* f, Document* doc, const NativeEditorPlaced& p) {
@@ -1618,6 +1775,7 @@ void PlacedInspector(const NativeEditorFrame* f, const NativeEditorPlaced& p) {
     if (p.type == 3 && ImGui::CollapsingHeader("Soldier", ImGuiTreeNodeFlags_DefaultOpen)) {
         SoldierPickers(f, doc, p);
         RankPicker(f, doc, p);
+        SpeechSection(f, doc, p);
     }
     if (ImGui::CollapsingHeader("Fields", ImGuiTreeNodeFlags_DefaultOpen)) {
         if (ImGui::BeginTable("fields", 3, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_RowBg)) {
@@ -2660,6 +2818,48 @@ void DrawSquad(const NativeEditorFrame* f, const PictureRect& pic) {
 
 }  // namespace
 
+std::string frontline::editor::SpeechOwners(const NativeEditorFrame* f, const std::string& id) {
+    Document* doc = f != nullptr ? DocumentOf(f) : nullptr;
+    std::string out;
+    if (doc == nullptr) {
+        return out;
+    }
+    for (const overlay::SpeechEntry& e : doc->SpeechEntries()) {
+        for (const std::string& l : e.lines) {
+            if (l == id) {
+                char who[160];
+                std::snprintf(who, sizeof(who), "%s %d%s%s", e.clone ? "clone" : "record", e.record,
+                              e.note.empty() ? "" : " ", e.note.c_str());
+                out += (out.empty() ? "" : ", ") + std::string(who);
+            }
+        }
+    }
+    return out;
+}
+
+bool frontline::editor::GiveSelectedSoldier(const NativeEditorFrame* f, const std::string& id) {
+    Document* doc = f != nullptr ? DocumentOf(f) : nullptr;
+    NativeEditorPlaced p;
+    if (doc == nullptr || !SelectedPlaced(f, doc, &p) || p.type != 3) {
+        return false;
+    }
+    if (const overlay::SpeechEntry* e = doc->SpeechFor(p)) {
+        for (const std::string& l : e->lines) {
+            if (l == id) {
+                return true;
+            }
+        }
+        if ((int)e->lines.size() >= NATIVE_SPEECH_MAX_ASSIGNED) {
+            return false;
+        }
+    }
+    doc->Checkpoint();
+    if (overlay::SpeechEntry* w = doc->SpeechEdit(p)) {
+        w->lines.push_back(id);
+    }
+    return true;
+}
+
 // Cmd shortcuts (ImGui turns the Mac's Cmd into its Ctrl), and the gizmo's
 // and Delete's keys while nothing takes text.
 static void Shortcuts(const NativeEditorFrame* f) {
@@ -2747,6 +2947,19 @@ void frontline::editor::BuildUI(const NativeEditorFrame* f, const PictureRect& p
     frontline::editor::ImportsWindow(f != nullptr ? f->mission : 0, f != nullptr ? f->stage : 0,
                                      f != nullptr ? f->difficulty : 0, DocumentOf(f));
     frontline::editor::SpeechWindow(f);
+    // FRONTLINE_EDITOR_SPEECH_GIVE=<line id> (with FRONTLINE_EDITOR_SELECT and
+    // FRONTLINE_OVERLAYS at a scratch folder): the selected soldier is given the
+    // line and the stage's overlay saved, once the game runs (headless tests).
+    static bool gaveFromEnv = false;
+    if (!gaveFromEnv && f != nullptr && frontline::editor::FramesSinceReset() > 5) {
+        gaveFromEnv = true;
+        if (const char* give = std::getenv("FRONTLINE_EDITOR_SPEECH_GIVE"); give != nullptr && *give != 0) {
+            Document* doc = DocumentOf(f);
+            bool ok = frontline::editor::GiveSelectedSoldier(f, give) && doc != nullptr && doc->Save();
+            std::fprintf(stderr, "frontline: editor speech give test: %s (%s)\n", ok ? "saved" : "failed",
+                         doc != nullptr ? doc->status.c_str() : "no document");
+        }
+    }
     if (f != nullptr) {
         SendLightingPreview(f, DocumentOf(f));
         Shortcuts(f);

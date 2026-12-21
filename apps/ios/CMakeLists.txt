@@ -104,6 +104,14 @@ if(_levels)
     set_source_files_properties(${_levels} PROPERTIES MACOSX_PACKAGE_LOCATION levels)
 endif()
 
+# The speech director's lines (content/speech: lines.json, addresses.json)
+# go in speech, where the game looks for them (platform/src/speech.mm).
+file(GLOB _speech CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/content/speech/*.json")
+if(_speech)
+    target_sources(${FRONTLINE_APP} PRIVATE ${_speech})
+    set_source_files_properties(${_speech} PROPERTIES MACOSX_PACKAGE_LOCATION speech)
+endif()
+
 # Rewritten's text overrides (content/text: objectives, hints, subtitles) go
 # in text, where the game looks for them (platform/src/text.mm).
 file(GLOB _text CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/content/text/*.json")

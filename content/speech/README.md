@@ -1,11 +1,17 @@
 # content/speech
 
 `lines.json` tags the disc's own voice lines for the speech director
-(`game/ai/enhanced/Speech.cpp`). It holds no audio and no subtitle text: each
+(`game/ai/enhanced/SpeechDirector.cpp`). It holds no audio and no subtitle text: each
 line is named by the id `tools/speech.py catalog` gives it, and the catalog
 (`build/speech/catalog.json`, built from the disc) has its subtitles, length
 and where it plays. Check the file with `tools/speech.py check` after editing
 it (the editor's Speech window, S2, edits it too).
+
+`addresses.json` is written by `tools/speech.py addresses` from the catalog
+(don't edit it): how the game says each tagged line, and each stage's Load
+banks with a whole voice set. The game reads both files
+(`platform/src/speech.mm`); `check` says when addresses.json is stale (after a
+new catalog, or lines added to lines.json).
 
 ## How the disc's lines are addressed
 
@@ -48,14 +54,22 @@ it (the editor's Speech window, S2, edits it too).
   said there; empty fits anywhere. `person:<name>` lines name someone (the
   player is always Patterson, so `person:patterson` may be given to any stage
   where they know him), `place:<name>` a town or site; the rest are things in
-  the scene (docks, bridge, pub, lab, …) or a branch (navy, airforce).
+  the scene (docks, bridge, pub, lab, …) or a branch (navy, airforce). A
+  number is a mission folder: `2` fits only DATA/2's stages (Needle in a
+  Haystack; folders aren't the in-game order). `chef` is about the speaker,
+  not the stage: only cooks say the line.
 - **speaker**: enemy, civilian, loudspeaker or scene.
-- **voice**: a `voices` id, or "" until tagged by ear (S2). Untagged lines
-  count as any voice.
+- **voice**: a `voices` id, or "" until tagged by ear (S2). Lines with
+  subtitles are interchangeable between voices: the director lets anyone whose
+  rank and stage allow it say one. Voices matter for the voice-set shouts.
 - **pool**: a voice-set line (see above).
 - **conversations**: the disc's written exchanges, in order; speakers A, B, C
   come from the subtitle colors. **patterns** compose new exchanges from
-  categories (an opener, then a reply by someone else).
+  categories (an opener, then a reply by someone else; an address, then an
+  ack; work, then work).
+- **sceneScripts**: parts of script names (any case) whose soldiers act in a
+  scene of their own (the pub, the card players, interrogations, ...): the
+  director never picks them for idle chat.
 - **voiceSets**: each Load bank's event-15 voice set (shouts by category:
   pain, death, shout, cover, grenade, suspicious, melee, alarm, ...). Every
   Load bank of a stage holds its own speaker's set; `voice` tags it.

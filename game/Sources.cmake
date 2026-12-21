@@ -151,6 +151,7 @@ set(FRONTLINE_GAME_SOURCES
     ai/enhanced/ScriptBias.cpp
     ai/enhanced/SightCache.cpp
     ai/enhanced/Speech.cpp
+    ai/enhanced/SpeechDirector.cpp
     ai/enhanced/Squad.cpp
     ai/enhanced/State.cpp
     ai/enhanced/Tactics.cpp

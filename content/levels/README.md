@@ -34,6 +34,13 @@ soldier records of other stages it borrows for ranks it has no fitting look for 
 clothes for contractors); `tools/ranks.py borrow --write` writes it from the rules, and `check`
 fails when it's out of date (after a rule or overlay change).
 
+A stage's overlay can also give soldiers their own voice lines in a `"speech"` block (format in
+`platform/src/overlay.h`; the editor's Inspector, "own lines" under a soldier, and the Speech
+window's "Give to the selected soldier" edit it). Soldiers are named as in `"ranks"`. A soldier's
+lines are his alone in that stage, said when their category's moment comes (a story line, which
+has no moment, as a calm mutter) whatever the stage's fit tags; "only" keeps him to them, and
+"voice" pins his shouts to one of the stage's Load banks.
+
 The format and the rules (each edit names the record it was made for, and is skipped if the data
 differs) are in `platform/src/overlay.h` and `docs/port/editor-status.md`. The files hold only
 numbers and the editor's notes, none of the game's own data.

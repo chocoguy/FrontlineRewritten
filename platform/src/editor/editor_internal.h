@@ -2,6 +2,8 @@
 // and its panels (editor_ui.mm). FRONTLINE_EDITOR builds only.
 #pragma once
 
+#include <string>
+
 #include "frontline/editor.h"
 
 namespace frontline::editor {
@@ -44,6 +46,12 @@ void SetSightsFlags(int flags);
 // The Speech window: has the game play (or stop) one voice line at the
 // listener (NativeEditorTakeAudition).
 void Audition(int mission, int stage, int bank, int patch, bool stop);
+
+// The Speech window's line details (editor_ui.mm): the soldiers of the open
+// stage given line `id` ("" none), and giving it to the soldier selected in
+// the game view (false: no soldier selected).
+std::string SpeechOwners(const NativeEditorFrame* frame, const std::string& id);
+bool GiveSelectedSoldier(const NativeEditorFrame* frame, const std::string& id);
 
 // Restarts stage <mission>_<stage> at `difficulty` (1-3) with a reboot (the
 // stage warp), so the game loads it with its overlay.

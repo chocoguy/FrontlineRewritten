@@ -326,6 +326,7 @@ void NativeAIAdded(CAIObject* ai) {
     s->squad = s->soldier && NameHas(ai, "Soldier", NULL);
     s->roamer = s->squad && NameHas(ai, NULL, "_Roamer");
     s->rank = -1;  // NativeAISetRank, once it's made
+    s->record = -1;  // NativeAISetRecord
     s->nextSight = Now() + RandomRange(0.0f, 0.2f);
     s->hiddenSince = -1.0f;
     s->exposedSince = -1.0f;
@@ -342,6 +343,12 @@ void NativeAIAdded(CAIObject* ai) {
     Trace("+ %p %s team %d kind %d inaccuracy %.2f aim time %.1f sight %.0f hearing %.0f%s", ai,
           script != NULL && script->m_class != NULL ? script->m_class->m_name : "?", ai->field_0x14, ai->field_0x15,
           ai->m_inaccuracy, ai->m_aimTime, ai->m_sightRange, ai->m_hearingRadius, s->roamer ? " (roamer)" : "");
+}
+
+void NativeAISetRecord(ISceneNode* soldier, int record) {
+    if (State* s = FindByNode(soldier)) {
+        s->record = record;
+    }
 }
 
 void NativeAISetRank(ISceneNode* soldier, int rank) {

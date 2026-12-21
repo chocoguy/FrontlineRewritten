@@ -1882,7 +1882,145 @@ The approved plan gives enemies five ranks with matching looks, guns and squad b
     - `FRONTLINE_EDITOR_SPEECH=1` now focuses the window once; focusing it every frame closed its drop-downs.
     - The user narrowed it down: it happens when the app window loses focus with the category drop-down in use. Replaying that headless, both by stuck Cmd+Tab keys and by clicks outside the window, didn't reproduce it.
     - So `Encode` also ends a frame left unended before starting the next. That was the 20:19 crash, which no setting makes recoverable. It logs that it did so.
+- **Missing subtitles (2026-12-20):** the window had read the catalog only once, so a read made while `tools/speech.py catalog` rewrote it left every line's text "?".
+    - **Found (from `editor.log` and the 21:01 report):**
+      - Core Animation delivered the display link's frame callback on the **main thread** (a deferred display link flushed with a main-thread transaction, around the window losing focus) while the display thread was presenting too.
+      - So `FrontlinePresent`, the game's display and the editor's ImGui frame ran on two threads at once. The log caught a frame torn mid-row in the Speech window's lines table.
+      - **Fix:** `apps/shared/Presenter.swift` presents one frame at a time. An update arriving while another presents is skipped, and its drawable goes unused.
+      - The editor's guards stay as a backstop.
+  - The tool now writes the catalog to a temporary file and swaps it in.
+  - The window rereads the catalog when the file changes (checked once a second), and shows a warning while it has no subtitles.
   - **`FRONTLINE_EDITOR_SCRIPT=<frame>:m:<x>:<y>|<frame>:d|<frame>:u|<frame>:k:<code>|<frame>:K:<code>[,…]`:** scripted mouse moves, left-button presses and key presses (Mac key codes) at editor frames, for headless editor tests. With `FRONTLINE_DISPLAY_RATE=1` the editor draws about one frame a second.
+
+**S3 (2026-12-20): the speech director's core.**
+- **The user's tagging rules (2026-12-20):**
+  - A number fit tag is a mission folder: "2" means only Needle in a Haystack's stages (2_x).
+  - "chef" describes the speaker, not the stage: only cooks (a `Cook`/`Chef` script) say those lines.
+  - Subtitled lines are interchangeable between voices: anyone whose rank and the stage allow a line may say it. Voices only matter for the voice-set shouts.
+- **Data:**
+  - `tools/speech.py addresses` writes `content/speech/addresses.json` from the catalog: each tagged line's length and sources (stage, bank, event, category, variant, and whether that stage's own script says it), plus each stage's Load banks with a whole voice set.
+  - The catalog stays in `build/`; this small file ships. `check` now knows the number and chef tags, reports conversations with a story line as notes (never said), and fails when addresses.json is stale.
+  - `platform/src/speech.mm` (`sdk/frontline/speech.h`, `NativeSpeechLinesFor`) reads both files and keeps the lines that fit a stage:
+    - speaker "enemy", not story, pa or civilian;
+    - every fit tag the stage's;
+    - not said by that stage's own script.
+  - The apps bundle `content/speech/*.json` in `Resources/speech`. Developer builds read the source tree; `FRONTLINE_SPEECH_LINES` points at another folder.
+- **Level start** (`game/ai/enhanced/SpeechDirector.cpp`; single player unless `FRONTLINE_SPEECH=0`; off in catalog mode):
+  - **Voices:** 4 of the stage's voice-set Load banks, spread over its list, are loaded as donors. Only the stage's own: every Load bank of a stage lays its event-15 table out the same way, which the scripts rely on.
+  - **Lines:** the stage's own ScrBnk is free. Up to 6 more banks are picked greedily by how many lines they add, combat categories weighted ×3 and alert ones ×2. Each line is said from its first loaded source.
+    - Typically 92–99 of the ~130 lines that fit can be said, from 6 borrowed ScrBnks.
+  - **Cost on 3_3:** 11 donors (cap 24); about 1.6 MB of main memory for the voice banks, ~80 KB for the ScrBnks, ~14 MB of the 56 MB sound pool.
+- **Voices per soldier:**
+  - Each hostile soldier gets the voice fewest living soldiers within 20 m have, then fewest in the level.
+  - `BIFunc_AEMSEvent` routes the soldier's own script shouts (event 15) to that voice's bank, so all his pain, death and combat shouts are one man's. Before, they came from whichever Load bank the script had loaded, the same voice for everyone at once.
+- **Arbitration:**
+  - **Scenes:** nothing new for 5 s after a script's own dialogue line (event 7 or 0xE, category 1, from `BIFunc_AEMSEvent` or `PlayScriptedSound`; the director's own lines are told apart by `speech::Speaking`).
+  - **Limits:** at most 2 soldiers talking at once; a speaker rests 3 s after his line; a line waits 180 s before it's said again.
+  - Refusals are traced with the reason.
+- **GP9's barks replaced:**
+  - With the director on, `Bark` and `SquadBarks` (`Squad.cpp`) ask it instead of sending voice event 37, which was silent outside 2_1 and 3_3.
+  - **Contact:** half the time a contact or callout line his rank may say (when there's one), else a combat shout of his voice set.
+  - **Assault:** combat shout. **Moving to cover:** cover shout. **Flush grenade:** grenade shout.
+  - The squad's `barkRest` still spaces them. With `FRONTLINE_SPEECH=0` GP9's old path runs as before.
+- **`speech::Shout`** (`Speak.cpp`): event 15 {15, category, 1, azimuth, volume, 0} on a soldier, routed to a voice bank and tracked by the sound schedule, as the scripts send it.
+- **Test switch:** a `FRONTLINE_SPEECH_TEST` entry ending in `!` is said as a script's own line would be (it sets off the scene hold).
+- **`FRONTLINE_SPEECH_TRACE=1`** prints the banks borrowed, voices given, each line or shout said, why one wasn't, and (proof of the route) the sample the next play from the routed bank started.
+- **Checked headless:**
+  - **2_2 hard fight:** shouts played samples of the right category range from the soldier's own donor bank (bank ids 0xF001, 0xF003); script shouts went to each soldier's voice, consistently.
+  - **5_1 hard:** a guard said 2_3's contact line from the borrowed 2_3 ScrBnk (patch 19, as tagged). A test scene line held a contact shout back ("a scene is talking").
+  - `FRONTLINE_SPEECH=0` on 2_2: GP9's bark path, no director.
+  - `tools/smoke.py` passes all 20 runs; debug and release builds are clean.
+- **Not done or not seen:**
+  - Not heard in the app.
+  - Once, a shout's event didn't start (`AEMS_BeginEvent` -1); the bark went to the next try.
+  - Leaders' orders and acknowledgments are S4; idle chatter and conversations S5.
+
+**S4 (2026-12-20): combat speech through leaders.**
+- **Moments** (`Squad.cpp` `SpeakFor` and the order sites; the director's `kIntents`):
+  - **Alerted squad:** the member nearest the player says a suspicious or challenge line (70%), else a suspicious shout.
+  - **First contact:** 1.5 s after the contact shout the squad's leader raises the alarm, an alarm line or an alarm shout, once a squad.
+  - **Orders, by the squad's leader only:**
+    - **hold:** when the first suppressors of a spell start, at most every 30 s;
+    - **search:** on starting a search;
+    - **assault:** a line, else a combat shout;
+    - **flush:** a line only.
+  - **The player just hid:** the member who lost sight of him last says a callout, at most every 15 s a squad.
+  - **Taunts:** grunts only, at most every 20 s in the level: 25% of near misses, and half the times the player starts reloading or is badly hurt in a grunt's sight.
+  - **Acknowledgments:** 30% of order lines, by a squadmate within 25 m of the leader, 0.3 s after the order ends.
+- **Orders follow the voice:** `SpeechOrder` says how long the move waits: 0.7 s after a line starts, 0.3 s after a shout, 0 if nothing was said. The assault's rush and the flush throw wait for it, and the rushers' battle shout waits for the rush.
+- **Arbitration:**
+  - Orders and alarms may be a third voice.
+  - Queued lines (alarms, acknowledgments) wait up to 4 s for a busy speaker.
+  - Leaderless squads give no orders and raise no alarm: they only call contact, call out, sound suspicious and taunt.
+- **Lines come from lines.json ranks:** hold, search, alarm and assault lines are NCOs' and officers'. So an acting leader (a grunt or guard) mostly can't give a spoken order, and his order is silent (traced as "has no … line"). Flush has one line on the disc (5_4's), heard only where the director borrowed its bank.
+- **Test switches:**
+  - **`FRONTLINE_SPEECH_ORDER_TEST=<s>:<alarm|hold|search|assault|flush>[,...]`:** the leader of the nearest squad gives that order at AI second `<s>`, and every order line is acknowledged.
+  - **`FRONTLINE_AI_PRESSED_TEST=<s>[,...]`:** the player counts as reloading for 3 s from each second, and not otherwise. Headless, the player reads as "pressed" from 1.2 s and never stops, so before this switch no assault or taunt edge could happen headless. That's why GP9's assaults were never seen headless.
+- **Checked headless on 2_2 hard:**
+  - The officer raised the alarm 1.6 s after contact with 2_3's line.
+  - At a forced reload: a grunt taunted (3_2's line), the officer said 5_3's assault line, the rushers set off 0.7 s later and shouted, and a grunt acknowledged with 1_2's line.
+  - A second assault with no free line: the officer shouted and the rush followed 0.35 s later.
+  - The order test: a search line (5_3's) and an acknowledgment (1_3's) 1.4 s later. Flush had nothing to say there (5_4's bank not borrowed).
+  - A squad whose officer was shot before contact gave no alarm. After the NCO's promotion, he gave the assault order.
+  - `tools/smoke.py` passes all 20 runs; debug and release builds are clean.
+- **Seen but not fixed:**
+  - Two soldiers sharing a voice can't start a shout at the same moment (the second `AEMS_BeginEvent` gives -1). The bark goes to the next try, about 0.4 s later.
+  - With 4 voices, squadmates sometimes share one.
+- **Not heard in the app.**
+
+**S5 (2026-12-20): idle chat.**
+- **Who** (`SpeechDirector.cpp` `ChatThink`, every 2 s):
+  - Calm soldiers: no target, squad unaware, and not a scene's actor. A new lines.json list, `"sceneScripts"`, names the scene actors (the pub, the card players, interrogations, the disguise checks, …).
+  - Only within 30 m of the player, seen or not, so chat stops once he's noticed.
+- **What:**
+  - **A group** (partners within 6 m; one exchange at a time):
+    - 60% of the time, a written exchange whose lines their ranks may say (the first two may swap slots);
+    - else a composed one from `"patterns"`: opener then reply, address then ack, and the new work then work.
+  - **A lone soldier** (or a group nothing fits) mutters a chatter line every 40–90 s; a contractor may say work talk instead.
+  - **A cook's contact** is a cleaver threat (a melee line) when he has one.
+- **Turns:** each starts 0.3–0.8 s after the last ends. The scene hold and the two-voice limit apply; the speakers' rest doesn't apply between turns. Afterwards they keep quiet 60–120 s.
+- **Interruption:** anyone in the exchange alerted or killed cuts it off. The line playing stops (`speech::Hush`), and he (else the speaker) says a suspicious line.
+- **Heads don't turn** to each other: the game's head tracking only follows the player, so this part of the plan is dropped. The lines' lip-sync still moves the faces.
+- **Data:**
+  - The platform now passes the conversations whose every line fits the stage, the patterns and the scene scripts. The director keeps the conversations whose every line it can say.
+  - Bank picking counts a written exchange's line one more.
+  - Loaded per stage (trace): 2_2 has 22 chatter, 10 opener and 20 reply lines and 12 written exchanges; 1_3 has 11 exchanges; 3_1 has 9.
+- **Checked headless (the player standing at the start):**
+  - **2_2:** two guards played 2_3's two-line exchange 2 s in, then muttered a chatter line each after their rest.
+  - **1_3:** two contractors traded a composed opener and reply.
+  - **3_1:** the stage's own scripted dialogue held the director off, and no calm group was in reach.
+  - **Interruption on 2_2:** a fight starting during the exchange ended it after its first line. That guard said a challenge line; then his partner called contact and the officer raised the alarm.
+  - `tools/smoke.py` passes all 20 runs; debug and release builds are clean; `tools/speech.py check` passes.
+- **Worth listening for:**
+  - Composed exchanges pair any opener with any reply, so some won't follow on in meaning. Retagging a line (opener, reply or chatter) in the Speech window changes what it's paired with.
+- **Not heard in the app.**
+
+**Soldiers' own lines (2026-12-21, after S5; the user's request, modeled on the rank picker).**
+- **Overlay:** a stage's `"speech"` block (`platform/src/overlay.h`) gives soldiers their own lines.
+  - Soldiers are named as in `"ranks"`: record, class and disc position, or a clone's ordinal.
+  - Each entry has `"lines"` (lines.json ids, up to 16), `"only"`, `"voice"` (a Load bank of the stage) and `"note"`.
+  - The game matches entries to soldiers with `NativeRecordIs` (`Ranks.cpp`), factored out of the hand-set ranks' match so both use one rule (a moved record by its move edit's "at").
+  - Each soldier now keeps its placement record (`NativeAISetRecord`, from `CreateGerman`).
+- **Director:**
+  - **Reserved:** an assigned line is his alone in the stage; no one else picks it, in a moment or an exchange.
+  - **What he says:** his own lines go first in every pick: orders, contact, taunts, chat and so on, by their category's moment. A line whose category has no moment (story, pa, civilian, …) is said as a calm mutter. "only": he says no other lines (his shouts still play).
+  - **Tags don't apply:** an assigned line is said whatever the stage's fit tags, its category, its ranks, or whether the stage's own script says it.
+  - **Banks:** an assigned line's bank is borrowed before the usual 6, up to 6 more.
+  - **Voice:** "voice" pins his shouts to that Load bank, added as a voice if it isn't one (up to 8).
+- **Editor:**
+  - **Inspector:** under a soldier, after the rank picker, an "own lines" section lists his lines with play and remove buttons. It has "only these lines", a "shouts" voice picker, a note, and a filtered list (category and text) to add lines from.
+  - **Speech window:** the selected line's details show which soldiers of the open stage have it, and "Give to the selected soldier" adds it.
+  - Undo and Save as other overlay edits; applies on Apply (stage restart).
+  - **`FRONTLINE_EDITOR_SPEECH_GIVE=<line id>`** (with `FRONTLINE_EDITOR_SELECT`, `FRONTLINE_EDITOR_SHOW=1`, `FRONTLINE_DISPLAY_DUMP` and `FRONTLINE_DISPLAY_RATE`): gives the selected soldier the line and saves the overlay (headless tests).
+- **Checked headless on 2_2** (a scratch overlay via `FRONTLINE_OVERLAYS`):
+  - The two guards by the start (records 267 and 268) matched their entries.
+  - 267 ("only", a 1_3 story line that names Gotha) stayed out of group chat and muttered that line from a 1_3 ScrBnk borrowed for it.
+  - 268 got his pinned Load8 voice.
+  - The give test added a line to 268's entry and saved the overlay, keeping the rest.
+  - `tools/smoke.py` passes all 20 runs; debug and release builds are clean.
+- **Not seen:**
+  - The Inspector section's layout: it sat below the panel's fold in the frame dump.
+  - Clicking through it in the app.
 
 ## Next
 

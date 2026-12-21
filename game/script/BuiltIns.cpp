@@ -3013,6 +3013,19 @@ void BIFunc_AEMSEvent(int** sp, void* self) {
     if (soldier != NULL && data[0] == 8 && (mode == 0 || mode == 1)) {
         frontline::imports::RouteNextSound(frontline::imports::VoiceRoute((u32)g_pBSObject->m_trigger->m_data->field_0x48));
     }
+    // Rewritten: the speech director's voices. A soldier's shouts (event 15)
+    // come from the voice bank it gave him; and a script's own dialogue keeps
+    // the director quiet for a while.
+    if (mode == 0 || mode == 1) {
+        if (soldier != NULL && data[0] == 15) {
+            int donor = NativeSpeechShoutRoute(g_pBSObject);
+            if (donor >= 0) {
+                frontline::imports::RouteNextSound(donor);
+            }
+        } else if ((data[0] == 7 || data[0] == 14) && data[1] == 1) {
+            NativeSpeechSceneLine();
+        }
+    }
     switch (mode) {
     case 0:
         handle = AEMS_SendEvent(data);

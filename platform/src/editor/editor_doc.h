@@ -45,6 +45,15 @@ public:
     std::string RankFor(const NativeEditorPlaced& placed) const;
     void SetRank(const NativeEditorPlaced& placed, const std::string& rank);
 
+    // A placed soldier's own lines (the "speech" block), null if he has
+    // none. SpeechEdit makes his entry (with his identity, as ranks name
+    // him); an entry left with no lines and no voice is dropped by
+    // PruneSpeech. Applies on Apply, as edits do.
+    const overlay::SpeechEntry* SpeechFor(const NativeEditorPlaced& placed) const;
+    overlay::SpeechEntry* SpeechEdit(const NativeEditorPlaced& placed);
+    void PruneSpeech();
+    const std::vector<overlay::SpeechEntry>& SpeechEntries() const { return m_state.speech; }
+
     // The stage's cap on soldiers alive at once (0: the level's own).
     int MaxActiveSoldiers() const { return m_state.maxActiveSoldiers; }
     void SetMaxActiveSoldiers(int max) { m_state.maxActiveSoldiers = max; }
@@ -88,6 +97,7 @@ private:
         std::vector<overlay::Import> imports;
         std::vector<overlay::RankEntry> ranks;  // the "ranks" block (RankFor, SetRank)
         std::vector<std::string> rankBranches;
+        std::vector<overlay::SpeechEntry> speech;  // the "speech" block (SpeechFor, SpeechEdit)
     };
     static bool Same(const State& a, const State& b);
 

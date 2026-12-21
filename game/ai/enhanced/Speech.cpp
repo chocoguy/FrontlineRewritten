@@ -1,5 +1,6 @@
-// Rewritten: the speech director (speech plan S3-S5; game/audio/Speak.h says
-// lines). For now only its tools:
+// Rewritten: the speech director's tools (game/audio/Speak.h says lines):
+//
+// The director itself is SpeechDirector.cpp.
 //
 // FRONTLINE_SPEECH_CATALOG=<file> (S1, run by tools/speech.py catalog): at
 // the first AI second, every line the stage's own banks can play is started
@@ -14,7 +15,8 @@
 // <category>:<variant> of bank <bank> (0: ScrBnk, n: Load<n>.abk), its bank
 // loaded at level start; a range says one line every 1.5 s, or every
 // FRONTLINE_SPEECH_TEST_STEP s (to find where a bank's lines are: the
-// subtitles show in FRONTLINE_SPEECH_TRACE).
+// subtitles show in FRONTLINE_SPEECH_TRACE). A trailing "!" says it as a
+// script's own line would be (the director then keeps quiet for a while).
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,7 +41,8 @@ float s_rangeStep = 1.5f;  // s between the lines of a range (FRONTLINE_SPEECH_T
 struct Test {
     float at;
     frontline::speech::Line line;
-    int last;  // the range's last variant
+    int last;    // the range's last variant
+    bool scene;  // said as a script's own line ("!")
 };
 Test s_tests[kMaxTests];
 int s_numTests;
@@ -60,6 +63,7 @@ bool ReadTests(const char* env) {
         if (*p == '-') {
             t.last = (int)strtol(p + 1, (char**)&p, 10);
         }
+        t.scene = *p == '!';
         s_tests[s_numTests++] = t;
         p = strchr(p, ',');
         p = p != NULL ? p + 1 : NULL;
@@ -224,6 +228,7 @@ void SpeechThink(float now, CAIObject* player) {
     if (s_catalog != NULL && now >= 1.0f) {
         RunCatalog(player);
     }
+    SpeechDirectorThink(now, player);
     for (int k = 0; k < s_numTests; k++) {
         Test& t = s_tests[k];
         if (t.at <= 0.0f || now < t.at || t.line.variant > t.last) {
@@ -236,7 +241,7 @@ void SpeechThink(float now, CAIObject* player) {
             Trace("speech test: %p (rank %d, %.1f m from the player) says %d_%d bank %d line %d:%d", s->ai, s->rank,
                   DistanceXY(ToVec(s->ai->m_position), ToVec(player->m_position)), t.line.mission, t.line.stage,
                   t.line.bank, t.line.category, t.line.variant);
-            frontline::speech::Speak(NodeOf(s->ai), t.line);
+            frontline::speech::Speak(NodeOf(s->ai), t.line, 0, t.scene);
         }
         t.line.variant++;
         t.at = t.line.variant <= t.last ? now + s_rangeStep : 0.0f;
@@ -245,9 +250,13 @@ void SpeechThink(float now, CAIObject* player) {
 
 }  // namespace nai
 
+void NativeSpeechDirectorLevelStart(int mission, int stage, bool multiplayer);  // SpeechDirector.cpp
+
 void NativeSpeechLevelStart(int mission, int stage, bool multiplayer) {
     nai::s_numTests = 0;
     const char* catalog = getenv("FRONTLINE_SPEECH_CATALOG");
+    // The director stays off while the catalog maps the stage's own banks.
+    NativeSpeechDirectorLevelStart(mission, stage, multiplayer || catalog != NULL);
     if (!multiplayer && catalog != NULL && nai::s_catalog == NULL) {
         nai::s_catalog = fopen(catalog, "w");
         if (nai::s_catalog == NULL) {

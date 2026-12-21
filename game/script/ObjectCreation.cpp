@@ -3,6 +3,8 @@
 // their bounding volumes and scripts; queues Germans while too many are
 // alive; and manages "dump objects" (dropped weapons and health).
 #include "script/ObjectCreation.h"
+
+#include "ai/enhanced/EnhancedAI.h"
 #include "ai/AIFilter.h"
 #include "ai/AIDoodad.h"
 #include "anim/AnimObjectFactory.h"
@@ -786,6 +788,9 @@ BSGO_Soldier* CreateGerman(TriggerObject_struct* trigger, int arg, bool queue) {
     soldier->InitAI();
     ArmSoldier(soldier);
     NativeRankSpawned((int)(trigger - g_pTriggerObjects), soldier);
+    if (NativeAIOn()) {
+        NativeAISetRecord(soldier, (int)(trigger - g_pTriggerObjects));
+    }
     // Head tracking limits (look direction, pitch and yaw ranges).
     CSoldierObject* look = soldier->m_aiDoodad.m_pSoldier;
     CVector3 up(0.0f, 0.0f, 1.0f);

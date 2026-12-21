@@ -45,6 +45,8 @@ const char* const kShoutNames[] = {"pain", "death", "shout", "cover", "grenade",
 
 // --- the tags this window edits -----------------------------------------------------------
 
+const NativeEditorFrame* g_frame;  // this frame's (for LineDetails' owners)
+
 struct LineTags {
     std::string id, category, voice, note;
     unsigned ranks = 0;  // bit i: kRanks[i]
@@ -127,6 +129,7 @@ public:
     std::map<std::string, LineInfo> info;
     std::map<std::string, SetInfo> setInfo;
     std::string status;
+    std::string catalogStatus;  // why there are no subtitles, if there aren't
     bool loaded = false;
 
     void Load() {
@@ -180,7 +183,7 @@ public:
         m_saved = state;
         m_undo.clear();
         m_redo.clear();
-        status = "Loaded " + std::to_string(state.lines.size()) + " lines from " + m_path + status;
+        status = "Loaded " + std::to_string(state.lines.size()) + " lines from " + m_path;
     }
 
     bool Save() {
@@ -275,12 +278,29 @@ public:
     }
     const std::string& Path() const { return m_path; }
 
+    // The catalog again when its file changed since it was read (checked now
+    // and then): tools/speech.py catalog may run while the window is open.
+    void ReloadCatalogIfChanged() {
+        if (CatalogTime() != m_catalogTime) {
+            LoadCatalog();
+        }
+    }
+
 private:
+    static double CatalogTime() {
+        NSDictionary* attributes = [NSFileManager.defaultManager attributesOfItemAtPath:@(CatalogPath().c_str())
+                                                                                  error:nil];
+        return attributes != nil ? attributes.fileModificationDate.timeIntervalSince1970 : 0;
+    }
+
     void LoadCatalog() {
+        info.clear();
+        setInfo.clear();
+        m_catalogTime = CatalogTime();
         std::string error;
         NSMutableDictionary* root = ReadJSON(CatalogPath(), error);
         if (root == nil) {
-            status = "; no subtitles: run tools/speech.py catalog (" + error + ")";
+            catalogStatus = "No subtitles: run python3 tools/speech.py catalog (" + error + ")";
             return;
         }
         for (NSDictionary* l in root[@"lines"]) {
@@ -311,11 +331,13 @@ private:
                 info[lid] = li;
             }
         }
+        catalogStatus = info.empty() ? "No subtitles in " + CatalogPath() + ": run python3 tools/speech.py catalog" : "";
     }
 
     State m_saved;
     std::vector<State> m_undo, m_redo;
     std::string m_path;
+    double m_catalogTime = 0;
 };
 
 SpeechDocument& Doc() {
@@ -530,6 +552,20 @@ void LineDetails(SpeechDocument& doc, LineTags& t) {
     }
     ImGui::SameLine();
     ImGui::TextColored(kDim, "keys 1-9: voice V01-V09, then next");
+    // Soldiers of the open stage given this line (the stage overlay's "speech").
+    {
+        const std::string owners = SpeechOwners(g_frame, t.id);
+        if (!owners.empty()) {
+            ImGui::TextColored(ImVec4(0.3f, 0.9f, 1, 1), "this stage's own: %s", owners.c_str());
+        }
+        if (ImGui::Button("Give to the selected soldier")) {
+            if (!GiveSelectedSoldier(g_frame, t.id)) {
+                doc.status = "Select a soldier first (in the game view or the Squad window)";
+            }
+        }
+        ImGui::SameLine();
+        ImGui::TextColored(kDim, "his own line in this stage (Inspector: Speech)");
+    }
 
     ImGui::SetNextItemWidth(200);
     VoiceCombo("voice", doc, t.voice);
@@ -806,6 +842,7 @@ void SpeechWindow(const NativeEditorFrame* f) {
         return;
     }
     SpeechDocument& doc = Doc();
+    g_frame = f;
     static bool selectedFromEnv = false;
     if (!selectedFromEnv) {
         selectedFromEnv = true;
@@ -865,6 +902,14 @@ void SpeechWindow(const NativeEditorFrame* f) {
         ImGui::SameLine();
     }
     ImGui::TextColored(kDim, "%s", doc.status.c_str());
+    static double s_nextCatalogCheck = 0;  // once a second
+    if (ImGui::GetTime() >= s_nextCatalogCheck) {
+        s_nextCatalogCheck = ImGui::GetTime() + 1.0;
+        doc.ReloadCatalogIfChanged();
+    }
+    if (!doc.catalogStatus.empty()) {
+        ImGui::TextColored(kWarn, "%s", doc.catalogStatus.c_str());
+    }
     if (f != nullptr && f->speechStatus[0] != 0) {
         ImGui::TextColored(kDim, "game: %s", f->speechStatus);
     }
@@ -886,12 +931,75 @@ void SpeechWindow(const NativeEditorFrame* f) {
     ImGui::End();
 }
 
+const std::vector<SpeechLineBrief>& SpeechLineList() {
+    static std::vector<SpeechLineBrief> list;
+    static int builtAt = -1;
+    if (builtAt != ImGui::GetFrameCount()) {  // once a frame: the tags may change
+        builtAt = ImGui::GetFrameCount();
+        SpeechDocument& doc = Doc();
+        if (!doc.loaded) {
+            doc.Load();
+        }
+        list.clear();
+        for (const LineTags& t : doc.state.lines) {
+            SpeechLineBrief b;
+            b.id = t.id;
+            b.category = t.category;
+            auto it = doc.info.find(t.id);
+            if (it != doc.info.end()) {
+                b.text = it->second.text;
+                b.seconds = it->second.seconds;
+            }
+            list.push_back(b);
+        }
+    }
+    return list;
+}
+
+const SpeechLineBrief* SpeechLineFind(const std::string& id) {
+    for (const SpeechLineBrief& b : SpeechLineList()) {
+        if (b.id == id) {
+            return &b;
+        }
+    }
+    return nullptr;
+}
+
+const std::vector<std::string>& SpeechCategoryList() {
+    SpeechDocument& doc = Doc();
+    if (!doc.loaded) {
+        doc.Load();
+    }
+    return doc.categories;
+}
+
+void SpeechPlay(const std::string& id) {
+    SpeechDocument& doc = Doc();
+    for (const LineTags& t : doc.state.lines) {
+        if (t.id == id) {
+            PlayLine(doc, t);
+            return;
+        }
+    }
+    Play(id);
+}
+
 }  // namespace frontline::editor
 
 #else
 
 namespace frontline::editor {
 void SpeechWindow(const NativeEditorFrame*) {}
+const std::vector<SpeechLineBrief>& SpeechLineList() {
+    static std::vector<SpeechLineBrief> none;
+    return none;
+}
+const SpeechLineBrief* SpeechLineFind(const std::string&) { return nullptr; }
+const std::vector<std::string>& SpeechCategoryList() {
+    static std::vector<std::string> none;
+    return none;
+}
+void SpeechPlay(const std::string&) {}
 }  // namespace frontline::editor
 
 #endif  // FRONTLINE_EDITOR

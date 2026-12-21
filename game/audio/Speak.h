@@ -34,9 +34,31 @@ void NeedBank(int mission, int stage, int bank);
 bool CanSay(const Line& line);
 
 // `speaker` (a soldier) says `line`: the sound follows him (g_SoundSchedule)
-// and moves his face. volume: 0 for the usual dialogue level. Returns the
+// and moves his face. volume: 0 for the usual dialogue level. asScene: sent
+// as a script's own line would be (the director's tests). Returns the
 // sound's handle, or -1.
-int Speak(ISceneNode* speaker, const Line& line, int volume = 0);
+int Speak(ISceneNode* speaker, const Line& line, int volume = 0, bool asScene = false);
+
+// Voice-set categories (event 15; tools/speech.py VOICE_CATEGORIES).
+enum {
+    SHOUT_PAIN = 1,
+    SHOUT_DEATH,
+    SHOUT_COMBAT,
+    SHOUT_COVER,
+    SHOUT_GRENADE,
+    SHOUT_SUSPICIOUS,
+    SHOUT_MELEE,
+    SHOUT_ALARM,
+};
+
+// `speaker` shouts category `category` of the voice set in the Load bank
+// routed to `donor` (event 15, variant 1: the category's main range, drawn at
+// random), as the soldier scripts' own shouts. Returns the handle, or -1.
+int Shout(ISceneNode* speaker, int donor, int category);
+
+// Whether Speak or Shout is sending a line now (so the hooks that notice a
+// script's own dialogue can tell the director's apart).
+bool Speaking();
 
 // Cuts off a line Speak started (as the scripts' EndSound).
 void Hush(int handle);

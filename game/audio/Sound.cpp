@@ -3,6 +3,8 @@
 // banks), the PATH music track, sound streams, volumes, and the subtitles
 // and face animations carried in sound user data.
 #include "audio/Sound.h"
+
+#include "ai/enhanced/EnhancedAI.h"
 #include "audio/MusicPath.h"
 #include "audio/SoundTable.h"
 #include "audio/SoundSchedule.h"
@@ -191,6 +193,11 @@ int PlayScriptedSound(ISceneNode* node, CVector3 pos, const CSoundTable::SSoundP
     int number = 7;
     if (parms.m_altEvent) {
         number = 0xE;
+    }
+    // Rewritten: a script's own dialogue (category 1) keeps the speech
+    // director quiet for a while (it ignores its own lines).
+    if (parms.m_category == 1) {
+        NativeSpeechSceneLine();
     }
     int random = (int)MathFunRandomI64(parms.m_randomMin, parms.m_randomMax);
     event[0] = number;

@@ -97,6 +97,8 @@ struct State {
     bool squad;    // a Soldier* script: hears callouts
     bool roamer;   // a *_Roamer script: free to take flanking cover
     int rank;      // NATIVE_RANK_* (frontline/ranks.h): -1 unranked (ranks off, or not a placed soldier)
+    int record;    // the placement record it was made from (-1 unknown)
+    int assigned;  // the speech director's assignment + 1 for it (0 not looked up, -1 none)
     Vec3 post;     // where it was made: a rank with an "ai" post takes cover near it
     float postTraceAt;  // next "no cover at its post" trace line
     float nextSight;     // next refresh of m_targetVisible
@@ -142,6 +144,13 @@ struct State {
     float flushUntil;    // told to throw a flush grenade until then
     float searchStay;    // s it gets to reach its search spot
     float huntUntil;     // running at its search spot (as a charge) until then
+    // The speech director (SpeechDirector.cpp).
+    int voice;           // its voice: the director's voice bank + 1, 0 none yet
+    float talkUntil;     // saying a line until then
+    float speechRest;    // says nothing new before
+    float lastNearMiss;  // nearMissUntil when the director last looked (a new near miss: taunt)
+    float chatRest;      // no idle chat before (S5)
+    float mutterAt;      // a lone calm soldier's next mutter (0: not set yet)
 };
 
 // Its rank's "ai" rule (ranks.json), or NULL unranked; and the flags with
@@ -199,8 +208,43 @@ void ResetScriptBias();
 void ResetNavGraph();
 void ResetSquads();
 
-// The speech director's think, each AI frame (Speech.cpp).
+// The speech director's think, each AI frame (Speech.cpp: its tools, then
+// SpeechDirectorThink).
 void SpeechThink(float now, CAIObject* player);
+void SpeechDirectorThink(float now, CAIObject* player);
+
+// SpeechDirector.cpp: what the squad brain asks a soldier to say. Each says
+// a line of the soldier's (lines.json) or a shout of his voice set (event
+// 15), if the director lets him speak now (on, his voice loaded, no scene
+// talking, him not talking or resting, at most two talking). Returns whether
+// he speaks.
+enum SpeechIntent {
+    SAY_CONTACT,     // he sees the player (first contact, or found again)
+    SAY_ASSAULT,     // rushing him
+    SAY_MOVING,      // moving to cover (a bound, flank, fall back)
+    SAY_GRENADE,     // throwing one (a flush)
+    SAY_SUSPICIOUS,  // heard or saw something (his squad alerted)
+    // A leader's (S4): alarm after first contact, and orders.
+    SAY_ALARM,
+    SAY_HOLD,           // suppress, wait for a clear shot
+    SAY_SEARCH,
+    SAY_ASSAULT_ORDER,
+    SAY_FLUSH,
+    SAY_CALLOUT,  // where the player went (he just hid)
+    SAY_TAUNT,    // the director's own (near misses, the player reloading or hurt)
+    SAY_ACK,      // the director's own, after an order line
+    SAY_COUNT
+};
+bool SpeechSay(State* s, int intent, const char* why);
+bool SpeechCanSay(const State* s);
+// A leader's order: said now if he can (a line, or for some a shout; 30% of
+// order lines are acknowledged by a squadmate near him once it ends).
+// Returns how long the order's move should wait so it follows the voice:
+// 0.7 s after a line starts, 0.3 s after a shout, 0 if nothing was said.
+float SpeechOrder(State* leader, int intent, const char* why);
+// `s` says `intent` after `delay` s (if he still can then).
+void SpeechLater(State* s, int intent, float delay, const char* why);
+bool SpeechOn();  // the director runs this level (else GP9's voice-event barks)
 
 // GP9's squad AI (docs/port/squad-ai-plan.md): whether it runs now (the
 // enhanced AI and the Squad AI setting, which can change at any time).
@@ -302,6 +346,8 @@ bool Suppressing(const State* s);
 CCoverPoint* OrderedCover(State* s, const CAIFilterRealPosition* threat);
 void SquadMemberDied(State* s);
 bool SquadCenterOf(const State* s, Vec3* out);
+State* SquadLeaderOf(const State* s);  // its squad's leader, or NULL
+int SquadStateOf(const State* s);      // its squad's SQUAD_*, or -1 without one
 void FillSquadSoldiers(NativeEditorSquadView* v);
 
 // cover.cpp: the way out of a cover point (unit, from its orientation), where

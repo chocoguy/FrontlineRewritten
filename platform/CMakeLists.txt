@@ -42,6 +42,7 @@ add_library(frontline_platform STATIC
     src/pad.cpp
     src/prompts.cpp
     src/ranks.mm
+    src/speech.mm
     src/settings.cpp
     src/text.mm
     src/vi.cpp
@@ -64,7 +65,7 @@ target_include_directories(frontline_platform PRIVATE src)
 
 # The GX backend is Objective-C++ on Metal.
 set_source_files_properties(src/gx/display.mm src/gx/gx_metal.mm src/gx/gx_replace.mm src/mesh/mesh_cache.mm
-    src/mesh/mesh_draw.mm src/editor/editor.mm src/editor/editor_catalog.mm src/editor/editor_doc.mm src/editor/editor_imports.mm src/editor/editor_speech.mm src/editor/editor_ui.mm src/overlay.mm src/ranks.mm src/text.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    src/mesh/mesh_draw.mm src/editor/editor.mm src/editor/editor_catalog.mm src/editor/editor_doc.mm src/editor/editor_imports.mm src/editor/editor_speech.mm src/editor/editor_ui.mm src/overlay.mm src/ranks.mm src/speech.mm src/text.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 
 # The level editor's overlay (FRONTLINE_EDITOR, macOS dev builds): Dear ImGui
 # and ImGuizmo from third_party/, drawn by src/editor/editor.mm. Without it,
