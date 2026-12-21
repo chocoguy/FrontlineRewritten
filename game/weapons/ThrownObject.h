@@ -66,6 +66,7 @@ public:
     virtual int AttemptUpdate(float);  // 0x800B51D8
     virtual int BeginUpdate(float);  // 0x800B5458
     virtual void Draw(CDrawContext&);  // 0x800B5570
+    virtual void FinishUpdate(float);
     virtual void ConstrainVelocity();  // 0x800B5874
     virtual void OnCollision(const CCollision&);  // 0x800B5BDC
     virtual int Init();  // 0x800B5FEC

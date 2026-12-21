@@ -60,13 +60,7 @@ int CWeapon::Init() {
 }
 
 // The flash shows for m_flashDuration, then turns off.
-int CWeapon::GetMuzzleFlashStatus() {
-    if (m_flashTime > m_flashDuration) {
-        m_flashShown = false;
-        m_muzzleFlash = false;
-        m_muzzleFlash = false;
-        m_flashTime = 0.0f;
-    }
+int CWeapon::GetMuzzleFlashStatus() const {
     return m_muzzleFlash;
 }
 
@@ -343,7 +337,15 @@ void CWeapon::Update(float dt, bool paused) {
         if (!m_fired) {
             m_flashTime += dt;
         }
+        // (The original ended it when something asked whether it showed, so out
+        // of view it never did.)
+        if (m_flashTime > m_flashDuration) {
+            m_flashShown = false;
+            m_muzzleFlash = false;
+            m_flashTime = 0.0f;
+        }
     }
+    m_flashSpin = MathFunCosmeticReal(0.0f, 6.28f);
 }
 
 void CWeapon::Draw(CDrawContext& ctx) {
@@ -422,6 +424,7 @@ void CWeapon::Init(EWeaponTypes type, WeaponProperties_struct* props, ISceneNode
     m_flashShown = false;
     m_muzzleFlash = false;
     m_flashTime = 0.0f;
+    m_flashSpin = 0.0f;
     m_bDropped = false;
     m_speedScale = 1.0f;
     if (ammo > m_pProperties->m_maxAmmo) {

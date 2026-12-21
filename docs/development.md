@@ -48,6 +48,10 @@ The code in `game/` and `sdk/` is ours to change directly; there's no GameCube b
   python3 tools/smoke.py
   ```
   Mission 7 (the multiplayer maps) crashes when warped into, as it did before the restructure, so it's left out unless asked for (`--stages all`).
+  After touching anything that draws, or that has a `Draw`, add `--draw-check`: every stage must also draw without changing the game ([0005](architecture/0005-update-and-drawing.md)). It walks and fires a little in each stage. About 4 minutes with `--seconds 60 --jobs 7`:
+  ```sh
+  python3 tools/smoke.py --draw-check
+  ```
 - **Code check, for changes meant to do nothing** (moves, renames, removing dead code): snapshot the game's compiled code before and after, and compare. Every function should come out the same.
   ```sh
   python3 tools/codecheck.py snapshot build/release build/codecheck/before.json
@@ -55,7 +59,7 @@ The code in `game/` and `sdk/` is ours to change directly; there's no GameCube b
   ```sh
   python3 tools/codecheck.py compare build/codecheck/before.json build/codecheck/after.json
   ```
-- **Behavior:** play it in the app. Headless traces help find out why (`FRONTLINE_AI_TRACE`, `FRONTLINE_WEAPON_TRACE`, `FRONTLINE_REGEN_TRACE`, `FRONTLINE_GRENADE_TRACE`, `FRONTLINE_HIT_TRACE`).
+- **Behavior:** play it in the app. Headless traces help find out why (`FRONTLINE_AI_TRACE`, `FRONTLINE_WEAPON_TRACE`, `FRONTLINE_REGEN_TRACE`, `FRONTLINE_GRENADE_TRACE`, `FRONTLINE_HIT_TRACE`, and `FRONTLINE_SHOT_TRACE` for how well enemies shoot, in view and out of it).
 
 ## Tools
 
@@ -65,6 +69,7 @@ The code in `game/` and `sdk/` is ours to change directly; there's no GameCube b
 | `tools/extract_textures.py` | Every texture on the disc as a PNG, with an index of where each is used |
 | `tools/upscale_textures.py` | AI-upscales the dump's numbered level folders (4× models and characters, 2× level geometry) into `build/textures_up/`, one folder at a time and resumable; models go in `tools/upscale/` (ignored by git), and it runs under chaiNNer's bundled Python; the game draws its output in place of the originals ([texture-replacements.md](port/texture-replacements.md)) |
 | `tools/smoke.py` | The crash test above |
+| `tools/drawcheck.py` | Names what drawing changed, from logs made with `FRONTLINE_DRAW_CHECK=1` (`smoke.py --draw-check` runs it) |
 | `tools/codecheck.py` | The code comparison above |
 | `tools/bsdis.py` | Disassembles the level scripts (`.cbs`/`.sin`) |
 | `tools/bpd.py` | Reads a level's placed objects (`.bpd`) |

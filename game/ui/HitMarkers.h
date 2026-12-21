@@ -31,8 +31,10 @@ void NativeHitFromPoint(CPlayerObject* player, ISceneNode* source, const CVector
 // 4 left).
 void NativeHitFromSide(CPlayerObject* player, int side);
 
-// UserInterface::Draw, single player, while the HUD shows: draws the arcs
-// and ages them.
+// UserInterface::Draw, single player, while the HUD shows: draws the arcs.
 void NativeHitMarkers(CPlayerObject* player);
+
+// Once a frame while the HUD shows: ages them (UserInterface::Update).
+void NativeHitMarkersUpdate(CPlayerObject* player);
 
 #endif

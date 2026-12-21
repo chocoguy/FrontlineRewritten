@@ -132,8 +132,9 @@ public:
     /* 0x43D0 */ CCharacterShadow m_shadow;
     /* 0x4440 */ CJawController m_jaw;
     /* 0x4480 */ s32 m_defaultExpression;
-    /* 0x4484 */ u8 m_mmgFired;  // this frame: draw m_pMMGWeapon's flash on m_pMMG
-    /* 0x4485 */ u8 unk_0x4485[0x3];
+    /* 0x4484 */ u8 m_mmgFired;  // fired m_pMMG since the last FinishUpdate
+    u8 m_mmgFlash;  // m_pMMGWeapon's flash shows on m_pMMG this frame
+    /* 0x4486 */ u8 unk_0x4486[0x2];
     /* 0x4488 */ CStaticObject* m_pMMG;
     /* 0x448C */ CWeapon* m_pMMGWeapon;  // fires mounted machine guns
     /* 0x4490 */ f32 m_burstTimer;  // hits within it count as one burst
@@ -235,6 +236,8 @@ public:
     virtual int BeginUpdate(float);  // 0x800AC648
     void DrawMuzzleFlash(CDrawContext&, CWeapon*, bool);  // 0x800AC730
     virtual void Draw(CDrawContext&);  // 0x800AC9E4
+    virtual void FinishUpdate(float);
+    void UpdateFade();
     virtual void UpdateAnimation(float);  // 0x800ACFB8
     int SetFaceAnimationState(unsigned short, long);  // 0x800ADEAC
     void RemoveWeapons();  // 0x800ADEC0

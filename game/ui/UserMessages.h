@@ -81,11 +81,14 @@ public:
     /* 0x5F8 */ CFont* m_pSubtitleFont;
     /* 0x5FC */ CSprite* m_pBack;  // behind the top messages
     /* 0x600 */ CSprite* m_pSubtitleBack;
-    /* 0x604 */ f32 m_dt;  // frames this update (set by the main loop)
+    /* 0x604 */ u32 unk_0x604;
     /* 0x608 */ u8 m_show;  // the shell's message display option
     /* 0x609 */ u8 unk_0x609[0x3];
     void AddPopUpMessage(char*, unsigned char, unsigned short, unsigned short, unsigned char, unsigned char, unsigned char, unsigned char, unsigned char, unsigned char, unsigned char);  // 0x800B9420
-    void PopUpMessageHandler_Loop();  // 0x800B9A00
+    // Once a frame unless paused: moves messages to their rows and drops the
+    // ones whose time is up.
+    void Update(float);
+    void Draw();  // 0x800B9A00 (with Update)
     ~PopUpMessageHandler();  // 0x800BA304
     PopUpMessageHandler(char*, char*);  // 0x800BA3D0
 };

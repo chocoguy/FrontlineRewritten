@@ -104,7 +104,7 @@ void CAnimated::Draw(CDrawContext& ctx) {
     g_matStack->Push();
     g_matStack->Load(&localToCamera);
     DMClusterSynthesizeMatrices(0, (DMClusterObject_T*)&m_numClusterMatrices, m_pMesh,
-                                (CharOrient3_t*)m_pBaseFrame->jointData);
+                                (CharOrient3_t*)m_pBaseFrame->jointData, m_pOwner->m_bones);
     g_matStack->Pop();
 
     DMRenderResetState(render);

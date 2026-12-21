@@ -9,9 +9,9 @@
 // red as the fuse runs down.
 //
 // - Tracking: CThrownBullet::CheckEnemies (each frame of a thrown bullet's
-//   update) calls NativeTrackGrenade, which marks the grenade seen. The
-//   indicator draws the ones seen since it last drew, so a grenade that went
-//   off or was freed drops out by itself.
+//   update) calls NativeTrackGrenade, which marks the grenade seen.
+//   NativeGrenadeIndicatorUpdate keeps the ones seen since its last call, so
+//   a grenade that went off or was freed drops out by itself.
 // - Drawing: from UserInterface::Draw beside the damage vignette. The glyph
 //   and the arrow are textures made here (like the vignette's), drawn as
 //   quads with DrawPoly at priority 0x6E: over the vignette (0x6D), under
@@ -59,12 +59,13 @@ const float kFadeIn = 0.15f;       // s
 // 2D units aren't square: 640 x 448 fills a 4:3 picture, so a unit is
 // 0.933 times as wide as it is tall. Widths are divided by this.
 const float kUnitAspect = (448.0f * 4.0f / 3.0f) / 640.0f;
-const float kFrame = 1.0f / 60.0f; // the UI draws once a game frame
+const float kFrame = 1.0f / 60.0f; // the UI updates once a game frame
 
 const int kMaxTracked = 16;
 struct Tracked {
     CThrownBullet* grenade;
-    bool seen;          // updated since the last draw
+    bool seen;          // updated since the indicator's last update
+    bool marked;        // has a marker this frame
     float shown;        // s on screen (0: not yet)
     float phase;        // the pulse's
     float closest;      // to the player, for the trace
@@ -284,6 +285,7 @@ float s_dropAt = -1.0f;
 float s_dropAngle = 45.0f;
 float s_drawn;  // s the indicator has been called this stage
 bool s_dropped;
+float s_testPhase;
 
 void ReadDrop() {
     static bool read;
@@ -362,7 +364,30 @@ void NativeTrackGrenade(CThrownBullet* grenade) {
     }
 }
 
-void NativeGrenadeIndicator(CPlayerObject* player) {
+// How far `g` may be from the player and still have a marker.
+static float Reach(const CThrownBullet* g) { return g->m_pProps->m_radius * NativeGrenadeRadiusScale() + kMargin; }
+
+// How much of its fuse is left, 1 to 0.
+static float Fuse(const CThrownBullet* g) {
+    float life = (float)g->m_pProps->m_lifetime;
+    return life > 0.0f ? g->field_0x90 / life : 1.0f;
+}
+
+// Clockwise from where the player looks, across the ground (z up): the
+// camera's forward and right, flattened.
+static float Bearing(CPlayerObject* player, float dx, float dy) {
+    CVector3 look, side;
+    player->m_camera.GetForward(look);
+    player->m_camera.GetRightward(side);
+    float fl = sqrtf(look.x * look.x + look.y * look.y);
+    float rl = sqrtf(side.x * side.x + side.y * side.y);
+    if (!(fl > 1e-4f) || !(rl > 1e-4f)) {
+        return 0.0f;
+    }
+    return atan2f((dx * side.x + dy * side.y) / rl, (dx * look.x + dy * look.y) / fl);
+}
+
+void NativeGrenadeIndicatorUpdate(CPlayerObject* player) {
     bool show = Showing() && player != NULL;
     int markers = 0;
     ReadDrop();
@@ -373,23 +398,17 @@ void NativeGrenadeIndicator(CPlayerObject* player) {
             Drop(player);
         }
     }
-    if (show && TestOn() && Ready()) {
-        static float phase;
-        phase += kFrame * 10.0f;
-        for (int i = 0; i < 4; i++) {
-            DrawMarker(markers++, i * 1.5707964f, 1.0f - 0.3f * i, 1.0f, phase + i);
-        }
+    if (show && TestOn()) {
+        s_testPhase += kFrame * 10.0f;
+        markers = 4;
     }
     CVector3 me;
-    CVector3 look;
-    CVector3 side;
     if (show) {
         player->GetPosition(me);
-        player->m_camera.GetForward(look);
-        player->m_camera.GetRightward(side);
     }
     for (int i = 0; i < kMaxTracked; i++) {
         Tracked& t = s_tracked[i];
+        t.marked = false;
         if (t.grenade == NULL) {
             continue;
         }
@@ -415,36 +434,44 @@ void NativeGrenadeIndicator(CPlayerObject* player) {
         float dx = g->m_position.x - me.x;
         float dy = g->m_position.y - me.y;
         float dz = g->m_position.z - me.z;
-        float reach = g->m_pProps->m_radius * NativeGrenadeRadiusScale() + kMargin;
         float dist = sqrtf(dx * dx + dy * dy + dz * dz);
         t.closest = dist < t.closest ? dist : t.closest;
-        if (dist > reach) {
+        if (dist > Reach(g)) {
             t.shown = 0.0f;
             continue;
         }
-        if (!Ready()) {
-            continue;
-        }
-        // Clockwise from where the player looks, across the ground (z up):
-        // the camera's forward and right, flattened.
-        float fl = sqrtf(look.x * look.x + look.y * look.y);
-        float rl = sqrtf(side.x * side.x + side.y * side.y);
-        float angle = 0.0f;
-        if (fl > 1e-4f && rl > 1e-4f) {
-            float ahead = (dx * look.x + dy * look.y) / fl;
-            float right = (dx * side.x + dy * side.y) / rl;
-            angle = atan2f(right, ahead);
-        }
-        float life = (float)g->m_pProps->m_lifetime;
-        float fuse = life > 0.0f ? g->field_0x90 / life : 1.0f;
+        float fuse = Fuse(g);
         if (t.shown == 0.0f && TraceOn()) {
             fprintf(stderr, "[grenades] indicator: grenade %p %.1f away (reach %.1f), %.0f degrees clockwise, "
-                    "fuse %.0f%%\n", (void*)g, sqrtf(dx * dx + dy * dy + dz * dz), reach, angle * 57.29578f,
-                    fuse * 100.0f);
+                    "fuse %.0f%%\n", (void*)g, dist, Reach(g), Bearing(player, dx, dy) * 57.29578f, fuse * 100.0f);
         }
         t.shown += kFrame;
         // Faster as the fuse runs down: from about 1.3 to 4 pulses a second.
         t.phase += kFrame * (8.0f + 18.0f * (1.0f - Clamp01(fuse)));
-        DrawMarker(markers++, angle, fuse, Clamp01(t.shown / kFadeIn), t.phase);
+        t.marked = true;
+        markers++;
+    }
+}
+
+void NativeGrenadeIndicator(CPlayerObject* player) {
+    if (!Showing() || player == NULL) {
+        return;
+    }
+    int markers = 0;
+    if (TestOn() && Ready()) {
+        for (int i = 0; i < 4; i++) {
+            DrawMarker(markers++, i * 1.5707964f, 1.0f - 0.3f * i, 1.0f, s_testPhase + i);
+        }
+    }
+    CVector3 me;
+    player->GetPosition(me);
+    for (int i = 0; i < kMaxTracked; i++) {
+        const Tracked& t = s_tracked[i];
+        if (t.grenade == NULL || !t.marked || markers >= kMaxMarkers || !Ready()) {
+            continue;
+        }
+        const CThrownBullet* g = t.grenade;
+        float angle = Bearing(player, g->m_position.x - me.x, g->m_position.y - me.y);
+        DrawMarker(markers++, angle, Fuse(g), Clamp01(t.shown / kFadeIn), t.phase);
     }
 }

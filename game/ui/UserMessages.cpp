@@ -372,9 +372,27 @@ static inline int CountShowing(PopUpMessage* section) {
     return n;
 }
 
-// Draws the backgrounds and the messages of this player's view, scrolls
-// the ones moving into place and counts down their time.
-void PopUpMessageHandler::PopUpMessageHandler_Loop() {
+// Scrolls the messages moving into place and counts down their time.
+void PopUpMessageHandler::Update(float dt) {
+    for (int place = 0; place < PUM_NUM_PLACES; place++) {
+        PopUpMessage* m = m_messages[place];
+        for (int i = 0; i < POPUPS_IN_SECTION; i++, m++) {
+            if (m->Available()) {
+                continue;
+            }
+            if (m->Get_property() == 4) {
+                m->Scroll();
+            }
+            if (m->Get_onScreenTime() < 0.0f) {
+                m->Reset();
+            }
+            m->UpdateDisplayTime(0.016683351f * dt);
+        }
+    }
+}
+
+// Draws the messages in this player's view, over their backgrounds.
+void PopUpMessageHandler::Draw() {
     float left = 0.0f;
     float right = (float)g_screen.GetWidth();
     float subTop = 322.0f * g_screen.m_heightScale;
@@ -382,7 +400,6 @@ void PopUpMessageHandler::PopUpMessageHandler_Loop() {
     CScreen* screen = CScreen::GetCurrent();
     int screenW = screen->GetWidth();
     int screenH = screen->GetHeight();
-    float dt = 0.016683351f * m_dt;
     float vpWidth = g_viewport.m_width;
     float vpHeight = g_viewport.m_height;
     // Widescreen: the backgrounds reach the screen's edges.
@@ -478,9 +495,6 @@ void PopUpMessageHandler::PopUpMessageHandler_Loop() {
                 continue;
             }
             switch (m->Get_property()) {
-            case 4:
-                m->Scroll();
-                break;
             case 1:
                 if (!m_show) {
                     break;
@@ -523,12 +537,6 @@ void PopUpMessageHandler::PopUpMessageHandler_Loop() {
                     }
                 }
                 break;
-            }
-            if (!g_Pause.bIsGamePaused()) {
-                if (m->Get_onScreenTime() < 0.0f) {
-                    m->Reset();
-                }
-                m->UpdateDisplayTime(dt);
             }
         }
     }

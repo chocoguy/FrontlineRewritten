@@ -5,6 +5,7 @@ set(FRONTLINE_GAME_SOURCES
     core/ConfigFile.cpp
     core/DebugPicker.cpp
     core/DestructorQueue.cpp
+    core/DrawCheck.cpp
     core/EASystemBridge.cpp
     core/FileSystem.cpp
     core/GameLoop.cpp
@@ -138,6 +139,7 @@ set(FRONTLINE_GAME_SOURCES
     ai/PathNodeList.cpp
     ai/SearchNode.cpp
     ai/SearchNodeList.cpp
+    ai/ShotTrace.cpp
     ai/SoldierObject.cpp
     ai/TankObject.cpp
     # ai/enhanced/

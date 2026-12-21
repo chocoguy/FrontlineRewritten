@@ -123,7 +123,7 @@ void CTankObject::Draw(CDrawContext& ctx) {
         if (slot < 0 || slot >= 3 || m_weapons[slot] == NULL) {
             continue;
         }
-        IMovingSceneNode* flash = (IMovingSceneNode*)m_weapons[slot]->m_pMuzzleFlash;
+        CStaticObject* flash = m_weapons[slot]->m_pMuzzleFlash;
         if (flash == NULL || !(u8)m_weapons[slot]->GetMuzzleFlashStatus()) {
             continue;
         }
@@ -134,7 +134,7 @@ void CTankObject::Draw(CDrawContext& ctx) {
         tm.Ident();
         CMatrix muzzle;
         muzzle.Ident();
-        float angle = MathFunRandomReal(0.0f, 6.28f);
+        float angle = m_weapons[slot]->m_flashSpin;
         CHierObject* part = (CHierObject*)GetSubObject(i);
         if (part != NULL) {
             tm = part->m_tm;
@@ -147,8 +147,7 @@ void CTankObject::Draw(CDrawContext& ctx) {
                 scale.Scale(3.0f);
                 tm.Multiply(scale, tm);
             }
-            flash->SetTMLocalToWorld(tm);
-            flash->Draw(ctx);
+            flash->DrawAt(ctx, tm);
         }
     }
 }

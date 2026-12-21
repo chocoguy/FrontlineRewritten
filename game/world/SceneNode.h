@@ -39,6 +39,10 @@ public:
     virtual int AttemptUpdate(float);  // 0x8001AEBC
     virtual void OnCollision(const CCollision&);  // 0x8001AEC0
     virtual int CommitUpdate();  // 0x8001AEC4
+    // The end of the update, once every node has moved: what the frame shows
+    // and the next update reads (poses, what follows them, timers of what's
+    // shown). Draw only reads it (docs/architecture/0005).
+    virtual void FinishUpdate(float) {}
     virtual void Draw(CDrawContext&);  // 0x8001AEC8
     virtual const IVolume* GetLocalBoundingVolume(ISceneNode::EVolumeType) const;  // 0x8001AECC
     virtual const IVolume* GetWorldBoundingVolume(ISceneNode::EVolumeType) const;  // 0x8001AED4

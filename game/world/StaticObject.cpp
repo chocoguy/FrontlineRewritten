@@ -649,8 +649,12 @@ int CStaticObject::CommitUpdate() {
 }
 
 void CStaticObject::Draw(CDrawContext& ctx) {
+    DrawAt(ctx, m_tm);
+}
+
+void CStaticObject::DrawAt(CDrawContext& ctx, const CMatrix& tm) {
     if (m_drawEnabled) {
-        ctx.m_pWorld = &m_tm;
+        ctx.m_pWorld = &tm;
         if ((u8)m_pMesh->IsLightingEnabled()) {
             CStaticMesh::SetLightVolume(m_lightVolumes.GetVolume());
         }

@@ -32,6 +32,16 @@
 #include "weapons/IronSights.h"
 #include "weapons/SightMath.h"
 
+// Where each gun's sights landed on screen when last drawn, by its State's
+// place: for the level editor and FRONTLINE_SIGHT_CHECK. Drawing writes only
+// this (and it's kept apart, for tools/drawcheck.py to tell).
+struct NativeSightsDrawn {
+    int checkFrames;
+    bool drawn;  // the screen positions are this frame's
+    float rearNdc[2], frontNdc[2];
+};
+NativeSightsDrawn g_nativeSightsDrawn[16];
+
 namespace {
 
 // The player's guns, by weapon type (as in weapons.cpp).
@@ -228,9 +238,6 @@ struct State {
     bool haveCorrection;
     sight::Rigid correction;  // the lagged one
     sight::Mat4 applied;      // the last `local` with the correction in
-    int checkFrames;
-    bool drawn;               // the screen positions are this frame's
-    float rearNdc[2], frontNdc[2];
 };
 
 State g_states[16];
@@ -253,6 +260,7 @@ State* FindState(const CPlayerWeaponObject* weapon, bool create) {
     }
     std::memset(free, 0, sizeof(*free));
     free->weapon = weapon;
+    g_nativeSightsDrawn[free - g_states] = NativeSightsDrawn();
     return free;
 }
 
@@ -488,7 +496,8 @@ void NativeSightDrawCheck(const CPlayerWeaponObject* weapon, float tanX, float t
     if (state == nullptr) {
         return;
     }
-    state->drawn = false;
+    NativeSightsDrawn* on = &g_nativeSightsDrawn[state - g_states];
+    on->drawn = false;
     sight::Vec3 rear, front, up;
     if (state->raise <= 0.0f || !(tanX > 0.0f) || !(tanY > 0.0f) ||
         !SightsInEye(weapon, *s, state->applied, &rear, &front, &up)) {
@@ -498,13 +507,13 @@ void NativeSightDrawCheck(const CPlayerWeaponObject* weapon, float tanX, float t
     float rx, ry, fx, fy;
     if (sight::ScreenOffset(rear, 1.0f / tanX, 1.0f / tanY, 2.0f, 2.0f, &rx, &ry) &&
         sight::ScreenOffset(front, 1.0f / tanX, 1.0f / tanY, 2.0f, 2.0f, &fx, &fy)) {
-        state->drawn = true;
-        state->rearNdc[0] = rx;
-        state->rearNdc[1] = ry;
-        state->frontNdc[0] = fx;
-        state->frontNdc[1] = fy;
+        on->drawn = true;
+        on->rearNdc[0] = rx;
+        on->rearNdc[1] = ry;
+        on->frontNdc[0] = fx;
+        on->frontNdc[1] = fy;
     }
-    if (!Checking() || state->raise < 1.0f || !state->drawn || ++state->checkFrames % CheckEvery() != 1) {
+    if (!Checking() || state->raise < 1.0f || !on->drawn || ++on->checkFrames % CheckEvery() != 1) {
         return;
     }
     // In pixels of a 1080-line picture of the projection's own aspect.
@@ -512,8 +521,8 @@ void NativeSightDrawCheck(const CPlayerWeaponObject* weapon, float tanX, float t
     float aspect = tanX / tanY;
     CPlayerObject* player = weapon->m_pPlayer;
     std::fprintf(stderr, "[sights] %s: front %+.2f %+.2f px, rear %+.2f %+.2f px (1080p), view %.2f deg, at %.2f s\n",
-                 weapon->m_name, state->frontNdc[0] * half * aspect, state->frontNdc[1] * half,
-                 state->rearNdc[0] * half * aspect, state->rearNdc[1] * half, player != nullptr ? player->m_fov : 0.0f,
+                 weapon->m_name, on->frontNdc[0] * half * aspect, on->frontNdc[1] * half,
+                 on->rearNdc[0] * half * aspect, on->rearNdc[1] * half, player != nullptr ? player->m_fov : 0.0f,
                  ClockSeconds());
 }
 
@@ -631,9 +640,10 @@ void NativeSightsFillEditor(NativeEditorSights* out) {
     out->acting = ActiveSights(weapon) != nullptr;
     if (const State* state = out->acting ? FindState(weapon, false) : nullptr) {
         out->raise = state->raise;
-        out->drawn = state->drawn;
-        std::memcpy(out->rearNdc, state->rearNdc, sizeof(out->rearNdc));
-        std::memcpy(out->frontNdc, state->frontNdc, sizeof(out->frontNdc));
+        const NativeSightsDrawn& on = g_nativeSightsDrawn[state - g_states];
+        out->drawn = on.drawn;
+        std::memcpy(out->rearNdc, on.rearNdc, sizeof(out->rearNdc));
+        std::memcpy(out->frontNdc, on.frontNdc, sizeof(out->frontNdc));
     }
 }
 

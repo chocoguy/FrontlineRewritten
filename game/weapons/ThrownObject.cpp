@@ -275,9 +275,8 @@ void CThrownObject::ConstrainVelocity() {
 }
 
 // Rolls the mesh about the axis across its motion when moving fast enough.
-void CThrownObject::Draw(CDrawContext& ctx) {
-    CMatrix tm;
-    if (m_velocity.Length() > PropF(this, PROP_ROLL_SPEED)) {
+void CThrownObject::FinishUpdate(float) {
+    if (m_pResource != NULL && m_velocity.Length() > PropF(this, PROP_ROLL_SPEED)) {
         CVolSphere* sphere = (CVolSphere*)m_pLocalVolume;
         CVector3 axis;
         float zz = 0.0f * m_velocity.z;
@@ -291,11 +290,16 @@ void CThrownObject::Draw(CDrawContext& ctx) {
         } else {
             radius = 1.0f;
         }
+        CMatrix tm;
         tm.BuildRot(axis, m_move.Length() / radius);
         CQuaternion q;
         q.SetFromMatrix(tm);
         m_spin.Multiply(q);
     }
+}
+
+void CThrownObject::Draw(CDrawContext& ctx) {
+    CMatrix tm;
     m_spin.GetMatrix(tm);
     tm.Multiply(tm, m_tm);
     ctx.m_pWorld = &tm;

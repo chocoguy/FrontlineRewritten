@@ -32,7 +32,6 @@
 CSprite* UserInterface::headshotImages[20];
 CSprite* UserInterface::healthSprite;
 CSprite* UserInterface::compassSprite;
-CSprite* UserInterface::ammoSprite;
 CSprite* UserInterface::compassEdgeSprite;
 CSprite* UserInterface::hitMeterSprite;
 CSprite* UserInterface::blackSprite;
@@ -169,16 +168,12 @@ static inline void TypeSound() {
 }
 
 // The time stamp line, a character every 0.028 seconds.
-void DisplayTimeStamp(float dt) {
+static void TypeTimeStamp(float dt) {
     static float frame = 0.0f;
-    static float xxxTimeStampX = 40.0f;
-    static float xxxTimeStampY = 316.0f * g_screen.m_heightScale;
     if (timestamp[0] == 0) {
         bDoneParsingTimeStamp = 1;
         return;
     }
-    timestampFont->SetColor(CColor(0x80, 0x80, 0x80, (int)alpha));
-    timestampFont->DrawText(xxxTimeStampX, xxxTimeStampY, timestampDisplayText);
     if (bDoneParsingTimeStamp) {
         return;
     }
@@ -200,17 +195,13 @@ void DisplayTimeStamp(float dt) {
 }
 
 // The landmark line; the time stamp starts once it is typed.
-void DisplayLandmarkStamp(float dt) {
+static void TypeLandmarkStamp(float dt) {
     static float frame = 0.0f;
-    static float xxxLandmarkX = 40.0f;
-    static float xxxLandmarkY = 296.0f * g_screen.m_heightScale;
     if (landmark[0] == 0) {
         bDisplayTimeStamp = 1;
         bDoneParsingLandmark = 1;
         return;
     }
-    timestampFont->SetColor(CColor(0x80, 0x80, 0x80, (int)alpha));
-    timestampFont->DrawText(xxxLandmarkX, xxxLandmarkY, landmarkDisplayText);
     if (bDoneParsingLandmark) {
         return;
     }
@@ -239,10 +230,10 @@ void UpdateXFilesText(float dt) {
         return;
     }
     if (bDisplayLandmarkStamp) {
-        DisplayLandmarkStamp(dt);
+        TypeLandmarkStamp(dt);
     }
     if (bDisplayTimeStamp) {
-        DisplayTimeStamp(dt);
+        TypeTimeStamp(dt);
     }
     if (bDoneParsingTimeStamp && !bDoneFading) {
         static float xxxFadeValue = 21.0f;
@@ -256,6 +247,21 @@ void UpdateXFilesText(float dt) {
             bDoneShowingXFilesText = 0;
             alpha = 63.0f;
         }
+    }
+}
+
+void DrawXFilesText() {
+    if (bDoneShowingXFilesText) {
+        return;
+    }
+    const CColor color(0x80, 0x80, 0x80, (int)alpha);
+    if (bDisplayLandmarkStamp && landmark[0] != 0) {
+        timestampFont->SetColor(color);
+        timestampFont->DrawText(40.0f, 296.0f * g_screen.m_heightScale, landmarkDisplayText);
+    }
+    if (bDisplayTimeStamp && timestamp[0] != 0) {
+        timestampFont->SetColor(color);
+        timestampFont->DrawText(40.0f, 316.0f * g_screen.m_heightScale, timestampDisplayText);
     }
 }
 
@@ -422,6 +428,9 @@ static inline float TimerAlpha(float time) {
     return time > 1.0f ? 1.0f : time;
 }
 
+// The HUD draws nothing until its second update.
+static int s_updates;
+
 // Fades the HUD in, counts down how long the health, ammo and weapon name
 // stay up (any change shows them again), pulses and rumbles at low
 // health, turns the compass and counts down the hit markers.
@@ -520,6 +529,41 @@ void UserInterface::Update(float dt) {
     m_lastReserve = player->GetCurrentWeaponReserveAmoCount();
     m_lastClip = player->GetCurrentWeaponClipAmoCount();
     m_lastWeapon = (u32)PTR_TO_ADDR(player->GetCurrentWeapon());
+    if (++s_updates == 1) {
+        return;
+    }
+    // The health meter's mode, while there is a meter: it pulses at low health
+    // (and rumbles, above).
+    if (ShowsCompass() && m_healthAlpha * m_alpha > 0.0f) {
+        if (player->GetScriptObject() != NULL && m_lastHealth != (u32)health) {
+            bool low = (u32)health < 25;  // (below 0, dead, it isn't)
+            m_healthMode = low ? UI_SHOW_PULSE : UI_SHOW_FADE;
+            m_healthTime = low ? 5.0f : 4.5f;
+        }
+        m_lastHealth = health;
+    }
+    if (ShowsGauges() && !g_bInMultiplayerMode) {
+        NativeHitMarkersUpdate(player);
+        NativeGrenadeIndicatorUpdate(player);
+    }
+}
+
+// Whether the ammo, compass and the rest show: not in cinematics, with the
+// gun put away or in the level's intro; in multiplayer, not while paused, dead
+// or showing the scores either.
+bool UserInterface::ShowsGauges() const {
+    CPlayerObject* player = g_scene.GetPlayer(m_playerIndex);
+    if (m_letterbox || player->m_hideWeapon || (g_Pause.field_0x88 >= 3 && g_Pause.field_0x88 < 6)) {
+        return false;
+    }
+    return !g_bInMultiplayerMode || (!g_bMPEndLevel && !g_Pause.bIsGamePaused() && !player->m_dead &&
+                                     g_inputMgr.GetValue(player->m_controllerPort, 0x17) == 0);
+}
+
+// Rewritten's HUD setting can hide the compass, with the health meter and hit
+// markers around it.
+bool UserInterface::ShowsCompass() const {
+    return ShowsGauges() && (g_bInMultiplayerMode || NativeShowCompass());
 }
 
 // The red markers around the compass for recent hits (smaller with three
@@ -612,24 +656,7 @@ void UserInterface::DrawCompass() {
         circleSprite->DrawPoly(TempVerts, 24, (CSprite::EPolyPrimType)3);
     }
 
-    u32 health = 0;
-    BSObject* script = player->GetScriptObject();
-    if (script != NULL) {
-        int* data = (int*)script->m_gameObject->GetScriptData();
-        if (data != NULL) {
-            health = data[0];
-        }
-        if (m_lastHealth != health) {
-            if (health < 25) {
-                m_healthTime = 5.0f;
-                m_healthMode = UI_SHOW_PULSE;
-            } else {
-                m_healthTime = 4.5f;
-                m_healthMode = UI_SHOW_FADE;
-            }
-        }
-    }
-    m_lastHealth = health;
+    u32 health = ScriptHealth(player);
 
     if (!g_bInMultiplayerMode) {
         memcpy(TempVerts, CompassVerts, sizeof(CompassVerts));
@@ -833,7 +860,7 @@ void UserInterface::DrawBulletStats() {
         }
         bulletText->SetScale(sx, sy);
     }
-    ammoSprite = player->GetCurrentBulletSprite();
+    CSprite* ammoSprite = player->GetCurrentBulletSprite();
     if (ammoSprite == NULL) {
         return;
     }
@@ -1136,15 +1163,12 @@ void UserInterface::DrawScore() {
     smallMPFont->SetScale(sx, sy);
 }
 
-// Updates and draws the HUD (nothing on the first frame; the letterbox
+// Draws the HUD (nothing on the first frame; the letterbox
 // bars in cinematics; in multiplayer the scoreboard while dead or holding
 // the score button).
-void UserInterface::Draw(float dt) {
-    static bool firstframe = true;
+void UserInterface::Draw() {
     CPlayerObject* player = g_scene.GetPlayer(m_playerIndex);
-    Update(dt);
-    if (firstframe) {
-        firstframe = false;
+    if (s_updates < 2) {
         return;
     }
     if (m_letterbox) {
@@ -1194,9 +1218,7 @@ void UserInterface::Draw(float dt) {
             g_nativeHudShift = shift;
             DrawBulletStats();
             g_nativeHudShift = -shift;
-            // Rewritten's HUD setting: the compass, with the health meter and
-            // hit markers around it, can be hidden.
-            if (NativeShowCompass()) {
+            if (ShowsCompass()) {
                 DrawCompass();
                 DrawHitStatus();
             }
@@ -1209,7 +1231,6 @@ void UserInterface::Draw(float dt) {
             g_nativeHudShift = 0.0f;
         }
     }
-    firstframe = false;
 }
 
 static inline CSprite* NewSprite(const char* name, int priority) {
@@ -1259,7 +1280,6 @@ void UserInterface::Init() {
     if (blackSprite == NULL) {
         blackSprite = NewSprite("data\\blackSprite.gsh", 0xA);
     }
-    ammoSprite = NULL;
     LevelFileContentsStruct_* level = TLT_FindNextResourceByType((TLTResourceID)0xB, NULL);
     void* font = TLT_LoadFileFromLevelBigFile(ADDR_TO_PTR(char, level->fields[1].value), NULL);
     if (bulletText == NULL) {

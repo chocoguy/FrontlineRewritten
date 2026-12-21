@@ -74,10 +74,11 @@ public:
     /* 0x2D0 */ f32 m_speedScale;
     /* 0x2D4 */ ISceneNode* m_pHolder;
     /* 0x2D8 */ BSGO_Dummy m_bsgo;  // for proximity triggers once dropped
+    f32 m_flashSpin;  // the muzzle flash's turn about the barrel this frame
     virtual CWeapon* AsWeaponObject();  // 0x800D4F28
     virtual void GetPosition(CVector3&) const;  // 0x800D4F2C
     virtual int Init();  // 0x800D4F40
-    int GetMuzzleFlashStatus();  // 0x800D4F60
+    int GetMuzzleFlashStatus() const;  // 0x800D4F60
     void SetInfiniteAmo(bool);  // 0x800D4FAC
     bool CanCook() const;  // 0x800D4FBC
     int GetWeaponSoundType() const;  // 0x800D4FF8

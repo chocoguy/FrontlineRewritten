@@ -19,6 +19,7 @@
 #include "audio/Sound.h"
 #include "collision/SurfaceType.h"
 #include "render/DrawContext.h"
+#include "core/DrawCheck.h"
 #include "core/GameConfig.h"
 #include "ui/ShellMenu.h"
 #include "script/ScriptEvents.h"
@@ -249,14 +250,24 @@ void CAnimObject::SetNodeState(long node, long state) {
     m_anim.SetGeomNodeState(node, state);
 }
 
+// Poses the skeleton, seen or not (the original only posed what it drew, so
+// out of view an enemy aimed, looked and was hit in the pose he was last seen
+// in), with the bounds it is culled and shadowed by.
+void CAnimObject::FinishUpdate(float) {
+    CVector3 min;
+    CVector3 max;
+    m_anim.UpdateSkeletonMatrices(m_bones, &min, &max);
+    UpdateLocalBoundingVolume((ISceneNode::EVolumeType)3, min, max);
+    if (m_pLocalBound != NULL) {
+        m_pWorldBound->TransformedCopy(*m_pLocalBound, m_tm);
+    }
+}
+
 void CAnimObject::Draw(CDrawContext& ctx) {
     if (!g_config.field_0x3) {
         ctx.m_pWorld = &m_tm;
-        CVector3 min;
-        CVector3 max;
-        m_anim.UpdateSkeletonMatrices(m_bones, &min, &max);
+        drawcheck::Pose(*this);
         m_anim.Draw(ctx);
-        UpdateLocalBoundingVolume((ISceneNode::EVolumeType)3, min, max);
     }
 }
 
@@ -756,9 +767,6 @@ void CAnimObject::GetTMLocalToWorld(CMatrix& tm) const {
 }
 
 int CAnimObject::IsVisible(CDrawContext& ctx) const {
-    if (m_pLocalBound != NULL) {
-        m_pWorldBound->TransformedCopy(*m_pLocalBound, m_tm);
-    }
     if (m_pWorldBound != NULL) {
         return m_pWorldBound->TestVisibility(ctx);
     }

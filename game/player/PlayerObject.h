@@ -311,6 +311,7 @@ public:
     virtual const IVolume* GetWorldBoundingVolume(ISceneNode::EVolumeType) const;  // 0x800A50F8
     virtual const IVolume* GetLocalBoundingVolume(ISceneNode::EVolumeType) const;  // 0x800A513C
     virtual void Draw(CDrawContext&);  // 0x800A5180
+    virtual void FinishUpdate(float);
     virtual ~CPlayerObject();  // 0x800A61BC
     static void InitClass(CScreen*, CCamera*);  // 0x800A6300
     void CleanUp();  // 0x800A6314

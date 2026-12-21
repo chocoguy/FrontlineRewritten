@@ -1,5 +1,6 @@
 // CSoldierObject: the soldier characters (see Soldier_object.h).
 #include "ai/SoldierObject.h"
+#include "ai/ShotTrace.h"
 #include "ai/enhanced/EnhancedAI.h"
 #include "world/Corpses.h"
 #include "weapons/RewrittenWeapons.h"
@@ -343,6 +344,7 @@ bool CSoldierObject::FireMMG(CVector3& target, CStaticObject* gun) {
         dir.y = dir.y + barrel.y;
         dir.z = dir.z + barrel.z;
     }
+    shottrace::Fired(this, dir, CVector3(target.x - origin.x, target.y - origin.y, target.z - origin.z), true);
     m_pMMGWeapon->m_aimDir = dir;
     m_pMMGWeapon->m_aimOrigin = origin;
     m_pMMGWeapon->Shoot((EWeaponShootType)2, 0.0f, -1.0f);
@@ -384,6 +386,9 @@ bool CSoldierObject::FireWeapon(int slot, CVector3& from, CVector3& dir, float a
         aim.Normalize();
         aim.Constrain(barrel, 0.9848f);
         CWeapon** weapon = &m_pWeapons[slot];
+        if ((*weapon)->m_pProperties->m_isProjectile) {
+            shottrace::Fired(this, aim, dir, false);
+        }
         (*weapon)->m_aimDir = aim;
         (*weapon)->m_aimOrigin = origin;
         (*weapon)->Shoot((EWeaponShootType)2, accuracy, -1.0f);
@@ -399,6 +404,9 @@ bool CSoldierObject::FireWeapon(int slot, CVector3& from, CVector3& dir, float a
     GetForward(forward);
     aim.Constrain(forward, 0.766f);
     CWeapon** weapon = &m_pWeapons[slot];
+    if ((*weapon)->m_pProperties->m_isProjectile) {
+        shottrace::Fired(this, aim, dir, false);
+    }
     (*weapon)->m_aimDir = aim;
     (*weapon)->m_aimOrigin = origin;
     (*weapon)->Shoot((EWeaponShootType)2, accuracy, -1.0f);
@@ -889,7 +897,7 @@ void CSoldierObject::DrawMuzzleFlash(CDrawContext& ctx, CWeapon* weapon, bool mm
     if (flash == NULL || (!(u8)weapon->GetMuzzleFlashStatus() && !mmg)) {
         return;
     }
-    float spin = MathFunRandomReal(0.0f, 6.28f);
+    float spin = weapon->m_flashSpin;
     if (((int)weapon->m_flashTime & 3) != 0 && !mmg) {
         return;
     }
@@ -919,8 +927,7 @@ void CSoldierObject::DrawMuzzleFlash(CDrawContext& ctx, CWeapon* weapon, bool mm
         }
         tm.RotateY(spin);
     }
-    flash->SetTMLocalToWorld(tm);
-    flash->Draw(local);
+    flash->DrawAt(local, tm);
 }
 
 // Drops everything held: the hand objects and all weapons.
@@ -942,18 +949,10 @@ static inline void DropWeapons(CSoldierObject* soldier) {
     }
 }
 
-void CSoldierObject::Draw(CDrawContext& ctx) {
-    CDrawContext local(ctx);
-    if (g_config.field_0x3) {
-        return;
-    }
-    if (g_config.field_0x4) {
-        return;
-    }
-    m_anim.BindTexture(m_pBodyTexture, m_bodyTexturePart);
-    m_face.BindTexture(m_pFaceTexture, -1);
+// Fades the body out over the second half of the fade, dropping its weapons
+// on the way.
+void CSoldierObject::UpdateFade() {
     if (m_fading && m_fadeTime > 0.5f * m_fadeDuration) {
-        // Fade out over the second half.
         if (!m_fadeDropped && m_fadeTime > 0.75f * m_fadeDuration) {
             m_fadeDropped = 1;
             DropWeapons(this);
@@ -977,6 +976,50 @@ void CSoldierObject::Draw(CDrawContext& ctx) {
         m_face.m_animFlags |= 0x100;
         m_face.field_0xA3C = 0;
     }
+}
+
+// The pose, then what follows it: the objects in his hands and on his head,
+// the mounted gun he turns, and whether that gun's flash shows this frame.
+void CSoldierObject::FinishUpdate(float dt) {
+    UpdateFade();
+    CAnimObject::FinishUpdate(dt);
+    CharSkel_t* skel = m_anim.m_pSkel;
+    for (u32 i = 0; i < skel->numMatrices; i++) {
+        if (m_attachType[i] == SOLDIER_ATTACH_OBJECT) {
+            CMatrix tm;
+            GetAttachPointTM(tm, i);
+            ((CStaticObject*)m_attached[i])->SetTMLocalToWorld(tm);
+        }
+    }
+    bool turnsGun = m_floatingBoneOn && m_pFloatingObject != NULL;
+    if (turnsGun) {
+        CMatrix m;
+        m = m_tm;
+        m.PreTranslate(m_anim.m_frame.floatPos);
+        m.RotateZ(-m_anim.m_frame.floatRot.z);
+        m.RotateY(-m_anim.m_frame.floatRot.y);
+        m.RotateX(-m_anim.m_frame.floatRot.x);
+        m.Multiply(m_floatingTM, m);
+        m_pFloatingObject->SetTMLocalToWorld(m);
+    }
+    m_mmgFlash = m_mmgFired && turnsGun;
+    if (!m_mmgFired) {
+        m_pMMG = NULL;
+    }
+    m_mmgFired = 0;
+}
+
+void CSoldierObject::Draw(CDrawContext& ctx) {
+    CDrawContext local(ctx);
+    if (g_config.field_0x3) {
+        return;
+    }
+    if (g_config.field_0x4) {
+        return;
+    }
+    shottrace::Drawn(this);
+    m_anim.BindTexture(m_pBodyTexture, m_bodyTexturePart);
+    m_face.BindTexture(m_pFaceTexture, -1);
     CAnimObject::Draw(local);
     m_face.Draw(local);
     CharSkel_t* skel = m_anim.m_pSkel;
@@ -986,10 +1029,8 @@ void CSoldierObject::Draw(CDrawContext& ctx) {
         case SOLDIER_ATTACH_NONE:
             break;
         case SOLDIER_ATTACH_OBJECT: {
-            tm.Multiply(m_bones[skel->matrices[i].joint], m_tm);
-            tm.Multiply(m_attachTM[i], tm);
+            GetAttachPointTM(tm, i);
             CStaticObject* obj = (CStaticObject*)m_attached[i];
-            obj->SetTMLocalToWorld(tm);
             CStaticMesh* mesh = obj->m_pMesh;
             if ((u8)mesh->IsLightingEnabled()) {
                 CStaticMesh::SetLightVolume(local.m_pLightVolume);
@@ -1005,8 +1046,7 @@ void CSoldierObject::Draw(CDrawContext& ctx) {
             break;
         }
         case SOLDIER_ATTACH_MESH: {
-            tm.Multiply(m_bones[skel->matrices[i].joint], m_tm);
-            tm.Multiply(m_attachTM[i], tm);
+            GetAttachPointTM(tm, i);
             local.m_pWorld = &tm;
             CStaticMesh* mesh = (CStaticMesh*)m_attached[i];
             if ((u8)mesh->IsLightingEnabled()) {
@@ -1017,21 +1057,9 @@ void CSoldierObject::Draw(CDrawContext& ctx) {
         }
         }
     }
-    if (m_floatingBoneOn && m_pFloatingObject != NULL) {
-        CMatrix m;
-        m = m_tm;
-        m.PreTranslate(m_anim.m_frame.floatPos);
-        m.RotateZ(-m_anim.m_frame.floatRot.z);
-        m.RotateY(-m_anim.m_frame.floatRot.y);
-        m.RotateX(-m_anim.m_frame.floatRot.x);
-        m.Multiply(m_floatingTM, m);
-        m_pFloatingObject->SetTMLocalToWorld(m);
-        if (m_mmgFired) {
-            DrawMuzzleFlash(local, m_pMMGWeapon, true);
-        }
+    if (m_mmgFlash && m_pMMGWeapon != NULL) {
+        DrawMuzzleFlash(local, m_pMMGWeapon, true);
     }
-    m_mmgFired = 0;
-    m_pMMG = NULL;
     m_shadow.Draw(ctx);
 }
 
@@ -1403,6 +1431,7 @@ int CSoldierObject::Init() {
     m_noNonVisDestruct = 0;
     field_0x3161 = 0;
     m_mmgFired = 0;
+    m_mmgFlash = 0;
     m_pMMG = NULL;
     m_pMMGWeapon = g_WeaponFactory.CreateWeapon((EWeaponTypes)0x1A, this, 999);
     m_burstTimer = 0.0f;

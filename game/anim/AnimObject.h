@@ -186,6 +186,7 @@ public:
     void SetWorldBoundingVolume(ISceneNode::EVolumeType, IVolume*);  // 0x800951B0
     void SetLocalBoundingVolume(ISceneNode::EVolumeType, IVolume*);  // 0x800951DC
     virtual void Draw(CDrawContext&);  // 0x80095208
+    virtual void FinishUpdate(float);
     void SetNodeState(long, long);  // 0x800952A4
     void SetMoveTarget(const CVector3&);  // 0x800952C8
     int FinishAnimationState(long, bool);  // 0x80095508

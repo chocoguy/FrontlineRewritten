@@ -33,5 +33,8 @@ u32 MathFunRandomUI32Raw();  // 0..0x7FFFFFFF
 extern bool g_bMathFunRandomSeeded;
 float MathFunRandomRealSigned(float lo, float hi);  // 0x80092CBC
 float MathFunRandomReal(float lo, float hi);  // 0x80092D60
+// lo..hi for what only shows (a muzzle flash's spin): a sequence of its own, so
+// effects never change what the game rolls next.
+float MathFunCosmeticReal(float lo, float hi);
 
 #endif

@@ -4,7 +4,7 @@
 // drawn by NativeCorpsesDraw in its last pose (nothing updates it, so its
 // animation stays on the death animation's last frame). It stays for
 // kHoldSeconds from the script's FadeOut, then fades as the original does
-// (CSoldierObject::Draw's fade, run by NativeCorpsesUpdate) and goes. Everything else the
+// (CSoldierObject::UpdateFade, run by NativeCorpsesUpdate) and goes. Everything else the
 // soldier held goes back as CleanUp would give it: the hit volumes, the
 // weapons, a helmet object (its mesh is kept on the head as a bare mesh), the
 // AI. Its two bounding boxes come from a pool too, so the body uses copies of
@@ -46,12 +46,15 @@ struct Corpse {
     CSoldierObject* soldier;
     CVolBox localBound;
     CVolBox worldBound;
-    unsigned int drawn;  // the draw pass it was last in view
 };
 
 // Oldest first.
 Corpse s_corpses[kMaxCorpses];
 int s_numCorpses;
+
+// The draw pass each was last in view, noted as they're drawn: only which body
+// goes to make room depends on it, never play.
+unsigned int s_lastDrawn[kMaxCorpses];
 unsigned int s_drawPass;
 
 void Release(int i) {
@@ -61,7 +64,7 @@ void Release(int i) {
         s_corpses[i].soldier = s_corpses[i + 1].soldier;
         s_corpses[i].localBound = s_corpses[i + 1].localBound;
         s_corpses[i].worldBound = s_corpses[i + 1].worldBound;
-        s_corpses[i].drawn = s_corpses[i + 1].drawn;
+        s_lastDrawn[i] = s_lastDrawn[i + 1];
         s_corpses[i].soldier->m_pLocalBound = &s_corpses[i].localBound;
         s_corpses[i].soldier->m_pWorldBound = &s_corpses[i].worldBound;
     }
@@ -71,7 +74,7 @@ void Release(int i) {
 // failing that the oldest.
 void MakeRoom() {
     for (int i = 0; i < s_numCorpses; i++) {
-        if (s_corpses[i].drawn != s_drawPass) {
+        if (s_lastDrawn[i] != s_drawPass) {
             Release(i);
             return;
         }
@@ -106,9 +109,9 @@ bool NativeCorpseKeep(CSoldierObject* soldier) {
     if (s_numCorpses == kMaxCorpses) {
         MakeRoom();
     }
+    s_lastDrawn[s_numCorpses] = s_drawPass;
     Corpse& c = s_corpses[s_numCorpses++];
     c.soldier = soldier;
-    c.drawn = s_drawPass;
 
     // CSoldierObject::CleanUp, but for the bounding boxes and the helmet.
     if (soldier->m_pLocalVolume != NULL) {
@@ -142,6 +145,8 @@ bool NativeCorpseKeep(CSoldierObject* soldier) {
     soldier->m_aiDoodad.CleanUp();
     // Its script is destroyed with it.
     soldier->m_pScriptObject = NULL;
+    // Its last pose, for good: no update reaches it any more.
+    soldier->FinishUpdate(0.0f);
     return true;
 }
 
@@ -151,10 +156,11 @@ void NativeCorpsesUpdate(float dt) {
         CSoldierObject* soldier = s_corpses[i].soldier;
         soldier->m_fadeTime += seconds;
         if (soldier->m_fadeDuration == kHoldDuration && soldier->m_fadeTime >= kHoldSeconds) {
-            // Draw fades over the second half of the duration.
+            // (UpdateFade fades over the second half of the duration.)
             soldier->m_fadeDuration = 2.0f * kFadeSeconds;
             soldier->m_fadeTime = kFadeSeconds;
         }
+        soldier->UpdateFade();
         if (soldier->m_fadeTime >= soldier->m_fadeDuration) {
             Release(i);
         } else {
@@ -168,7 +174,7 @@ void NativeCorpsesDraw(CDrawContext& ctx) {
     for (int i = 0; i < s_numCorpses; i++) {
         CSoldierObject* soldier = s_corpses[i].soldier;
         if (soldier->IsDrawEnabled() && soldier->IsVisible(ctx)) {
-            s_corpses[i].drawn = s_drawPass;
+            s_lastDrawn[i] = s_drawPass;
             soldier->Draw(ctx);
         }
     }

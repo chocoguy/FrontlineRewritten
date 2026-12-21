@@ -326,7 +326,7 @@ SIMCTL_CHILD_FRONTLINE_DISC="$PWD/orig/GMFE69/disc" xcrun simctl launch --consol
 | `apps/installer/` | Frontline Installer |
 | `content/` | Rewritten's own data: level overlays and the color grade |
 | `tests/` | `datacheck` (file formats on your disc), `ostest` (the OS layer), `aitest`, `sighttest`, `limitertest`, `textest`, `installertest` |
-| `tools/` | `extract_dol.py`, `smoke.py`, `codecheck.py`, `extract_textures.py`, `upscale_textures.py`, `bsdis.py`, `bpd.py`, `build_report.py`, `restructure/` (the 2026-12-19 file map) |
+| `tools/` | `extract_dol.py`, `smoke.py`, `drawcheck.py`, `codecheck.py`, `extract_textures.py`, `upscale_textures.py`, `bsdis.py`, `bpd.py`, `build_report.py`, `restructure/` (the 2026-12-19 file map) |
 | `orig/` | Your disc (gitignored) |
 | `docs/` | [development.md](docs/development.md), `architecture/` (decisions on pointers, threads, byte order and code conventions), `port/` (feature plans and status logs) |
 

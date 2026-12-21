@@ -53,6 +53,7 @@ public:
     /* 0x31A8 */ u32 m_firePoint;  // attach point of the muzzle
     /* 0x31AC */ int m_hideMode;  // 3: hide while reloading or out of ammo
     /* 0x31B0 */ int m_hideFrames;  // skip drawing this many frames
+    u8 m_hidden;  // this one
     /* 0x31B4 */ char m_name[0x1E];
     /* 0x31D2 */ u8 m_inView : 1;  // copied from the player each frame
     /* 0x31D2 */ u8 m_active : 1;  // updated and drawn
@@ -78,6 +79,7 @@ public:
     void Shoot(EWeaponShootType, int);  // 0x800A8030
     bool IsSelectable() const;  // 0x800A8074
     virtual void Draw(CDrawContext&);  // 0x800A80B4
+    virtual void FinishUpdate(float);
     virtual int CommitUpdate();  // 0x800A8630
     virtual int AttemptUpdate(float);  // 0x800A8634
     virtual int BeginUpdate(float);  // 0x800A8638

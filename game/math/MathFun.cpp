@@ -112,6 +112,14 @@ float MathFunRandomReal(float lo, float hi) {
     return (hi - lo) * (RANDOM_SCALE * (float)MathFunRandomUI32Raw()) + lo;
 }
 
+float MathFunCosmeticReal(float lo, float hi) {
+    static u32 state = 0x2545F491;
+    state ^= state << 13;
+    state ^= state >> 17;
+    state ^= state << 5;
+    return (hi - lo) * (RANDOM_SCALE * (float)(state & 0x7FFFFFFF)) + lo;
+}
+
 // lo..hi with a random sign.
 float MathFunRandomRealSigned(float lo, float hi) {
     float value = MathFunRandomReal(lo, hi);

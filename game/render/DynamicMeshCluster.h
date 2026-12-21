@@ -27,7 +27,7 @@ void DMClusterBindSkeleton(DMClusterObject_T*, CharSkel_t*);  // 0x800F5290
 void DMClusterInitObject(DMClusterObject_T*, float(*)[3][4], float(*)[3][4], unsigned long);  // 0x800F5298
 void DMClusterSkelTraverse(CharFrame_t*, CharSkel_t*, CMatrix*, CVector3*, CVector3*);  // 0x800F52A8
 void DMClusterSkelTraverseHeirarchy(CharOrient3_t*, CharSkel_t*, CMatrix*, CVector3*, CVector3*);  // 0x800F53C0
-void DMClusterSynthesizeMatrices(unsigned long, DMClusterObject_T*, CDMesh*, CharOrient3_t*);  // 0x800F561C
+void DMClusterSynthesizeMatrices(unsigned long, DMClusterObject_T*, CDMesh*, CharOrient3_t*, const CMatrix* bones);  // 0x800F561C
 void DMClusterShutdown();  // 0x800F57B4
 void DMClusterInit();  // 0x800F57DC
 

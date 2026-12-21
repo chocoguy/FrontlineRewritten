@@ -4,6 +4,8 @@
 // frame, the game's core global objects, and the out-of-line definitions of
 // the ISceneNode / IMovingSceneNode defaults.
 #include "core/Main.h"
+#include "core/DrawCheck.h"
+#include "ai/ShotTrace.h"
 #include "ai/AIFilter.h"
 #include "render/FadeIn.h"
 #include "render/FadeOut.h"
@@ -327,9 +329,29 @@ static void LoadTheGame() {
     SendRenderList();
 }
 
+// What of the 2D over the scene shows this frame (single player).
+enum {
+    OVERLAY_HUD = 1,
+    OVERLAY_STAMP = 2,  // the landmark and time stamps
+};
+
+// Queued before the scene's own 2D (pop-up messages, crosshair, scope): at
+// the same priority, what's queued later is on top.
+static void DrawOverlays(int overlays) {
+    drawcheck::Begin();
+    if (overlays & OVERLAY_HUD) {
+        g_scene.GetPlayer(0)->m_ui.Draw();
+    }
+    if (overlays & OVERLAY_STAMP) {
+        DrawXFilesText();
+    }
+    drawcheck::End();
+}
+
 // One frame of a level: input, the multiplayer clock, game update, HUD,
 // pause menu and drawing (one viewport per player in multiplayer).
 static void GameLoop() {
+    int overlays = 0;
     float dt = GetFrameDelta();
     g_frameNum++;
     g_prevMainTime = g_mainTime;
@@ -390,6 +412,7 @@ static void GameLoop() {
             }
             CDestructorQueue::Execute();
             Gameloop_Loop(dt);
+            shottrace::Tick();
             if (g_inputMgr.GetValue(0, 0x88)) {
                 CScreen::Capture();
             }
@@ -399,18 +422,18 @@ static void GameLoop() {
             g_updateTime = 0;
             g_scene.Update(dt);
             g_aigAIFilterGlobalObject.UpdateToGlobals();
-            DebugProfTimerResume(2);
             if (!g_unplugged && !g_bInMultiplayerMode) {
-                g_scene.GetPlayer(0)->m_ui.Draw(dt);
+                g_scene.GetPlayer(0)->m_ui.Update(dt);
                 UpdateXFilesText(dt);
+                overlays = OVERLAY_HUD | OVERLAY_STAMP;
             }
-            DebugProfTimerPause(2);
         }
     } else {
         g_prevUpdateTime = g_updateTime;
         g_updateTime = 0;
         if (g_scene.GetPlayer(0)->m_ui.m_letterbox && !g_unplugged) {
-            g_scene.GetPlayer(0)->m_ui.Draw(dt);
+            g_scene.GetPlayer(0)->m_ui.Update(dt);
+            overlays = OVERLAY_HUD;
         }
         // The multiplayer clock stops while paused.
         if (g_bInMultiplayerMode && g_Shell.m_mpTimeLimitOn) {
@@ -422,17 +445,23 @@ static void GameLoop() {
     }
     DebugProfTimerPause(1);
 
-    g_pPopUpMessageHandler[0]->m_dt = dt;
-    g_pPopUpMessageHandler[1]->m_dt = dt;
-    g_pPopUpMessageHandler[2]->m_dt = dt;
-    g_pPopUpMessageHandler[3]->m_dt = dt;
     UpdateSubtitles(dt);
     unsigned long frames = dt;
     g_Pause.PauseUpdate(frames);
-    if (!g_bInMultiplayerMode) {
-        g_Pause.PauseDraw(frames);
+    if (g_bInMultiplayerMode) {
+        for (int i = 0; i < g_NumPlayers; i++) {
+            g_scene.GetPlayer(i)->m_ui.Update(dt);
+        }
+    }
+    if (!g_Pause.bIsGamePaused() && !g_bMPEndLevel) {
+        for (int i = 0; i < g_NumPlayers; i++) {
+            g_pPopUpMessageHandler[g_scene.GetPlayer(i)->field_0x768]->Update(dt);
+        }
     }
 
+    // The update is done: from here the frame is drawn, which changes nothing
+    // in the game (docs/architecture/0005; the pause menu, over a stopped game,
+    // still animates as it draws).
     PROFILE_BEGIN(PROFBIN_DRAW);
     DebugProfTimerResume(2);
     g_prevDrawTime = g_drawTime;
@@ -454,7 +483,7 @@ static void GameLoop() {
             g_viewport.SetViewport(g_screen);
             g_scene.SetCamera(&g_scene.GetPlayer(i)->m_camera);
             g_scene.Draw(g_viewport, g_screen, theRenderList, g_fog);
-            g_scene.GetPlayer(i)->m_ui.Draw(dt);
+            g_scene.GetPlayer(i)->m_ui.Draw();
             theRenderList.Restart();
         }
         // With three players the unused quarter shows the scores.
@@ -471,9 +500,24 @@ static void GameLoop() {
         g_viewport.SetViewport(g_screen);
         g_Pause.PauseDraw(frames);
     } else {
-        NativeEditorBeginDraw();  // the editor's free camera, while it flies
-        g_scene.Draw(g_viewport, g_screen, theRenderList, g_fog);
-        NativeEditorEndDraw(editorFrozen);  // the camera put back; the editor's snapshot
+        const int times = drawcheck::DrawTimes();
+        if (times == 0) {
+            g_Pause.PauseDraw(frames);  // (the level's intro runs in it)
+        }
+        for (int i = times; i > 0; i--) {
+            DrawOverlays(overlays);
+            if (i == 1) {
+                g_Pause.PauseDraw(frames);
+            }
+            NativeEditorBeginDraw();  // the editor's free camera, while it flies
+            drawcheck::Begin();
+            g_scene.Draw(g_viewport, g_screen, theRenderList, g_fog);
+            drawcheck::End();
+            NativeEditorEndDraw(editorFrozen);  // the camera put back; the editor's snapshot
+            if (i > 1) {
+                theRenderList.Restart();
+            }
+        }
     }
     g_drawTime += OSGetTick();
     DebugProfTimerPause(2);

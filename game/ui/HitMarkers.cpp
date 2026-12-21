@@ -57,7 +57,7 @@ const float kUnseenRange = 20.0f;  // a hit with no source is taken from this fa
 // 2D units aren't square: 640 x 448 fills a 4:3 picture, so a unit is
 // 0.933 times as wide as it is tall. Widths are divided by this.
 const float kUnitAspect = (448.0f * 4.0f / 3.0f) / 640.0f;
-const float kFrame = 1.0f / 60.0f;  // the UI draws once a game frame
+const float kFrame = 1.0f / 60.0f;  // the UI updates once a game frame
 
 const int kMaxMarkers = 8;
 struct Marker {
@@ -311,7 +311,7 @@ void NativeHitFromSide(CPlayerObject* player, int side) {
     Add(player, x, y, "script's hit from a side");
 }
 
-void NativeHitMarkers(CPlayerObject* player) {
+void NativeHitMarkersUpdate(CPlayerObject* player) {
     if (player == NULL) {
         return;
     }
@@ -332,6 +332,19 @@ void NativeHitMarkers(CPlayerObject* player) {
         Add(player, x, y, "test hit");
         s_nextTest++;
     }
+    for (int i = 0; i < kMaxMarkers; i++) {
+        Marker& m = s_markers[i];
+        if (m.live && !paused) {
+            m.age += kFrame;
+            m.live = m.age < kHold + kFade;
+        }
+    }
+}
+
+void NativeHitMarkers(CPlayerObject* player) {
+    if (player == NULL || !On()) {
+        return;
+    }
     if (s_arc == NULL) {
         s_arc = MakeArc();
         if (s_arc == NULL) {
@@ -339,19 +352,9 @@ void NativeHitMarkers(CPlayerObject* player) {
         }
     }
     for (int i = 0; i < kMaxMarkers; i++) {
-        Marker& m = s_markers[i];
-        if (!m.live) {
-            continue;
-        }
-        if (!paused) {
-            m.age += kFrame;
-        }
-        if (m.age >= kHold + kFade) {
-            m.live = false;
-            continue;
-        }
+        const Marker& m = s_markers[i];
         float angle;
-        if (!Bearing(player, m.x, m.y, &angle)) {
+        if (!m.live || !Bearing(player, m.x, m.y, &angle)) {
             continue;
         }
         float strength = m.age <= kHold ? 1.0f : 1.0f - (m.age - kHold) / kFade;

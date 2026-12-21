@@ -1,6 +1,6 @@
-// dmcluster: skinning. The skeleton is traversed into joint matrices
-// (kept in _scratchMats too), and each mesh cluster's matrix is built from
-// a joint matrix with the cluster's blended rotation.
+// dmcluster: skinning. The skeleton is traversed into joint matrices, and
+// each mesh cluster's matrix is built from a joint matrix with the cluster's
+// blended rotation.
 #include "render/DynamicMeshCluster.h"
 #include "render/DynamicMesh.h"
 #include "anim/Skeleton.h"
@@ -9,8 +9,6 @@
 #include "math/Trig.h"
 
 static CMatrixStack* _dmeshStack;
-// [0] the root, then the joint matrices of the last traversal.
-static CMatrix _scratchMats[0x80];
 
 static inline float AngleToRadians(long angle) {
     return (6.2831855f * (float)angle) / 65536.0f;
@@ -81,7 +79,7 @@ void DMClusterSkelTraverse(CharFrame_t* frame, CharSkel_t* skel, CMatrix* matric
     g_matStack->SetCurrent();
 }
 
-// Builds each joint's matrix (into `matrices` and _scratchMats) and the
+// Builds each joint's matrix (into `matrices`) and the
 // bounds of the joint positions (a joint that lowers a minimum isn't
 // checked against the maximum, as the original).
 void DMClusterSkelTraverseHeirarchy(CharOrient3_t* orients, CharSkel_t* skel, CMatrix* matrices, CVector3* min,
@@ -89,8 +87,6 @@ void DMClusterSkelTraverseHeirarchy(CharOrient3_t* orients, CharSkel_t* skel, CM
     CharSkelBone_t* bone = skel->bones;
     u16 count = skel->numJoints;
     skel->bones[0].offset[2] = 0.0f;
-    _dmeshStack->Store(&_scratchMats[0]);
-    CMatrix* scratch = &_scratchMats[1];
     int depth = -1;
     float lo[4];
     float hi[4];
@@ -133,10 +129,8 @@ void DMClusterSkelTraverseHeirarchy(CharOrient3_t* orients, CharSkel_t* skel, CM
             hi[2] = pos.z;
         }
         _dmeshStack->Store(matrices);
-        *scratch = *matrices;
         bone++;
         matrices++;
-        scratch++;
     }
     if (min != NULL) {
         min->x = lo[0];
@@ -152,9 +146,10 @@ void DMClusterSkelTraverseHeirarchy(CharOrient3_t* orients, CharSkel_t* skel, CM
 
 // Writes buffer `buffer`'s cluster matrices (times the current matrix):
 // each cluster's joint rotation is blended between the base pose and
-// `orients` by its weight.
+// `orients` by its weight. `bones` are the character's joint matrices for the
+// same pose (the original took those of whichever skeleton was traversed last).
 void DMClusterSynthesizeMatrices(unsigned long buffer, DMClusterObject_T* cluster, CDMesh* mesh,
-                                 CharOrient3_t* orients) {
+                                 CharOrient3_t* orients, const CMatrix* bones) {
     float (*out)[3][4] = cluster->m_matrices[buffer];
     CharOrient3_t* base;
     if (mesh->field_0x5 == 1) {
@@ -178,11 +173,11 @@ void DMClusterSynthesizeMatrices(unsigned long buffer, DMClusterObject_T* cluste
         s16 dy = o.y - by;
         s16 dz = o.z - bz;
         CMatrix m;
-        m = _scratchMats[1 + matrix];
+        m = bones[matrix];
         // (The products are shifted unsigned, as the original.)
         _matrix_rot_yzx(m, bx + ((u32)(dx * weight) >> 12), by + ((u32)(dy * weight) >> 12),
                         bz + ((u32)(dz * weight) >> 12));
-        m.SetPos(*(CVector3*)_scratchMats[1 + joint].m[3]);
+        m.SetPos(*(const CVector3*)bones[joint].m[3]);
         CMatrix current;
         g_matStack->Store(&current);
         CMatrix result;

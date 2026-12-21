@@ -557,20 +557,36 @@ void CScene::Draw(CViewport& viewport, CScreen& screen, CRenderList&, CFog& fog)
     RunModCommands(this);
 }
 
-// One frame: exclusion timers, BeginUpdate/ConstrainVelocity/UpdateAI/
-// CommitAI on every node, then the motion in sub-steps of at most
-// MAX_TIME_STEP. A step that would make something penetrate is shortened
-// to the first contact; touching pairs get OnCollision before the commit.
-// If a step gets shorter than 1/64 everything halts for the frame. Bullets
-// move last, in one step, each hitting only its first contact.
+// One frame: everything moves (Advance), then every node finishes the update
+// with what the frame shows and the next one reads.
 void CScene::Update(float dt) {
-    static bool isCSFWarningEnabled = true;
     if (dt == 0.0f) {
         return;
     }
     if (dt > 6.0f) {
         dt = 6.0f;
     }
+    Advance(dt);
+    FinishUpdate(dt);
+}
+
+void CScene::FinishUpdate(float dt) {
+    m_deferMods = true;
+    for (ISceneNode* node = m_pFirst; node != NULL; node = View(node)->m_next) {
+        node->FinishUpdate(dt);
+    }
+    m_deferMods = false;
+    RunModCommands(this);
+}
+
+// A frame's motion: exclusion timers, BeginUpdate/ConstrainVelocity/UpdateAI/
+// CommitAI on every node, then the motion in sub-steps of at most
+// MAX_TIME_STEP. A step that would make something penetrate is shortened
+// to the first contact; touching pairs get OnCollision before the commit.
+// If a step gets shorter than 1/64 everything halts for the frame. Bullets
+// move last, in one step, each hitting only its first contact.
+void CScene::Advance(float dt) {
+    static bool isCSFWarningEnabled = true;
     for (SExclusionEntry* e = m_exclusions.begin(); e != m_exclusions.end();) {
         if (e->m_time == 0.0f) {
             WakePlayers(*e);

@@ -93,6 +93,8 @@ public:
     CPlayerObject* FindClosestPlayer(CVector3);  // 0x800DA540
     void Draw(CViewport&, CScreen&, CRenderList&, CFog&);  // 0x800DA67C
     void Update(float);  // 0x800DA8F4
+    void Advance(float);  // Update but for its end
+    void FinishUpdate(float);  // every node's FinishUpdate
     // Visits the nodes touching `volume` until a visit returns true.
     bool VisitAllNodesInVolume(dwi::IVisitor<ISceneNode>&, const IVolume&, ISceneNode::EVolumeType, bool skipWorld);  // 0x800DB458
     bool VisitAllStaticObjects(dwi::IVisitor<ISceneNode>&);  // true if a visit stopped it  // 0x800DB5C0

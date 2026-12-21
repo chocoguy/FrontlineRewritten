@@ -229,6 +229,7 @@ public:
     virtual int IsVisible(CDrawContext&) const;  // 0x800AFC00
     virtual void OnCollision(const CCollision&);  // 0x800AFC08
     virtual void Draw(CDrawContext&);  // 0x800B013C
+    void DrawAt(CDrawContext&, const CMatrix& tm);  // as if at `tm` (a shared muzzle flash)
     virtual int CommitUpdate();  // 0x800B01C8
     virtual int AttemptUpdate(float);  // 0x800B04B8
     virtual int BeginUpdate(float);  // 0x800B1248

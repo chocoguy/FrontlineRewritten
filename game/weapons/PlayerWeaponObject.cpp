@@ -11,6 +11,7 @@
 #include "world/Scene.h"
 #include "render/Camera.h"
 #include "render/DrawContext.h"
+#include "core/DrawCheck.h"
 #include "render/ParticleSystem.h"
 #include "render/Sprite.h"
 #include "render/Screen.h"
@@ -198,8 +199,7 @@ void CPlayerWeaponObject::Draw(CDrawContext& ctx) {
     if (ctx.field_0x114 != (int)m_pPlayer->field_0x768) {
         return;
     }
-    if (m_hideFrames > 0) {
-        m_hideFrames--;
+    if (m_hidden) {
         return;
     }
     if (g_bInMultiplayerMode && m_pSleeveTexture != NULL) {
@@ -308,7 +308,7 @@ void CPlayerWeaponObject::Draw(CDrawContext& ctx) {
     ctx.m_pProj = &proj;
     ctx.m_ViewProj.Multiply(*ctx.m_pView, *ctx.m_pProj);
     ctx.m_pWorld = &m_tm;
-    m_anim.UpdateSkeletonMatrices(m_bones, NULL, NULL);
+    drawcheck::Pose(*this);
     NativeSightDrawCheck(this, sightTanX, sightTanY);
     bool draw = true;
     // (The scale and the word after it are saved as two doubles.)
@@ -335,6 +335,21 @@ void CPlayerWeaponObject::Draw(CDrawContext& ctx) {
     ctx.m_ViewProj = viewProj;
     ((f64*)ctx.m_scale)[0] = savedScale0;
     ((f64*)ctx.m_scale)[1] = savedScale1;
+}
+
+// Poses the arms and gun, and counts down the frames a gun just picked up
+// stays hidden.
+void CPlayerWeaponObject::FinishUpdate(float) {
+    if (!m_active) {
+        return;
+    }
+    m_anim.UpdateSkeletonMatrices(m_bones, NULL, NULL);
+    if (!m_pPlayer->m_hideWeapon) {
+        m_hidden = m_hideFrames > 0;
+        if (m_hidden) {
+            m_hideFrames--;
+        }
+    }
 }
 
 int CPlayerWeaponObject::CommitUpdate() { return 0; }
@@ -507,6 +522,7 @@ void CPlayerWeaponObject::Init(EWeaponTypes type, int ammo, CPlayerObject* playe
     m_pMuzzleFlash = NULL;
     m_flashPos = CVector3(0.0f, 0.0f, 0.0f);
     m_hideFrames = 0;
+    m_hidden = 0;
 }
 
 CPlayerWeaponObject::~CPlayerWeaponObject() {}

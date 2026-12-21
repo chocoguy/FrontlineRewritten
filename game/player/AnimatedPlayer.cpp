@@ -54,6 +54,7 @@ int CAnimatedPlayer::AttemptUpdate(float dt) {
         return 0;
     }
     m_pWeapons[m_curWeapon]->m_muzzleFlash = held->GetMuzzleFlashStatus();
+    m_pWeapons[m_curWeapon]->m_flashSpin = held->m_flashSpin;
     // A rocket launcher is shown empty while it reloads.
     if (held->m_refireTime > 60.0f &&
         (m_pWeapons[m_curWeapon]->m_weaponType == 0x21 || m_pWeapons[m_curWeapon]->m_weaponType == 0x22)) {
@@ -330,6 +331,7 @@ int CAnimatedPlayer::Init() {
     m_noNonVisDestruct = 0;
     field_0x3161 = 0;
     m_mmgFired = 0;
+    m_mmgFlash = 0;
     m_pMMG = NULL;
     m_pMMGWeapon = NULL;
     m_burstTimer = 0.0f;

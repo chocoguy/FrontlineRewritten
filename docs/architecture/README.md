@@ -8,6 +8,7 @@ Phase 0 made these calls before any porting started. Each one records the proble
 | [0002](0002-threads-interrupts-and-time.md) | Threads, interrupts and time | Real threads, but only one runs at a time, picked by a GameCube-style scheduler. Interrupts arrive at safe points. A 59.94 Hz clock drives game time. |
 | [0003](0003-byte-order.md) | Byte order | CPU-read files are little-endian (the swaps turn off). GPU memory stays big-endian, as on hardware, and the Metal layer decodes it. |
 | [0004](0004-compiler-rules.md) | Compiler, types and code conventions | Where the code lives (`game/`, `sdk/`), how it's edited and checked, the types and the compiler flags. |
+| [0005](0005-update-and-drawing.md) | Update and drawing | The update produces everything a frame shows, for what's out of view too. Drawing only reads it, and a checker proves it. |
 
 ## Repo shape
 

@@ -84,3 +84,4 @@ Implemented in `platform/src/os/` as planned, with these details:
 
 - **The high frame rate is gone.** The display still presents from its own `CAMetalDisplayLink` at the screen's rate, but it shows the frame GX copied; nothing is recorded or replayed (`gx_record`, `frame_motion` and the camera hooks were removed with Classic mode).
 - **There's no GameCube build to keep unchanged.** `SPIN_WAIT()` (`sdk/types.h`) stays: it's still how a spin-wait reaches a safe point.
+- **Drawing twice is safe now** (E1, 2026-12-21). "The game's own drawing never runs twice: it moves the game on" above no longer holds: see [0005](0005-update-and-drawing.md).

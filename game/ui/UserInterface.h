@@ -75,7 +75,9 @@ public:
     void DrawFragCount(bool);  // 0x800BD864
     void DrawViewportEdge();  // 0x800BE108
     void DrawScore();  // 0x800BE590
-    void Draw(float);  // 0x800BEB24
+    void Draw();  // 0x800BEB24 (with Update)
+    bool ShowsGauges() const;
+    bool ShowsCompass() const;
     void Init();  // 0x800BEE4C
     ~UserInterface();  // 0x800BF2D4
     UserInterface();  // 0x800BF3EC
@@ -83,7 +85,6 @@ public:
     static CSprite* headshotImages[20];  // 0x80188CC0 (multiplayer characters)
     static CSprite* healthSprite;  // 0x8034EBC0
     static CSprite* compassSprite;  // 0x8034EBC4
-    static CSprite* ammoSprite;  // 0x8034EBC8
     static CSprite* compassEdgeSprite;  // 0x8034EBCC
     static CSprite* hitMeterSprite;  // 0x8034EBD0
     static CSprite* blackSprite;  // 0x8034EBD4
@@ -99,9 +100,9 @@ OFFSET_ASSERT(UserInterface, m_letterbox, 0x800);
 SIZE_ASSERT(UserInterface, 0x824);
 
 // Free functions
-void DisplayTimeStamp(float);  // 0x800BA8E4
-void DisplayLandmarkStamp(float);  // 0x800BAB5C
+// The landmark and time stamps, typed out and then faded.
 void UpdateXFilesText(float);  // 0x800BADE0
+void DrawXFilesText();
 void SetXFilesTextOnscreenTime(float);  // 0x800BAEC4
 void SetTimeStampString(char*);  // 0x800BAECC
 void SetLandmarkStampString(char*);  // 0x800BAF58

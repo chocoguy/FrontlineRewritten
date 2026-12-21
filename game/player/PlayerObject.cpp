@@ -53,6 +53,7 @@
 #include "core/Main.h"
 #include "core/GameConfig.h"
 #include "player/RegenHealth.h"
+#include "ai/ShotTrace.h"
 #include "ui/HitMarkers.h"
 #include "weapons/IronSights.h"
 #include "frontline/mods.h"
@@ -1384,6 +1385,9 @@ void CPlayerObject::HandleBulletCollision(CBullet* bullet, const CCollision& cls
     }
     if (projectile != NULL || impact) {
         ISceneNode* firedBy = bullet->GetFiredBy();
+        if (projectile != NULL) {
+            shottrace::HitPlayer(firedBy);
+        }
         BS_STRUCT_HitByBulletInfo_struct* event =
             (BS_STRUCT_HitByBulletInfo_struct*)BSEventGetEventMemoryBlock(sizeof(BS_STRUCT_HitByBulletInfo_struct));
         event->m_bulletType = bullet->GetScriptBulletType();
@@ -2613,6 +2617,24 @@ static inline void SetQuadX(_spritepolyvert* v, float x0, float x1) {
     v[3].x = x0;
 }
 
+// Whether the held gun's overlay (a scope's, or the Bazooka's) is up.
+static bool OverlayUp(CPlayerObject* player, CWeapon* weapon, CPlayerWeaponObject* current) {
+    // Rewritten's iron sights: a scope's overlay waits for the gun to rise.
+    return NativeSightOverlay(current, player->m_zoomed) && weapon != NULL && current != NULL &&
+           (!weapon->m_bReloading || weapon->m_reserveAmmo == 0);
+}
+
+// The gun in the player's hands (none on a mounted gun).
+static CPlayerWeaponObject* HeldGun(CPlayerObject* player) {
+    return !player->m_onMG && player->m_curWeapon >= 0 ? player->m_weapons[player->m_curWeapon] : NULL;
+}
+
+// Whether the view is a scope's, which the next update zooms and turns by.
+void CPlayerObject::FinishUpdate(float) {
+    CPlayerWeaponObject* current = HeldGun(this);
+    m_scopeView = OverlayUp(this, HeldWeapon(this), current) && (g_cheats.field_0x2 ? 3 : current->m_hideMode) == 3;
+}
+
 // The HUD of this player's view: pop-up messages, multiplayer frag count,
 // the crosshair, scope overlays (sniper scopes with their crosshair lines,
 // binoculars) and the mounted gun's muzzle flash.
@@ -2621,29 +2643,14 @@ void CPlayerObject::Draw(CDrawContext& ctx) {
         return;
     }
     if (!g_Pause.bIsGamePaused() && !g_bMPEndLevel) {
-        g_pPopUpMessageHandler[field_0x768]->PopUpMessageHandler_Loop();
+        g_pPopUpMessageHandler[field_0x768]->Draw();
     }
     if (g_bInMultiplayerMode && m_dead && !g_bMPEndLevel && !g_Pause.bIsGamePaused()) {
         m_ui.DrawFragCount(false);
     }
     CWeapon* weapon = HeldWeapon(this);
-    CPlayerWeaponObject* current;
-    if (m_onMG) {
-        current = NULL;
-    } else if (m_curWeapon >= 0) {
-        current = m_weapons[m_curWeapon];
-    } else {
-        current = NULL;
-    }
-    bool scope = false;
-    m_scopeView = 0;
-    // Rewritten's iron sights: a scope's overlay waits for the gun to rise.
-    if (NativeSightOverlay(current, m_zoomed) && weapon != NULL && current != NULL &&
-        (!weapon->m_bReloading || weapon->m_reserveAmmo == 0)) {
-        int mode = g_cheats.field_0x2 ? 3 : current->m_hideMode;
-        m_scopeView = mode == 3;
-        scope = current->m_pSprite0 != NULL;
-    }
+    CPlayerWeaponObject* current = HeldGun(this);
+    bool scope = OverlayUp(this, weapon, current) && current->m_pSprite0 != NULL;
     if (!m_scopeView || !scope) {
         CSprite* crosshair = NULL;
         if (current != NULL) {

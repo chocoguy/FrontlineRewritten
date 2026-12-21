@@ -389,6 +389,8 @@ void Gameloop_Init(GameloopProgressFn progress, CSprite*, CSprite* sprite) {
         }
         g_bMPEndLevel = 0;
     }
+    // What's drawn before the first update (D-Day opens paused) is posed too.
+    g_scene.FinishUpdate(0.0f);
     CTankObject::VerifyAIDataSize();
     DebugProfTimerInitAll();
     DebugProfTimerRegister(0, "Total", -1);
@@ -507,6 +509,7 @@ void Gameloop_Restart() {
     g_pWorld->m_sceneLinks[1] = 0;
     g_pWorld->m_sceneLinks[0] = 0;
     g_scene.SetWorld(g_pWorld);
+    g_scene.FinishUpdate(0.0f);
     MUSIC_Start(0, 500, 0);
     g_SoundSchedule.Init();
     SoundSetMasterVolume(0x7F);

@@ -64,5 +64,8 @@ void NativeTrackGrenade(CThrownBullet* grenade);
 // setting on.
 class CPlayerObject;
 void NativeGrenadeIndicator(CPlayerObject* player);
+// Once a frame while the HUD shows: which grenades have a marker, and its
+// fade and pulse (UserInterface::Update).
+void NativeGrenadeIndicatorUpdate(CPlayerObject* player);
 
 #endif
