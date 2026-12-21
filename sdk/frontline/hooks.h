@@ -60,6 +60,12 @@ int NativeUnfairAI(void);
 // (native/weapons.h). It can change at any time (FRONTLINE_FULL_AUTO=0|1).
 int NativeFullAutoSpringfield(void);
 
+// Slam fire (GPM7), from the app's Settings or the O key on the Mac: held,
+// the player's Winchester 1897 fires each time its pump closes, about twice
+// as fast (weapons/RewrittenWeapons.h). It can change at any time
+// (FRONTLINE_SLAM_FIRE=0|1).
+int NativeSlamFire(void);
+
 // The HUD, from the app's Settings (shown unless turned off): whether the
 // compass, with the health meter and hit markers around it, is drawn.
 // Hidden, hits show as arcs around the crosshair (native/hit_markers.h). It

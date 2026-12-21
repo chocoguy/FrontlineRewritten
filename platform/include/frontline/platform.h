@@ -142,6 +142,11 @@ void SetFieldOfView(float degrees);
 // overrides it).
 void SetFullAutoSpringfield(bool on);
 
+// Slam fire (GPM7): the player's Winchester 1897 fires each time its pump
+// closes while the trigger is held. It can change while the game runs
+// (FRONTLINE_SLAM_FIRE=0|1 overrides it).
+void SetSlamFire(bool on);
+
 // The HUD: whether the compass, with the health meter and hit markers around
 // it, is drawn (shown unless turned off). It can change while the game runs
 // (FRONTLINE_COMPASS=0|1 overrides it).

@@ -74,8 +74,14 @@ int NativeWeaponRename(const char* text, char* out, int size);
 int NativeWeaponNamesOn(void);
 
 // The HUD's name for the player's `weapon` (UserInterface's DrawWeaponName):
-// its own, or the renamed one.
+// its own, or the renamed one. With slam fire on, the shotgun's says so:
+// "Winchester 1897 (Slam Fire)".
 const char* NativeWeaponName(const CPlayerWeaponObject* weapon);
+
+// UserInterface::Update, each frame: 1 when the HUD should show the weapon
+// name again, as on a weapon switch: slam fire (NativeSlamFire) was just
+// turned on or off while `player` holds the shotgun.
+int NativeWeaponNameChanged(const CPlayerObject* player);
 
 // CPlayerWeaponObject::BeginUpdate, after its animation: Rewritten's fixes to
 // the animated pose. The shotgun's walk animations drop its hammer and its

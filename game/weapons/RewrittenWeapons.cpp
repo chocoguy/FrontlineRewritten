@@ -21,6 +21,11 @@
 // Rewritten's magazines (GPM1, GPM3, GPM4) and the round in the chamber
 // (GPM6) are here too: CWeapon fills clips to NativeClipSize, and reloads to
 // NativeClipLimit.
+//
+// Slam fire (GPM7, NativeSlamFire): a Winchester 1897 held with the trigger
+// down fires as its pump closes, with no trigger pull in between. Its firing
+// animation (the shot, then the pump) plays kSlamFireSpeed times as fast, and
+// its refire wait (kSlamFireWait) brings the next shot just as the pump ends.
 
 #include <cstdio>
 #include <cstdlib>
@@ -143,6 +148,18 @@ const int kFiringState = 8;
 // The Full Auto Springfield: about the BAR's rate.
 const int kFullAutoSpringfield = 7;
 
+// The shotgun's firing animation: the shot at 0, the pump sound at 28 ticks,
+// the end at 44 (60 ticks a second). Held, the shotgun fires every 41
+// frames (88 rpm): its 40-frame wait, then the 0x15 that restarts it.
+const int kShotgunFiring = 8004;
+const float kShotgunFiringTicks = 44.0f;
+
+// GPM7, slam fire: the firing animation twice as fast, so the pump closes 22
+// frames after the shot, and the next shot then (0x15 restarts the animation
+// just before its end). A shot each 22 frames, about 160 rpm, measured.
+const float kSlamFireSpeed = 2.0f;
+const float kSlamFireWait = kShotgunFiringTicks / kSlamFireSpeed - 1.0f;
+
 // The player's `weapon` in single player.
 bool PlayersInRewritten(const CWeapon* weapon) {
     return !g_bInMultiplayerMode && weapon != NULL &&
@@ -160,6 +177,11 @@ const Rate* RateOf(const CWeapon* weapon) {
         }
     }
     return NULL;
+}
+
+// The player's shotgun with slam fire on.
+bool SlamFiring(const CWeapon* weapon) {
+    return weapon != NULL && weapon->m_weaponType == kShotgun && NativeSlamFire() && PlayersInRewritten(weapon);
 }
 
 bool SemiAuto(const CWeapon* weapon) {
@@ -260,6 +282,9 @@ float NativeRefireRate(const CWeapon* weapon) {
     if (weapon != NULL && weapon->m_weaponType == kSpringfield && NativeFullAutoSpringfield() &&
         PlayersInRewritten(weapon)) {
         return kFullAutoSpringfield;
+    }
+    if (SlamFiring(weapon)) {
+        return kSlamFireWait;
     }
     const Rate* r = RateOf(weapon);
     if (r == NULL) {
@@ -479,6 +504,14 @@ float NativeAnimChannelSpeed(void* animated, int state) {
             return ReloadSpeed();
         }
     }
+    // GPM7: the slam-firing shotgun's shot and pump.
+    if (state == kShotgunFiring && NativeSlamFire()) {
+        CAnimObject* owner = ((CAnimated*)animated)->m_pOwner;
+        CPlayerWeaponObject* weapon = owner != NULL ? owner->AsPlayerWeaponObject() : NULL;
+        if (weapon != NULL && SlamFiring(weapon->m_pWeapon)) {
+            return kSlamFireSpeed;
+        }
+    }
     if (s_numNests == 0 || !WeaponsOn()) {
         return 1.0f;
     }
@@ -543,10 +576,28 @@ int NativeWeaponNamesOn(void) { return WeaponsOn() ? 1 : 0; }
 
 const char* NativeWeaponName(const CPlayerWeaponObject* weapon) {
     static char renamed[64];
+    static char slam[80];
     if (!WeaponsOn() || !NativeWeaponRename(weapon->m_name, renamed, sizeof(renamed))) {
         return weapon->m_name;
     }
+    // GPM7: the shotgun's name says when it slam-fires.
+    if (SlamFiring(weapon->m_pWeapon)) {
+        std::snprintf(slam, sizeof(slam), "%s (Slam Fire)", renamed);
+        return slam;
+    }
     return renamed;
+}
+
+int NativeWeaponNameChanged(const CPlayerObject* player) {
+    static int last = -1;  // the game image starts over each stage
+    int now = NativeSlamFire();
+    bool changed = last >= 0 && now != last;
+    last = now;
+    if (changed && TraceOn()) {
+        std::fprintf(stderr, "[weapons] %.3f slam fire %s\n", Seconds(), now ? "on" : "off");
+    }
+    const CWeapon* held = changed && player != NULL ? HeldWeapon(player) : NULL;
+    return held != NULL && held->m_weaponType == kShotgun && PlayersInRewritten(held) ? 1 : 0;
 }
 
 // GPM4: the shotgun's hammer (joint Hammer_01, its x angle in 1/65536 turns).
@@ -556,7 +607,6 @@ const char* NativeWeaponName(const CPlayerWeaponObject* weapon) {
 // (8004) it falls at the shot and stays down through the pump.
 namespace {
 const int kHammerCocked = 6478;  // the idle's furthest back
-const int kShotgunFiring = 8004;  // the shot and the pump (the pump sound at 28)
 const float kPumpTicks = 28.0f;  // into 8004, the pump cocks it again
 int s_hammerJoint = -2;          // Hammer_01's index, looked up once a stage
 }  // namespace

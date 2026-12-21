@@ -50,6 +50,9 @@ void FrontlineSetFieldOfView(float degrees);
 // Full Auto Springfield: the Springfield fires for as long as the trigger is
 // held. It can change while the game runs.
 void FrontlineSetFullAutoSpringfield(bool on);
+// Slam fire: the Winchester 1897 fires each time its pump closes while the
+// trigger is held. It can change while the game runs.
+void FrontlineSetSlamFire(bool on);
 // The HUD: whether the compass and its health meter are drawn. It can change
 // while the game runs.
 void FrontlineSetShowCompass(bool on);

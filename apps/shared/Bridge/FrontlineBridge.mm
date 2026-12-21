@@ -40,6 +40,7 @@ void FrontlineSetUnfairAI(bool on) { frontline::SetUnfairAI(on); }
 void FrontlineSetTimeOfDay(int time) { frontline::SetTimeOfDay(time); }
 void FrontlineSetFieldOfView(float degrees) { frontline::SetFieldOfView(degrees); }
 void FrontlineSetFullAutoSpringfield(bool on) { frontline::SetFullAutoSpringfield(on); }
+void FrontlineSetSlamFire(bool on) { frontline::SetSlamFire(on); }
 void FrontlineSetShowCompass(bool on) { frontline::SetShowCompass(on); }
 int FrontlineModCount(void) { return frontline::ModCount(); }
 const char* FrontlineModKey(int mod) { return frontline::ModKey(mod); }

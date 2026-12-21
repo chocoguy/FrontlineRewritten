@@ -32,6 +32,8 @@ bool g_unfairAI;
 std::atomic<float> g_fieldOfView{70.0f};
 // The app's Settings change it while the game runs too.
 std::atomic<bool> g_fullAutoSpringfield{false};
+// Slam fire (GPM7): the app's Settings, or the O key, change it while the game runs.
+std::atomic<bool> g_slamFire{false};
 // The compass and its health meter show unless the app's Settings hide them.
 std::atomic<bool> g_showCompass{true};
 // The setup screen's, or the level editor's while it runs.
@@ -52,6 +54,15 @@ int FullAutoOverride() {
     static const int on = [] {
         const char* full = std::getenv("FRONTLINE_FULL_AUTO");
         return full != nullptr ? (std::atoi(full) != 0 ? 1 : 0) : -1;
+    }();
+    return on;
+}
+
+// FRONTLINE_SLAM_FIRE=0|1: 0 off, 1 on, -1 when unset.
+int SlamFireOverride() {
+    static const int on = [] {
+        const char* slam = std::getenv("FRONTLINE_SLAM_FIRE");
+        return slam != nullptr ? (std::atoi(slam) != 0 ? 1 : 0) : -1;
     }();
     return on;
 }
@@ -145,6 +156,7 @@ void frontline::SetUnfairAI(bool on) { g_unfairAI = on; }
 
 void frontline::SetFieldOfView(float degrees) { g_fieldOfView.store(degrees, std::memory_order_relaxed); }
 void frontline::SetFullAutoSpringfield(bool on) { g_fullAutoSpringfield.store(on, std::memory_order_relaxed); }
+void frontline::SetSlamFire(bool on) { g_slamFire.store(on, std::memory_order_relaxed); }
 void frontline::SetShowCompass(bool on) { g_showCompass.store(on, std::memory_order_relaxed); }
 
 bool frontline::FastSmoke() { return Settled() && g_fastSmoke; }
@@ -193,6 +205,10 @@ extern "C" int NativeUnfairAI(void) { return Settled() && g_unfairAI ? 1 : 0; }
 
 extern "C" int NativeFullAutoSpringfield(void) {
     return FullAutoOverride() >= 0 ? FullAutoOverride() : g_fullAutoSpringfield.load(std::memory_order_relaxed) ? 1 : 0;
+}
+
+extern "C" int NativeSlamFire(void) {
+    return SlamFireOverride() >= 0 ? SlamFireOverride() : g_slamFire.load(std::memory_order_relaxed) ? 1 : 0;
 }
 
 extern "C" int NativeShowCompass(void) {

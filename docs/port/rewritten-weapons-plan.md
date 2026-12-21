@@ -1,4 +1,4 @@
-# GPM1–6: Rewritten weapons
+# GPM1–7: Rewritten weapons
 
 Hand-maintained. **Done 2026-12-14** (approved and built the same day; milestones W0–W5, then these docs). You retuned two rates after W2 and approved the partial-reload cuts without changes. This is the final design as built. The history of each milestone, with what was measured, is in [phase2-status.md](phase2-status.md) under "Rewritten weapons".
 
@@ -9,6 +9,7 @@ With the "Rewritten weapons" switch on, the guns move closer to the real ones.
 - **Names:** the silenced pistol is the High Standard HDM, and the shotgun the Winchester 1897.
 - **The shotgun:** its hammer no longer bobs as you walk, and it hits at range.
 - **Partial reloads:** reloading with rounds left skips the bolt or slide step.
+- **Slam fire (GPM7, 2026-12-21):** a setting, off by default. Held, the Winchester fires each time its pump closes, about twice as fast. On the Mac, O turns it on and off in play.
 
 The switch also covers Rewritten's older gun changes: the faster guns, the semi-automatics that fire once a trigger pull, and the M1 Garand reloading any time. Off gives the original guns.
 
@@ -39,6 +40,7 @@ The switch also covers Rewritten's older gun changes: the faster guns, the semi-
 | Tank machine guns | 1–3 frames between shots (about 1800 rpm) | 3–5 frames (about 900 rpm) |
 | Winchester spread | 0.1309 rad (about 1.3 m wide at 10 m) | 0.065 rad (about 0.65 m) |
 | Winchester pellet damage (Easy/Medium/Hard) | 4 / 3 / 2 (12 pellets) | 6 / 4.5 / 3 |
+| Winchester held (GPM7) | wait 55 (not measured) | 41 frames (88 rpm); slam fire 22 frames (163 rpm), measured |
 
 **A gun's refire value isn't the gap between its shots.**
 - `CWeapon::Update` counts the wait down only on frames that don't fire, and the Player script's firing animation adds its own rhythm. So the rates above were measured, not worked out from the values. A mounted gun has no firing animation; it fires every wait + 1 frames.
@@ -124,6 +126,15 @@ The M1 Garand and the Springfield keep their whole reload. The Winchester has no
   - Damage still doesn't fall off with distance, as in the original.
   - The enemies' shotgun keeps its spread and damage.
 
+### Slam fire (GPM7)
+- **What it is:** a real Model 1897 has no trigger disconnector, so with the trigger held it fires the moment the pump closes. Rewritten's held shotgun already refires on its own, so slam fire is the faster version of that: the pump is worked quickly and every closing fires.
+- **The setting:** `g_slamFire` in `platform/src/settings.cpp`, `NativeSlamFire()` (`frontline/hooks.h`), `FRONTLINE_SLAM_FIRE=0|1`, `FrontlineSetSlamFire` (bridge) and the `slamFire` key, sent every frame by `Settings.applyLive`. Off by default, single player only, live.
+- **The Mac:** a "Winchester slam fire" toggle in the Settings window's Weapons section, and the O key in `GameView.keyDown` flips the same default (not while the level editor shows, nor with Command, Control or Option). It isn't a rebindable action. The iOS/tvOS apps send the setting but have no toggle yet.
+- **The firing animation** (8004: the shot at 0, the pump sound at 28, the end at 44 ticks) plays `kSlamFireSpeed` (2) times as fast, through `NativeAnimChannelSpeed`, for the player's shotgun only.
+- **The wait** is `kSlamFireWait` = 44 / 2 − 1 = 21 frames, so the 0x15 that restarts the animation comes just as the pump closes. Measured: a shot every 22 frames. At each shot the previous animation stands at 45 ticks (the pump done); without slam fire it's cut at 42.
+- **The HUD:** `NativeWeaponName` names the gun "Winchester 1897 (Slam Fire)" while it's on, and `NativeWeaponNameChanged` (in `UserInterface::Update`) shows the name again for 4.5 s when the setting flips with the shotgun in hand, as a weapon switch does.
+- **Unchanged:** a tap still fires one shot; the spread, damage, hammer and reloads are as above.
+
 ### Partial reloads
 - **The hook:** `NativeAnimChannelSkip`, in `AnimChanProcess` before a channel grows, acts on the player's gun's reload (8002) when the gun still holds rounds.
 - **The skip:** it advances up to the gun's segment normally, then through it with `AnimSeqSkip`, a native copy of `AnimSeqGrow` that parses in skip mode, so the bolt sound and anything else there don't happen. Then the rest plays normally.
@@ -146,8 +157,8 @@ All are wholly inside `#ifdef FRONTLINE_NATIVE`. Declared in `game/weapons/Rewri
 - **`animseq.cpp`:** `AnimSeqSkip` (declared in `anim/AnimSequence.h`).
 - **`player_weapon_object.cpp`:** `NativeWeaponPose` in `BeginUpdate`.
 - **`projectilebullet.cpp`:** `NativeBulletDamage` in `GetDamage`.
-- **`UserInterface.cpp`:** `NativeWeaponName` in `Draw` (single player).
-- **`hooks.h`:** `NativeRewrittenWeapons()`.
+- **`UserInterface.cpp`:** `NativeWeaponName` in `Draw` (single player), `NativeWeaponNameChanged` in `Update` (GPM7).
+- **`hooks.h`:** `NativeRewrittenWeapons()`, `NativeSlamFire()` (GPM7).
 - **Native only:** `game/weapons/RewrittenWeapons.cpp` (all of the above), `game/ui/Prompts.cpp` (the names) and `game/script/ScriptPatches.cpp` (the Garand patch follows the switch).
 
 ## Development tools
@@ -164,6 +175,7 @@ All are wholly inside `#ifdef FRONTLINE_NATIVE`. Declared in `game/weapons/Rewri
   - `FRONTLINE_NEST_RATE=<x>`: the nests' animation speed.
   - `FRONTLINE_RELOAD_SPEED=<x>`: the player's reload animation x times as fast (0.1 for picking cuts from once-a-second dumps).
   - `FRONTLINE_GIVE_GUNS=1` (from GP4): every gun the stage defines.
+  - `FRONTLINE_SLAM_FIRE=0|1`: slam fire, over the app's setting.
 
 ## Checking a change
 
@@ -172,6 +184,7 @@ All are wholly inside `#ifdef FRONTLINE_NATIVE`. Declared in `game/weapons/Rewri
   - On 2_3 the guns come P38, High Standard, StG 44, Winchester, 4 s apart from 60 s.
   - Compare with `FRONTLINE_REWRITTEN_WEAPONS=0`.
 - **A gun's rate:** hold `@FIRE+3` and average the `shot` lines' gaps. Measure, since the wait isn't the gap.
+- **Slam fire:** on 2_3, three `@NEXT_WEAPON` presses (60, 64, 68 s) bring the Winchester; hold `@FIRE+4` at 72 with `FRONTLINE_SLAM_FIRE=1`, then 0, and compare the `shot` gaps (22 and 41 frames).
 - **Nests:** `FRONTLINE_WARP=5_3:hard`, walking forward in bursts for 300 s. Count `nest bullet` lines inside bursts (gaps of 10 frames or less).
   - Different runs reach different fights, so compare long runs.
   - 1_1 and 6_1 don't reach a firing nest headless.
@@ -186,3 +199,4 @@ All are wholly inside `#ifdef FRONTLINE_NATIVE`. Declared in `game/weapons/Rewri
 - The "… Found" pickup lines and the stats screens with the new names.
 - The 8× bolt-step skip at full speed (it was reviewed slowed down), and the hammer on screen (its pose was traced).
 - The toggle in the app, and the iOS/tvOS build with it.
+- Slam fire in the app: the O key, the Settings toggle, how the doubled pump looks and sounds at full speed (the pump sound is the same sample, played twice as often).

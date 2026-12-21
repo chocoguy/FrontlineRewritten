@@ -1,7 +1,7 @@
 {
   "format": "frontline-ranks",
   "version": 1,
-  "note": "Enemy ranks (docs/port/squad-ranks-plan.md once written). tools/ranks.py survey shows what these rules give each stage; tools/ranks.py check validates this file.",
+  "note": "Enemy ranks (docs/port/squad-ranks-plan.md). tools/ranks.py survey shows what these rules give each stage; tools/ranks.py check validates this file.",
 
   "stages": {
     "1_1": ["army"],

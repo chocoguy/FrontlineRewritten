@@ -159,14 +159,16 @@ final class GameSurfaceView: NSView {
     }
 
     // The game reads the keyboard through GCKeyboard; key events only reach
-    // the level editor's overlay (and F1 toggles it), and F2, which turns
-    // texture replacements off and on when there are any.
+    // the level editor's overlay (and F1 toggles it), F2, which turns
+    // texture replacements off and on when there are any, and O, which turns
+    // the Winchester's slam fire on and off (the Settings window's toggle).
 
     /// Whether the level editor's overlay has the keyboard and mouse.
     private var editing: Bool { FrontlineEditorVisible() }
 
     private static let f1KeyCode: UInt16 = 0x7A
     private static let f2KeyCode: UInt16 = 0x78
+    private static let oKeyCode: UInt16 = 0x1F
 
     override func keyDown(with event: NSEvent) {
         if event.keyCode == Self.f2KeyCode && FrontlineTextureReplacementsAvailable() {
@@ -182,6 +184,11 @@ final class GameSurfaceView: NSView {
             return
         }
         guard editing else {
+            if event.keyCode == Self.oKeyCode && !event.isARepeat
+                && event.modifierFlags.isDisjoint(with: [.command, .control, .option]) {
+                let defaults = UserDefaults.standard
+                defaults.set(!defaults.bool(forKey: Settings.slamFire), forKey: Settings.slamFire)
+            }
             return
         }
         FrontlineEditorKey(Int32(event.keyCode), true)

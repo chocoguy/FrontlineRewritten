@@ -1584,6 +1584,15 @@ The final design is [rewritten-weapons-plan.md](rewritten-weapons-plan.md). Thes
   - GameCube build unchanged (`regress.py`: 0 dropped).
   - **Not seen at full speed:** how the 8× dip looks in motion.
 
+### Slam fire (Rewritten; ROADMAP GPM7, built 2026-12-21, not yet seen in the app)
+
+The design is in [rewritten-weapons-plan.md](rewritten-weapons-plan.md), "Slam fire (GPM7)". A live setting, off by default: held, the player's Winchester fires each time its pump closes. The Mac's Settings window has the toggle, and O flips it in play.
+
+- **Measured headless** (2_3 Easy, `FRONTLINE_WEAPON_TRACE`): held, a shot every 41 frames without it (0.683 s, 88 rpm) and every 22 with it (0.367 s, 163 rpm). Taps 1 s apart fire one shot each, either way.
+- **The pump finishes first:** at each slam-fire shot, the previous firing animation stood at 45 of its 44 ticks (a temporary trace, removed). Without slam fire it's restarted at 42.
+- **The HUD name** "Winchester 1897 (Slam Fire)" checked in a frame dump; the subtitle font has the parentheses.
+- **Not yet:** the O key and the toggle in the app (key events can't be sent from the shell), the doubled pump at full speed, and its sound.
+
 ### Color palette (Rewritten; ROADMAP GR7, built 2026-12-14, not yet seen in the app)
 
 Design, decisions and tuning: [color-palette-plan.md](color-palette-plan.md). In short:
@@ -1603,9 +1612,9 @@ Design, decisions and tuning: [color-palette-plan.md](color-palette-plan.md). In
   - `regress.py` 0 dropped.
 - **Not tried** on iPhone, iPad or Apple TV.
 
-### Enemy ranks and speech (GP9 extension, GP20; approved 2026-12-20, in progress)
+### Enemy ranks and speech (GP9 extension, GP20; built 2026-12-20/21, on the back burner)
 
-The approved plan gives enemies five ranks with matching looks, guns and squad behaviour (K0–K4), and a speech system built from the disc's own voice lines (S0–S5). Its final design will be written up as `squad-ranks-plan.md` and `speech-plan.md` (milestone D).
+The approved plan gives enemies five ranks with matching looks, guns and squad behaviour (K0–K4), and a speech system built from the disc's own voice lines (S0–S5). The design as built, with what's still open, is in [squad-ranks-plan.md](squad-ranks-plan.md) and [speech-plan.md](speech-plan.md) (milestone D, 2026-12-21); below is each milestone's history.
 - **The ranks:**
   - contractors: hostile workers and civilians, handguns only;
   - grunts (lower enlisted): any gun;
@@ -1977,7 +1986,7 @@ The approved plan gives enemies five ranks with matching looks, guns and squad b
     - 60% of the time, a written exchange whose lines their ranks may say (the first two may swap slots);
     - else a composed one from `"patterns"`: opener then reply, address then ack, and the new work then work.
   - **A lone soldier** (or a group nothing fits) mutters a chatter line every 40–90 s; a contractor may say work talk instead.
-  - **A cook's contact** is a cleaver threat (a melee line) when he has one.
+  - **A cook's contact** was meant to be a cleaver threat (a melee line). Corrected 2026-12-21: all 15 exist only inside voice sets, so none can be called and cooks say an ordinary contact line.
 - **Turns:** each starts 0.3–0.8 s after the last ends. The scene hold and the two-voice limit apply; the speakers' rest doesn't apply between turns. Afterwards they keep quiet 60–120 s.
 - **Interruption:** anyone in the exchange alerted or killed cuts it off. The line playing stops (`speech::Hush`), and he (else the speaker) says a suspicious line.
 - **Heads don't turn** to each other: the game's head tracking only follows the player, so this part of the plan is dropped. The lines' lip-sync still moves the faces.
@@ -2021,6 +2030,15 @@ The approved plan gives enemies five ranks with matching looks, guns and squad b
 - **Not seen:**
   - The Inspector section's layout: it sat below the panel's fold in the frame dump.
   - Clicking through it in the app.
+
+**D (2026-12-21): the docs.** [squad-ranks-plan.md](squad-ranks-plan.md) and [speech-plan.md](speech-plan.md) describe the design as built. Checking the code and data for them turned up gaps, listed under "Open" in speech-plan.md and not fixed yet:
+- 52 of the 244 usable lines exist only inside voice sets and can't be called, the cooks' among them;
+- nobody speaks on 6_1, which has no voice sets;
+- near-miss taunts come from soldiers who haven't found the player yet;
+- a pinned voice can also go to other soldiers;
+- voice tags aren't read by the game.
+
+The user put the rest, including giving lines to specific soldiers stage by stage, on the back burner.
 
 ## Next
 

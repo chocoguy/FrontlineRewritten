@@ -20,6 +20,7 @@ struct SettingsView: View {
     @AppStorage(Settings.pauseInBackground) private var pauseInBackground = true
     @AppStorage(Settings.fieldOfView) private var fieldOfView = 70.0
     @AppStorage(Settings.fullAutoSpringfield) private var fullAutoSpringfield = false
+    @AppStorage(Settings.slamFire) private var slamFire = false
     @AppStorage(Settings.showCompass) private var showCompass = true
     @AppStorage(Settings.widescreen) private var widescreen = false
     @State private var showingPadBindings = false
@@ -45,6 +46,9 @@ struct SettingsView: View {
             Section("Weapons") {
                 Toggle("Full Auto Springfield", isOn: $fullAutoSpringfield)
                 Text("The Springfield fires for as long as the trigger is held.")
+                    .foregroundStyle(.secondary)
+                Toggle("Winchester slam fire", isOn: $slamFire)
+                Text("Held, the Winchester 1897 fires each time its pump closes, about twice as fast. O turns it on and off while you play.")
                     .foregroundStyle(.secondary)
             }
             ModsSection()

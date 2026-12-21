@@ -27,6 +27,11 @@ enum Settings {
     /// is held. Applies while the game runs.
     static let fullAutoSpringfield = "fullAutoSpringfield"
 
+    /// Slam fire (GPM7): the Winchester 1897 fires each time its pump
+    /// closes while the trigger is held. On the Mac, O turns it on and off
+    /// in play. Applies while the game runs.
+    static let slamFire = "slamFire"
+
     /// The HUD: the compass, with the health meter and hit markers
     /// around it (shown if unset). Hidden, hits show as arcs around the
     /// crosshair instead. Applies while the game runs.
@@ -211,6 +216,7 @@ enum Settings {
     static func applyLive(_ defaults: UserDefaults) {
         FrontlineSetFieldOfView(Float(fieldOfView(defaults)))
         FrontlineSetFullAutoSpringfield(defaults.bool(forKey: fullAutoSpringfield))
+        FrontlineSetSlamFire(defaults.bool(forKey: slamFire))
         FrontlineSetShowCompass(showCompass(defaults))
         for mod in mods {
             FrontlineSetModOn(mod.index, defaults.bool(forKey: mod.defaultsKey))

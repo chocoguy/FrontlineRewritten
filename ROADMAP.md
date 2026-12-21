@@ -3,6 +3,9 @@
 The idea is push the game to levels where it would have been impossible in original hardware
 "Rewritten" means that the game has fundamentally changed in every level from the original
 
+✅ == Feature implemented and ready
+⚠️ == Feature implemented but still needs some work
+⛔️ == Feature implemented but it's functionality was commented out after play-testing
 
 ## Planned Features
 
@@ -18,20 +21,20 @@ The idea is push the game to levels where it would have been impossible in origi
 - GP6: No transition between 2 part missions
 - GP7: A Trainer, and Free flying camera for picture mode
 - GP8: Play in Day/Night options for missions
-- ✅ GP9: Squad AI, Enemies are smarter and manuever properly (Done, always on in single player; see docs/port/squad-ai-plan.md)
+- ✅ GP9: Squad AI, Enemies are smarter and manuever properly (Done, always on in single player; see docs/port/squad-ai-plan.md. Extended with enemy ranks and squad leaders: built, not yet played through; see docs/port/squad-ranks-plan.md)
 - GP10: Co-Op Campaign
 - GP11: LAN PvP Multiplayer and ability to play against bots
 - ✅ GP12: Swap to a Regenerating health system instead of health pick ups. (Done, always on in single player; see docs/port/regen-health-plan.md)
-- ⏸ GP13: Enemies grenade spam you like COD World at War, Grenades also have an increased blast radius (Built, then parked in the restructure: the code is kept, switched off in `NativeEnemyGrenades()`; see docs/port/enemy-grenades-plan.md)
+- ⛔️ GP13: Enemies grenade spam you like COD World at War, Grenades also have an increased blast radius (Built, then parked in the restructure: the code is kept, switched off in `NativeEnemyGrenades()`; see docs/port/enemy-grenades-plan.md)
 - GP14: Allies added to more missions
 - GP15: Checkpoint system
 - GP16: Hint system revamp, actual hints instead of just giving the answer
 - GP17: Disguise system underused, should complete entire levels with diguise
 - GP18: "Random" mod, THe whole game but everything is random (Random voice lines, random uniforms, etc..)
 - GP19: New Subtitles and hints
-- GP20: Enhanced Enemy speech system, enemies can hold conversations and the unused dialogue is implemented 
+- ⚠️ GP20: Enhanced Enemy speech system, enemies can hold conversations and the unused dialogue is implemented (Built, always on in single player; on the back burner with open items: giving lines to specific soldiers, tuning by ear; see docs/port/speech-plan.md)
 - GP21: Inaccuracies: Refer to Inaccuracies.md
-- GP22: Decouple from gamecube memory cards to a modern load/save system
+
 
 ### Weapons
 
@@ -41,6 +44,7 @@ The idea is push the game to levels where it would have been impossible in origi
 - ✅ GPM4: Shotgun: Swap to 5 round max capacity load instead of 8, Rename to "Winchester 1897", Shotgun hammer is broken, it moves up and down simply by walking around, Increased damage range more functional similar to how shotguns work in a real world scenario (Done, always on in single player; see docs/port/rewritten-weapons-plan.md)
 - ✅ GPM5: Different reload animation for weapons when magazine is not empty (Done, always on in single player; see docs/port/rewritten-weapons-plan.md)
 - ✅ GPM6: Reloading a weapon when the magazine is not empty will show a N + 1 ammo count, to account for the round in the chamber (Done, always on in single player; see docs/port/rewritten-weapons-plan.md)
+- ✅ GPM7: Slam-Firing toggle for the Winchester 1897 Shotgun (Done, a live setting, O toggles it on the Mac; see docs/port/rewritten-weapons-plan.md)
 
 ### Graphics
  
@@ -57,6 +61,20 @@ The idea is push the game to levels where it would have been impossible in origi
 - GR11: Native muzzle Flash effects and explosion effects rather than relying on textures
 - GR12: A whole new menu system, ability to switch between old and new menu system
 
+
+### Engine
+
+- E1: Game logic out of drawing
+- E2: Renderer from GX
+- E3: New game save system
+- E4: Load entire levels
+- E5: Native audio
+- E6: asset conversion to modern system
+
+
+### Misc
+
+- FRM1: New logo
 
 
 

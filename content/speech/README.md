@@ -1,5 +1,7 @@
 # content/speech
 
+The system as a whole is described in [speech-plan.md](../../docs/port/speech-plan.md).
+
 `lines.json` tags the disc's own voice lines for the speech director
 (`game/ai/enhanced/SpeechDirector.cpp`). It holds no audio and no subtitle text: each
 line is named by the id `tools/speech.py catalog` gives it, and the catalog
@@ -24,7 +26,8 @@ new catalog, or lines added to lines.json).
 - **ScrBnk lines** play as AEMS event 7 with a category and a variant; most
   Load bank lines as event 0xE. **Voice-set lines** (`"pool": true`) come from
   a Load bank's event-15 categories, which draw one of their lines at random:
-  they can only be said through their voice set, not one by one.
+  they can only be said through their voice set, not one by one, so the
+  director never picks one, even for a soldier it's given to.
 
 ## Format
 

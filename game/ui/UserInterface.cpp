@@ -452,6 +452,10 @@ void UserInterface::Update(float dt) {
         m_ammoTime = 4.5f;
         m_nameTime = 4.5f;
     }
+    // Rewritten's slam fire, turned on or off: the shotgun's name says so.
+    if (NativeWeaponNameChanged(player)) {
+        m_nameTime = 4.5f;
+    }
     if (reserve != m_lastReserve || clip != m_lastClip) {
         m_ammoTime = 4.5f;
     }
