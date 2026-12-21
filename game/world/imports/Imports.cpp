@@ -91,6 +91,11 @@ void CurrentStage(int* mission, int* stage) {
 
 static void TraceImport(const NativeImport& im, const char* source) {
     if (Tracing()) {
+        if (im.kind == NATIVE_IMPORT_SPEECH) {
+            fprintf(stderr, "[imports] %d_%d imports kind %d (%s): speech bank %d from %d_%d\n", g_mission, g_stage,
+                    im.kind, source, im.bank, im.fromMission, im.fromStage);
+            return;
+        }
         fprintf(stderr, "[imports] %d_%d imports kind %d (%s): weapon type %d, CRC %08X, alias %08X, from %d_%d\n",
                 g_mission, g_stage, im.kind, source, im.weaponType, im.crc, im.alias, im.fromMission, im.fromStage);
     }

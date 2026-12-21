@@ -24,6 +24,7 @@
 #include "math/Vector.h"
 #include "math.h"
 #include "frontline/overlay.h"
+#include "frontline/ranks.h"
 #include "stdlib.h"
 
 TriggerObject_struct g_pTriggerObjects[MAX_TRIGGERS];
@@ -813,6 +814,8 @@ void LoadPropertyData(char* file, bool reset) {
         // Rewritten's level overlay: edits to the records before anything is
         // made from them (a restart keeps them, as it keeps the records).
         NativeApplyLevelOverlay();
+        // Rewritten's enemy ranks: each enemy's look and guns (frontline/ranks.h).
+        NativeApplyRanks();
         g_aigAIFilterGlobalObject.CreateSplinePathManager(g_pBPDHeader, g_pBPDHeader->m_polyPaths,
                                                           g_pBPDHeader->m_numPolyPaths);
         g_aigAIFilterGlobalObject.CreateAStarPathNodeList(g_pBPDHeader, g_pBPDHeader->m_pathNodes,

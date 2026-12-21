@@ -244,6 +244,16 @@ CCoverPoint* NativeAIChooseCover(const CAIFilterRealPosition& pos, const CAIFilt
     if (flank && PlayerPressed()) {
         advance *= 2.0f;
     }
+    // Ranks (K4): a guard keeps to his post; an officer keeps behind his
+    // squad's middle and gains no ground.
+    const float post = PostRadius(s);
+    Vec3 middle;
+    const bool behind = !flank && KeepsBehind(s) && SquadCenterOf(s, &middle);
+    const float middleFromThreat = behind ? DistanceXY(middle, th) : 0.0f;
+    if (behind) {
+        advance = 0.0f;
+    }
+    int offPost = 0;
     u8 team = ai->field_0x14;
 
     CCoverPoint* best = NULL;
@@ -257,6 +267,10 @@ CCoverPoint* NativeAIChooseCover(const CAIFilterRealPosition& pos, const CAIFilt
             continue;
         }
         Vec3 spot = StandSpot(c, peek);
+        if (post > 0.0f && DistanceXY(spot, s->post) > post) {
+            offPost++;
+            continue;
+        }
         float fromThreat = Dot(th - spot, th - spot);
         float fromUs = Dot(me - spot, me - spot);
         if (fromThreat >= maxThreatDistSq || fromUs >= maxDistSq || !(fromUs < fromThreat)) {
@@ -282,6 +296,13 @@ CCoverPoint* NativeAIChooseCover(const CAIFilterRealPosition& pos, const CAIFilt
             score += 2.0f;
         }
         score -= advance * 0.5f * (threatDist - sqrtf(fromThreat));
+        if (behind) {
+            // Each metre nearer the threat than the squad's middle (less 2) costs.
+            float ahead = middleFromThreat - 2.0f - DistanceXY(spot, th);
+            if (ahead > 0.0f) {
+                score += 1.5f * ahead;
+            }
+        }
         if (flank) {
             Vec3 a = spot - th;
             Vec3 b = center - th;
@@ -296,8 +317,12 @@ CCoverPoint* NativeAIChooseCover(const CAIFilterRealPosition& pos, const CAIFilt
         }
     }
     if (candidates > 0) {
-        Trace("%p cover type %d: %d candidates, picked %d (score %.1f)%s", ai, type, candidates,
-              best != NULL ? IndexOf(best) : -1, bestScore, flank ? " flanking" : "");
+        Trace("%p cover type %d: %d candidates, picked %d (score %.1f)%s%s", ai, type, candidates,
+              best != NULL ? IndexOf(best) : -1, bestScore, flank ? " flanking" : behind ? " behind the squad" : "",
+              post > 0.0f ? " at its post" : "");
+    } else if (offPost > 0 && Now() >= s->postTraceAt) {
+        s->postTraceAt = Now() + 5.0f;
+        Trace("%p cover type %d: none within %.0f of its post (%d further): it stays", ai, type, post, offPost);
     }
     return best;
 }

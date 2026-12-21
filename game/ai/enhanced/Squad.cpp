@@ -85,10 +85,35 @@
 //   barkRest, and only from a soldier whose own gate would let the line
 //   play (so none is spent on silence).
 //
+// - Leaders (ranks, K3; frontline/ranks.h): each fireteam and squad keeps a
+//   leader, its most senior member (officer, NCO, then an acting leader:
+//   grunt, guard, contractor); a more senior one who joins takes over. A
+//   leader killed leaves his team or squad leaderless for the profile's
+//   regroup time, then the next most senior is promoted (one who just
+//   drifts off is replaced at once). Orders need a leader: a leaderless
+//   squad starts no bound, flank, assault, flush, fall back or search, and
+//   a member of a leaderless team gets no new move; moves under way finish,
+//   and everyone fights on through his own script. Tempo by leader: an
+//   officer's squad gives orders every think and may flank and bound at
+//   once; an NCO's on 4 thinks in 5 (squadThink x1.25), one maneuver at a
+//   time; an acting leader's on 2 in 3 (x1.5), and never flanks. Unranked
+//   soldiers (ranks off) lead as GP9 did: every think, one maneuver.
+// - Behaviour by rank (K4; each rank's "ai" in ranks.json): ranks that may
+//   not move (guards, contractors) get no bound, fall back or search spot;
+//   ranks that may not flank or charge (guards, contractors, officers) are
+//   never sent round the side or rushed, and their script's own charge
+//   roll is answered "don't" (SquadChargeVerdict); NCOs ("first") are
+//   picked first to rush and to throw a flush grenade; officers bound only
+//   when nobody else can ("boundLast"). cover.cpp keeps guards to their
+//   post and officers behind the squad; contractors aim and react worse
+//   (state.cpp).
+//
 // State lives in each soldier's nai::State (team and squad numbers, 1-based),
 // since the state table moves entries when soldiers are removed.
 
 #include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "ai/enhanced/AIInternal.h"
@@ -163,7 +188,8 @@ struct Team {
     int squad;   // 1-based, 0 none
     int pocket;  // -2: none yet
     Vec3 center;
-    CAIObject* leader;
+    CAIObject* leader;   // its leader (Lead), NULL while it has none
+    float regroupUntil;  // leaderless after losing him until then (0: not regrouping)
 };
 
 struct Squad {
@@ -190,7 +216,22 @@ struct Squad {
     float nextBark;
     int barkFor;        // a state change to bark about: the state + 1, 0 none
     float barkForSince;
+    CAIObject* leader;   // its leader (Lead), NULL while it has none
+    float regroupUntil;  // leaderless after losing him until then (0: not regrouping)
+    float orderCredit;   // tempo: a think with 1 or more gives orders
+    bool ordersNow;      // this think gives orders
 };
+
+// What leads a squad, for its tempo.
+enum {
+    LEAD_NONE,
+    LEAD_OFFICER,
+    LEAD_NCO,
+    LEAD_ACTING,    // a grunt, guard or contractor
+    LEAD_UNRANKED,  // ranks off: as GP9
+};
+const char* const kLeadNames[] = {"no leader", "officer", "NCO", "acting leader", "unranked leader"};
+const char* const kRankNames[] = {"contractor", "grunt", "guard", "NCO", "officer"};
 
 Team s_teams[kMaxTeams];
 Squad s_squads[kMaxSquads];
@@ -251,7 +292,6 @@ void Tally() {
     for (int t = 0; t < kMaxTeams; t++) {
         s_teams[t].count = 0;
         s_teams[t].center = Vec3();
-        s_teams[t].leader = NULL;
     }
     for (int i = 0; i < s_numMembers; i++) {
         State* s = s_members[i].s;
@@ -261,9 +301,6 @@ void Tally() {
         Team& t = s_teams[s->team - 1];
         t.count++;
         t.center += s_members[i].at;
-        if (t.leader == NULL || (s->roamer && !Find(t.leader)->roamer)) {
-            t.leader = s->ai;
-        }
     }
     for (int q = 0; q < kMaxSquads; q++) {
         s_squads[q].teams = 0;
@@ -275,6 +312,8 @@ void Tally() {
         if (team.count == 0) {
             team.pocket = -2;
             team.squad = 0;
+            team.leader = NULL;
+            team.regroupUntil = 0.0f;
             continue;
         }
         team.center = team.center * (1.0f / team.count);
@@ -423,6 +462,129 @@ void FormSquads() {
     }
 }
 
+// --- leaders ---------------------------------------------------------------------------
+
+const char* RankName(const State* s) { return s->rank >= 0 && s->rank < 5 ? kRankNames[s->rank] : "unranked"; }
+
+// Who leads before whom: officer, NCO, unranked (ranks off), grunt, guard,
+// contractor.
+int Seniority(const State* s) {
+    switch (s->rank) {
+        case 4: return 5;   // officer
+        case 3: return 4;   // NCO
+        case -1: return 3;  // unranked
+        case 1: return 2;   // grunt
+        case 2: return 1;   // guard
+        default: return 0;  // contractor
+    }
+}
+
+int LeadKind(const State* leader) {
+    if (leader == NULL) {
+        return LEAD_NONE;
+    }
+    return leader->rank == 4 ? LEAD_OFFICER : leader->rank == 3 ? LEAD_NCO : leader->rank < 0 ? LEAD_UNRANKED : LEAD_ACTING;
+}
+
+// The most senior member (team `team` + 1, or squad `squad` + 1), a Roamer
+// first among equals.
+State* Senior(int team, int squad) {
+    State* best = NULL;
+    for (int i = 0; i < s_numMembers; i++) {
+        State* s = s_members[i].s;
+        if ((team >= 0 && s->team != team + 1) || (squad >= 0 && s->squadId != squad + 1)) {
+            continue;
+        }
+        if (best == NULL || Seniority(s) > Seniority(best) || (Seniority(s) == Seniority(best) && s->roamer && !best->roamer)) {
+            best = s;
+        }
+    }
+    return best;
+}
+
+// One team's or squad's leader this think: kept while he's a living member
+// and nobody more senior has joined; while regrouping after a loss, nobody;
+// otherwise the most senior member.
+void Appoint(CAIObject** leader, float* regroupUntil, int team, int squad, float now, const char* what, int number) {
+    State* cur = *leader != NULL ? Find(*leader) : NULL;
+    bool member = cur != NULL && Alive(cur->ai) &&
+                  (team >= 0 ? cur->team == team + 1 : cur->squadId == squad + 1);
+    if (!member && cur != NULL) {
+        Trace("%s %d: its leader %p (%s) has left; another takes over", what, number, cur->ai, RankName(cur));
+    }
+    if (!member) {
+        *leader = NULL;
+        cur = NULL;
+    }
+    if (*regroupUntil > now) {
+        return;
+    }
+    State* best = Senior(team, squad);
+    if (best == NULL) {
+        return;
+    }
+    if (cur == NULL) {
+        *leader = best->ai;
+        if (*regroupUntil > 0.0f) {
+            Trace("%s %d: %p (%s) is promoted to lead it", what, number, best->ai, RankName(best));
+        } else {
+            Trace("%s %d is led by %p (%s)", what, number, best->ai, RankName(best));
+        }
+        *regroupUntil = 0.0f;
+    } else if (Seniority(best) > Seniority(cur)) {
+        Trace("%s %d: %p (%s) takes over from %p (%s)", what, number, best->ai, RankName(best), cur->ai,
+              RankName(cur));
+        *leader = best->ai;
+    }
+}
+
+// Leaders for every team and squad, and whether each squad gives orders
+// this think (its tempo).
+void Lead(float now) {
+    for (int t = 0; t < kMaxTeams; t++) {
+        Team& team = s_teams[t];
+        if (team.count > 0) {
+            Appoint(&team.leader, &team.regroupUntil, t, -1, now, "team", t + 1);
+        }
+    }
+    for (int q = 0; q < kMaxSquads; q++) {
+        Squad& squad = s_squads[q];
+        if (squad.teams == 0) {
+            squad.leader = NULL;
+            squad.regroupUntil = 0.0f;
+            continue;
+        }
+        CAIObject* was = squad.leader;
+        Appoint(&squad.leader, &squad.regroupUntil, -1, q, now, "squad", q + 1);
+        int kind = LeadKind(squad.leader != NULL ? Find(squad.leader) : NULL);
+        if (kind == LEAD_NONE) {
+            squad.orderCredit = 0.0f;
+            squad.ordersNow = false;
+            continue;
+        }
+        if (was == NULL) {
+            squad.orderCredit = 1.0f;  // a new leader gives orders at once
+        } else {
+            squad.orderCredit += kind == LEAD_NCO ? 0.8f : kind == LEAD_ACTING ? 2.0f / 3.0f : 1.0f;
+        }
+        squad.ordersNow = squad.orderCredit >= 0.999f;
+        if (squad.ordersNow) {
+            squad.orderCredit -= 1.0f;
+        }
+    }
+}
+
+// Whether the squad has a leader (it may assault or fall back).
+bool Led(const Squad& squad) { return squad.leader != NULL; }
+
+// Whether the squad gives orders this think.
+bool Orders(const Squad& squad) { return squad.leader != NULL && squad.ordersNow; }
+
+int SquadLead(const Squad& squad) { return LeadKind(squad.leader != NULL ? Find(squad.leader) : NULL); }
+
+// Whether a member may be given a new move: his team has a leader.
+bool Ordered(const State* s) { return s->team <= 0 || s_teams[s->team - 1].leader != NULL; }
+
 void SetState(int q, Squad& squad, int state, float now) {
     if (squad.state == state) {
         return;
@@ -473,7 +635,7 @@ void Decide(int q, Squad& squad, float now, CAIObject* player, bool anyFighting)
     // reinforcements, so peak size alone says little.)
     bool fighting = squad.state == SQUAD_ENGAGE || squad.state == SQUAD_ASSAULT || squad.state == SQUAD_SEARCH;
     bool heavyLosses = squad.dead >= 2 && squad.dead >= squad.count;
-    if (fighting && heavyLosses && squad.dead > squad.fellBackAt) {
+    if (fighting && heavyLosses && squad.dead > squad.fellBackAt && Led(squad)) {
         squad.fellBackAt = squad.dead;
         SetState(q, squad, SQUAD_FALL_BACK, now);
         return;
@@ -483,7 +645,7 @@ void Decide(int q, Squad& squad, float now, CAIObject* player, bool anyFighting)
     // again for a while.
     bool flushed = squad.flushedAt > 0.0f && now - squad.flushedAt < kFlushedFor;
     bool pressed = now - s_pressedAt < kPressedFor;
-    if (g_profile.assault && squad.state != SQUAD_ASSAULT && (pressed || flushed) && squad.count >= 2 &&
+    if (g_profile.assault && Led(squad) && squad.state != SQUAD_ASSAULT && (pressed || flushed) && squad.count >= 2 &&
         squad.seeing > 0 && now - squad.assaultEnded >= kAssaultRest &&
         DistanceXY(squad.center, ToVec(player->m_position)) < kAssaultRange) {
         SetState(q, squad, SQUAD_ASSAULT, now);
@@ -543,7 +705,7 @@ void IssueOrder(State* s, int cover, int job, float dist, float now) {
     s->orderTimeout = 8.0f + dist / 2.5f;
     int peek = c->GetAvailablePeekPosition();
     s->orderAt = CoverStandSpot(c, peek != 0 ? peek : COVERPOINT_OVER);
-    Trace("%p %s: to cover %d, %.1f away", s->ai, kJobNames[job], cover, dist);
+    Trace("%p (%s) %s: to cover %d, %.1f away", s->ai, RankName(s), kJobNames[job], cover, dist);
     Bark(s, kMoving, kJobNames[job], now);
     if (s->ai->m_pCoverPoint != NULL) {
         BSObjectTriggerEvent(ScriptOf(s->ai), 0x3E, NULL, NULL, false);  // cover lost: pick again
@@ -594,6 +756,9 @@ Pick MakePick(const Member& m, const Squad& squad, int job) {
 void Jobs(int q, Squad& squad, CAIObject* player) {
     float now = Now();
     bool engaged = squad.state == SQUAD_ENGAGE;
+    // Flanks are ordered by an officer, an NCO or an unranked leader.
+    int lead = SquadLead(squad);
+    bool mayFlank = Orders(squad) && lead != LEAD_ACTING;
     int flankers = engaged && squad.count >= g_profile.flankMin ? g_profile.squadFlankers : 0;
     if (flankers > squad.count - 1) {
         flankers = squad.count - 1;
@@ -633,13 +798,13 @@ void Jobs(int q, Squad& squad, CAIObject* player) {
     Vec3 axis = squad.center - at;
     axis.z = 0.0f;
     axis = Normalized(axis);
-    while (squad.known && flanking < flankers) {
+    while (mayFlank && squad.known && flanking < flankers) {
         int best = -1;
         float bestSide = -1.0f;
         for (int i = 0; i < s_numMembers; i++) {
             State* s = s_members[i].s;
             if (s->squadId != q + 1 || s->orderCover != 0 || !s->roamer || s->ai->m_pTarget != player ||
-                now - s->roleSince < kFlankRest) {
+                now - s->roleSince < kFlankRest || !Ordered(s) || !MayFlank(s)) {
                 continue;
             }
             Vec3 d = s_members[i].at - at;
@@ -688,6 +853,10 @@ void Bound(int q, Squad& squad, CAIObject* player) {
     if (squad.state != SQUAD_ENGAGE || !squad.known) {
         return;
     }
+    s_boundWhy = !Led(squad) ? "leaderless" : "not an order think";
+    if (!Orders(squad)) {
+        return;
+    }
     float now = Now();
     int watching = 0, bounding = 0, flankMoving = 0;
     for (int i = 0; i < s_numMembers; i++) {
@@ -699,8 +868,9 @@ void Bound(int q, Squad& squad, CAIObject* player) {
         bounding += s->orderCover != 0 && s->job == NATIVE_EDITOR_JOB_BOUND;
         flankMoving += s->orderCover != 0 && s->job == NATIVE_EDITOR_JOB_FLANK;
     }
-    s_boundWhy = bounding >= g_profile.maxBounders ? "enough moving"
-                 : flankMoving > 0                  ? "a flanker is moving"
+    // An officer runs a flank and a bound at once; others one maneuver.
+    s_boundWhy = bounding >= g_profile.maxBounders                      ? "enough moving"
+                 : flankMoving > 0 && SquadLead(squad) != LEAD_OFFICER ? "a flanker is moving"
                  : g_profile.boundNeedsCover && watching == 0 ? "nobody watching"
                                                               : "";
     if (*s_boundWhy != 0) {
@@ -709,10 +879,12 @@ void Bound(int q, Squad& squad, CAIObject* player) {
     int settled = 0, searched = 0;
     int best = -1, bestCover = -1;
     float bestGain = kBoundMargin, bestDist = 0.0f;
+    int lastBest = -1, lastCover = -1;  // those who bound last (officers)
+    float lastGain = kBoundMargin, lastDist = 0.0f;
     for (int i = 0; i < s_numMembers; i++) {
         State* s = s_members[i].s;
         if (s->squadId != q + 1 || s->orderCover != 0 || !s->roamer || s->ai->m_pTarget != player || !AtCover(s) ||
-            now - s->heldSince < g_profile.boundHold) {
+            now - s->heldSince < g_profile.boundHold || !Ordered(s) || !MayMove(s)) {
             continue;
         }
         settled++;
@@ -735,12 +907,20 @@ void Bound(int q, Squad& squad, CAIObject* player) {
             gain += 1.0f;
         }
         float dist, cost;
-        if (gain > bestGain && RouteTo(NavCoverNode(cover), &dist, &cost)) {
-            bestGain = gain;
-            best = i;
-            bestCover = cover;
-            bestDist = dist;
+        // An officer bounds only if nobody else can.
+        const bool last = BoundsLast(s);
+        float& markGain = last ? lastGain : bestGain;
+        if (gain > markGain && RouteTo(NavCoverNode(cover), &dist, &cost)) {
+            markGain = gain;
+            (last ? lastBest : best) = i;
+            (last ? lastCover : bestCover) = cover;
+            (last ? lastDist : bestDist) = dist;
         }
+    }
+    if (best < 0 && lastBest >= 0) {
+        best = lastBest;
+        bestCover = lastCover;
+        bestDist = lastDist;
     }
     if (best >= 0) {
         IssueOrder(s_members[best].s, bestCover, NATIVE_EDITOR_JOB_BOUND, bestDist, now);
@@ -889,7 +1069,7 @@ void StartCharge(State* s, float now) {
     ClearOrder(s);
     s->job = NATIVE_EDITOR_JOB_ASSAULT;
     SyncChargeWords(s, now);
-    Trace("%p rushes the player (logic state %d, %s)", s->ai, LogicState(s->ai),
+    Trace("%p (%s) rushes the player (logic state %d, %s)", s->ai, RankName(s), LogicState(s->ai),
           s->ai->m_pCoverPoint != NULL ? "leaves its cover" : "charge");
     Nudge(s, now);
 }
@@ -905,7 +1085,7 @@ void Assault(int q, Squad& squad, CAIObject* player, float now) {
         }
         return;
     }
-    if (!squad.chargersPicked) {
+    if (!squad.chargersPicked && Orders(squad)) {
         squad.chargersPicked = true;
         int want = g_profile.chargers < squad.count - 1 ? g_profile.chargers : squad.count - 1;
         Vec3 at = ToVec(player->m_position);
@@ -915,10 +1095,11 @@ void Assault(int q, Squad& squad, CAIObject* player, float now) {
             for (int i = 0; i < s_numMembers; i++) {
                 State* s = s_members[i].s;
                 if (s->squadId != q + 1 || !s->roamer || s->ai->m_pTarget != player || s->chargeUntil > now ||
-                    GaveUpCharging(s) || !CanNudge(s)) {
+                    GaveUpCharging(s) || !CanNudge(s) || !Ordered(s) || !MayCharge(s)) {
                     continue;
                 }
-                float d = DistanceXY(s_members[i].at, at);
+                // NCOs lead the rush: picked before anyone nearer.
+                float d = DistanceXY(s_members[i].at, at) - (RanksFirst(s) ? 1000.0f : 0.0f);
                 if (d < bestD) {
                     bestD = d;
                     best = i;
@@ -984,7 +1165,7 @@ void Flush(int q, Squad& squad, CAIObject* player, float now) {
     }
     float hidden = now - squad.knownTime;
     if (g_profile.flushAfter <= 0.0f || squad.state != SQUAD_ENGAGE || !squad.known || squad.seeing > 0 ||
-        hidden < g_profile.flushAfter || now < squad.nextFlush) {
+        hidden < g_profile.flushAfter || now < squad.nextFlush || !Orders(squad)) {
         return;
     }
     // The nearest whose state checks for a throw on 0xAA at once, or failing
@@ -995,7 +1176,7 @@ void Flush(int q, Squad& squad, CAIObject* player, float now) {
     for (int i = 0; i < s_numMembers; i++) {
         State* s = s_members[i].s;
         if (s->squadId != q + 1 || !s->roamer || s->ai->m_pTarget != player || s->orderCover != 0 ||
-            SquadCharging(s)) {
+            SquadCharging(s) || !Ordered(s)) {
             continue;
         }
         // Ready to throw, with a grenade.
@@ -1006,8 +1187,10 @@ void Flush(int q, Squad& squad, CAIObject* player, float now) {
         }
         float d = DistanceXY(s_members[i].at, squad.knownAt);
         bool checksNow = Handles(s, 1, kThrowEvent);
-        if (d >= 10.0f && d <= 30.0f && ((checksNow && !bestNow) || (checksNow == bestNow && d < bestD))) {
-            bestD = d;
+        // An NCO throws first: weighed as if 20 nearer, within the 10-30 band.
+        float weighed = d - (RanksFirst(s) ? 20.0f : 0.0f);
+        if (d >= 10.0f && d <= 30.0f && ((checksNow && !bestNow) || (checksNow == bestNow && weighed < bestD))) {
+            bestD = weighed;
             best = i;
             bestNow = checksNow;
         }
@@ -1018,9 +1201,9 @@ void Flush(int q, Squad& squad, CAIObject* player, float now) {
     State* s = s_members[best].s;
     squad.nextFlush = now + kFlushRest;
     squad.flushedAt = now;
-    Trace("squad %d flushes the player: %p is told to throw at his last spot, %.1f away, hidden %.1f s (anim state "
-          "%d)",
-          q + 1, s->ai, bestD, hidden, AnimState(s->ai));
+    Trace("squad %d flushes the player: %p (%s) is told to throw at his last spot, %.1f away, hidden %.1f s (anim "
+          "state %d)",
+          q + 1, s->ai, RankName(s), DistanceXY(s_members[best].at, squad.knownAt), hidden, AnimState(s->ai));
     if (!bestNow) {
         Trace("%p will throw at its next attack loop", s->ai);
     }
@@ -1041,13 +1224,13 @@ void FallBack(int q, Squad& squad, CAIObject* player, float now) {
         moving += s->squadId == q + 1 && s->orderCover != 0 && s->job == NATIVE_EDITOR_JOB_FALL_BACK;
     }
     int allowed = (squad.count + 1) / 2;
-    while (moving < (allowed > 0 ? allowed : 1)) {
+    while (Orders(squad) && moving < (allowed > 0 ? allowed : 1)) {
         int best = -1;
         float bestD = 1e30f;
         for (int i = 0; i < s_numMembers; i++) {
             State* s = s_members[i].s;
             if (s->squadId != q + 1 || !s->roamer || s->ai->m_pTarget != player || s->orderCover != 0 ||
-                s->fellBackAt == squad.stateSince) {
+                s->fellBackAt == squad.stateSince || !Ordered(s) || !MayMove(s)) {
                 continue;
             }
             float d = DistanceXY(s_members[i].at, squad.knownAt);
@@ -1096,7 +1279,7 @@ void Search(int q, Squad& squad, CAIObject* player, float now) {
     State* holder = NULL;
     for (int i = 0; i < s_numMembers && holder == NULL; i++) {
         State* s = s_members[i].s;
-        if (s->squadId == q + 1 && !s->roamer) {
+        if (s->squadId == q + 1 && (!s->roamer || !MayMove(s))) {
             holder = s;
         }
     }
@@ -1124,8 +1307,11 @@ void Search(int q, Squad& squad, CAIObject* player, float now) {
             continue;
         }
         watchers[numWatchers++] = NavNearest(s_members[i].at);
-        if (s == holder || !s->roamer || s->orderCover != 0) {
+        if (s == holder || !s->roamer || s->orderCover != 0 || !MayMove(s)) {
             continue;
+        }
+        if (s->job != NATIVE_EDITOR_JOB_SEARCH && !Ordered(s)) {
+            continue;  // his team is regrouping
         }
         if (s->job == NATIVE_EDITOR_JOB_SEARCH) {
             bool reached = DistanceXY(s_members[i].at, s->searchAt) < kSearched;
@@ -1148,7 +1334,7 @@ void Search(int q, Squad& squad, CAIObject* player, float now) {
         numNeed++;
     }
     int room = g_profile.searchSpots - searching;
-    if (numNeed > 0 && room > 0 && now >= squad.nextSearchPlan) {
+    if (numNeed > 0 && room > 0 && now >= squad.nextSearchPlan && Orders(squad)) {
         squad.nextSearchPlan = now + 2.0f;
         float reach = 6.0f + 1.5f * (now - squad.knownTime);
         reach = reach < 10.0f ? 10.0f : reach > 40.0f ? 40.0f : reach;
@@ -1301,6 +1487,58 @@ void Share(float now, CAIObject* player) {
     }
 }
 
+// FRONTLINE_SQUAD_KILL_LEADER=<s>[,<s>...] (a test of losing leaders): at each
+// time (AI seconds), the leader of the led squad nearest the player is hit
+// for 1000 damage through his script's own hit event (0x2B), so he dies as
+// if shot.
+float s_killAt[8];
+int s_numKills = -1;  // -1: not read yet
+
+void KillLeaderTest(float now, CAIObject* player) {
+    if (s_numKills < 0) {
+        s_numKills = 0;
+        const char* env = getenv("FRONTLINE_SQUAD_KILL_LEADER");
+        for (const char* p = env; p != NULL && *p != 0 && s_numKills < 8;) {
+            s_killAt[s_numKills++] = (float)atof(p);
+            p = strchr(p, ',');
+            p = p != NULL ? p + 1 : NULL;
+        }
+    }
+    for (int k = 0; k < s_numKills; k++) {
+        if (s_killAt[k] <= 0.0f || now < s_killAt[k]) {
+            continue;
+        }
+        s_killAt[k] = 0.0f;
+        int best = -1;
+        float bestD = 1e30f;
+        for (int q = 0; q < kMaxSquads; q++) {
+            if (s_squads[q].teams > 0 && s_squads[q].leader != NULL && Alive(s_squads[q].leader)) {
+                float d = DistanceXY(s_squads[q].center, ToVec(player->m_position));
+                if (d < bestD) {
+                    bestD = d;
+                    best = q;
+                }
+            }
+        }
+        if (best < 0) {
+            Trace("kill-leader test: no led squad");
+            continue;
+        }
+        State* s = Find(s_squads[best].leader);
+        BSObject* script = s != NULL ? ScriptOf(s->ai) : NULL;
+        BS_STRUCT_HitByBulletInfo_struct* hit =
+            script != NULL ? (BS_STRUCT_HitByBulletInfo_struct*)BSEventGetEventMemoryBlock(sizeof(*hit)) : NULL;
+        if (hit == NULL) {
+            continue;
+        }
+        memset(hit, 0, sizeof(*hit));
+        hit->m_damage = 1000;
+        hit->m_location = 4;  // the chest
+        Trace("kill-leader test: squad %d's leader %p (%s) is shot", best + 1, s->ai, RankName(s));
+        BSObjectTriggerEvent(script, 0x2B, hit, NULL, false);
+    }
+}
+
 }  // namespace
 
 void ResetSquads() {
@@ -1313,12 +1551,30 @@ void ResetSquads() {
     s_numMembers = 0;
     s_wasPressed = false;
     s_pressedAt = -100.0f;
+    s_numKills = -1;
 }
 
 void SquadMemberDied(State* s) {
+    float now = Now();
     if (s->squadId > 0) {
-        s_squads[s->squadId - 1].dead++;
+        Squad& squad = s_squads[s->squadId - 1];
+        squad.dead++;
         Trace("squad %d loses %p", s->squadId, s->ai);
+        if (squad.leader == s->ai) {
+            squad.leader = NULL;
+            squad.regroupUntil = now + g_profile.regroup;
+            Trace("squad %d loses its leader %p (%s): no orders for %.0f s", s->squadId, s->ai, RankName(s),
+                  g_profile.regroup);
+        }
+    }
+    if (s->team > 0) {
+        Team& team = s_teams[s->team - 1];
+        if (team.leader == s->ai) {
+            team.leader = NULL;
+            team.regroupUntil = now + g_profile.regroup;
+            Trace("team %d loses its leader %p (%s): no new moves for %.0f s", s->team, s->ai, RankName(s),
+                  g_profile.regroup);
+        }
     }
     s->team = 0;
     s->squadId = 0;
@@ -1350,6 +1606,8 @@ void SquadUpdate() {
         Trace("the player starts reloading or is badly hurt");
     }
     s_wasPressed = pressed;
+    KillLeaderTest(now, player);
+    SpeechThink(now, player);
     if (now < s_nextThink) {
         return;
     }
@@ -1368,6 +1626,7 @@ void SquadUpdate() {
     Tally();
     FormTeams();
     FormSquads();
+    Lead(now);
     bool fighting[kMaxSquads];
     memset(fighting, 0, sizeof(fighting));
     for (int i = 0; i < s_numMembers; i++) {
@@ -1405,10 +1664,20 @@ void SquadUpdate() {
                 charging += s->chargeUntil > now;
                 searching += s->job == NATIVE_EDITOR_JOB_SEARCH;
             }
+            char lead[64];
+            const State* leader = squad.leader != NULL ? Find(squad.leader) : NULL;
+            if (leader != NULL) {
+                snprintf(lead, sizeof(lead), "led by %p (%s)%s", leader->ai, RankName(leader),
+                         squad.ordersNow ? "" : ", no orders this think");
+            } else if (squad.regroupUntil > now) {
+                snprintf(lead, sizeof(lead), "leaderless, %.1f s to regroup", squad.regroupUntil - now);
+            } else {
+                snprintf(lead, sizeof(lead), "no leader");
+            }
             Trace("squad %d (%s): %d members, %d roamers, %d fighting him, %d see him, %d at cover, %d ordered, "
-                  "%d rushing, %d searching; bound: %s",
+                  "%d rushing, %d searching; %s; bound: %s",
                   q + 1, kStateNames[squad.state], squad.count, roamers, fightingHim, seeing, atCover, ordered,
-                  charging, searching, s_boundWhy);
+                  charging, searching, lead, s_boundWhy);
         }
     }
     // Words of soldiers whose rush or hunt is over go back.
@@ -1446,6 +1715,9 @@ int SquadChargeVerdict(const State* s) {
     }
     if (SquadCharging(s)) {
         return 1;
+    }
+    if (!MayCharge(s)) {
+        return -1;  // guards, contractors and officers don't charge
     }
     return s->orderCover != 0 || s_squads[s->squadId - 1].state == SQUAD_FALL_BACK ? -1 : 0;
 }
@@ -1546,6 +1818,11 @@ void FillSquadSoldiers(NativeEditorSquadView* v) {
         out->seesPlayer = player != NULL && s->ai->m_pTarget == player && s->ai->m_targetVisible && !out->suppressing;
         out->token = s->token;
         out->roamer = s->roamer;
+        out->rank = s->rank;
+        out->leads = !on                                                                     ? 0
+                     : s->squadId > 0 && s_squads[s->squadId - 1].leader == s->ai               ? 2
+                     : s->team > 0 && s_teams[s->team - 1].leader == s->ai                      ? 1
+                                                                                                : 0;
     }
     v->numSquads = 0;
     if (!on) {
@@ -1573,6 +1850,10 @@ void FillSquadSoldiers(NativeEditorSquadView* v) {
         out->knownAt[1] = squad.knownAt.y;
         out->knownAt[2] = squad.knownAt.z;
         out->knownAge = squad.known ? now - squad.knownTime : 0.0f;
+        const State* leader = squad.leader != NULL ? Find(squad.leader) : NULL;
+        out->hasLeader = leader != NULL;
+        out->leaderRank = leader != NULL ? leader->rank : -1;
+        out->regroup = squad.regroupUntil > now ? squad.regroupUntil - now : 0.0f;
     }
 }
 

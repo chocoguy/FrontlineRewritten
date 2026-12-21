@@ -117,6 +117,10 @@ enum {
     // A composed soldier type (content/levels/soldier-types.json): crc is its
     // name's crc32, the CRC a soldier's kind uses.
     NATIVE_IMPORT_TYPE = 4,
+    // A speech bank of the donor stage, loaded whole beside the stage's own
+    // banks: its ScrBnk (bank 0) or its Load<bank>.abk. Only game features add
+    // these (the speech director, game/ai/enhanced/Speech.cpp), not overlays.
+    NATIVE_IMPORT_SPEECH = 5,
 };
 
 typedef struct {
@@ -127,6 +131,9 @@ typedef struct {
     unsigned int alias;          // records: the CRC the copy gets instead (0: its own); lets a stage
                                  // have a donor's version of a CRC it already has
     int player;                  // weapons: the player's first-person gun too (its record from the donor)
+    int keepVoice;               // soldiers: speaks with the stage's own voice bank, not the donor's
+                                 // (2_1's and 3_3's are their allies' voices); set by game features
+    int bank;                    // speech: 0 for the ScrBnk, n for Load<n>.abk
 } NativeImport;
 
 // Platform: stage <mission>_<stage>'s imports (0 without any). The array

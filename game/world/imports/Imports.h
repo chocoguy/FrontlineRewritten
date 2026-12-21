@@ -122,8 +122,8 @@ bool PartsFor(const LevelFileContentsStruct_* res, RecordParts* parts);
 // TLT_CloseFile: whether `data` is a borrowed file, which isn't freed.
 bool OwnsFile(const void* data);
 
-// LoadLevelSoundModules, after the stage's banks: the donor stages' gun and
-// voice banks the imports need (milestone I5, Sounds.cpp).
+// LoadLevelSoundModules, after the stage's banks: the donor stages' gun,
+// voice and speech banks the imports need (milestone I5, Sounds.cpp).
 void LoadSoundBanks();
 
 // The donor bank (for SNDAEMS_NativeRoute) a weapon's fire goes to: its
@@ -134,8 +134,19 @@ int GunRoute(int weaponType, u32 crc);
 // for the stage's own.
 int VoiceRoute(u32 kindCrc);
 
-// Sends the next AEMS event begun to donor bank `donor` (GunRoute's or
-// VoiceRoute's; -1 for the stage's own banks).
+// The donor bank a speech line of stage <mission>_<stage>'s bank `bank` (0:
+// ScrBnk, n: Load<n>.abk) goes to, if a NATIVE_IMPORT_SPEECH import loaded
+// it: >= 0; kSpeechHostBank for a line of the stage's own ScrBnk (no route);
+// kSpeechMissing if it isn't loaded.
+enum { kSpeechHostBank = -1, kSpeechMissing = -2 };
+int SpeechRoute(int mission, int stage, int bank);
+
+// Loads that bank now, mid-level (the editor's auditions), if it isn't
+// already: SpeechRoute's answer afterwards. Reads the disc on the game thread.
+int LoadSpeechBankNow(int mission, int stage, int bank);
+
+// Sends the next AEMS event begun to donor bank `donor` (GunRoute's,
+// VoiceRoute's or SpeechRoute's; -1 for the stage's own banks).
 void RouteNextSound(int donor);
 
 // Whether FRONTLINE_IMPORT_TRACE is on.

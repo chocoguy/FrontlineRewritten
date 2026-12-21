@@ -1,0 +1,8496 @@
+{
+  "categories" : {
+    "ack" : "answers a leader",
+    "address" : "a leader to his men, while calm",
+    "alarm" : "raises the alarm (leaders)",
+    "assault" : "order: rush him",
+    "callout" : "where the player is",
+    "challenge" : "confronts someone who shouldn't be there",
+    "chatter" : "said alone, while calm",
+    "civilian" : "a civilian's line: never said by enemies",
+    "contact" : "sees the player",
+    "flush" : "order: grenades",
+    "grenade" : "throwing one",
+    "hold" : "order: hold fire, wait for a shot",
+    "melee" : "close-quarters threats (cooks' cleavers)",
+    "opener" : "starts a calm exchange",
+    "pa" : "loudspeaker or radio: never reused",
+    "reply" : "answers an opener",
+    "search" : "order: find him",
+    "story" : "a scene's own line: never reused",
+    "suspicious" : "heard or saw something",
+    "taunt" : "at the player in a fight",
+    "work" : "calm work talk (contractors, crews)"
+  },
+  "conversations" : [
+    {
+      "id" : "1_1-provisions",
+      "turns" : [
+        [
+          "A",
+          "1_1:0:18"
+        ],
+        [
+          "B",
+          "1_1:0:19"
+        ],
+        [
+          "A",
+          "1_1:0:20"
+        ]
+      ]
+    },
+    {
+      "id" : "1_2-seal",
+      "turns" : [
+        [
+          "A",
+          "1_2:0:5"
+        ],
+        [
+          "B",
+          "1_2:0:6"
+        ]
+      ]
+    },
+    {
+      "id" : "1_2-torpedoes",
+      "turns" : [
+        [
+          "A",
+          "1_2:0:7"
+        ],
+        [
+          "B",
+          "1_2:0:8"
+        ]
+      ]
+    },
+    {
+      "id" : "1_2-smell",
+      "turns" : [
+        [
+          "A",
+          "1_2:0:9"
+        ],
+        [
+          "B",
+          "1_2:0:10"
+        ]
+      ]
+    },
+    {
+      "id" : "1_3-cargo",
+      "turns" : [
+        [
+          "A",
+          "1_3:0:4"
+        ],
+        [
+          "B",
+          "1_3:0:5"
+        ]
+      ]
+    },
+    {
+      "id" : "1_3-tarp",
+      "turns" : [
+        [
+          "A",
+          "1_3:0:6"
+        ],
+        [
+          "B",
+          "1_3:0:7"
+        ],
+        [
+          "A",
+          "1_3:0:8"
+        ]
+      ]
+    },
+    {
+      "id" : "1_3-ammo",
+      "turns" : [
+        [
+          "A",
+          "1_3:0:9"
+        ],
+        [
+          "B",
+          "1_3:0:10"
+        ],
+        [
+          "A",
+          "1_3:0:11"
+        ]
+      ]
+    },
+    {
+      "id" : "1_3-commotion",
+      "turns" : [
+        [
+          "A",
+          "1_3:0:12"
+        ],
+        [
+          "B",
+          "1_3:0:13"
+        ]
+      ]
+    },
+    {
+      "id" : "1_3-operation",
+      "turns" : [
+        [
+          "A",
+          "1_3:0:16"
+        ],
+        [
+          "A",
+          "1_3:0:17"
+        ]
+      ]
+    },
+    {
+      "id" : "2_1-trick",
+      "turns" : [
+        [
+          "A",
+          "2_1:0:4"
+        ],
+        [
+          "A",
+          "2_1:0:5"
+        ],
+        [
+          "B",
+          "2_1:0:6"
+        ]
+      ]
+    },
+    {
+      "id" : "2_1-back",
+      "turns" : [
+        [
+          "A",
+          "2_1:0:7"
+        ],
+        [
+          "B",
+          "2_1:0:8"
+        ]
+      ]
+    },
+    {
+      "id" : "2_1-windmills",
+      "turns" : [
+        [
+          "A",
+          "2_1:0:9"
+        ],
+        [
+          "B",
+          "2_1:0:10"
+        ]
+      ]
+    },
+    {
+      "id" : "2_2-job",
+      "turns" : [
+        [
+          "A",
+          "2_2:0:4"
+        ],
+        [
+          "B",
+          "2_2:0:5"
+        ],
+        [
+          "A",
+          "2_2:0:6"
+        ]
+      ]
+    },
+    {
+      "id" : "2_2-brave",
+      "turns" : [
+        [
+          "A",
+          "2_2:0:7"
+        ],
+        [
+          "B",
+          "2_2:0:8"
+        ]
+      ]
+    },
+    {
+      "id" : "2_2-cards",
+      "turns" : [
+        [
+          "A",
+          "2_2:0:41"
+        ],
+        [
+          "A",
+          "2_2:0:42"
+        ]
+      ]
+    },
+    {
+      "id" : "2_2-stranger",
+      "turns" : [
+        [
+          "A",
+          "2_2:9:18"
+        ],
+        [
+          "A",
+          "2_2:9:19"
+        ]
+      ]
+    },
+    {
+      "id" : "2_3-sugar",
+      "turns" : [
+        [
+          "A",
+          "2_3:0:4"
+        ],
+        [
+          "B",
+          "2_3:0:5"
+        ]
+      ]
+    },
+    {
+      "id" : "2_3-tablecloths",
+      "turns" : [
+        [
+          "A",
+          "2_3:0:6"
+        ],
+        [
+          "B",
+          "2_3:0:7"
+        ]
+      ]
+    },
+    {
+      "id" : "2_3-party",
+      "turns" : [
+        [
+          "A",
+          "2_3:0:10"
+        ],
+        [
+          "B",
+          "2_3:0:11"
+        ],
+        [
+          "A",
+          "2_3:0:12"
+        ],
+        [
+          "B",
+          "2_3:0:13"
+        ]
+      ]
+    },
+    {
+      "id" : "2_3-speech",
+      "turns" : [
+        [
+          "A",
+          "2_3:0:14"
+        ],
+        [
+          "B",
+          "2_3:0:15"
+        ]
+      ]
+    },
+    {
+      "id" : "3_1-charges",
+      "turns" : [
+        [
+          "A",
+          "3_1:0:4"
+        ],
+        [
+          "B",
+          "3_1:0:5"
+        ],
+        [
+          "A",
+          "3_1:0:6"
+        ]
+      ]
+    },
+    {
+      "id" : "3_1-fog",
+      "turns" : [
+        [
+          "A",
+          "3_1:0:8"
+        ],
+        [
+          "B",
+          "3_1:0:9"
+        ]
+      ]
+    },
+    {
+      "id" : "3_1-bridge",
+      "turns" : [
+        [
+          "A",
+          "3_1:0:10"
+        ],
+        [
+          "B",
+          "3_1:0:11"
+        ]
+      ]
+    },
+    {
+      "id" : "3_1-car",
+      "turns" : [
+        [
+          "A",
+          "3_1:0:12"
+        ],
+        [
+          "B",
+          "3_1:0:13"
+        ],
+        [
+          "A",
+          "3_1:0:14"
+        ]
+      ]
+    },
+    {
+      "id" : "3_1-wind",
+      "turns" : [
+        [
+          "A",
+          "3_1:0:15"
+        ],
+        [
+          "B",
+          "3_1:0:16"
+        ]
+      ]
+    },
+    {
+      "id" : "3_1-propaganda",
+      "turns" : [
+        [
+          "A",
+          "3_1:0:24"
+        ],
+        [
+          "B",
+          "3_1:0:25"
+        ],
+        [
+          "A",
+          "3_1:0:26"
+        ]
+      ]
+    },
+    {
+      "id" : "3_2-assigned",
+      "turns" : [
+        [
+          "A",
+          "3_2:0:4"
+        ],
+        [
+          "B",
+          "3_2:0:5"
+        ],
+        [
+          "A",
+          "3_2:0:6"
+        ],
+        [
+          "B",
+          "3_2:0:7"
+        ]
+      ]
+    },
+    {
+      "id" : "3_2-orders",
+      "turns" : [
+        [
+          "A",
+          "3_2:0:42"
+        ],
+        [
+          "A",
+          "3_2:0:43"
+        ]
+      ]
+    },
+    {
+      "id" : "4_2-liar",
+      "turns" : [
+        [
+          "A",
+          "4_2:0:4"
+        ],
+        [
+          "B",
+          "4_2:0:5"
+        ],
+        [
+          "A",
+          "4_2:0:6"
+        ],
+        [
+          "B",
+          "4_2:0:7"
+        ],
+        [
+          "A",
+          "4_2:0:8"
+        ]
+      ]
+    },
+    {
+      "id" : "5_1-test",
+      "turns" : [
+        [
+          "A",
+          "5_1:0:4"
+        ],
+        [
+          "B",
+          "5_1:0:5"
+        ],
+        [
+          "A",
+          "5_1:0:6"
+        ],
+        [
+          "B",
+          "5_1:0:7"
+        ],
+        [
+          "A",
+          "5_1:0:8"
+        ],
+        [
+          "A",
+          "5_1:0:9"
+        ]
+      ]
+    },
+    {
+      "id" : "5_1-burned",
+      "turns" : [
+        [
+          "A",
+          "5_1:0:10"
+        ],
+        [
+          "B",
+          "5_1:0:11"
+        ]
+      ]
+    },
+    {
+      "id" : "5_1-machine",
+      "turns" : [
+        [
+          "A",
+          "5_1:0:12"
+        ],
+        [
+          "B",
+          "5_1:0:13"
+        ]
+      ]
+    },
+    {
+      "id" : "5_3-contest",
+      "turns" : [
+        [
+          "A",
+          "5_3:0:4"
+        ],
+        [
+          "B",
+          "5_3:0:5"
+        ],
+        [
+          "B",
+          "5_3:0:6"
+        ],
+        [
+          "A",
+          "5_3:0:7"
+        ],
+        [
+          "B",
+          "5_3:0:8"
+        ],
+        [
+          "C",
+          "5_3:0:9"
+        ]
+      ]
+    }
+  ],
+  "fitNote" : "fit: tags a line needs the stage to have (empty: fits anywhere). person:<name> lines name someone; place:<name> a town or site; the rest are things in the scene (docks, bridge, pub, lab, ...) or a branch (navy, airforce). Stages' tags: \"stages\" below.",
+  "format" : "frontline-speech-lines",
+  "lines" : [
+    {
+      "category" : "opener",
+      "fit" : [
+        "navy",
+        "docks"
+      ],
+      "hash" : "4f72bc2ef85471af",
+      "id" : "1_1:0:18",
+      "ranks" : [
+        "grunt",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+        "navy",
+        "uboat"
+      ],
+      "hash" : "ce8b787aa47c415e",
+      "id" : "1_1:0:19",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "opener",
+      "fit" : [
+        "navy",
+        "person:scharff"
+      ],
+      "hash" : "a9daaeebf1f39368",
+      "id" : "1_1:0:20",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+        "person:gunther"
+      ],
+      "hash" : "bc34b2b707732b22",
+      "id" : "1_2:0:10",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "callout",
+      "fit" : [
+
+      ],
+      "hash" : "3dbca83a475c0794",
+      "id" : "1_2:0:11",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "hold",
+      "fit" : [
+
+      ],
+      "hash" : "3496e167beb11319",
+      "id" : "1_2:0:12",
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+
+      ],
+      "hash" : "9f4f00158286a4cc",
+      "id" : "1_2:0:13",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "ack",
+      "fit" : [
+        "navy"
+      ],
+      "hash" : "a6dccc90035472b4",
+      "id" : "1_2:0:16",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "pa",
+      "fit" : [
+        "navy",
+        "uboat"
+      ],
+      "hash" : "a307ebee45221542",
+      "id" : "1_2:0:17",
+      "ranks" : [
+
+      ],
+      "speaker" : "loudspeaker",
+      "voice" : ""
+    },
+    {
+      "category" : "pa",
+      "fit" : [
+        "navy",
+        "uboat"
+      ],
+      "hash" : "d36fbb1393b7ff2d",
+      "id" : "1_2:0:18",
+      "ranks" : [
+
+      ],
+      "speaker" : "loudspeaker",
+      "voice" : ""
+    },
+    {
+      "category" : "pa",
+      "fit" : [
+        "navy",
+        "uboat"
+      ],
+      "hash" : "c3139c1576f03835",
+      "id" : "1_2:0:19",
+      "ranks" : [
+
+      ],
+      "speaker" : "loudspeaker",
+      "voice" : ""
+    },
+    {
+      "category" : "pa",
+      "fit" : [
+        "navy",
+        "uboat"
+      ],
+      "hash" : "a3053e0f9d05ee58",
+      "id" : "1_2:0:20",
+      "ranks" : [
+
+      ],
+      "speaker" : "loudspeaker",
+      "voice" : ""
+    },
+    {
+      "category" : "work",
+      "fit" : [
+        "docks",
+        "person:scharff"
+      ],
+      "hash" : "75454b6ee301b546",
+      "id" : "1_2:0:4",
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "work",
+      "fit" : [
+
+      ],
+      "hash" : "0b87b63e703c79b8",
+      "id" : "1_2:0:5",
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "work",
+      "fit" : [
+
+      ],
+      "hash" : "82b98e2f4ca27daa",
+      "id" : "1_2:0:6",
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "opener",
+      "fit" : [
+        "navy",
+        "uboat"
+      ],
+      "hash" : "bebe5c857da0f063",
+      "id" : "1_2:0:7",
+      "ranks" : [
+        "grunt",
+        "guard"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+
+      ],
+      "hash" : "5e386fda3106b72c",
+      "id" : "1_2:0:8",
+      "ranks" : [
+        "grunt",
+        "guard"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "opener",
+      "fit" : [
+
+      ],
+      "hash" : "871d4538dfa469d9",
+      "id" : "1_2:0:9",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "search",
+      "fit" : [
+
+      ],
+      "hash" : "710a9994664ac939",
+      "id" : "1_2:3:50",
+      "pool" : true,
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "taunt",
+      "fit" : [
+
+      ],
+      "hash" : "57e534d151bce8da",
+      "id" : "1_2:3:51",
+      "pool" : true,
+      "ranks" : [
+        "grunt",
+        "guard"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "search",
+      "fit" : [
+
+      ],
+      "hash" : "88c3396af6e6e4f4",
+      "id" : "1_2:5:50",
+      "pool" : true,
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+        "person:fritz"
+      ],
+      "hash" : "9e592a73476b29af",
+      "id" : "1_3:0:10",
+      "ranks" : [
+        "grunt",
+        "guard"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+
+      ],
+      "hash" : "e91dc0c161fc96c4",
+      "id" : "1_3:0:11",
+      "ranks" : [
+        "grunt",
+        "guard"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "opener",
+      "fit" : [
+
+      ],
+      "hash" : "5e05e9b862dd3333",
+      "id" : "1_3:0:12",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+        "person:sturmgeist"
+      ],
+      "hash" : "c78c06a327e6b653",
+      "id" : "1_3:0:13",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "ack",
+      "fit" : [
+        "person:sturmgeist"
+      ],
+      "hash" : "62d238aba9c05bf6",
+      "id" : "1_3:0:14",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "ack",
+      "fit" : [
+
+      ],
+      "hash" : "3d3dcb7362d8f468",
+      "id" : "1_3:0:15",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "023e7fda8641c218",
+      "id" : "1_3:0:16",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+        "place:gotha"
+      ],
+      "hash" : "e4fc7248290c1733",
+      "id" : "1_3:0:17",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "0d82b2f2224c3460",
+      "id" : "1_3:0:20",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "531462547482ec94",
+      "id" : "1_3:0:21",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "opener",
+      "fit" : [
+
+      ],
+      "hash" : "cc8f427fa06ca904",
+      "id" : "1_3:0:22",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "opener",
+      "fit" : [
+
+      ],
+      "hash" : "7c62879598615ad7",
+      "id" : "1_3:0:23",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "7a7197b1bdfc0eba",
+      "id" : "1_3:0:24",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "016aeb10a9a440bc",
+      "id" : "1_3:0:25",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "address",
+      "fit" : [
+
+      ],
+      "hash" : "3035e2fc501a6be5",
+      "id" : "1_3:0:26",
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "address",
+      "fit" : [
+
+      ],
+      "hash" : "505d967d8613f097",
+      "id" : "1_3:0:27",
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+        "person:sturmgeist"
+      ],
+      "hash" : "86be26004ff109d7",
+      "id" : "1_3:0:28",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "opener",
+      "fit" : [
+        "docks"
+      ],
+      "hash" : "93a77ce71ecad765",
+      "id" : "1_3:0:4",
+      "ranks" : [
+        "grunt",
+        "guard"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+        "docks"
+      ],
+      "hash" : "677268b9018d416e",
+      "id" : "1_3:0:5",
+      "ranks" : [
+        "grunt",
+        "guard"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "work",
+      "fit" : [
+
+      ],
+      "hash" : "aff4cad67bd1c4c6",
+      "id" : "1_3:0:6",
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "pa",
+      "fit" : [
+        "docks",
+        "uboat"
+      ],
+      "hash" : "a04d0d4fdd1a0a83",
+      "id" : "1_3:0:64",
+      "ranks" : [
+
+      ],
+      "speaker" : "loudspeaker",
+      "voice" : ""
+    },
+    {
+      "category" : "pa",
+      "fit" : [
+        "docks",
+        "uboat"
+      ],
+      "hash" : "8a168c0fe8a2f6a4",
+      "id" : "1_3:0:65",
+      "ranks" : [
+
+      ],
+      "speaker" : "loudspeaker",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+        "person:kurt"
+      ],
+      "hash" : "2af43d0b1d514e79",
+      "id" : "1_3:0:7",
+      "ranks" : [
+        "grunt",
+        "guard"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+
+      ],
+      "hash" : "5f4cae49f175cca5",
+      "id" : "1_3:0:8",
+      "ranks" : [
+        "grunt",
+        "guard"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "opener",
+      "fit" : [
+
+      ],
+      "hash" : "41a51cbb0ce41a33",
+      "id" : "1_3:0:9",
+      "ranks" : [
+        "grunt",
+        "guard"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "3b2864df4058449c",
+      "id" : "1_3:6:132",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "06a52420536f8540",
+      "id" : "1_3:8:129",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+        "countryside"
+      ],
+      "hash" : "16b80c821a8f8867",
+      "id" : "2_1:0:10",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "work",
+      "fit" : [
+        "tanks"
+      ],
+      "hash" : "efe8a3c52ac08493",
+      "id" : "2_1:0:12",
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "work",
+      "fit" : [
+        "tanks"
+      ],
+      "hash" : "928ef18ed4304e2a",
+      "id" : "2_1:0:13",
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "53f0f3f2665f2e38",
+      "id" : "2_1:0:14",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "4704d3a90cc8a12c",
+      "id" : "2_1:0:15",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "128ba023092319ea",
+      "id" : "2_1:0:16",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "alarm",
+      "fit" : [
+        "tanks"
+      ],
+      "hash" : "9e2a9fe889a95109",
+      "id" : "2_1:0:17",
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "work",
+      "fit" : [
+
+      ],
+      "hash" : "b501f134fdb48dd9",
+      "id" : "2_1:0:4",
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+
+      ],
+      "hash" : "1277d50adaacffe7",
+      "id" : "2_1:0:5",
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+
+      ],
+      "hash" : "7220b08bee191f43",
+      "id" : "2_1:0:53",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+
+      ],
+      "hash" : "33065966a07e7deb",
+      "id" : "2_1:0:54",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "grenade",
+      "fit" : [
+
+      ],
+      "hash" : "d853ac216075e7c0",
+      "id" : "2_1:0:59",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+
+      ],
+      "hash" : "f8bd0546f9a36378",
+      "id" : "2_1:0:6",
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "grenade",
+      "fit" : [
+
+      ],
+      "hash" : "48b2a3195d36a0bc",
+      "id" : "2_1:0:60",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "opener",
+      "fit" : [
+
+      ],
+      "hash" : "8a34922671fde385",
+      "id" : "2_1:0:7",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+
+      ],
+      "hash" : "d91e97173bf9276c",
+      "id" : "2_1:0:8",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "opener",
+      "fit" : [
+        "countryside"
+      ],
+      "hash" : "3a04005f8edf0054",
+      "id" : "2_1:0:9",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "hold",
+      "fit" : [
+
+      ],
+      "hash" : "0695786e50bac608",
+      "id" : "2_1:7:51",
+      "pool" : true,
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "netherlands"
+      ],
+      "hash" : "a266a5909f12b70b",
+      "id" : "2_2:0:11",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "challenge",
+      "fit" : [
+
+      ],
+      "hash" : "209be0f7f45742d0",
+      "id" : "2_2:0:33",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "challenge",
+      "fit" : [
+        "netherlands"
+      ],
+      "hash" : "4ff53d4e68f6713b",
+      "id" : "2_2:0:34",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "challenge",
+      "fit" : [
+        "night"
+      ],
+      "hash" : "238aad7706c0c1f5",
+      "id" : "2_2:0:35",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "challenge",
+      "fit" : [
+
+      ],
+      "hash" : "6f814e0831f6c341",
+      "id" : "2_2:0:36",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "3f936cc59e406485",
+      "id" : "2_2:0:37",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "opener",
+      "fit" : [
+        "pub"
+      ],
+      "hash" : "0f7e67859a842082",
+      "id" : "2_2:0:4",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "eedf05bf9542ad4d",
+      "id" : "2_2:0:41",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+
+      ],
+      "hash" : "a8d6fba3217ec912",
+      "id" : "2_2:0:42",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+        "pub"
+      ],
+      "hash" : "639cb9a9aa638f40",
+      "id" : "2_2:0:5",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+        "pub"
+      ],
+      "hash" : "c6a17e7d6daab69e",
+      "id" : "2_2:0:6",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "opener",
+      "fit" : [
+        "pub"
+      ],
+      "hash" : "83a35a31a8f27666",
+      "id" : "2_2:0:7",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+        "pub"
+      ],
+      "hash" : "6837d3005ef39b8b",
+      "id" : "2_2:0:8",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "taunt",
+      "fit" : [
+
+      ],
+      "hash" : "d30de8b8d90a674d",
+      "id" : "2_2:1:51",
+      "pool" : true,
+      "ranks" : [
+        "grunt",
+        "guard"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "0447e423126e3325",
+      "id" : "2_2:6:129",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "pub"
+      ],
+      "hash" : "81e7224d06a931a9",
+      "id" : "2_2:9:10",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "pub"
+      ],
+      "hash" : "d70f465a88b73e9a",
+      "id" : "2_2:9:11",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "pub"
+      ],
+      "hash" : "12810dfaffa45cbc",
+      "id" : "2_2:9:12",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "pub"
+      ],
+      "hash" : "eb5668efc740ce5c",
+      "id" : "2_2:9:13",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "pub"
+      ],
+      "hash" : "d5d5e1d3312f5ba2",
+      "id" : "2_2:9:14",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "pub"
+      ],
+      "hash" : "87f7a0c101ef23dc",
+      "id" : "2_2:9:15",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "pub"
+      ],
+      "hash" : "1a52ec621d62faa4",
+      "id" : "2_2:9:16",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "pub"
+      ],
+      "hash" : "0e743fba1edfde5e",
+      "id" : "2_2:9:17",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+        "pub"
+      ],
+      "hash" : "d87a2d80c851b296",
+      "id" : "2_2:9:18",
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+        "pub"
+      ],
+      "hash" : "1129ec76959c915a",
+      "id" : "2_2:9:19",
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+        "pub"
+      ],
+      "hash" : "68880bec7a1e7cb6",
+      "id" : "2_2:9:20",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+        "night"
+      ],
+      "hash" : "bb4a0a10f6a377db",
+      "id" : "2_2:9:21",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+
+      ],
+      "hash" : "bd230369f1333345",
+      "id" : "2_2:9:5",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+
+      ],
+      "hash" : "ab31e007b1164a24",
+      "id" : "2_2:9:6",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+
+      ],
+      "hash" : "24560950d0771893",
+      "id" : "2_2:9:7",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+
+      ],
+      "hash" : "98b0afef1c942df7",
+      "id" : "2_2:9:8",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+
+      ],
+      "hash" : "35bc8c19187a7a9d",
+      "id" : "2_2:9:9",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "opener",
+      "fit" : [
+        "party"
+      ],
+      "hash" : "06300966fa3e034f",
+      "id" : "2_3:0:10",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+        "party"
+      ],
+      "hash" : "17cbb70168afe5b2",
+      "id" : "2_3:0:11",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+        "party"
+      ],
+      "hash" : "57c8ed1125b27a1b",
+      "id" : "2_3:0:12",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+        "party"
+      ],
+      "hash" : "860e7afb77a4dc95",
+      "id" : "2_3:0:13",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "opener",
+      "fit" : [
+        "party",
+        "person:ratter"
+      ],
+      "hash" : "db441ef9c89046ce",
+      "id" : "2_3:0:14",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+        "party"
+      ],
+      "hash" : "b8c808fb22d2caee",
+      "id" : "2_3:0:15",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+        "kitchen"
+      ],
+      "hash" : "208d46f9c91f2d33",
+      "id" : "2_3:0:16",
+      "ranks" : [
+        "contractor"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+        "party"
+      ],
+      "hash" : "9c0f40db66f77107",
+      "id" : "2_3:0:17",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "contact",
+      "fit" : [
+
+      ],
+      "hash" : "424acc81e1bbbf10",
+      "id" : "2_3:0:19",
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "contact",
+      "fit" : [
+
+      ],
+      "hash" : "72dec2b2367de388",
+      "id" : "2_3:0:21",
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "alarm",
+      "fit" : [
+
+      ],
+      "hash" : "d206a9a3436fb085",
+      "id" : "2_3:0:22",
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "contact",
+      "fit" : [
+
+      ],
+      "hash" : "077dec5f03e5de20",
+      "id" : "2_3:0:23",
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "alarm",
+      "fit" : [
+
+      ],
+      "hash" : "6d848d9f441ce2cc",
+      "id" : "2_3:0:24",
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "disguise"
+      ],
+      "hash" : "bd0c3f7b9a2a72a2",
+      "id" : "2_3:0:39",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "work",
+      "fit" : [
+        "kitchen"
+      ],
+      "hash" : "ef8f2640195596ba",
+      "id" : "2_3:0:4",
+      "ranks" : [
+        "contractor"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "disguise"
+      ],
+      "hash" : "fae7127ca0adb8a6",
+      "id" : "2_3:0:40",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "disguise"
+      ],
+      "hash" : "9ea3ec8a448ad685",
+      "id" : "2_3:0:41",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+
+      ],
+      "hash" : "91466c5c407e4153",
+      "id" : "2_3:0:42",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+
+      ],
+      "hash" : "87311b35db9bd39f",
+      "id" : "2_3:0:47",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+
+      ],
+      "hash" : "b85857c4bae5b177",
+      "id" : "2_3:0:48",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+
+      ],
+      "hash" : "760423f69fd33c3a",
+      "id" : "2_3:0:49",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "work",
+      "fit" : [
+        "kitchen"
+      ],
+      "hash" : "48fc39c8bf324cd2",
+      "id" : "2_3:0:5",
+      "ranks" : [
+        "contractor"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+
+      ],
+      "hash" : "7c63aca150fdfa66",
+      "id" : "2_3:0:50",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+
+      ],
+      "hash" : "63dfe1af41be450b",
+      "id" : "2_3:0:52",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "contact",
+      "fit" : [
+
+      ],
+      "hash" : "d9cb3a07a6baad43",
+      "id" : "2_3:0:53",
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "challenge",
+      "fit" : [
+
+      ],
+      "hash" : "84714c09d0571196",
+      "id" : "2_3:0:54",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "challenge",
+      "fit" : [
+
+      ],
+      "hash" : "0e55ccb03fcdeb74",
+      "id" : "2_3:0:55",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "taunt",
+      "fit" : [
+
+      ],
+      "hash" : "36fb75ca2f44b41b",
+      "id" : "2_3:0:56",
+      "ranks" : [
+        "grunt",
+        "guard"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "disguise",
+        "kitchen"
+      ],
+      "hash" : "ada4c09ceb7a729f",
+      "id" : "2_3:0:58",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "disguise",
+        "kitchen"
+      ],
+      "hash" : "7d54ae01e2bdfe71",
+      "id" : "2_3:0:59",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "work",
+      "fit" : [
+        "kitchen"
+      ],
+      "hash" : "fe171a7fc3be7afc",
+      "id" : "2_3:0:6",
+      "ranks" : [
+        "contractor"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "disguise"
+      ],
+      "hash" : "f9c32f933ebd85b0",
+      "id" : "2_3:0:60",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "challenge",
+      "fit" : [
+
+      ],
+      "hash" : "a83d4526486c91a0",
+      "id" : "2_3:0:61",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "challenge",
+      "fit" : [
+
+      ],
+      "hash" : "11186c511de3c4a2",
+      "id" : "2_3:0:62",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "work",
+      "fit" : [
+        "kitchen"
+      ],
+      "hash" : "ba6fdc5b2d0fa514",
+      "id" : "2_3:0:7",
+      "ranks" : [
+        "contractor"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "c70f992ea390e726",
+      "id" : "2_3:0:9",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "pa",
+      "fit" : [
+
+      ],
+      "hash" : "be2660048ed6d38b",
+      "id" : "2_3:0:98",
+      "ranks" : [
+
+      ],
+      "speaker" : "loudspeaker",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "841621146da22c00",
+      "id" : "2_3:2:130",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "f15ac12cb1c5c6f8",
+      "id" : "2_3:2:131",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "melee",
+      "fit" : [
+        "kitchen"
+      ],
+      "hash" : "c38ef11433476dee",
+      "id" : "2_3:3:201",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "melee",
+      "fit" : [
+        "kitchen"
+      ],
+      "hash" : "d1d0bc4513380681",
+      "id" : "2_3:3:202",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "melee",
+      "fit" : [
+        "kitchen"
+      ],
+      "hash" : "6462c02382d913a8",
+      "id" : "2_3:3:203",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "melee",
+      "fit" : [
+        "kitchen"
+      ],
+      "hash" : "5164b5a8cd14dca4",
+      "id" : "2_3:3:204",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "melee",
+      "fit" : [
+        "kitchen"
+      ],
+      "hash" : "d780525bbc8172eb",
+      "id" : "2_3:3:205",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "melee",
+      "fit" : [
+        "kitchen"
+      ],
+      "hash" : "40facd250bcad0ab",
+      "id" : "2_3:3:206",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "bd82f9a7a1a589cd",
+      "id" : "2_3:4:131",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "ee29e85d48db45a0",
+      "id" : "2_3:5:129",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "4baa9a2649debdf9",
+      "id" : "2_3:7:130",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "search",
+      "fit" : [
+
+      ],
+      "hash" : "eafeeef736c7d104",
+      "id" : "2_3:8:49",
+      "pool" : true,
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+        "bridge"
+      ],
+      "hash" : "1d9b798f0077810a",
+      "id" : "3_1:0:10",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+        "bridge"
+      ],
+      "hash" : "e10cdcaa13276793",
+      "id" : "3_1:0:11",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "opener",
+      "fit" : [
+        "checkpoint"
+      ],
+      "hash" : "beae847c911c3257",
+      "id" : "3_1:0:12",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+        "checkpoint"
+      ],
+      "hash" : "df03bb307c3c8b6e",
+      "id" : "3_1:0:13",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+        "checkpoint"
+      ],
+      "hash" : "a335cafbe05cc0e0",
+      "id" : "3_1:0:14",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "opener",
+      "fit" : [
+        "water"
+      ],
+      "hash" : "3b2e3bcb58cb4830",
+      "id" : "3_1:0:15",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+
+      ],
+      "hash" : "8016d483a69e0881",
+      "id" : "3_1:0:16",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "99c54efdf9fe60d1",
+      "id" : "3_1:0:23",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "opener",
+      "fit" : [
+
+      ],
+      "hash" : "ca123c7a4fa887c3",
+      "id" : "3_1:0:24",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+
+      ],
+      "hash" : "9ca92f1bb4f88935",
+      "id" : "3_1:0:25",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+
+      ],
+      "hash" : "991e55695a37ed12",
+      "id" : "3_1:0:26",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "5e6bf5216c25f538",
+      "id" : "3_1:0:27",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "69191724b422d491",
+      "id" : "3_1:0:28",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "37e555fa478a7999",
+      "id" : "3_1:0:29",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "3d934dbb3a68121d",
+      "id" : "3_1:0:30",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "2590c7e3b2b1ed48",
+      "id" : "3_1:0:31",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "230d4bd4d09254e2",
+      "id" : "3_1:0:32",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "592ac39e574cc791",
+      "id" : "3_1:0:33",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "ce961ea8217e27b0",
+      "id" : "3_1:0:34",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "fedc565f7b8a4885",
+      "id" : "3_1:0:35",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "ea57fd4e3457648d",
+      "id" : "3_1:0:36",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "6daabc362fc5ae22",
+      "id" : "3_1:0:37",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "f8be0039171d183a",
+      "id" : "3_1:0:39",
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "work",
+      "fit" : [
+        "explosives"
+      ],
+      "hash" : "d54dae00c6355c40",
+      "id" : "3_1:0:4",
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "2d47dee342757d88",
+      "id" : "3_1:0:45",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "work",
+      "fit" : [
+        "explosives"
+      ],
+      "hash" : "1c0b706e6353157e",
+      "id" : "3_1:0:5",
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "work",
+      "fit" : [
+        "explosives"
+      ],
+      "hash" : "6580dfd513d3aed0",
+      "id" : "3_1:0:6",
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+        "bridge"
+      ],
+      "hash" : "839b5e413c17c76f",
+      "id" : "3_1:0:7",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "opener",
+      "fit" : [
+        "fog"
+      ],
+      "hash" : "80b97d63fc734c31",
+      "id" : "3_1:0:8",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+
+      ],
+      "hash" : "4f444af2fcf583d7",
+      "id" : "3_1:0:9",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "f4f29d4f6dbdadc4",
+      "id" : "3_1:8:132",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "26cf3db10eacb1c7",
+      "id" : "3_1:9:131",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "search",
+      "fit" : [
+
+      ],
+      "hash" : "99129c7fa8c18ad5",
+      "id" : "3_1:9:50",
+      "pool" : true,
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "cba1315736c76930",
+      "id" : "3_2:0:10",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "331525d50fd59c55",
+      "id" : "3_2:0:11",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "a2aabd2c617f9aa0",
+      "id" : "3_2:0:12",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "b3271c963ba52b6d",
+      "id" : "3_2:0:13",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "e1344fcef71c1c41",
+      "id" : "3_2:0:15",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "e09253bb138b6639",
+      "id" : "3_2:0:16",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "ac9839687b2b0b80",
+      "id" : "3_2:0:17",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "103b1414f2291099",
+      "id" : "3_2:0:18",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "bedd1f73a6dc46f7",
+      "id" : "3_2:0:20",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "c1dccf4db53a3c57",
+      "id" : "3_2:0:22",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "09a84ef19ddfd43e",
+      "id" : "3_2:0:23",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "cbeb5c6da2328f49",
+      "id" : "3_2:0:24",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "6cb1910f83cee7cf",
+      "id" : "3_2:0:25",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "aeeb2fb03a687e0d",
+      "id" : "3_2:0:26",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "9c881aaa95e9260d",
+      "id" : "3_2:0:27",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "de4cd646f65bd5be",
+      "id" : "3_2:0:29",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "0639eaf104689355",
+      "id" : "3_2:0:30",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "challenge",
+      "fit" : [
+
+      ],
+      "hash" : "b5bce8e5726bd846",
+      "id" : "3_2:0:32",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "e0095ffdb7e1fd3b",
+      "id" : "3_2:0:33",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "taunt",
+      "fit" : [
+
+      ],
+      "hash" : "cc7cb00a04eb0df2",
+      "id" : "3_2:0:34",
+      "ranks" : [
+        "grunt",
+        "guard"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "f06e08a8fc151be4",
+      "id" : "3_2:0:35",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "challenge",
+      "fit" : [
+
+      ],
+      "hash" : "1c5c59693e57afbf",
+      "id" : "3_2:0:39",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "opener",
+      "fit" : [
+
+      ],
+      "hash" : "79b1d19c431f78b2",
+      "id" : "3_2:0:4",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "e41a94a047e1652c",
+      "id" : "3_2:0:40",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "hold",
+      "fit" : [
+
+      ],
+      "hash" : "cb534fa1c5bc3376",
+      "id" : "3_2:0:41",
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "address",
+      "fit" : [
+
+      ],
+      "hash" : "b38b19720f52de1d",
+      "id" : "3_2:0:42",
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+
+      ],
+      "hash" : "34bb22a375b682b6",
+      "id" : "3_2:0:43",
+      "ranks" : [
+        "grunt",
+        "guard"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "763b01509ad7914b",
+      "id" : "3_2:0:46",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "2a692fea158bc6b9",
+      "id" : "3_2:0:47",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "0ff6f7a1cef29ed9",
+      "id" : "3_2:0:48",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "81850fef7d64935e",
+      "id" : "3_2:0:49",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+
+      ],
+      "hash" : "f6d8608c7f53ca41",
+      "id" : "3_2:0:5",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "fd08efad116584d1",
+      "id" : "3_2:0:50",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "8c9b996972942257",
+      "id" : "3_2:0:51",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "46c9bdc0f5fa3f33",
+      "id" : "3_2:0:52",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "1fbcc4aebce0cf4a",
+      "id" : "3_2:0:53",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "617c14213d16faa2",
+      "id" : "3_2:0:54",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "722025b711f835d1",
+      "id" : "3_2:0:55",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "5eede14d400a2fbf",
+      "id" : "3_2:0:56",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "147d1e07a06f656c",
+      "id" : "3_2:0:57",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "39a42b68d54b9301",
+      "id" : "3_2:0:58",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "0199d04350fd3967",
+      "id" : "3_2:0:59",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+
+      ],
+      "hash" : "f4b1e4f0abdfd623",
+      "id" : "3_2:0:6",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "1c2b1d3ff1149a6e",
+      "id" : "3_2:0:60",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "92a37577de352960",
+      "id" : "3_2:0:61",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "64c7f2fb1ec70d56",
+      "id" : "3_2:0:62",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "4c9039f99e9a5db8",
+      "id" : "3_2:0:63",
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "challenge",
+      "fit" : [
+
+      ],
+      "hash" : "d287a1db7a0fa090",
+      "id" : "3_2:0:64",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "challenge",
+      "fit" : [
+
+      ],
+      "hash" : "ccbaba5be45fa35d",
+      "id" : "3_2:0:65",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "challenge",
+      "fit" : [
+
+      ],
+      "hash" : "65c073f3da5d4480",
+      "id" : "3_2:0:66",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "challenge",
+      "fit" : [
+
+      ],
+      "hash" : "f310c6f0c202283b",
+      "id" : "3_2:0:67",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "taunt",
+      "fit" : [
+
+      ],
+      "hash" : "f11f60d6edc556a9",
+      "id" : "3_2:0:68",
+      "ranks" : [
+        "grunt",
+        "guard"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "11aa70a75fccd931",
+      "id" : "3_2:0:69",
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+
+      ],
+      "hash" : "0e35ed3c708b0ed9",
+      "id" : "3_2:0:7",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "challenge",
+      "fit" : [
+
+      ],
+      "hash" : "c0b23e4aaf935e6b",
+      "id" : "3_2:0:70",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "challenge",
+      "fit" : [
+
+      ],
+      "hash" : "44abb15bd15a838c",
+      "id" : "3_2:0:71",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "challenge",
+      "fit" : [
+
+      ],
+      "hash" : "326f9a2151cba168",
+      "id" : "3_2:0:72",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "challenge",
+      "fit" : [
+
+      ],
+      "hash" : "2c16c96be8c42ca3",
+      "id" : "3_2:0:73",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "taunt",
+      "fit" : [
+
+      ],
+      "hash" : "162202580925f78d",
+      "id" : "3_2:0:74",
+      "ranks" : [
+        "grunt",
+        "guard"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "c3383fca6a70ba87",
+      "id" : "3_2:0:8",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "civilian",
+      "fit" : [
+
+      ],
+      "hash" : "7137157a603fc90e",
+      "id" : "3_2:0:9",
+      "ranks" : [
+
+      ],
+      "speaker" : "civilian",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "f8b771eb0eb47869",
+      "id" : "3_2:9:130",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "f34518af6306dc51",
+      "id" : "3_3:0:14",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "6e91eb39bd2a44e0",
+      "id" : "3_3:0:15",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "f2fec1c1f1d7e71c",
+      "id" : "3_3:0:16",
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "8653bbb22748967a",
+      "id" : "3_3:0:17",
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "cd519dea1d6e1af6",
+      "id" : "3_3:0:18",
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "4e49416cca306504",
+      "id" : "3_3:0:19",
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "c7f5247a85473000",
+      "id" : "3_3:0:23",
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "0a7c46ea1cb1226e",
+      "id" : "3_3:3:132",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "hold",
+      "fit" : [
+
+      ],
+      "hash" : "6e58bfde0a876449",
+      "id" : "3_3:4:49",
+      "pool" : true,
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "hold",
+      "fit" : [
+
+      ],
+      "hash" : "e13a210d7228b4ab",
+      "id" : "3_3:4:50",
+      "pool" : true,
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "disguise"
+      ],
+      "hash" : "07cb353a92bfe1fd",
+      "id" : "4_1:0:10",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "disguise"
+      ],
+      "hash" : "fa292fb8302706b9",
+      "id" : "4_1:0:11",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "disguise"
+      ],
+      "hash" : "48ab5bb7a2e9dc50",
+      "id" : "4_1:0:12",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "disguise"
+      ],
+      "hash" : "773ecd681250b133",
+      "id" : "4_1:0:13",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "disguise"
+      ],
+      "hash" : "f765b695167f1794",
+      "id" : "4_1:0:14",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "hotel"
+      ],
+      "hash" : "ac57d750a7c8b3dc",
+      "id" : "4_1:0:15",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "person:patterson"
+      ],
+      "hash" : "9b30a706d9219154",
+      "id" : "4_1:0:16",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "disguise"
+      ],
+      "hash" : "63b0f988862f3860",
+      "id" : "4_1:0:17",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "disguise"
+      ],
+      "hash" : "dfc3209a1cc4f284",
+      "id" : "4_1:0:18",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "disguise"
+      ],
+      "hash" : "a0890675de86c04f",
+      "id" : "4_1:0:19",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "47c4fd05a0a564ed",
+      "id" : "4_1:0:20",
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+        "hotel"
+      ],
+      "hash" : "2e9298c95dafe0d0",
+      "id" : "4_1:0:21",
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+
+      ],
+      "hash" : "249e02fbd801b24a",
+      "id" : "4_1:0:24",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "disguise"
+      ],
+      "hash" : "56cbd93cb86a9bf1",
+      "id" : "4_1:0:26",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "pa",
+      "fit" : [
+        "train"
+      ],
+      "hash" : "25e18311ee51ee6b",
+      "id" : "4_1:0:29",
+      "ranks" : [
+
+      ],
+      "speaker" : "loudspeaker",
+      "voice" : ""
+    },
+    {
+      "category" : "pa",
+      "fit" : [
+        "train"
+      ],
+      "hash" : "5b8782fa6384b111",
+      "id" : "4_1:0:30",
+      "ranks" : [
+
+      ],
+      "speaker" : "loudspeaker",
+      "voice" : ""
+    },
+    {
+      "category" : "pa",
+      "fit" : [
+        "train"
+      ],
+      "hash" : "8921b963aace0177",
+      "id" : "4_1:0:31",
+      "ranks" : [
+
+      ],
+      "speaker" : "loudspeaker",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "hotel"
+      ],
+      "hash" : "3a272691387bbe9d",
+      "id" : "4_1:0:4",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "hotel"
+      ],
+      "hash" : "64d968399e455a28",
+      "id" : "4_1:0:5",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "hotel"
+      ],
+      "hash" : "267fb19033fcf2fc",
+      "id" : "4_1:0:6",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "hotel"
+      ],
+      "hash" : "b6f8551307ef4bcc",
+      "id" : "4_1:0:7",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+        "place:gotha"
+      ],
+      "hash" : "c41b8307badc6171",
+      "id" : "4_1:0:9",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "person:sturmgeist"
+      ],
+      "hash" : "bbe2876628c24613",
+      "id" : "4_1:1:180",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+
+      ],
+      "hash" : "37c36b4d137696c6",
+      "id" : "4_1:1:181",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "place:gotha",
+        "train"
+      ],
+      "hash" : "b73d30277d8ad9a3",
+      "id" : "4_1:1:182",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+
+      ],
+      "hash" : "6df8df0f472e4241",
+      "id" : "4_1:1:183",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "search",
+      "fit" : [
+
+      ],
+      "hash" : "decf8070e7b582e3",
+      "id" : "4_1:1:51",
+      "pool" : true,
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "melee",
+      "fit" : [
+        "kitchen"
+      ],
+      "hash" : "cb2e772933d8c414",
+      "id" : "4_1:5:228",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "taunt",
+      "fit" : [
+
+      ],
+      "hash" : "bfb42c858aec00bb",
+      "id" : "4_1:5:229",
+      "pool" : true,
+      "ranks" : [
+        "grunt",
+        "guard"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "melee",
+      "fit" : [
+        "kitchen"
+      ],
+      "hash" : "044f59e2e28ee5e9",
+      "id" : "4_1:5:233",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "melee",
+      "fit" : [
+        "kitchen"
+      ],
+      "hash" : "4d631e887bb11699",
+      "id" : "4_1:5:234",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "melee",
+      "fit" : [
+        "kitchen"
+      ],
+      "hash" : "2f4dccc207c19d20",
+      "id" : "4_1:5:235",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "melee",
+      "fit" : [
+        "kitchen"
+      ],
+      "hash" : "554bd8f2348da017",
+      "id" : "4_1:5:236",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "028dec7dd902faba",
+      "id" : "4_1:8:131",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "ack",
+      "fit" : [
+
+      ],
+      "hash" : "aa40e981c102bc32",
+      "id" : "4_2:0:12",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "opener",
+      "fit" : [
+
+      ],
+      "hash" : "2cdf02f8caf701ef",
+      "id" : "4_2:0:4",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "pa",
+      "fit" : [
+        "place:arnhem"
+      ],
+      "hash" : "5094c5fceb87d679",
+      "id" : "4_2:0:41",
+      "ranks" : [
+
+      ],
+      "speaker" : "loudspeaker",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+
+      ],
+      "hash" : "00d5a2377caa02c0",
+      "id" : "4_2:0:5",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+        "person:jurgen"
+      ],
+      "hash" : "8b49cca25d25dddb",
+      "id" : "4_2:0:6",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+
+      ],
+      "hash" : "62bf94d17545b5f0",
+      "id" : "4_2:0:7",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+
+      ],
+      "hash" : "dcb6440ffbb83eb1",
+      "id" : "4_2:0:8",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "assault",
+      "fit" : [
+
+      ],
+      "hash" : "36d6be4bcd0c311a",
+      "id" : "4_3:0:5",
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "alarm",
+      "fit" : [
+        "gate"
+      ],
+      "hash" : "09105a63d3057d55",
+      "id" : "4_3:0:6",
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "taunt",
+      "fit" : [
+
+      ],
+      "hash" : "1cd8a57f667bf72f",
+      "id" : "4_3:0:7",
+      "ranks" : [
+        "grunt",
+        "guard"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "search",
+      "fit" : [
+
+      ],
+      "hash" : "f78fba1f5ec5e7fc",
+      "id" : "4_3:1:49",
+      "pool" : true,
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "c2e62326e5e02a30",
+      "id" : "4_3:2:129",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "9beb44b3e2bea180",
+      "id" : "4_3:6:130",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "hold",
+      "fit" : [
+
+      ],
+      "hash" : "cf12bd13614a8378",
+      "id" : "4_3:9:50",
+      "pool" : true,
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+
+      ],
+      "hash" : "8f1ae11111953586",
+      "id" : "5_1:0:10",
+      "ranks" : [
+        "contractor"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+
+      ],
+      "hash" : "1c8a9d02a7a32109",
+      "id" : "5_1:0:11",
+      "ranks" : [
+        "contractor"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "work",
+      "fit" : [
+        "machine"
+      ],
+      "hash" : "f489d85d10909f3d",
+      "id" : "5_1:0:12",
+      "ranks" : [
+        "contractor"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "work",
+      "fit" : [
+        "machine"
+      ],
+      "hash" : "20f3cbdeb26d355f",
+      "id" : "5_1:0:13",
+      "ranks" : [
+        "contractor"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "alarm",
+      "fit" : [
+        "plant"
+      ],
+      "hash" : "943cb3f0c814cd5c",
+      "id" : "5_1:0:14",
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "taunt",
+      "fit" : [
+        "train"
+      ],
+      "hash" : "128d2c6c586ef66a",
+      "id" : "5_1:0:15",
+      "ranks" : [
+        "grunt",
+        "guard"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "callout",
+      "fit" : [
+        "scaffolding"
+      ],
+      "hash" : "1a30be727e2a1bce",
+      "id" : "5_1:0:16",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "hold",
+      "fit" : [
+        "fuel"
+      ],
+      "hash" : "730b86a0f88493d4",
+      "id" : "5_1:0:17",
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "f16d04a3531ef01e",
+      "id" : "5_1:0:21",
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "callout",
+      "fit" : [
+        "catwalk"
+      ],
+      "hash" : "23508503d55cbccc",
+      "id" : "5_1:0:22",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "alarm",
+      "fit" : [
+        "lab"
+      ],
+      "hash" : "0e903fd137939a82",
+      "id" : "5_1:0:23",
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "callout",
+      "fit" : [
+        "controlroom"
+      ],
+      "hash" : "ddac2f8e17fcd0af",
+      "id" : "5_1:0:24",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "alarm",
+      "fit" : [
+        "engineroom"
+      ],
+      "hash" : "4fbe89ce1dccf9bd",
+      "id" : "5_1:0:25",
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "alarm",
+      "fit" : [
+        "mine"
+      ],
+      "hash" : "52964651fa25debf",
+      "id" : "5_1:0:26",
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "callout",
+      "fit" : [
+        "explosives"
+      ],
+      "hash" : "77bd83c7f916acc8",
+      "id" : "5_1:0:27",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "39124bdfd1633530",
+      "id" : "5_1:0:30",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "work",
+      "fit" : [
+        "lab"
+      ],
+      "hash" : "37433f196bf51ed6",
+      "id" : "5_1:0:4",
+      "ranks" : [
+        "contractor"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "work",
+      "fit" : [
+        "lab"
+      ],
+      "hash" : "ce8dc42fe8aaa086",
+      "id" : "5_1:0:5",
+      "ranks" : [
+        "contractor"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "work",
+      "fit" : [
+        "lab"
+      ],
+      "hash" : "f7a3b49a4d2e55cc",
+      "id" : "5_1:0:6",
+      "ranks" : [
+        "contractor"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "work",
+      "fit" : [
+        "lab"
+      ],
+      "hash" : "179fbceb22e61cb6",
+      "id" : "5_1:0:7",
+      "ranks" : [
+        "contractor"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "work",
+      "fit" : [
+        "lab",
+        "person:goerthe"
+      ],
+      "hash" : "c2c58613a182a5b1",
+      "id" : "5_1:0:8",
+      "ranks" : [
+        "contractor"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "work",
+      "fit" : [
+        "lab"
+      ],
+      "hash" : "0de9ae2b827902af",
+      "id" : "5_1:0:9",
+      "ranks" : [
+        "contractor"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "melee",
+      "fit" : [
+        "kitchen"
+      ],
+      "hash" : "402d925556b57966",
+      "id" : "5_1:3:200",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "melee",
+      "fit" : [
+        "kitchen"
+      ],
+      "hash" : "1d239a9883c9f56f",
+      "id" : "5_1:3:203",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "melee",
+      "fit" : [
+        "kitchen"
+      ],
+      "hash" : "7518a34625183404",
+      "id" : "5_1:3:204",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "ad74a47086c09809",
+      "id" : "5_1:5:130",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "search",
+      "fit" : [
+
+      ],
+      "hash" : "d095062e84df8abc",
+      "id" : "5_1:5:49",
+      "pool" : true,
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "search",
+      "fit" : [
+
+      ],
+      "hash" : "ea6f17b71bad4065",
+      "id" : "5_1:6:50",
+      "pool" : true,
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "b80022d5b8f15d19",
+      "id" : "5_1:7:129",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "search",
+      "fit" : [
+
+      ],
+      "hash" : "635ff216c2514b45",
+      "id" : "5_1:7:49",
+      "pool" : true,
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "callout",
+      "fit" : [
+        "minecart"
+      ],
+      "hash" : "216205c5e5c5b00b",
+      "id" : "5_2:0:4",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "callout",
+      "fit" : [
+        "minecart"
+      ],
+      "hash" : "c166ed4f1e8b3439",
+      "id" : "5_2:0:5",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "callout",
+      "fit" : [
+        "minecart"
+      ],
+      "hash" : "eec95ce1152b63ae",
+      "id" : "5_2:0:6",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "76b5d19842692c47",
+      "id" : "5_2:3:132",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "suspicious",
+      "fit" : [
+
+      ],
+      "hash" : "5c437baddc41bed8",
+      "id" : "5_2:6:129",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt",
+        "guard",
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+
+      ],
+      "hash" : "208ff2576c93cd91",
+      "id" : "5_3:0:10",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "hold",
+      "fit" : [
+
+      ],
+      "hash" : "7a0f4bed767ecd23",
+      "id" : "5_3:0:11",
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "assault",
+      "fit" : [
+
+      ],
+      "hash" : "746a8ef6700a2620",
+      "id" : "5_3:0:12",
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "hold",
+      "fit" : [
+
+      ],
+      "hash" : "5e29739ddcb1cc74",
+      "id" : "5_3:0:13",
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "search",
+      "fit" : [
+
+      ],
+      "hash" : "d5e6a055885a0c21",
+      "id" : "5_3:0:14",
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "alarm",
+      "fit" : [
+        "hoix"
+      ],
+      "hash" : "c392197777e46f8a",
+      "id" : "5_3:0:17",
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "taunt",
+      "fit" : [
+        "person:patterson"
+      ],
+      "hash" : "95dd0d67b7f77a94",
+      "id" : "5_3:0:18",
+      "ranks" : [
+        "grunt",
+        "guard"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "callout",
+      "fit" : [
+
+      ],
+      "hash" : "a2c93008bc22a745",
+      "id" : "5_3:0:19",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "search",
+      "fit" : [
+        "trenches"
+      ],
+      "hash" : "7435c76872b2c144",
+      "id" : "5_3:0:20",
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "opener",
+      "fit" : [
+
+      ],
+      "hash" : "e0c10cf48046a16c",
+      "id" : "5_3:0:4",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "pa",
+      "fit" : [
+
+      ],
+      "hash" : "c5bca913a04d12bf",
+      "id" : "5_3:0:43",
+      "ranks" : [
+
+      ],
+      "speaker" : "loudspeaker",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+
+      ],
+      "hash" : "366afc67630f42fe",
+      "id" : "5_3:0:5",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+
+      ],
+      "hash" : "4d32a78094643277",
+      "id" : "5_3:0:6",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+
+      ],
+      "hash" : "ab823659992350db",
+      "id" : "5_3:0:7",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+
+      ],
+      "hash" : "3b3768e127e596e4",
+      "id" : "5_3:0:8",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "reply",
+      "fit" : [
+
+      ],
+      "hash" : "4701e7ee72264a4d",
+      "id" : "5_3:0:9",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "hold",
+      "fit" : [
+
+      ],
+      "hash" : "bb59bdf8c97833d1",
+      "id" : "5_3:1:49",
+      "pool" : true,
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "assault",
+      "fit" : [
+
+      ],
+      "hash" : "c3eeb4d72f2cb642",
+      "id" : "5_4:0:17",
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "taunt",
+      "fit" : [
+
+      ],
+      "hash" : "c44d866093471823",
+      "id" : "5_4:0:18",
+      "ranks" : [
+        "grunt",
+        "guard"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "taunt",
+      "fit" : [
+
+      ],
+      "hash" : "a8e6cf4d88bf75f4",
+      "id" : "5_4:0:19",
+      "ranks" : [
+        "grunt",
+        "guard"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "taunt",
+      "fit" : [
+        "plane"
+      ],
+      "hash" : "030f8aed08357d53",
+      "id" : "5_4:0:20",
+      "ranks" : [
+        "grunt",
+        "guard"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "pa",
+      "fit" : [
+
+      ],
+      "hash" : "f24caa7488383d01",
+      "id" : "5_4:0:39",
+      "ranks" : [
+
+      ],
+      "speaker" : "loudspeaker",
+      "voice" : ""
+    },
+    {
+      "category" : "alarm",
+      "fit" : [
+        "bombing"
+      ],
+      "hash" : "7b0218d516e5f9a7",
+      "id" : "5_4:0:4",
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "pa",
+      "fit" : [
+
+      ],
+      "hash" : "4a0b1f87795a5b64",
+      "id" : "5_4:0:40",
+      "ranks" : [
+
+      ],
+      "speaker" : "loudspeaker",
+      "voice" : ""
+    },
+    {
+      "category" : "pa",
+      "fit" : [
+
+      ],
+      "hash" : "7d1481bb7d9ecab2",
+      "id" : "5_4:0:41",
+      "ranks" : [
+
+      ],
+      "speaker" : "loudspeaker",
+      "voice" : ""
+    },
+    {
+      "category" : "flush",
+      "fit" : [
+
+      ],
+      "hash" : "9e487993ba880e67",
+      "id" : "5_4:0:5",
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "hold",
+      "fit" : [
+
+      ],
+      "hash" : "01521b088467bb10",
+      "id" : "5_4:1:50",
+      "pool" : true,
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "taunt",
+      "fit" : [
+
+      ],
+      "hash" : "923839f66b5e843f",
+      "id" : "5_4:2:51",
+      "pool" : true,
+      "ranks" : [
+        "grunt",
+        "guard"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "plane"
+      ],
+      "hash" : "10233e1d465339b0",
+      "id" : "5_4:3:0",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "melee",
+      "fit" : [
+
+      ],
+      "hash" : "cfe3372795006d81",
+      "id" : "5_4:3:45",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "melee",
+      "fit" : [
+
+      ],
+      "hash" : "e7691992e60c9824",
+      "id" : "5_4:3:47",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "melee",
+      "fit" : [
+
+      ],
+      "hash" : "6bad404f5264006a",
+      "id" : "5_4:3:49",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "melee",
+      "fit" : [
+
+      ],
+      "hash" : "ce8b58dd6080529d",
+      "id" : "5_4:3:50",
+      "pool" : true,
+      "ranks" : [
+        "contractor",
+        "grunt"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "hold",
+      "fit" : [
+
+      ],
+      "hash" : "dfe0c9fe8f60c6d5",
+      "id" : "6_2:0:12",
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "hold",
+      "fit" : [
+
+      ],
+      "hash" : "a007ae60b546c3ce",
+      "id" : "6_2:0:13",
+      "ranks" : [
+        "nco",
+        "officer"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "a63797af75db9265",
+      "id" : "6_2:0:19",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "chatter",
+      "fit" : [
+
+      ],
+      "hash" : "aa2fa00067158437",
+      "id" : "6_2:0:20",
+      "ranks" : [
+        "grunt",
+        "guard",
+        "nco"
+      ],
+      "speaker" : "enemy",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "beach"
+      ],
+      "hash" : "84c06af1b332e814",
+      "id" : "6_2:0:8",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    },
+    {
+      "category" : "story",
+      "fit" : [
+        "beach"
+      ],
+      "hash" : "85c44c928c1b95d9",
+      "id" : "6_2:0:9",
+      "ranks" : [
+
+      ],
+      "speaker" : "scene",
+      "voice" : ""
+    }
+  ],
+  "note" : "The speech director's lines (game/ai/enhanced/Speech.cpp). Lines are the disc's own, by id <stage>:<bank>:<patch> (bank 0 the ScrBnk, n Load<n>.abk) and audio hash, as tools/speech.py catalog lists them in build/speech/catalog.json (with their subtitles); this file only tags them. Format: content/speech/README.md. Check with tools/speech.py check.",
+  "patterns" : [
+    {
+      "first" : "opener",
+      "then" : "reply"
+    },
+    {
+      "first" : "address",
+      "then" : "ack"
+    }
+  ],
+  "stages" : {
+    "1_1" : [
+      "navy",
+      "docks",
+      "uboat",
+      "night"
+    ],
+    "1_2" : [
+      "navy",
+      "docks",
+      "uboat"
+    ],
+    "1_3" : [
+      "navy",
+      "docks",
+      "uboat"
+    ],
+    "1_4" : [
+      "navy",
+      "docks",
+      "uboat"
+    ],
+    "2_1" : [
+      "countryside",
+      "tanks",
+      "netherlands"
+    ],
+    "2_2" : [
+      "netherlands",
+      "pub",
+      "night"
+    ],
+    "2_3" : [
+      "party",
+      "kitchen",
+      "disguise"
+    ],
+    "3_1" : [
+      "bridge",
+      "water",
+      "fog",
+      "checkpoint",
+      "explosives",
+      "netherlands",
+      "night"
+    ],
+    "3_2" : [
+      "netherlands"
+    ],
+    "3_3" : [
+      "netherlands",
+      "place:arnhem"
+    ],
+    "4_1" : [
+      "hotel",
+      "train",
+      "disguise",
+      "place:emmerich"
+    ],
+    "4_2" : [
+      "netherlands",
+      "place:arnhem"
+    ],
+    "4_3" : [
+      "gate"
+    ],
+    "5_1" : [
+      "lab",
+      "plant",
+      "machine",
+      "mine",
+      "catwalk",
+      "scaffolding",
+      "fuel",
+      "controlroom",
+      "engineroom",
+      "explosives",
+      "place:gotha"
+    ],
+    "5_2" : [
+      "mine",
+      "minecart",
+      "place:gotha"
+    ],
+    "5_3" : [
+      "airforce",
+      "trenches",
+      "hoix",
+      "place:gotha"
+    ],
+    "5_4" : [
+      "airforce",
+      "plane",
+      "bombing",
+      "place:gotha"
+    ],
+    "6_1" : [
+      "beach"
+    ],
+    "6_2" : [
+      "beach",
+      "trenches"
+    ]
+  },
+  "version" : 1,
+  "voices" : [
+
+  ],
+  "voiceSets" : [
+    {
+      "shouts" : {
+        "alarm" : 2,
+        "cover" : 12,
+        "death" : 11,
+        "fall" : 2,
+        "grenade" : 5,
+        "melee" : 5,
+        "other" : 2,
+        "pain" : 13,
+        "shout" : 18,
+        "suspicious" : 2
+      },
+      "source" : "1_1:1",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 2,
+        "cover" : 15,
+        "death" : 9,
+        "fall" : 2,
+        "grenade" : 7,
+        "melee" : 5,
+        "other" : 2,
+        "pain" : 8,
+        "shout" : 19,
+        "suspicious" : 2
+      },
+      "source" : "1_1:2",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 2,
+        "cover" : 9,
+        "death" : 9,
+        "fall" : 2,
+        "grenade" : 7,
+        "melee" : 4,
+        "other" : 2,
+        "pain" : 11,
+        "shout" : 18,
+        "suspicious" : 2
+      },
+      "source" : "1_1:3",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 2,
+        "cover" : 13,
+        "death" : 9,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 2,
+        "pain" : 11,
+        "shout" : 16,
+        "suspicious" : 2
+      },
+      "source" : "1_1:4",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 2,
+        "cover" : 14,
+        "death" : 9,
+        "fall" : 2,
+        "grenade" : 5,
+        "melee" : 5,
+        "other" : 2,
+        "pain" : 14,
+        "shout" : 18,
+        "suspicious" : 2
+      },
+      "source" : "1_1:5",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 2,
+        "cover" : 11,
+        "death" : 8,
+        "fall" : 2,
+        "grenade" : 6,
+        "melee" : 5,
+        "other" : 2,
+        "pain" : 11,
+        "shout" : 19,
+        "suspicious" : 2
+      },
+      "source" : "1_1:6",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 2,
+        "cover" : 13,
+        "death" : 9,
+        "fall" : 2,
+        "grenade" : 5,
+        "melee" : 5,
+        "other" : 2,
+        "pain" : 10,
+        "shout" : 19,
+        "suspicious" : 2
+      },
+      "source" : "1_1:7",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 2,
+        "cover" : 12,
+        "death" : 9,
+        "fall" : 2,
+        "grenade" : 5,
+        "melee" : 5,
+        "other" : 2,
+        "pain" : 10,
+        "shout" : 18,
+        "suspicious" : 2
+      },
+      "source" : "1_1:8",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 2,
+        "cover" : 13,
+        "death" : 8,
+        "fall" : 2,
+        "grenade" : 5,
+        "melee" : 5,
+        "other" : 2,
+        "pain" : 9,
+        "shout" : 20,
+        "suspicious" : 2
+      },
+      "source" : "1_1:9",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 3,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "1_2:1",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 2,
+        "cover" : 5,
+        "death" : 8,
+        "fall" : 2,
+        "grenade" : 6,
+        "melee" : 7,
+        "other" : 2,
+        "pain" : 14,
+        "shout" : 7,
+        "suspicious" : 8
+      },
+      "source" : "1_2:2",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 13,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "1_2:3",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 3,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 7,
+        "suspicious" : 5
+      },
+      "source" : "1_2:4",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "1_2:5",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "1_3:1",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 4,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "1_3:2",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "1_3:3",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "1_3:4",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 4,
+        "cover" : 5,
+        "death" : 11,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "1_3:5",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "1_3:6",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 4,
+        "cover" : 3,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "1_3:7",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "1_3:8",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 5,
+        "death" : 8,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 10,
+        "shout" : 8,
+        "suspicious" : 4
+      },
+      "source" : "1_3:9",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "1_4:1",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 4,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "1_4:2",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "1_4:3",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "1_4:4",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 4,
+        "cover" : 5,
+        "death" : 11,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "1_4:5",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "1_4:6",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 4,
+        "cover" : 3,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "1_4:7",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 7,
+        "suspicious" : 5
+      },
+      "source" : "1_4:8",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 5,
+        "death" : 8,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 10,
+        "shout" : 8,
+        "suspicious" : 4
+      },
+      "source" : "1_4:9",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 2,
+        "cover" : 5,
+        "death" : 6,
+        "fall" : 2,
+        "grenade" : 3,
+        "melee" : 4,
+        "other" : 2,
+        "pain" : 9,
+        "shout" : 15,
+        "suspicious" : 4
+      },
+      "source" : "2_1:1",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 3,
+        "cover" : 5,
+        "death" : 6,
+        "fall" : 3,
+        "grenade" : 4,
+        "melee" : 6,
+        "other" : 3,
+        "pain" : 11,
+        "shout" : 20,
+        "suspicious" : 6
+      },
+      "source" : "2_1:2",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 3,
+        "cover" : 4,
+        "death" : 8,
+        "fall" : 3,
+        "grenade" : 4,
+        "melee" : 6,
+        "other" : 3,
+        "pain" : 9,
+        "shout" : 18,
+        "suspicious" : 7
+      },
+      "source" : "2_1:3",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 3,
+        "cover" : 6,
+        "death" : 8,
+        "fall" : 3,
+        "grenade" : 4,
+        "melee" : 6,
+        "other" : 3,
+        "pain" : 8,
+        "shout" : 17,
+        "suspicious" : 8
+      },
+      "source" : "2_1:4",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 3,
+        "cover" : 5,
+        "death" : 7,
+        "fall" : 3,
+        "grenade" : 3,
+        "melee" : 6,
+        "other" : 3,
+        "pain" : 8,
+        "shout" : 17,
+        "suspicious" : 7
+      },
+      "source" : "2_1:5",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 3,
+        "cover" : 4,
+        "death" : 7,
+        "fall" : 3,
+        "grenade" : 4,
+        "melee" : 6,
+        "other" : 3,
+        "pain" : 8,
+        "shout" : 20,
+        "suspicious" : 6
+      },
+      "source" : "2_1:6",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 3,
+        "cover" : 5,
+        "death" : 8,
+        "fall" : 3,
+        "grenade" : 3,
+        "melee" : 6,
+        "other" : 3,
+        "pain" : 8,
+        "shout" : 19,
+        "suspicious" : 5
+      },
+      "source" : "2_1:7",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 3,
+        "cover" : 3,
+        "death" : 8,
+        "fall" : 3,
+        "grenade" : 3,
+        "melee" : 6,
+        "other" : 3,
+        "pain" : 8,
+        "shout" : 21,
+        "suspicious" : 5
+      },
+      "source" : "2_1:8",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 3,
+        "cover" : 4,
+        "death" : 7,
+        "fall" : 3,
+        "grenade" : 3,
+        "melee" : 6,
+        "other" : 3,
+        "pain" : 8,
+        "shout" : 19,
+        "suspicious" : 5
+      },
+      "source" : "2_1:9",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 3,
+        "cover" : 6,
+        "death" : 8,
+        "fall" : 3,
+        "grenade" : 4,
+        "melee" : 6,
+        "other" : 3,
+        "pain" : 8,
+        "shout" : 19,
+        "suspicious" : 6
+      },
+      "source" : "2_1:10",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 4,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "2_2:1",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 4,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "2_2:2",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "2_2:3",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 4,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "2_2:4",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "2_2:5",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 13,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "2_2:6",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "2_2:7",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 4,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "2_2:8",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "pain" : 1
+      },
+      "source" : "2_2:9",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "2_3:1",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "2_3:2",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 2,
+        "cover" : 8,
+        "death" : 6,
+        "fall" : 2,
+        "grenade" : 7,
+        "melee" : 10,
+        "other" : 2,
+        "pain" : 10,
+        "shout" : 10,
+        "suspicious" : 9
+      },
+      "source" : "2_3:3",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "2_3:4",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 13,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "2_3:5",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 6,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "2_3:6",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "2_3:7",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "2_3:8",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 4,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "2_3:9",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 4,
+        "death" : 5,
+        "fall" : 1,
+        "grenade" : 3,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 7,
+        "shout" : 5,
+        "suspicious" : 2
+      },
+      "source" : "3_1:1",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 3,
+        "death" : 8,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 10,
+        "shout" : 9,
+        "suspicious" : 5
+      },
+      "source" : "3_1:2",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 3,
+        "death" : 8,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 10,
+        "shout" : 9,
+        "suspicious" : 5
+      },
+      "source" : "3_1:3",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 8,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 10,
+        "shout" : 10,
+        "suspicious" : 5
+      },
+      "source" : "3_1:4",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 8,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 10,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "3_1:5",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 8,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 3
+      },
+      "source" : "3_1:6",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 10,
+        "suspicious" : 5
+      },
+      "source" : "3_1:7",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 9,
+        "suspicious" : 5
+      },
+      "source" : "3_1:8",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 4,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 10,
+        "shout" : 9,
+        "suspicious" : 5
+      },
+      "source" : "3_1:9",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 10,
+        "shout" : 9,
+        "suspicious" : 6
+      },
+      "source" : "3_1:10",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "3_2:1",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 4,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "3_2:2",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 4,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "3_2:3",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "3_2:4",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "3_2:5",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "3_2:6",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 6,
+        "suspicious" : 5
+      },
+      "source" : "3_2:7",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 13,
+        "shout" : 6,
+        "suspicious" : 5
+      },
+      "source" : "3_2:8",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 7,
+        "suspicious" : 5
+      },
+      "source" : "3_2:9",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 2,
+        "cover" : 9,
+        "death" : 9,
+        "fall" : 3,
+        "grenade" : 4,
+        "melee" : 5,
+        "other" : 2,
+        "pain" : 7,
+        "shout" : 14,
+        "suspicious" : 6
+      },
+      "source" : "3_3:1",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 2,
+        "cover" : 7,
+        "death" : 10,
+        "fall" : 3,
+        "grenade" : 6,
+        "melee" : 5,
+        "other" : 2,
+        "pain" : 12,
+        "shout" : 9,
+        "suspicious" : 5
+      },
+      "source" : "3_3:2",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 2,
+        "cover" : 8,
+        "death" : 10,
+        "fall" : 3,
+        "grenade" : 6,
+        "melee" : 5,
+        "other" : 2,
+        "pain" : 12,
+        "shout" : 10,
+        "suspicious" : 6
+      },
+      "source" : "3_3:3",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 2,
+        "cover" : 9,
+        "death" : 10,
+        "fall" : 3,
+        "grenade" : 6,
+        "melee" : 5,
+        "other" : 2,
+        "pain" : 12,
+        "shout" : 10,
+        "suspicious" : 6
+      },
+      "source" : "3_3:4",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 2,
+        "cover" : 8,
+        "death" : 10,
+        "fall" : 3,
+        "grenade" : 6,
+        "melee" : 5,
+        "other" : 2,
+        "pain" : 12,
+        "shout" : 10,
+        "suspicious" : 6
+      },
+      "source" : "3_3:5",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 2,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 3,
+        "grenade" : 6,
+        "melee" : 5,
+        "other" : 2,
+        "pain" : 15,
+        "shout" : 10,
+        "suspicious" : 6
+      },
+      "source" : "3_3:6",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 3,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 3,
+        "melee" : 3,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 9,
+        "suspicious" : 4
+      },
+      "source" : "4_1:1",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 3,
+        "death" : 7,
+        "fall" : 1,
+        "grenade" : 3,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 10,
+        "shout" : 9,
+        "suspicious" : 4
+      },
+      "source" : "4_1:2",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 4,
+        "cover" : 4,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 10,
+        "suspicious" : 5
+      },
+      "source" : "4_1:3",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 10,
+        "suspicious" : 5
+      },
+      "source" : "4_1:4",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 2,
+        "cover" : 13,
+        "death" : 5,
+        "fall" : 2,
+        "grenade" : 10,
+        "melee" : 14,
+        "other" : 2,
+        "pain" : 9,
+        "shout" : 16,
+        "suspicious" : 14
+      },
+      "source" : "4_1:5",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 7,
+        "suspicious" : 5
+      },
+      "source" : "4_1:6",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 4,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 6,
+        "suspicious" : 5
+      },
+      "source" : "4_1:7",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 4,
+        "cover" : 4,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 4
+      },
+      "source" : "4_1:8",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 3,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 6,
+        "suspicious" : 5
+      },
+      "source" : "4_1:9",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 4,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "4_1:10",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "4_2:1",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "4_2:2",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 4,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 7,
+        "suspicious" : 6
+      },
+      "source" : "4_2:3",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 4,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 7,
+        "suspicious" : 5
+      },
+      "source" : "4_2:4",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "4_2:5",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 4,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "4_2:6",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 6,
+        "suspicious" : 5
+      },
+      "source" : "4_2:7",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 6,
+        "suspicious" : 5
+      },
+      "source" : "4_2:8",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 7,
+        "suspicious" : 5
+      },
+      "source" : "4_2:9",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "4_2:10",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "4_3:1",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "4_3:2",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "4_3:3",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 4,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "4_3:4",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "4_3:5",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "4_3:6",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "4_3:7",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 4,
+        "death" : 8,
+        "fall" : 2,
+        "grenade" : 3,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 10,
+        "shout" : 8,
+        "suspicious" : 3
+      },
+      "source" : "4_3:8",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 3,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 7,
+        "suspicious" : 5
+      },
+      "source" : "4_3:9",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 4,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "4_3:10",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "5_1:1",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 4,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "5_1:2",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 2,
+        "cover" : 8,
+        "death" : 7,
+        "fall" : 3,
+        "grenade" : 7,
+        "melee" : 7,
+        "other" : 2,
+        "pain" : 13,
+        "shout" : 9,
+        "suspicious" : 7
+      },
+      "source" : "5_1:3",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "5_1:4",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 4,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "5_1:5",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 3,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "5_1:6",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "5_1:7",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "5_1:8",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 4,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "5_1:9",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "5_2:1",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 4,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "5_2:2",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 3,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "5_2:3",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "5_2:4",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 4,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "5_2:5",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 4,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "5_2:6",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 4,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "5_2:7",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 2,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "5_3:1",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "5_3:2",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 4,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "5_3:3",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "5_3:4",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 4,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 13,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "5_3:5",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 4,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "5_3:6",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 4,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 13,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "5_3:7",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 5,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 2,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 7,
+        "suspicious" : 5
+      },
+      "source" : "5_3:8",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 4,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "5_4:1",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 13,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "5_4:2",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 2,
+        "cover" : 6,
+        "death" : 5,
+        "fall" : 2,
+        "grenade" : 6,
+        "melee" : 8,
+        "other" : 2,
+        "pain" : 8,
+        "shout" : 8,
+        "suspicious" : 7
+      },
+      "source" : "5_4:3",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "6_2:1",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "6_2:2",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "6_2:3",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 4,
+        "death" : 8,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 10,
+        "shout" : 7,
+        "suspicious" : 5
+      },
+      "source" : "6_2:4",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "6_2:5",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "6_2:6",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 5,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "6_2:7",
+      "voice" : ""
+    },
+    {
+      "shouts" : {
+        "alarm" : 1,
+        "cover" : 4,
+        "death" : 10,
+        "fall" : 1,
+        "grenade" : 4,
+        "melee" : 4,
+        "other" : 1,
+        "pain" : 12,
+        "shout" : 8,
+        "suspicious" : 5
+      },
+      "source" : "6_2:8",
+      "voice" : ""
+    }
+  ]
+}

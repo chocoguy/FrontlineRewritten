@@ -148,6 +148,8 @@ typedef struct {
     int seesPlayer;
     int token;                 // aims accurately (attack token)
     int roamer;                // free to move (a *_Roamer script)
+    int rank;                  // NATIVE_RANK_* (frontline/ranks.h), -1 unranked
+    int leads;                 // 0, 1 its fireteam's leader, 2 its squad's (and its team's)
 } NativeEditorSquadSoldier;
 
 // A squad's state (squad.cpp).
@@ -169,6 +171,9 @@ typedef struct {
     int known;                 // the player has been seen
     float knownAt[3];          // where, last
     float knownAge;            // seconds ago
+    int hasLeader;
+    int leaderRank;            // NATIVE_RANK_* of its leader, -1 unranked
+    float regroup;             // seconds left without a leader after losing one (0: not regrouping)
 } NativeEditorSquadInfo;
 
 typedef struct NativeEditorSquadView {
@@ -235,6 +240,7 @@ typedef struct {
     // The selected record's bytes (NativeEditorSelected), as the game has
     // them (native byte order, pointers fixed up).
     int selected;              // its index, or -1
+    int selectedRank;          // its rank (NATIVE_RANK_*, frontline/ranks.h), -1 none
     int selectedSize;          // bytes copied
     unsigned char selectedBytes[NATIVE_EDITOR_RECORD_BYTES];
     int numPlaced;
@@ -243,7 +249,16 @@ typedef struct {
     NativeEditorLive live[NATIVE_EDITOR_MAX_LIVE];
     NativeEditorSights sights;
     NativeEditorSquadView squad;
+    char speechStatus[128];  // the Speech window's last audition (game/audio/Speak.cpp)
 } NativeEditorFrame;
+
+// The Speech window's audition: sample `patch` of stage <mission>_<stage>'s
+// bank `bank` (0 the ScrBnk, n Load<n>.abk), played at the listener, or stop
+// (1) the one playing. A bank the level hasn't loaded is loaded then.
+typedef struct {
+    int mission, stage, bank, patch;
+    int stop;
+} NativeEditorAudition;
 
 // Platform hooks (platform/src/editor/editor.mm).
 // Whether the game's update is skipped this frame (the editor freezes it).
@@ -266,6 +281,8 @@ int NativeEditorTakeLighting(NativeLevelLighting* out);
 int NativeEditorTakeSights(NativeEditorSights* out);
 // The Viewmodel panel's NATIVE_EDITOR_SIGHTS_* switches (any thread).
 int NativeEditorSightsFlags(void);
+// An audition the Speech window wants, once: 1 and *out, or 0. On the game thread.
+int NativeEditorTakeAudition(NativeEditorAudition* out);
 
 // Game hooks (game/native/editor_view.cpp), around the single player's
 // g_scene.Draw in GameLoop (Moh2.cpp).

@@ -34,11 +34,19 @@ inline bool NativeAIOn() { return g_nativeAIOn; }
 // difficulty (1 easy, 2 medium, 3 hard).
 void NativeAILevelStart(int difficulty, bool multiplayer);
 
+// Gameloop_Init, after the imports' level start and before TLT_Init: the
+// speech banks the stage needs join the imports (Speech.cpp).
+void NativeSpeechLevelStart(int mission, int stage, bool multiplayer);
+
 // The AI object list: an object was added (CAIObject::Init, after its
 // one-time settings), removed, or the whole list was reset (level restart).
 void NativeAIAdded(CAIObject* ai);
 void NativeAIRemoved(CAIObject* ai);
 void NativeAIReset();
+
+// CreateGerman, once a soldier is made (its AI object added): its rank
+// (NATIVE_RANK_*, frontline/ranks.h), which the squads use to pick leaders.
+void NativeAISetRank(ISceneNode* soldier, int rank);
 
 // Each soldier's AI update, before it aims: refreshes whether the target is
 // really visible and restarts the aim error after the target was hidden.
@@ -80,7 +88,8 @@ bool NativeAIHoldFire(CAIObject* ai, const CVector3& from, const CVector3& to);
 bool NativeAIKeepTarget(CAIObject* ai, CAIObject* target);
 
 // Reaction delays (in frames) of target searches and heard sounds, scaled.
-int NativeAIReactionFrames(int frames);
+// (`ai` the reacting object: its rank's reactScale applies too.)
+int NativeAIReactionFrames(CAIObject* ai, int frames);
 
 // The radius of the "the player is right there" check (5 originally).
 float NativeAIProximityRange();

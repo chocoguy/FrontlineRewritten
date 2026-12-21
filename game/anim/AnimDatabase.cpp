@@ -25,7 +25,9 @@ void CAnimDatabase::Init() {
         ARQInit();
     }
     g_ARAM_poolman = ARAM_NEW_poolmanager(0x20, 10, 0x20, "MOHFL ARAM POOL MANAGER");
-    g_ARAM_pool = ARAM_NEW_pool((ARAM_POOL_MANAGER*)g_ARAM_poolman, 0x800000, 0x800000, "Animation Pool");
+    // Rewritten: the top 8 MB of ARAM (0x800000 on the console's 16 MB), so the
+    // sound pool below it grows with the port's bigger ARAM (ea/snd/snddrv.c).
+    g_ARAM_pool = ARAM_NEW_pool((ARAM_POOL_MANAGER*)g_ARAM_poolman, ARGetSize() - 0x800000, 0x800000, "Animation Pool");
 }
 
 // Note: with both groups taken by other types, the file goes into a third,

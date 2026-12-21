@@ -5567,7 +5567,7 @@ bool DoTargetSearch(BSObject* obj, int mode, int, int, int* data, int* delay) {
     }
     *delay = (int)MathFunRandomI64(1, 9) * obj->m_trigger->m_data->field_0x79;
     if (NativeAIOn()) {
-        *delay = NativeAIReactionFrames(*delay);
+        *delay = NativeAIReactionFrames(filter->m_pAIObject, *delay);
     }
     *data = (int)PTR_TO_ADDR(found);
     return true;

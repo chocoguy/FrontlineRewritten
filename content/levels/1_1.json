@@ -1,0 +1,95 @@
+{
+  "edits" : [
+    {
+      "at" : [
+        119.76068115234375,
+        -64.134078979492188,
+        -3.5410988330841064
+      ],
+      "class" : "3A5E75AD",
+      "record" : 61,
+      "set" : [
+        {
+          "field" : "gun 1: M1 Garand (type 14)",
+          "offset" : "0x98",
+          "value" : 2398850578,
+          "width" : 4
+        }
+      ]
+    },
+    {
+      "at" : [
+        115.34617614746094,
+        -74.318870544433594,
+        -3.5410988330841064
+      ],
+      "class" : "3A5E75AD",
+      "record" : 62,
+      "set" : [
+        {
+          "field" : "gun 1: ENEMYSTG44 (type 22)",
+          "offset" : "0x98",
+          "value" : 313870068,
+          "width" : 4
+        }
+      ]
+    },
+    {
+      "at" : [
+        116.90187835693359,
+        -68.258308410644531,
+        -3.5410988330841064
+      ],
+      "class" : "3A5E75AD",
+      "record" : 98,
+      "set" : [
+        {
+          "field" : "kind: BM01/BT01 face HT03, HelmetGermanWehr",
+          "offset" : "0x48",
+          "value" : 52092238,
+          "width" : 4
+        },
+        {
+          "field" : "gun 1: Panzerschreck (type 32)",
+          "offset" : "0x98",
+          "value" : 1333379419,
+          "width" : 4
+        }
+      ]
+    },
+    {
+      "at" : [
+        114.54412841796875,
+        -67.367141723632812,
+        -3.5410988330841064
+      ],
+      "class" : "3A5E75AD",
+      "record" : 469,
+      "set" : [
+        {
+          "field" : "gun 1: MP40 (enemies) (type 19)",
+          "offset" : "0x98",
+          "value" : 3111498263,
+          "width" : 4
+        }
+      ]
+    }
+  ],
+  "format" : "frontline-level-overlay",
+  "imports" : {
+    "weapons" : [
+      {
+        "from" : "2_1",
+        "name" : "ENEMYSTG44",
+        "type" : 22
+      },
+      {
+        "from" : "2_2",
+        "name" : "EPANZERSCHRECK",
+        "type" : 32
+      }
+    ]
+  },
+  "stage" : "1_1",
+  "version" : 1
+}

@@ -39,6 +39,12 @@ public:
     overlay::Edit* Clone(int ordinal);
     const overlay::Edit* Clone(int ordinal) const;
 
+    // A placed soldier's hand-set rank (the "ranks" block): its name
+    // (contractor, grunt, guard, nco, officer), or "" for the rules' choice.
+    // Setting "" removes it. Applies on Apply, as edits do.
+    std::string RankFor(const NativeEditorPlaced& placed) const;
+    void SetRank(const NativeEditorPlaced& placed, const std::string& rank);
+
     // The stage's cap on soldiers alive at once (0: the level's own).
     int MaxActiveSoldiers() const { return m_state.maxActiveSoldiers; }
     void SetMaxActiveSoldiers(int max) { m_state.maxActiveSoldiers = max; }
@@ -80,6 +86,8 @@ private:
         int maxActiveSoldiers = 0;
         overlay::Lighting lighting;
         std::vector<overlay::Import> imports;
+        std::vector<overlay::RankEntry> ranks;  // the "ranks" block (RankFor, SetRank)
+        std::vector<std::string> rankBranches;
     };
     static bool Same(const State& a, const State& b);
 
@@ -91,6 +99,9 @@ private:
         float at[3];
     };
     std::map<int, Identity> m_identity;
+    // A placed object's identity for the "ranks" block: the record (or the
+    // clone's ordinal), its class and its disc position (a clone's source's).
+    bool RankIdentity(const NativeEditorPlaced& p, overlay::RankEntry* out) const;
     std::vector<State> m_undo, m_redo;
     uint32_t m_lastKey = 0;
     std::string m_path;

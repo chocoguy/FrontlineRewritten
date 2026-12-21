@@ -47,8 +47,17 @@ bool SameEdit(const overlay::Edit& a, const overlay::Edit& b) {
 
 bool Document::Same(const State& a, const State& b) {
     if (a.maxActiveSoldiers != b.maxActiveSoldiers || a.edits.size() != b.edits.size() ||
-        a.clones.size() != b.clones.size() || !(a.lighting == b.lighting) || !(a.imports == b.imports)) {
+        a.clones.size() != b.clones.size() || !(a.lighting == b.lighting) || !(a.imports == b.imports) ||
+        a.ranks.size() != b.ranks.size() || a.rankBranches != b.rankBranches) {
         return false;
+    }
+    for (size_t i = 0; i < a.ranks.size(); i++) {
+        const overlay::RankEntry& x = a.ranks[i];
+        const overlay::RankEntry& y = b.ranks[i];
+        if (x.record != y.record || x.clone != y.clone || x.classCRC != y.classCRC || x.rank != y.rank ||
+            x.note != y.note || std::memcmp(x.at, y.at, sizeof(x.at)) != 0) {
+            return false;
+        }
     }
     for (auto ia = a.edits.begin(), ib = b.edits.begin(); ia != a.edits.end(); ++ia, ++ib) {
         if (ia->first != ib->first || !SameEdit(ia->second, ib->second)) {
@@ -88,6 +97,8 @@ void Document::Load(int m, int s) {
             m_state.maxActiveSoldiers = file.maxActiveSoldiers;
             m_state.lighting = file.lighting;
             m_state.imports = file.imports;
+            m_state.ranks = file.ranks;
+            m_state.rankBranches = file.rankBranches;
             char line[512];
             std::snprintf(line, sizeof(line), "Loaded %zu edit(s), %zu clone(s) and %zu import(s) from %s",
                           m_state.edits.size(), m_state.clones.size(), m_state.imports.size(), read.c_str());
@@ -117,8 +128,11 @@ bool Document::Save() {
     file.maxActiveSoldiers = m_state.maxActiveSoldiers;
     file.lighting = m_state.lighting;
     file.imports = m_state.imports;
+    file.ranks = m_state.ranks;
+    file.rankBranches = m_state.rankBranches;
     std::string error;
-    if (file.edits.empty() && file.maxActiveSoldiers == 0 && file.lighting.game.flags == 0 && file.imports.empty()) {
+    if (file.edits.empty() && file.maxActiveSoldiers == 0 && file.lighting.game.flags == 0 && file.imports.empty() &&
+        file.ranks.empty() && file.rankBranches.empty()) {
         std::remove(m_path.c_str());
         m_saved = m_state;
         status = "Nothing left: removed " + m_path;
@@ -134,6 +148,65 @@ bool Document::Save() {
                   m_state.clones.size(), m_state.imports.size(), m_path.c_str());
     status = line;
     return true;
+}
+
+bool Document::RankIdentity(const NativeEditorPlaced& p, overlay::RankEntry* out) const {
+    if (p.clone >= 0) {
+        const overlay::Edit* c = Clone(p.clone);
+        if (c == nullptr) {
+            return false;
+        }
+        out->record = p.clone;
+        out->clone = true;
+        out->classCRC = c->classCRC;
+        std::memcpy(out->at, c->at, sizeof(out->at));
+        return true;
+    }
+    out->record = p.index;
+    out->clone = false;
+    auto id = m_identity.find(p.index);
+    if (id != m_identity.end()) {
+        out->classCRC = id->second.classCRC;
+        std::memcpy(out->at, id->second.at, sizeof(out->at));
+    } else if (const overlay::Edit* e = Find(p.index)) {
+        out->classCRC = e->classCRC;
+        std::memcpy(out->at, e->at, sizeof(out->at));
+    } else {
+        out->classCRC = p.classCRC;
+        std::memcpy(out->at, p.position, sizeof(out->at));
+    }
+    return true;
+}
+
+std::string Document::RankFor(const NativeEditorPlaced& p) const {
+    for (const overlay::RankEntry& r : m_state.ranks) {
+        if (r.clone == (p.clone >= 0) && r.record == (p.clone >= 0 ? p.clone : p.index)) {
+            return r.rank;
+        }
+    }
+    return "";
+}
+
+void Document::SetRank(const NativeEditorPlaced& p, const std::string& rank) {
+    overlay::RankEntry id;
+    if (!RankIdentity(p, &id)) {
+        return;
+    }
+    auto& list = m_state.ranks;
+    for (size_t i = 0; i < list.size(); i++) {
+        if (list[i].clone == id.clone && list[i].record == id.record) {
+            if (rank.empty()) {
+                list.erase(list.begin() + (long)i);
+            } else {
+                list[i].rank = rank;
+            }
+            return;
+        }
+    }
+    if (!rank.empty()) {
+        id.rank = rank;
+        list.push_back(id);
+    }
 }
 
 const overlay::Edit* Document::Find(int record) const {

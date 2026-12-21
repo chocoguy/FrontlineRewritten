@@ -276,10 +276,12 @@ static float4 SampleBicubic(texture2d<float> t, sampler s, float2 st, float2 siz
             if (texBicubic & (1u << map)) { \
                 /* Texels a pixel: under 1 the texture is magnified. Bicubic */ \
                 /* comes in from there to twice the size, so no seam shows. */ \
-                float2 texels = st * u.texSize[map].xy; \
+                /* (The texture's own size: a replacement's isn't the game's.) */ \
+                float2 real = float2(textures[map].get_width(), textures[map].get_height()); \
+                float2 texels = st * real; \
                 float rho = max(length(dfdx(texels)), length(dfdy(texels))); \
                 if (rho < 1.0) { \
-                    tex = mix(SampleBicubic(textures[map], samplers[map], st, u.texSize[map].xy), tex, \
+                    tex = mix(SampleBicubic(textures[map], samplers[map], st, real), tex, \
                               saturate(2.0 * rho - 1.0)); \
                 } \
             } \

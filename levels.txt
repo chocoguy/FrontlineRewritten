@@ -1,0 +1,37 @@
+Stage	Title	Location (from the game's caption)
+
+A Storm in the Port		
+1_1	Seaside Stowaway	
+1_2	Special Cargo	
+1_3	Eye of the Storm	
+1_4	A Chance Meeting	
+
+
+Needle in a Haystack		
+2_1	Rough Landing	
+2_2	The Golden Lion	
+2_3	Operation Repunzel	
+
+
+Several Bridges Too Far		
+3_1	Nijmegen Bridge	
+3_2	Yard by Yard	
+3_3	Arnhem Knights	
+
+
+Rolling Thunder		
+4_1	On Track	
+4_2	Riding Out the Storm	
+4_3	Derailed!	
+
+
+The Horten's Nest		
+5_1	Clipping Their Wings	
+5_2	Enemy Mine	
+5_3	Under the Radar	
+5_4	Stealing the Show	
+
+
+D-Day		
+6_1	Your Finest Hour	
+6_2	Into the Breach	

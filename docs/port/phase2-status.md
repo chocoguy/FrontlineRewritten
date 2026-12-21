@@ -1603,6 +1603,287 @@ Design, decisions and tuning: [color-palette-plan.md](color-palette-plan.md). In
   - `regress.py` 0 dropped.
 - **Not tried** on iPhone, iPad or Apple TV.
 
+### Enemy ranks and speech (GP9 extension, GP20; approved 2026-12-20, in progress)
+
+The approved plan gives enemies five ranks with matching looks, guns and squad behaviour (K0–K4), and a speech system built from the disc's own voice lines (S0–S5). Its final design will be written up as `squad-ranks-plan.md` and `speech-plan.md` (milestone D).
+- **The ranks:**
+  - contractors: hostile workers and civilians, handguns only;
+  - grunts (lower enlisted): any gun;
+  - guards: as grunts, but they hold their spot;
+  - NCOs: team leaders, MP40 only;
+  - officers: squad leaders, handguns only.
+- **The user's decisions:**
+  - Grenades by rank: grunts, guards and NCOs carry one; contractors and officers none. GP13 stays parked.
+  - Specialists fold in: MG gunners and snipers are guards, Panzerschreck men grunts.
+  - A lost leader costs coordination only (no retreat).
+  - Contractors wear the disc's work clothes plus borrowed civilian clothes.
+  - For speech: every line is tagged by voice by ear; lines play where they fit; calm soldiers chat until they notice the player; disc audio only.
+
+**K0 (2026-12-20): the rules and their survey.**
+- **`content/levels/ranks.json`:**
+  - each stage's branches (army, SS, air force, navy, from the headgear its enemies wear);
+  - the dress of every body and uniform (field, officer, worker, civilian, off duty, special, allied; the ambiguous uniforms were checked in their textures: BT07a is an officer's tunic, BT12 in 2_3 a waiter's vest, BT61 a kitchen jacket, BT17 a lab coat);
+  - headgear classes;
+  - per rank, the dress:headgear looks that fit it, its gun rule and grenade;
+  - the assignment rules.
+- **`tools/ranks.py survey [STAGE] [--soldiers] [--json]`** applies the rules to every stage, reading the overlays as the game does (moved, deleted and cloned soldiers; an overlay's own kind or gun sets win). It reports ranks, look and gun changes, looks a stage lacks, and guns to import. `check` validates the file (0 problems; 55 enemy outfits classified).
+- **What the rules give** (1,358 enemies on 19 stages):
+
+  | Rank | Count |
+  |---|---|
+  | Contractors | 209 |
+  | Grunts | 341 |
+  | Guards | 499 |
+  | NCOs | 212 |
+  | Officers | 97 |
+  | Kept as story or scene characters (rank given, look and guns kept) | 94 |
+  | Left out: vehicle crews without a character look (20) and soldiers in allied dress (3) | 23 |
+
+- **Changes:**
+  - **Looks:** 277 changed, all from each stage's own records. Grunts trade side caps for helmets on the same uniform; NCOs take side or field caps; officers take officer caps and tunics.
+  - **Guns:** 962 changed, mostly grenades added.
+  - **Imports needed:** the MP40 for NCOs in 2_3, 4_2 and 4_3; the P38 in 3_2, 3_3 and 6_1.
+  - **Looks missing** (K2 borrows them): officers on 3_1 (5) and 5_4 (3); an NCO and an officer on 6_1.
+- **Groups and areas:**
+  - Groups are the designers' category-1 group ids. 1,322 of the 1,381 placed enemies have one; most groups hold 2–5 soldiers, with a median spread of 13 m.
+  - Areas are groups within 40 m of a seed group, seeds taken largest first, so areas don't chain across a level.
+  - Every choice is seeded by crc32 of stage, soldier and purpose, so the game can make the same choices (the JSON output is the reference for K1).
+- **The user's call (2026-12-20):** Luftwaffe ground crew and Kriegsmarine mechanics in overalls under a service cap are lower enlisted, keeping exactly the disc's guns (`assign.uniformedWorkers: "soldier"`). They become grunts, or guards if their script holds a spot, never NCOs or officers, and they get no grenade added. On 5_1, 35 enemies are contractors instead of 53; on 5_3, none instead of 17.
+
+**K1 (2026-12-20): the game hands out ranks.**
+- **Data path:**
+  - The platform reads `ranks.json` into `NativeRankRules` (new contract `sdk/frontline/ranks.h`, `platform/src/ranks.mm`).
+  - It reads an overlay's `"ranks"` block (hand-set ranks and branches) into `NativeLevelRanks`.
+  - The overlay reader and writer, and the level editor's document, keep the block, so saving in the editor no longer drops it (the editor's picker comes in K4).
+- **Game** (`game/ai/enhanced/Ranks.cpp`):
+  - **`NativeRanksLevelStart`** (in `Gameloop_Init`, after the imports' `LevelStart`) reads `weapbul_hard.dat` from the disc. It imports each rank's primary gun the stage lacks: the MP40 for NCOs on 2_3, 4_2 and 4_3, the P38 on 3_2, 3_3 and 6_1, each from 1_1, whose gun bank plays the shots.
+  - **`NativeApplyRanks`** (in `LoadPropertyData`, right after `NativeApplyLevelOverlay`) works out the ranks on the records as patched (the overlay's moves, deletes and clones applied). It writes each enemy's kind (0x48) and guns (0x98, 0x9C, 0xA0), so `CreateGerman` makes soldiers with them unchanged. A restart reuses the records.
+  - **`NativeRankOfRecord`** serves the rank to later milestones.
+- **Same choices as the tool:**
+  - The game mirrors `tools/ranks.py`: same order, same crc32 seeds, numeric group order, clones numbered as `NativeOverlayCloneOrdinal` counts them.
+  - `FRONTLINE_RANK_TRACE=1` logs each soldier's choice (`[rank]`) and each spawned soldier's kind and held guns (`[rank-spawn]`, from a hook in `CreateGerman`).
+  - `tools/ranks.py compare LOG` checks both against the tool.
+- **Switches:** `FRONTLINE_RANKS=0` turns ranks off; `=looks` or `=guns` writes only one of them (for bisecting).
+- **Two findings, now rules:**
+  - **Skeleton:** one character record on every stage, `BM37_20L` (`HelmetGerman`), is on `Human.skl`, not `Soldier.skl`. A soldier wearing it lacks the scripts' animation states. Looks are now only handed out from `assign.skeleton` (Soldier.skl), and a soldier on another skeleton keeps his look.
+  - **Pistol animations:** pistol holders play animation states 2201–2249, and 2_2's and 6_1's animation files have none of them. A pistol-armed officer crashed 2_2 at about 60 s, calling the state callback table at -1. `guns.animationChecks` makes a gun available only where its state (2248) is in the stage's animations (the game asks `g_AnimDB`; the tool reads `emt_<stage>.emt`). So 2_2's and 6_1's officers keep their disc guns.
+  - **Other gaps:** the other per-stage animation gaps belong to allied soldiers (states 2250–2284: M1 Garand, Mark II) or to set pieces.
+- **Missing-state guard:** `CallStateCallback` (`game/anim/AnimState.cpp`) now skips a state the level's animations lack and logs it once, instead of crashing. Ranks avoid the known cases; this protects against unknown ones.
+- **Checked headless:**
+  - all 19 stages match the tool for every soldier (1,358, 0 differences);
+  - 19 spawned soldiers on 1_3, 2_2, 3_2 and 5_1 hold their rank's guns and wear its look;
+  - a reboot into 2_2 (`FRONTLINE_WARP_AT`) gives identical ranks;
+  - the 2_2 fight runs 100 s;
+  - `tools/smoke.py` passes all 20 runs with no missing-state warnings;
+  - debug and release builds are clean.
+- **Not seen:** the looks on screen (the scripted walk left the camera on the sky) and anything in the app. The squad brain doesn't use ranks yet (K3).
+
+**K2 (2026-12-20): borrowed looks and civilian clothes.**
+- **Whole donor soldiers, not composed types.** The survey of every look on the disc found real outfits for every branch and leader rank: army, SS, Luftwaffe and U-boat officers in officer tunics and peaked caps, and side-cap NCOs in all four branches. So a stage short of a look borrows a whole soldier record from another stage (body, uniform, face and cap together, bound with the donor's own texture pack), rather than stitching parts together. A donor's pack is 0.4–0.8 MB. `soldier-types.json` isn't used.
+- **What's borrowed** (`tools/ranks.py borrow`, the rules in its help):
+  - A soldier who needs a new look is a need when his stage has none of his rank's `"borrow"` looks in his branch: an officer tunic with a peaked cap for officers, a field tunic with a side cap for NCOs, the whole list for other ranks.
+  - Donor stages are picked greedily, at most `assign.donorBudget` (2) per stage: most soldiers helped first, then same mission, then disc order. Each need gets up to `assign.borrowPerNeed` (4) looks, and never more than the soldiers who need them.
+  - A need no donor can meet falls back to the rank's whole list, then any branch, and is dropped where the stage has a lesser look of its own.
+- **Contractors in civilian clothes:** the contractor's `"civvies"` rule dresses 30% of contractors in bare-headed work clothes in civilian clothes instead.
+  - Bodies BM10, BM25, BM26, BM27 and BM40 only. BM24 looks like a dress and BM16 is a waiter.
+  - Welders and cooks keep their masks and hats, which go with their scripts.
+  - 24 contractors on 1_2, 1_3, 1_4, 2_3, 3_1 and 5_1 wear them.
+- **Aprons (the user's report, 2026-12-20):** BM14 with BT08a is a soldier in a kitchen apron; 2_2's pub and 4_1 use it. An NCO in one turned up on A Rough Landing (2_1), borrowed from 2_2. `assign.neverHandOut` keeps it out of every pool, borrowed or not, and the NCO and officer ranks `"avoid"` it, so a leader the disc dresses in one gets a new look. The 22 grunts and guards the disc puts in aprons keep them.
+- **Branch preference:** a soldier given a new look now prefers his own uniform in his own branch, then his branch, then his uniform. So an SS rifleman promoted to NCO wears an SS side cap, not an army one.
+- **Data path:** `tools/ranks.py borrow --write` writes the per-stage list into ranks.json's `"borrow"` block. The game imports exactly what it lists, so the two can't drift; `check` fails when the list is stale.
+  - **Level start:** `NativeRanksLevelStart` adds each listed record as a soldier import.
+  - **Choosing looks:** `ReadLooks` adds those records to the rank's pool (and only that rank's).
+  - **Voices:** borrowed soldiers keep the stage's own voice (`NativeImport.keepVoice`, new); 2_1's and 3_3's voice banks are their American allies'.
+- **The result:**
+  - Every enemy on every stage now has a fitting look (12 were missing).
+  - 12 stages borrow 1–10 records each, from 2_2 mostly, plus 1_3, 2_1, 3_2, 4_1, 5_1 and 5_2.
+  - 306 looks change, 96 of them to borrowed ones.
+  - The ranks themselves are unchanged.
+  - The gaps K1 left: 3_1's officers come from 3_2 and 2_2; 5_2's and 5_4's from 2_2 (SS) and 5_1 (Luftwaffe); 6_1's NCO and officer from 4_1.
+- **Checked headless:**
+  - all 19 stages match the tool for every soldier (1,358, 0 differences);
+  - spawned soldiers wear borrowed looks with their rank's guns: a civilian contractor on 1_2, an officer on 4_3, an NCO and an officer on 5_4;
+  - on screen, with a test overlay outside `content/` dressing 6_2's three starting GIs in an NCO look (2_2), an officer look (4_1) and civilian clothes (2_2), each renders with its home stage's textures; 2_2's BT01 tunic is a different texture from 6_2's BT01;
+  - debug and release builds are clean.
+- **Not seen:** borrowed looks in a real fight, and anything in the app.
+
+**K3 (2026-12-20): squad leaders.**
+- **Ranks reach the brain:** `NativeRankSpawned` (CreateGerman) passes each soldier's rank to his AI state (`NativeAISetRank`, new in `EnhancedAI.h`; `nai::State.rank`, -1 unranked).
+- **Leaders** (`game/ai/enhanced/Squad.cpp`, `Lead`): every fireteam and squad keeps a leader, its most senior member: officer, NCO, then an acting leader (grunt, guard, contractor), a Roamer first among equals. A more senior soldier who joins takes over at once; a leader who drifts out of the squad is replaced at once.
+- **Losing a leader:** a leader killed leaves his squad, and his fireteam, leaderless for the profile's new `regroup` time (Easy 12 s, Medium 8, Hard 5, Unfair 3; `FRONTLINE_AI_TUNE=regroup=`). Then the next most senior member is promoted. No retreat or flight (the user's choice).
+- **Orders need a leader:**
+  - A leaderless squad starts no bound, flank, assault, flush, fall back or search spot, and doesn't switch into assault or fall back.
+  - A member of a leaderless fireteam gets no new move.
+  - Moves under way finish, suppression and callouts go on, and everyone fights on through his own script.
+- **Tempo by leader:**
+  - **Officer:** orders every think; may run a flank and a bound at once.
+  - **NCO:** orders on 4 thinks in 5 (`squadThink` x1.25); one maneuver at a time, as GP9.
+  - **Acting leader:** orders on 2 thinks in 3 (x1.5); no flanks.
+  - **Unranked** (`FRONTLINE_RANKS=0`): as GP9, every think, one maneuver.
+- **Trace** (`FRONTLINE_AI_TRACE=1`): each soldier's rank, appointments, takeovers, losses and promotions; the squad summary line says who leads it, "no orders this think", or how long it has left to regroup.
+- **Test switch:** `FRONTLINE_SQUAD_KILL_LEADER=<s>[,<s>...]` shoots the leader of the led squad nearest the player at those times (a 1000-damage hit through his script's own hit event, so he dies as if shot).
+- **Checked headless** (2_2 Hard, walking forward at 60 s):
+  - squad 1 is led by a guard until its officer arrives and takes over (58 s); an NCO takes over a fireteam from a guard;
+  - the officer shot at 65 s: squad and fireteam leaderless, no orders for 5 s (every summary line "bound: leaderless", no moves), then an NCO promoted at 70.3 s, who orders a flank at once; a grunt becomes the fireteam's acting leader;
+  - that NCO shot at 80 s: the next NCO takes the squad at 85.3 s, a guard his fireteam;
+  - with `FRONTLINE_RANKS=0`, every leader is unranked and orders go out every think;
+  - `tools/smoke.py` passes all 20 runs; debug and release builds are clean.
+- **Not seen:** leaders in a real fight with the player shooting, and anything in the app. The editor's Squad panel doesn't show leaders yet (K4).
+
+**K4 (2026-12-20): behaviour by rank, and the editor.**
+- **Each rank's `"ai"` in ranks.json** (the format is its `"aiNote"`; `tools/ranks.py check` validates it; `NativeRankRuleOf` serves it to the brain):
+
+  | Rank | Moves | Flanks | Charges | Other |
+  |---|---|---|---|---|
+  | Contractor | no | no | no | aim error x1.6, reaction delays x1.5 |
+  | Grunt | yes | yes | yes | |
+  | Guard | no | no | no | takes cover only within 6 m of where it was placed |
+  | NCO | yes | yes | yes | picked first to rush and to throw a flush grenade |
+  | Officer | yes | no | no | bounds only when nobody else can; cover behind the squad's middle, gaining no ground |
+
+- **Where it acts:**
+  - **`Squad.cpp`:** bounds, fall backs and search spots need "move"; flanks "flank"; rushes "charge", and a rank that may not charge gets "don't" from `SquadChargeVerdict` for its script's own charge roll. NCOs sort first for rushers and flushers; officers bound last. A search's watcher is preferably one that may not move.
+  - **`Cover.cpp`:** a guard's cover choice skips cover beyond its post (it stays put when there's none, logged every 5 s); an officer's scores cover nearer the threat than the squad's middle worse.
+  - **`State.cpp`:** a rank's aim scale applies once to its inaccuracy, when its rank arrives; its reaction scale to its target-search and hearing delays (`NativeAIReactionFrames` now takes the soldier).
+- **Editor** (developer builds):
+  - **Inspector, Soldier section:** a **rank** picker: "by the rules (the rank the game gave it)" or a rank set by hand, which writes the stage overlay's `"ranks"` block (with undo; applies on Apply, like other edits; `Document::RankFor` / `SetRank`).
+  - **Squad panel:** the squads table has a **Leader** column (its leader's rank, or "none, N s" while it regroups); the soldiers table has **Rank** and **Leads** (team or squad) columns; the 3D labels add the rank's letter (C, G, U for guard, N, O) and * for a team leader, ** for a squad's.
+  - **`FRONTLINE_EDITOR_SQUAD=1`** opens the Squad window from the start (for display dumps).
+- **Checked headless:**
+  - 2_2 Hard: a seated guard found no cover within 6 m of his post and stayed; officers took cover behind their squads; the dump shows the Inspector's "rank: by the rules (guard)" and the Squad panel's Leader, Rank and Leads columns.
+  - 1_3 Hard: contractors' inaccuracy is 0.84 against 0.52 for others (x1.6).
+  - `tools/smoke.py` passes all 20 runs; debug and release builds are clean.
+- **Not seen:** NCOs leading a rush or throwing a flush grenade, and contractors refusing a charge. No assault happened headless: the scripted reload never registered. Nothing has been tried in the app, including the rank picker.
+
+**S0 (2026-12-20): speech groundwork.**
+- **GP9's barks are silent (confirmed).** In 110 s of a 2_2 Hard fight, 1,346 voices started and none came from the VocBnk's ARAM range, so the soldiers' own pain and death shouts are silent too. Voice event 8 reaches only the VocBnk, a placeholder there.
+- **Bigger sound memory:**
+  - the emulated ARAM is 64 MB (`kAramSize`, `platform/src/audio.cpp`);
+  - the animation pool moved to its top 8 MB (`ARGetSize() - 0x800000`, `game/anim/AnimDatabase.cpp`);
+  - the sound pool takes everything below it (`snddrv.c`): 56 MB, where it was 8 (on the console's 16 MB the layout is unchanged).
+  - Checked: borrowed lines start at ARAM addresses past 8 MB and play.
+- **More bank slots:**
+  - AEMS module bank slots 16 → 32 (`SNDAEMS_BANKSLOTS`, `aems.h`);
+  - donors 8 → 24 (`AEMS_MAXDONORS`, `saems.c`; `kMaxBanks`, `Sounds.cpp`);
+  - SND banks 16 → 32 (`caps.maxBanks`).
+- **What the disc's voice lines are** (found by tracing; it corrects the plan):
+  - **ScrBnk lines are event 7.** The category picks a group of the bank's samples, and the variant picks a sample within the group. Category 1 is the dialogue, about 0–45 per stage. Categories 2 and 3 are other samples (category 3 holds 2_2's radio). Neither number follows the samples' order in the file, so the subtitle order from `dump_text.py` is not a line number.
+  - **LoadN banks are module bank 4014 (modules 4067 and 4071).** Event 7 never reaches them. The sound tables' "alt" entries send **event 0xE** (`{14, category, variant, …}` like event 7) to module 4071, whose table differs per bank. 2_2's Load9 holds the pub and truck dialogue at category 1, variants 5–17; most other banks hold a 9-entry stub.
+  - **Event 15** (`{15, category 1–10, variant 1–13, azimuth, distance, 0–9}`, tracked on a soldier like voice event 8; no sound table sends it) reaches module 4067's larger table (171 entries in 3_1's Load8). The engine seems to pick within a category's range, so a variant is not one sample. 3_1's Load8 "Did you hear something?" is somewhere in there, not yet found.
+  - So: 304 of the 384 subtitled lines are in ScrBnks and can be said now. The 80 LoadN lines need S1's catalog to read each bank's module tables first.
+- **Borrowed speech banks** (`world/imports/Sounds.cpp`):
+  - A new import kind, `NATIVE_IMPORT_SPEECH` (`bank` 0: ScrBnk, n: Load<n>.abk; added by game features only), loads a donor's ScrBnk or LoadN bank whole under its own bank id, as I5 does for gun banks.
+  - A stage's own LoadN banks load the same way, since the one-shot slot holds whichever one a script wants.
+  - `SpeechRoute(stage, bank)` gives the donor to route to.
+  - The imports trace lists each donor's modules and the main memory it keeps. A ScrBnk keeps 13–21 KB, since its samples go to ARAM. A LoadN bank keeps all of its ~300 KB in main memory, which the S3 budget must count.
+- **`frontline::speech::Speak(speaker, line)`** (`game/audio/Speak.h/.cpp`):
+  - A line is (stage, bank, category, variant). It plays through `PlayScriptedSound` (event 7, or event 0xE for a LoadN bank), scheduled on the speaker so it follows him, and routed to its donor.
+  - It also provides `NeedBank` (at level start), `CanSay`, and `Hush` (as the scripts' EndSound).
+  - Subtitles and lip-sync come from the sample as on the disc. The subtitle's "optional" flag is the line's own, so overriding it for orders is left to S3/S4.
+- **Switches:**
+  - **`FRONTLINE_SPEECH_TRACE=1`:** lines said, subtitles shown, and whose face the lip-sync moves.
+  - **`FRONTLINE_SPEECH_TEST=<s>:<m>_<st>:<bank>:<category>:<variant>[-<last>][,…]`:** at AI second s, the soldier nearest the player says the line. Its bank loads at level start. A range says one line every 1.5 s, or every `FRONTLINE_SPEECH_TEST_STEP` seconds: a sweep for finding lines.
+  - The director's home is `game/ai/enhanced/Speech.cpp` (only the test so far), with `NativeSpeechLevelStart` in Gameloop_Init.
+- **Checked headless on 2_2 Hard:**
+  - A 2_2 soldier said 3_1's "Who's got a cigarette?" (ScrBnk 1:24) with 3_1's subtitle. He also said lines borrowed from 4_1, 1_3 and 3_2, and a line from 2_2's own Load9 (1:10) through event 0xE.
+  - Lip-sync moved the speaker's face.
+  - With five donors loaded (about 9 MB), the 3_2 and 3_1 lines started past the old 8 MB.
+  - Sweeps mapped 3_1's ScrBnk category 1: variants 0–12, 19–33, 35 and 41 carry its 30 subtitled lines.
+  - `tools/smoke.py` passes all 20 runs; debug and release builds are clean.
+- **Not done:** LoadN lines reached only through event 15; heard in the app.
+
+**S1 (2026-12-20): the line catalog and lines.json.**
+- **How a line is addressed, now mapped for every stage:**
+  - A ScrBnk's event-7 categories and a Load bank's event 0xE each pick a player table in the bank's module. The variant picks an entry, and the entry names a patch.
+  - **Event 15 is the soldiers' voice set:**
+    - each category draws at random from a range of patches (1 pain, 2 death, 3 shout, 4 cover, 5 grenade, 6 suspicious, 7 melee, 8 alarm);
+    - every Load bank of a stage answers it;
+    - each bank's set is a different recording (lengths and audio differ), so each Load bank is effectively one enemy voice.
+  - So the enemy shouts are on the disc, in the Load banks, not the placeholder VocBnk. S4 can play them through event 15 (one random line per category) instead of the silent voice event 8.
+- **Game: a catalog mode.** `FRONTLINE_SPEECH_CATALOG=<file>` (`game/ai/enhanced/Speech.cpp`) runs at the stage's first AI second:
+  - It loads the stage's own Load banks as donors, then starts every address and records the patch the player picked:
+    - the ScrBnk through event 7, categories 1–10 × variants 0–127;
+    - each Load bank through event 0xE the same way, and through event 15, 16 draws × variants 1–13 per category.
+  - Each event is ended at once, and the sound timer is run by hand, since speech modules update on the timer, not at event start (`SNDAEMS_NativeTick`).
+  - `SNDAEMS_NativeLastPlay` (`saemsbnk.c`) records a bank player's patch. It only watches the probed bank, because soldiers' footsteps play meanwhile and once polluted the record.
+  - A first warm-up probe (the first event after loading starts no player) and one retry per failed probe make it complete.
+  - `_userdata_client` now skips lip-sync when no speaker is set.
+- **`tools/speech.py catalog [STAGE…] [--rerun] [--list]`:**
+  - Runs the catalog mode per stage (about 9 s each; raw output in `build/speech/raw/`).
+  - Reads each patch offline from its tags: the subtitle (tag 0x14's SMUL chunk), the length, and the audio. Load banks keep their samples inside the header, so their offsets count from the bank's start.
+  - Merges identical audio into one line with several sources, and marks the addresses the stage's own sound tables reach. Animation entries count only if the stage's emt fires their id (opcode 0xC80F, id | 0xE000).
+  - Writes `build/speech/catalog.json`.
+  - **Result:** 18 stages (6_1, with no lines, never reaches an AI think in time); 6,205 lines (374 subtitled, 5,831 unsubtitled voice-set shouts). **All 404 subtitled patches on the disc are reachable** (379 distinct texts per stage).
+  - It agrees with the earlier 1_3 study: its idle chatter 16–21 is unscripted, and 10–13 fire only in 1_4.
+- **`content/speech/lines.json`** (with `content/speech/README.md`):
+  - It tags the 374 subtitled lines by id and audio hash, without copying their text (the catalog has it). Each line has a category, ranks, fit tags and speaker, plus a voice, empty until S2.
+  - Categories:
+
+    | Category | Lines |
+    |---|---|
+    | story | 52 |
+    | reply | 45 |
+    | civilian | 40 |
+    | chatter | 36 |
+    | suspicious | 32 |
+    | opener | 22 |
+    | work | 22 |
+    | challenge | 18 |
+    | melee | 18 |
+    | pa | 15 |
+    | taunt | 14 |
+    | hold | 13 |
+    | search | 11 |
+    | alarm | 10 |
+    | callout | 9 |
+    | ack, contact | 4 each |
+    | address, assault | 3 each |
+    | grenade | 2 |
+    | flush | 1 |
+
+  - That leaves 267 usable by enemies; story, loudspeaker and civilian lines are never reused.
+  - Also: each stage's fit tags; 33 of the disc's exchanges as conversations (speakers from subtitle colors); composed patterns (opener → reply, address → ack); and the 150 Load-bank voice sets.
+- **`tools/speech.py check`:** checks that every id is in the catalog with its hash, and that categories, ranks, speakers, fit tags, voices, conversations, patterns and voice sets are valid. Every subtitled catalog line must be tagged. It passes with 0 problems.
+- **Thin spots for S4:** only 1 flush line, 3 assault, 4 contact, 3 address and 4 ack. Combat speech will lean on the voice sets' shouts.
+- `tools/smoke.py` passes all 20 runs; debug and release builds are clean.
+
+**S2 (2026-12-20): the editor's Speech window.**
+- **Window** (`platform/src/editor/editor_speech.mm`; developer builds, collapsed like the others):
+  - Loads `content/speech/lines.json`, with subtitles from `build/speech/catalog.json` (run `tools/speech.py catalog` first).
+  - **Lines tab:** filters by stage, category, untagged-only, usable-only (hides story, loudspeaker and civilian lines) and text search. Each row has a play button, the line id, subtitle, category, ranks and voice.
+  - The selected line shows its subtitle, length, color, sources and "voice set only". You can edit its voice (any listed voice, "untagged: any voice", or a new one), category, rank checkboxes, fit tags and a note.
+  - **The listening pass:** keys 1–9 give the selected line voice V01–V09 (the first nine voices), then select the next line the filters show and play it. Buttons do Play, Stop and Next.
+  - **Voice sets tab:** each Load bank's shouts, with a button per category that plays a random shout of that category, and a voice for the whole set (each set is one speaker).
+  - **Voices tab:** the voices, each with an editable description and how many lines and sets use it. New voice ids count up (V01…), and an unused voice can be removed.
+  - Save, Undo, Redo and Reload. Each field edit is one undo step.
+  - Saving rereads the file and writes back only these tags (lines' category, ranks, fit, voice and note; voice sets' voice; the voices list), so conversations, patterns, stages and voice sets stay as they were.
+  - The file is written the way `NSJSONSerialization` writes it: keys sorted ignoring case, 2-space indent. `lines.json` is now stored in that form (`tools/speech.py` `editor_json`, byte-identical to an editor save), so a save changes only what was edited.
+- **Auditions through the game:**
+  - The window queues a request (`NativeEditorTakeAudition`, `sdk/frontline/editor.h`) that `EditorView.cpp` takes each drawn frame. `frontline::speech::Audition` plays the sample straight from its bank's SND bank (`SNDBANK_play`), so any line can be heard on its own, voice-set lines included.
+  - A bank the level hasn't loaded is loaded first (`imports::LoadSpeechBankNow`, mid-level). Donor banks are now added inside the sound system's critical section.
+  - No speaker face moves (`AEMS_ClearObject`). The result shows in the window ("game: playing 3_1:0:28 (borrowed)").
+- **Switches:**
+  - **`FRONTLINE_SPEECH_LINES=<file>`:** the lines file the window reads and writes (tests).
+  - **`FRONTLINE_EDITOR_SPEECH=1`:** opens the window.
+  - **`FRONTLINE_EDITOR_SPEECH_SELECT=<line id>`:** selects a line; with **`_PLAY=1`** it plays once the game runs, and with **`_SAVE_TEST=1`** it gets a new voice and the file is saved.
+  - Headless builds the editor's frames only while the display is dumped.
+- **Checked headless on 2_2:**
+  - The window lists 374 lines with subtitles. Selecting 3_1's "Who's got a cigarette?" and playing it loaded 3_1's ScrBnk mid-level and played the line with its subtitle (display dump read).
+  - A save test on a copy changed only that line's voice and the voices list, and `tools/speech.py check` passed on the result.
+  - `tools/smoke.py` passes all 20 runs; debug and release builds are clean.
+- **Not tried in the app:** clicking through the window, the 1–9 keys, and hearing auditions through the speakers. **The voice tagging itself is the user's listening pass.**
+- **The category drop-down crash (2026-12-20, found by the user):**
+  - Two app crashes followed a use of the Speech window's category drop-down: "Missing PopFocusScope()" at the end of a frame, then "Forgot to call Render()" at the next one. So an editor frame was being cut off midway.
+  - Reading the code and scripted clicks headless (opening both category drop-downs and picking from them, with the usable filter on and off) didn't reproduce it.
+  - **What changed:**
+    - Each editor frame now runs inside `BuildUISafely` (`editor.mm`). A C++ or Objective-C exception from a panel is logged and the frame's ImGui state put back, so the frame still ends.
+    - ImGui no longer stops the app on recoverable mistakes (`ConfigErrorRecoveryEnableAssert = false`). It repairs them and shows its error tooltip.
+    - Its errors and any exceptions go to stderr and `~/Library/Logs/Frontline Rewritten/editor.log`, so the next occurrence names its cause.
+    - `FRONTLINE_EDITOR_SPEECH=1` now focuses the window once; focusing it every frame closed its drop-downs.
+    - The user narrowed it down: it happens when the app window loses focus with the category drop-down in use. Replaying that headless, both by stuck Cmd+Tab keys and by clicks outside the window, didn't reproduce it.
+    - So `Encode` also ends a frame left unended before starting the next. That was the 20:19 crash, which no setting makes recoverable. It logs that it did so.
+  - **`FRONTLINE_EDITOR_SCRIPT=<frame>:m:<x>:<y>|<frame>:d|<frame>:u|<frame>:k:<code>|<frame>:K:<code>[,…]`:** scripted mouse moves, left-button presses and key presses (Mac key codes) at editor frames, for headless editor tests. With `FRONTLINE_DISPLAY_RATE=1` the editor draws about one frame a second.
+
 ## Next
 
 1. Playtest with mouse and keyboard and list the game behavior issues left from Phase 1.

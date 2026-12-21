@@ -37,6 +37,7 @@
 #include "gx_efb.h"
 #include "gx_grade.h"
 #include "gx_metal.h"
+#include "gx_replace.h"
 #include "gx_shader.h"
 #include "gx_tint.h"
 #include "gx_state.h"
@@ -213,6 +214,7 @@ struct Perf {
     uint32_t frames;
     uint64_t frameSum, frameMax, drawDoneWait;
     uint64_t draws, uberDraws, coverageDraws, triangles, vertices, hashes, decodes;
+    uint64_t replacements;  // replacement textures made (the second's, not a frame's)
     uint64_t lists[NATIVE_BIN_COUNT];  // display lists' CPU time by render bin (PerfListEnd)
     NativeCounts native;               // the Modern renderer's (EfbNativeCounts)
     std::atomic<uint64_t> gpu;  // GPU time of the finished command buffers
@@ -300,12 +302,13 @@ void PerfFrame(uint64_t start, uint64_t waited) {
     double cpu = (double)(p.frameSum - std::min(p.frameSum, p.drawDoneWait + spin)) / n;
     std::fprintf(stderr,
                  "[perf] %.1f fps | frame %.2f ms (max %.2f) | cpu %.2f | gpu %.2f | waits: drawdone %.2f, "
-                 "retrace %.2f | %.0f draws, %.0fk tris, %.0fk verts | tex %.0f hashes, %.0f decodes | "
+                 "retrace %.2f | %.0f draws, %.0fk tris, %.0fk verts | tex %.0f hashes, %.0f decodes, %llu replaced | "
                  "%.0f ubershader draws, %u pipelines compiling, %.0f alpha-to-coverage draws | lists: world "
                  "%.2f, props %.2f, characters %.2f, viewmodel %.2f, other %.2f\n",
                  n * 1e9 / (start - p.secondStart), p.frameSum / n * ms, p.frameMax * ms, cpu * ms,
                  p.gpu.exchange(0) / n * ms, p.drawDoneWait / n * ms, spin / n * ms, p.draws / n,
-                 p.triangles / n / 1000, p.vertices / n / 1000, p.hashes / n, p.decodes / n, p.uberDraws / n,
+                 p.triangles / n / 1000, p.vertices / n / 1000, p.hashes / n, p.decodes / n,
+                 (unsigned long long)p.replacements, p.uberDraws / n,
                  g_compiling, p.coverageDraws / n, p.lists[NATIVE_BIN_WORLD] / n * ms,
                  p.lists[NATIVE_BIN_PROP] / n * ms, p.lists[NATIVE_BIN_CHARACTER] / n * ms,
                  p.lists[NATIVE_BIN_VIEWMODEL] / n * ms, p.lists[NATIVE_BIN_NONE] / n * ms);
@@ -367,6 +370,7 @@ void PerfFrame(uint64_t start, uint64_t waited) {
     p.frames = 0;
     p.frameSum = p.frameMax = p.drawDoneWait = 0;
     p.draws = p.uberDraws = p.coverageDraws = p.triangles = p.vertices = p.hashes = p.decodes = 0;
+    p.replacements = 0;
     std::memset(p.lists, 0, sizeof(p.lists));
     const uint64_t bytes = p.native.bytes;
     p.native = {};
@@ -1158,9 +1162,80 @@ struct TexEntry {
     uint64_t key;
     uint64_t contents;  // Hash of the texels and palette
     uint32_t checked;   // the frame copy (g_copyCount) that last hashed them
+    uint32_t decoded;   // the frame copy that last decoded them
     CFTypeRef texture;
 };
 Table<TexEntry> g_textures;
+
+// Rewritten's texture replacements (gx_replace.mm), made into textures once
+// a run for every copy that uses them, by content key (and mipmaps or not).
+struct ReplacementEntry {
+    uint64_t key;
+    CFTypeRef texture;
+};
+Table<ReplacementEntry> g_replacements;
+
+// A texture whose contents changed within this many frame copies of its last
+// decode is drawn into (shadows, the movie player's planes): it isn't looked
+// up for a replacement again, which would hash all of it every change. A
+// level's load fills its textures once, so they're always looked up.
+constexpr uint32_t kSettledCopies = 120;
+
+// Levels 1 on of `texture` from level 0 in `rgba` (width x height, with room
+// for as much again after it): Rewritten's made mipmaps.
+void MakeMips(id<MTLTexture> texture, uint8_t* rgba, uint32_t w, uint32_t h, uint32_t levels) {
+    const float coverage = AlphaTestCoverage(rgba, w * h);
+    uint8_t *from = rgba, *to = rgba + (size_t)w * h * 4;
+    for (uint32_t l = 1; l < levels; l++) {
+        Downsample(from, w, h, to);
+        w = w > 1 ? w / 2 : 1;
+        h = h > 1 ? h / 2 : 1;
+        if (coverage > 0.0f) {
+            // (from the unscaled level above, so the scaling doesn't compound)
+            std::memcpy(from, to, (size_t)w * h * 4);
+            KeepCoverage(to, w * h, coverage);
+            [texture replaceRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:l withBytes:to bytesPerRow:w * 4];
+            continue;
+        }
+        [texture replaceRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:l withBytes:to bytesPerRow:w * 4];
+        std::swap(from, to);
+    }
+}
+
+// The texture for replacement `key`, made at its PNG's size, with a full
+// chain of mipmaps if the texture it stands for gets any; nil if its PNG
+// can't be read.
+id<MTLTexture> ReplacementTexture(uint64_t key, bool mipmapped) {
+    ReplacementEntry& entry = g_replacements[(key ^ (mipmapped ? 0x9E3779B97F4A7C15ull : 0)) | 1];
+    if (entry.texture != nullptr) {
+        return (__bridge id<MTLTexture>)entry.texture;
+    }
+    uint32_t w = 0, h = 0;
+    std::vector<uint8_t> rgba;
+    if (!LoadReplacement(key, &w, &h, rgba)) {
+        return nil;
+    }
+    uint32_t levels = 1;
+    if (mipmapped) {
+        for (uint32_t size = std::max(w, h); size > 1; size /= 2) {
+            levels++;
+        }
+    }
+    MTLTextureDescriptor* desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
+                                                                                    width:w
+                                                                                   height:h
+                                                                                mipmapped:levels > 1];
+    desc.mipmapLevelCount = levels;
+    desc.usage = MTLTextureUsageShaderRead;
+    id<MTLTexture> texture = [g_device newTextureWithDescriptor:desc];
+    [texture replaceRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:0 withBytes:rgba.data() bytesPerRow:w * 4];
+    if (levels > 1) {
+        MakeMips(texture, rgba.data(), w, h, levels);
+    }
+    entry.texture = CFBridgingRetain(texture);
+    g_perf.replacements++;
+    return texture;
+}
 
 // The decoded texture for a texture map, cached by address, format, size and
 // palette. The contents are hashed once a frame copy: the movie player
@@ -1187,6 +1262,9 @@ id<MTLTexture> Texture(const TexObj& t, uint32_t* levelsOut) {
     if (tlut != nullptr && tlut->addr != 0) {
         key ^= ((uint64_t)tlut->addr << 8) * 31 + tlut->format;
     }
+    // Replacements on and off are cached apart, so they switch at once.
+    const bool replacing = !t.linear && ReplacementsOn();
+    key ^= replacing ? 0x5851F42D4C957F2Dull : 0;
     key = key != 0 ? key : 1;
     *levelsOut = levels;
     TexEntry& entry = g_textures[key];
@@ -1213,6 +1291,21 @@ id<MTLTexture> Texture(const TexObj& t, uint32_t* levelsOut) {
     if (entry.texture != nullptr && entry.contents == contents) {
         return (__bridge id<MTLTexture>)entry.texture;
     }
+    const uint8_t* palette = tlut != nullptr && tlut->addr != 0 ? ADDR_TO_PTR(const uint8_t, tlut->addr) : nullptr;
+    if (replacing && (entry.texture == nullptr || g_copyCount - entry.decoded > kSettledCopies)) {
+        const uint64_t replaced =
+            ReplacementFor(t.format, t.width, t.height, src, palette, tlut != nullptr ? tlut->format : 0);
+        if (id<MTLTexture> replacement = replaced != 0 ? ReplacementTexture(replaced, levels > 1) : nil) {
+            if (entry.texture != nullptr) {
+                CFRelease(entry.texture);
+            }
+            entry.texture = CFBridgingRetain(replacement);
+            entry.contents = contents;
+            entry.decoded = g_copyCount;
+            return replacement;
+        }
+    }
+    entry.decoded = g_copyCount;
     g_perf.decodes++;
     MTLTextureDescriptor* desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
                                                                                     width:t.width
@@ -1223,7 +1316,6 @@ id<MTLTexture> Texture(const TexObj& t, uint32_t* levelsOut) {
     id<MTLTexture> texture = [g_device newTextureWithDescriptor:desc];
     const size_t texels = (size_t)t.width * t.height;
     uint8_t* rgba = static_cast<uint8_t*>(std::malloc(texels * 4 * (levels > stored ? 2 : 1)));
-    const uint8_t* palette = tlut != nullptr && tlut->addr != 0 ? ADDR_TO_PTR(const uint8_t, tlut->addr) : nullptr;
     uint8_t zeros[2 * 16384] = {};
     uint32_t w = t.width, h = t.height;
     for (uint32_t l = 0; l < stored; l++) {
@@ -1241,23 +1333,8 @@ id<MTLTexture> Texture(const TexObj& t, uint32_t* levelsOut) {
             h = h > 1 ? h / 2 : 1;
         }
     }
-    if (levels > stored) {
-        const float coverage = AlphaTestCoverage(rgba, w * h);
-        uint8_t *from = rgba, *to = rgba + texels * 4;
-        for (uint32_t l = 1; l < levels; l++) {
-            Downsample(from, w, h, to);
-            w = w > 1 ? w / 2 : 1;
-            h = h > 1 ? h / 2 : 1;
-            if (coverage > 0.0f) {
-                // (from the unscaled level above, so the scaling doesn't compound)
-                std::memcpy(from, to, (size_t)w * h * 4);
-                KeepCoverage(to, w * h, coverage);
-                [texture replaceRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:l withBytes:to bytesPerRow:w * 4];
-                continue;
-            }
-            [texture replaceRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:l withBytes:to bytesPerRow:w * 4];
-            std::swap(from, to);
-        }
+    if (levels > stored) {  // (stored is 1: w and h are level 0's)
+        MakeMips(texture, rgba, w, h, levels);
     }
     std::free(rgba);
     if (entry.texture != nullptr) {
@@ -2660,6 +2737,16 @@ void frontline::os::ResetGx() {
         }
         std::memset(g_textures.entries, 0, (g_textures.mask + 1) * sizeof(TexEntry));
         g_textures.count = 0;
+    }
+    // (so is each replacement made, so only one level's are held)
+    if (g_replacements.entries != nullptr) {
+        for (uint32_t i = 0; i <= g_replacements.mask; i++) {
+            if (g_replacements.entries[i].texture != nullptr) {
+                CFRelease(g_replacements.entries[i].texture);
+            }
+        }
+        std::memset(g_replacements.entries, 0, (g_replacements.mask + 1) * sizeof(ReplacementEntry));
+        g_replacements.count = 0;
     }
 }
 

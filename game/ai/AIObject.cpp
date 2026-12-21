@@ -2173,7 +2173,7 @@ void CAIObject::PropagateSoundToAllObjects(const CAIFilterSoundInfo& info, CAIOb
             }
             int delay = (int)MathFunRandomReal(10.0f, 60.0f);
             if (NativeAIOn()) {
-                delay = NativeAIReactionFrames(delay);
+                delay = NativeAIReactionFrames(obj, delay);
             }
             BSRegisterTimerEvent(delay, info.m_type, obj->GetScript(), data, TIMER_KEEP_EARLIER);
         }

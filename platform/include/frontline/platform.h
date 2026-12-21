@@ -241,6 +241,15 @@ void EditorMouseButton(int button, bool down);
 void EditorScrolled(float dx, float dy);
 void EditorKey(int macKeyCode, bool down);
 void EditorText(const char* utf8);
+// Rewritten's texture replacements (platform/src/gx/gx_replace.mm): PNGs in
+// the texture dump's layout that stand in for the disc's textures, matched by
+// content. Available when a folder of them was found (FRONTLINE_TEXTURES, the
+// source tree's build/textures_up in editor builds, or the app's textures/
+// resources); on by default, and turned off and on live (the Mac app's F2) to
+// compare with the originals. Any thread.
+bool TextureReplacementsAvailable();
+bool TextureReplacementsOn();
+void SetTextureReplacementsOn(bool on);
 bool TakeExitGameRequest();
 bool StopGame();
 // Whether StopGame stopped the game, and it hasn't been started again.

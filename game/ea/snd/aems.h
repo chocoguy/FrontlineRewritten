@@ -527,6 +527,10 @@ void SNDAEMSI_linkstream();
 void SNDAEMSI_streamupdatestatus(AEMSCOMPDYNAMICPLAYER* d);
 int SNDAEMSI_addmodulebank(void* data, char* streamFile, int streamOffset, void* (*alloc)(void*, int, int));
 
+// Rewritten: module bank slots: 32, not the original 16, so donor banks (a
+// stage uses 8 slots) have room for speech (game/ai/enhanced/Speech.cpp).
+enum { SNDAEMS_BANKSLOTS = 32 };
+
 // Rewritten: cross-stage imports' sounds (game/world/imports/Sounds.cpp). A
 // donor stage's module bank is added beside the stage's own under a bank id
 // of its own (so no event link resolves to it); SNDAEMS_NativeAddDonor then
@@ -537,6 +541,23 @@ int SNDAEMSI_addmodulebank(void* data, char* streamFile, int streamOffset, void*
 // updates and end. -1 routes nothing. The donors go with the system.
 int SNDAEMS_NativeAddDonor(int slot, u16 fromId);
 void SNDAEMS_NativeRoute(int donor);
+
+// Rewritten: the last patch a bank player started (SNDAEMSI_updateplayerbank),
+// for the speech catalog (game/ai/enhanced/Speech.cpp): the player's bank id,
+// the patch, its index in the player's table of `count` entries, and
+// SNDBANK_play's result (< 0: the bank lacks the patch). serial counts plays.
+// watch: a bank id to record only (0: any; other sounds play meanwhile).
+struct SNDAEMSNATIVEPLAY {
+    int bankId, patch, index, count, result;
+    unsigned serial;
+    int watch;
+};
+// The bank id donor `donor` was added under, or -1.
+int SNDAEMS_NativeDonorBankId(int donor);
+extern SNDAEMSNATIVEPLAY SNDAEMS_NativeLastPlay;
+// Rewritten: runs the timer-updated modules once now (most players start on
+// the timer's pass after their event begins), for the speech catalog.
+void SNDAEMS_NativeTick();
 int SNDAEMSI_asyncloadmodulebank(char* file, int offset, char* streamFile, int streamOffset, void* buffer,
                                  int size, void* (*alloc)(int));
 

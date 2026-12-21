@@ -89,10 +89,10 @@ static inline AEMSCOMPDYNAMIC* AEMS_compdyn(MODULE* module, MODULEINSTANCE* inst
     return (AEMSCOMPDYNAMIC*)(inst->dyn + module->rt->compOffsets[comp]);
 }
 
-// The bank slot holding a bank id (16 if none).
+// The bank slot holding a bank id (SNDAEMS_BANKSLOTS if none).
 static inline int AEMS_findbank(u16 bankId) {
     int b;
-    for (b = 0; b < 16; b++) {
+    for (b = 0; b < SNDAEMS_BANKSLOTS; b++) {
         MODULEBANK* bank = sndaems.banks[b];
         if (bank != NULL && bankId == bank->bankId) {
             break;
@@ -104,7 +104,7 @@ static inline int AEMS_findbank(u16 bankId) {
 // Rewritten: donor banks (see SNDAEMS_NativeAddDonor in aems.h). For each
 // donor, every parameter and trigger link of bank `fromId` resolved against
 // the donor's bank: moduleIndex << 16 | compIndex, or 0xFFFFFFFF.
-enum { AEMS_MAXDONORS = 8, AEMS_ROUTEDHANDLES = 64 };
+enum { AEMS_MAXDONORS = 24, AEMS_ROUTEDHANDLES = 64 };
 struct AEMSDONOR {
     u16 fromId;
     u16 bankId;
@@ -139,7 +139,7 @@ static inline int AEMS_linktarget(u16 bankId, u16 resolved, u16 moduleIndex, u16
     if (s_current >= 0 && bankId == s_donors[s_current].fromId) {
         u32 r = donorMap[link];
         *b = AEMS_findbank(s_donors[s_current].bankId);
-        if (r == 0xFFFFFFFFu || *b >= 16) {
+        if (r == 0xFFFFFFFFu || *b >= SNDAEMS_BANKSLOTS) {
             return 0;
         }
         *m = (int)(r >> 16);
@@ -149,7 +149,7 @@ static inline int AEMS_linktarget(u16 bankId, u16 resolved, u16 moduleIndex, u16
     *b = AEMS_findbank(resolved);
     *m = moduleIndex;
     *c = compIndex;
-    return *b < 16;
+    return *b < SNDAEMS_BANKSLOTS;
 }
 
 // The component `hash` of module `id` in `bank`: moduleIndex << 16 | compIndex.
@@ -180,7 +180,7 @@ int SNDAEMS_NativeAddDonor(int slot, u16 fromId) {
             s_routed[i].donor = -1;
         }
     }
-    if (s_numDonors == AEMS_MAXDONORS || slot < 0 || slot >= 16 || sndaems.system == NULL ||
+    if (s_numDonors == AEMS_MAXDONORS || slot < 0 || slot >= SNDAEMS_BANKSLOTS || sndaems.system == NULL ||
         (bank = sndaems.banks[slot]) == NULL) {
         return -1;
     }
@@ -213,7 +213,7 @@ static void AEMS_paramtodonors(int link, int value) {
         u32 r = s_donors[k].params[link];
         int b;
         if (sndaems.system->params[link].bankId != s_donors[k].fromId || r == 0xFFFFFFFFu ||
-            (b = AEMS_findbank(s_donors[k].bankId)) >= 16) {
+            (b = AEMS_findbank(s_donors[k].bankId)) >= SNDAEMS_BANKSLOTS) {
             continue;
         }
         {
@@ -236,7 +236,7 @@ static void AEMS_trigtodonors(int link) {
         u32 r = s_donors[k].trigs[link];
         int b;
         if (sndaems.system->trigs[link].bankId != s_donors[k].fromId || r == 0xFFFFFFFFu ||
-            (b = AEMS_findbank(s_donors[k].bankId)) >= 16) {
+            (b = AEMS_findbank(s_donors[k].bankId)) >= SNDAEMS_BANKSLOTS) {
             continue;
         }
         {
@@ -251,6 +251,10 @@ static void AEMS_trigtodonors(int link) {
             }
         }
     }
+}
+
+int SNDAEMS_NativeDonorBankId(int donor) {
+    return donor >= 0 && donor < s_numDonors ? s_donors[donor].bankId : -1;
 }
 
 void SNDAEMS_NativeRoute(int donor) {
@@ -319,7 +323,7 @@ int SNDAEMSI_addsystem(void* data) {
         sndaems.globals = (s32*)SNDMEMI_allocz(sndaems.system->numGlobals << 2);
         memset(sndaems.globals, 0, sndaems.system->numGlobals << 2);
     }
-    sndaems.banks = (PTR32(MODULEBANK)*)SNDMEMI_allocz(0x40);
+    sndaems.banks = (PTR32(MODULEBANK)*)SNDMEMI_allocz(SNDAEMS_BANKSLOTS * 4);  // Rewritten: 0x40 (16)
     memset(sndaems.banks, 0, 0x40);
     SNDSYS_leavecritical();
     return 0;
@@ -331,7 +335,7 @@ int SNDAEMSI_removesystem() {
     if (sndaems.system != NULL) {
         int i;
         SNDSYS_remove100hzclient(AEMSI_timerupdate);
-        for (i = 0; i < 16; i++) {
+        for (i = 0; i < SNDAEMS_BANKSLOTS; i++) {
             if (sndaems.banks[i] != NULL) {
                 SNDAEMS_removemodulebank(i);
             }
@@ -627,7 +631,7 @@ int SNDAEMSI_setglobal(int global, int value) {
         int b;
         value = AEMS_clamp(p, value);
         b = AEMS_findbank(p->resolved);
-        if (b < 16) {
+        if (b < SNDAEMS_BANKSLOTS) {
             MODULE* module = AEMS_module(sndaems.banks[b], p->moduleIndex);
             int j;
             for (j = 0; j < module->numInstances; j++) {
@@ -772,9 +776,16 @@ void AEMSI_timerupdate() {
     SNDAEMSI_updatemodules(0);
 }
 
+// Rewritten: one timer pass now (see aems.h).
+void SNDAEMS_NativeTick() {
+    SNDSYS_entercritical();
+    SNDAEMSI_updatemodules(0);
+    SNDSYS_leavecritical();
+}
+
 void SNDAEMSI_updatemodules(int type) {
     int b;
-    for (b = 0; b < 16; b++) {
+    for (b = 0; b < SNDAEMS_BANKSLOTS; b++) {
         if (sndaems.banks[b] != NULL) {
             int m;
             for (m = 0; m < sndaems.banks[b]->numModules; m++) {

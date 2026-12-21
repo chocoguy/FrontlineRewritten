@@ -12,9 +12,15 @@
 //   AEMSEvent built-in) goes to its voice stage's VocBnk (VoiceRoute). Only
 //   2_1 and 3_3 have voice banks with more than a placeholder (their allies'),
 //   so other stages' aren't loaded.
-// Samples go to the emulated ARAM's sound half (8 MB; a stage's banks hold
-// about 4-5 MB, a GunBnk about 0.5 MB). The donors go with the event system
-// when the level's sounds are removed.
+// - a speech import (NATIVE_IMPORT_SPEECH, added by the speech director): a
+//   stage's ScrBnk (about 2 MB) or one of its Load<n>.abk banks (about 300
+//   KB), whose lines are event 7's categories 1 and 2 (SpeechRoute). The LoadN
+//   banks all have the one Load bank id (4014) the stage's one-shot bank
+//   uses, so a borrowed one can't clash with it: its links go to the donor
+//   only for the routed line.
+// Samples go to the emulated ARAM's sound pool (56 MB of 64 since S0; a
+// stage's banks hold about 4-5 MB). The donors go with the event system when
+// the level's sounds are removed.
 
 #include <stdio.h>
 #include <string.h>
@@ -33,9 +39,11 @@ namespace imports {
 namespace {
 
 enum {
-    kMaxBanks = 8,
+    kMaxBanks = 24,     // as AEMS_MAXDONORS (saems.c); the bank slots allow 24 beside a stage's 8
     kFieldGunBank = 2,  // the sound settings resource (type 0xC)'s fields
     kFieldVoiceBank = 4,
+    kFieldScriptBank = 5,
+    kLoadBank = 100,    // field 100 + n: Load<n>.abk (no field names it)
     kSoundSettings = 0xC,
     kFirstBankId = 0xF000,
     kPlaceholderBank = 16 * 1024,  // VocBnk files this small hold one placeholder sample
@@ -49,10 +57,13 @@ Bank g_banks[kMaxBanks];
 int g_numBanks;
 
 const char* FieldName(int field) {
-    return field == kFieldGunBank ? "gun" : "voice";
+    return field == kFieldGunBank ? "gun" : field == kFieldVoiceBank ? "voice" : field == kFieldScriptBank ? "script" : "load";
 }
 
+int g_kept;  // main memory the last donor bank kept (its modules; the samples go to ARAM)
+
 void* BankAlloc(void*, int size, int) {
+    g_kept += size;
     return MEM_allocalign("Imported AEMS bank", size, 0x10, 0, 0x400);
 }
 
@@ -74,13 +85,19 @@ int DonorBank(int mission, int stage, int field) {
     b.stage = stage;
     b.field = field;
     b.donor = -1;
-    const char* name = DonorString(mission, stage, kSoundSettings, field);
-    if (name == NULL) {
-        fprintf(stderr, "[imports] %d_%d names no %s bank\n", mission, stage, FieldName(field));
-        return -1;
-    }
     char path[0x100];
-    snprintf(path, sizeof(path), "data\\%d\\%d_%d\\%s", mission, mission, stage, name);
+    if (field >= kLoadBank) {
+        // As LoadOneShotSound names them.
+        snprintf(path, sizeof(path), "data\\%d\\%d_%d\\%d%dload%d.abk", mission, mission, stage, mission, stage,
+                 field - kLoadBank);
+    } else {
+        const char* name = DonorString(mission, stage, kSoundSettings, field);
+        if (name == NULL) {
+            fprintf(stderr, "[imports] %d_%d names no %s bank\n", mission, stage, FieldName(field));
+            return -1;
+        }
+        snprintf(path, sizeof(path), "data\\%d\\%d_%d\\%s", mission, mission, stage, name);
+    }
     int size = 0;
     void* data = TLT_LoadFileNormal(path, &size, 0);
     if (data == NULL) {
@@ -98,16 +115,27 @@ int DonorBank(int mission, int stage, int field) {
     AEMSBankHeaderFromBigEndian(bank);
     u16 fromId = bank->bankId;
     bank->bankId = (u16)(kFirstBankId + g_numBanks);
+    g_kept = 0;
+    // The sound thread may be running (a bank loaded mid-level, by the editor).
+    SNDSYS_entercritical();
     int slot = SNDAEMS_addmodulebank(data, NULL, 0, BankAlloc);
+    if (slot >= 0) {
+        b.donor = SNDAEMS_NativeAddDonor(slot, fromId);
+    }
+    SNDSYS_leavecritical();
     TLT_CloseFile(data);
     if (slot < 0) {
         fprintf(stderr, "[imports] %s couldn't be added (%d)\n", path, slot);
         return -1;
     }
-    b.donor = SNDAEMS_NativeAddDonor(slot, fromId);
     if (Tracing()) {
-        fprintf(stderr, "[imports] %s loaded as bank %04X (it was %d): donor %d\n", path, kFirstBankId + g_numBanks,
-                fromId, b.donor);
+        fprintf(stderr, "[imports] %s (%d KB, %d KB kept in main memory) loaded as bank %04X (it was %d): donor %d, modules",
+                path, size / 1024, g_kept / 1024, kFirstBankId + g_numBanks, fromId, b.donor);
+        MODULEBANK* added = sndaems.banks[slot];
+        for (int m = 0; added != NULL && m < added->numModules; m++) {
+            fprintf(stderr, " %d", AEMS_module(added, m)->id);
+        }
+        fprintf(stderr, "\n");
     }
     return b.donor;
 }
@@ -124,6 +152,15 @@ void LoadSoundBanks() {
         if (im.kind == NATIVE_IMPORT_WEAPON && im.fromMission != 0 &&
             (im.fromMission != mission || im.fromStage != stage)) {
             DonorBank(im.fromMission, im.fromStage, kFieldGunBank);
+        }
+    }
+    // Speech banks: the stage's own ScrBnk is loaded already; its LoadN banks
+    // load as donors too (the one-shot slot holds whichever a script wants).
+    for (int i = 0; i < NumImports(); i++) {
+        const NativeImport& im = ImportAt(i);
+        if (im.kind == NATIVE_IMPORT_SPEECH && im.fromMission != 0 &&
+            (im.bank != 0 || im.fromMission != mission || im.fromStage != stage)) {
+            DonorBank(im.fromMission, im.fromStage, im.bank != 0 ? kLoadBank + im.bank : kFieldScriptBank);
         }
     }
     // Soldiers' voices: from the imported records (their CRCs as merged).
@@ -175,6 +212,33 @@ int ReloadRoute(CAnimObject* owner) {
         return -1;
     }
     return GunRoute(weapon->m_weaponType, weapon->m_pProperties->m_crc);
+}
+
+int LoadSpeechBankNow(int mission, int stage, int bank) {
+    int cm = 0;
+    int cs = 0;
+    CurrentStage(&cm, &cs);
+    if (bank == 0 && mission == cm && stage == cs) {
+        return kSpeechHostBank;
+    }
+    int donor = DonorBank(mission, stage, bank != 0 ? kLoadBank + bank : kFieldScriptBank);
+    return donor >= 0 ? donor : kSpeechMissing;
+}
+
+int SpeechRoute(int mission, int stage, int bank) {
+    int cm = 0;
+    int cs = 0;
+    CurrentStage(&cm, &cs);
+    if (bank == 0 && mission == cm && stage == cs) {
+        return kSpeechHostBank;
+    }
+    int field = bank != 0 ? kLoadBank + bank : kFieldScriptBank;
+    for (int b = 0; b < g_numBanks; b++) {
+        if (g_banks[b].field == field && g_banks[b].mission == mission && g_banks[b].stage == stage) {
+            return g_banks[b].donor >= 0 ? g_banks[b].donor : kSpeechMissing;
+        }
+    }
+    return kSpeechMissing;
 }
 
 void RouteNextSound(int donor) {

@@ -220,6 +220,13 @@ void FrontlineEditorScrolled(float dx, float dy);
 void FrontlineEditorKey(int keyCode, bool down);
 void FrontlineEditorText(const char* utf8);
 
+// Rewritten's texture replacements: whether a folder of them was found, and
+// turning them off and on live to compare with the originals (the Mac app's
+// F2). Any thread.
+bool FrontlineTextureReplacementsAvailable(void);
+bool FrontlineTextureReplacementsOn(void);
+void FrontlineSetTextureReplacementsOn(bool on);
+
 #ifdef __cplusplus
 }
 #endif

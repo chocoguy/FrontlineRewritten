@@ -20,7 +20,7 @@ int SNDAEMSI_addmodulebank(void* data, char* streamFile, int streamOffset, void*
     AEMSBankHeaderFromBigEndian(bank);
     size = bank->size;
     headerSize = size - (bank->sfxBankSize + bank->midiBankSize);
-    for (slot = 0; slot < 16; slot++) {
+    for (slot = 0; slot < SNDAEMS_BANKSLOTS; slot++) {
         if (sndaems.banks[slot] == NULL) {
             break;
         }

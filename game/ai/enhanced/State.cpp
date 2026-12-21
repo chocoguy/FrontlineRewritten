@@ -36,11 +36,11 @@ namespace nai {
 // area hears the first sighting, they press in, flank and throw grenades far
 // more, and they take a third of the damage.
 const Profile kProfiles[4] = {
-    // name     inacc aimCap lead reacq react prox batch tok hold miss callR callD flank adv  fwd gCool gWarn bias perf omni sight hear damage expo think team tps sqfl flmin asslt srch bHold bMax bCov supp chrg flush spots bark
-    {"easy",    1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 5.0f, 8,   1,  4.0f, 1.6f, 10.0f, 1.5f, 0,  0.0f, 0, 12.0f, 0.8f, 1,   0,   0,   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 2, 2, 1, 4, 0, 12.0f, 8.0f, 1, 0, 0, 0, 10.0f, 1, 5.0f},
-    {"medium",  0.9f, 1.5f, 0.4f, 1.0f, 0.75f, 6.0f, 10, 2,  4.0f, 1.3f, 20.0f, 1.0f, 1,  0.5f, 1, 9.0f,  0.5f, 1,   0,   0,   1.0f, 1.0f, 1.0f, 2.0f, 0.6f, 3, 2, 1, 3, 1, 10.0f, 6.0f, 1, 1, 1, 1, 6.0f, 2, 4.0f},
-    {"hard",    0.7f, 1.0f, 0.8f, 1.0f, 0.4f, 8.0f, 12,  3,  5.0f, 1.0f, 30.0f, 0.6f, 2,  1.0f, 1, 7.0f,  0.3f, 1,   0,   0,   1.0f, 1.0f, 1.0f, 3.0f, 0.35f, 4, 3, 2, 3, 1, 8.0f, 4.0f, 2, 1, 2, 2, 4.0f, 8, 3.0f},
-    {"unfair",  0.5f, 0.5f, 1.0f, 0.0f, 0.1f, 15.0f, 64, 64, 5.0f, 0.0f, 80.0f, 0.2f, 4,  2.0f, 1, 3.0f,  0.1f, 1,   1,   1,   3.0f, 3.0f, 1.0f / 3.0f, 3.0f, 0.2f, 4, 3, 3, 3, 1, 6.0f, 3.0f, 3, 1, 3, 3, 2.5f, 8, 2.5f},
+    // name     inacc aimCap lead reacq react prox batch tok hold miss callR callD flank adv  fwd gCool gWarn bias perf omni sight hear damage expo think team tps sqfl flmin asslt srch bHold bMax bCov supp chrg flush spots bark regroup
+    {"easy",    1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 5.0f, 8,   1,  4.0f, 1.6f, 10.0f, 1.5f, 0,  0.0f, 0, 12.0f, 0.8f, 1,   0,   0,   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 2, 2, 1, 4, 0, 12.0f, 8.0f, 1, 0, 0, 0, 10.0f, 1, 5.0f, 12.0f},
+    {"medium",  0.9f, 1.5f, 0.4f, 1.0f, 0.75f, 6.0f, 10, 2,  4.0f, 1.3f, 20.0f, 1.0f, 1,  0.5f, 1, 9.0f,  0.5f, 1,   0,   0,   1.0f, 1.0f, 1.0f, 2.0f, 0.6f, 3, 2, 1, 3, 1, 10.0f, 6.0f, 1, 1, 1, 1, 6.0f, 2, 4.0f, 8.0f},
+    {"hard",    0.7f, 1.0f, 0.8f, 1.0f, 0.4f, 8.0f, 12,  3,  5.0f, 1.0f, 30.0f, 0.6f, 2,  1.0f, 1, 7.0f,  0.3f, 1,   0,   0,   1.0f, 1.0f, 1.0f, 3.0f, 0.35f, 4, 3, 2, 3, 1, 8.0f, 4.0f, 2, 1, 2, 2, 4.0f, 8, 3.0f, 5.0f},
+    {"unfair",  0.5f, 0.5f, 1.0f, 0.0f, 0.1f, 15.0f, 64, 64, 5.0f, 0.0f, 80.0f, 0.2f, 4,  2.0f, 1, 3.0f,  0.1f, 1,   1,   1,   3.0f, 3.0f, 1.0f / 3.0f, 3.0f, 0.2f, 4, 3, 3, 3, 1, 6.0f, 3.0f, 3, 1, 3, 3, 2.5f, 8, 2.5f, 3.0f},
 };
 
 Profile g_profile = kProfiles[0];
@@ -106,6 +106,7 @@ void SetTune(const char* name, float value) {
         {"flushafter", &p.flushAfter, NULL},
         {"searchspots", NULL, &p.searchSpots},
         {"barkrest", &p.barkRest, NULL},
+        {"regroup", &p.regroup, NULL},
     };
     for (size_t i = 0; i < sizeof(tunes) / sizeof(tunes[0]); i++) {
         if (strcmp(name, tunes[i].name) == 0) {
@@ -324,6 +325,7 @@ void NativeAIAdded(CAIObject* ai) {
     s->hostile = ai->field_0x14 == 2;
     s->squad = s->soldier && NameHas(ai, "Soldier", NULL);
     s->roamer = s->squad && NameHas(ai, NULL, "_Roamer");
+    s->rank = -1;  // NativeAISetRank, once it's made
     s->nextSight = Now() + RandomRange(0.0f, 0.2f);
     s->hiddenSince = -1.0f;
     s->exposedSince = -1.0f;
@@ -342,6 +344,31 @@ void NativeAIAdded(CAIObject* ai) {
           ai->m_inaccuracy, ai->m_aimTime, ai->m_sightRange, ai->m_hearingRadius, s->roamer ? " (roamer)" : "");
 }
 
+void NativeAISetRank(ISceneNode* soldier, int rank) {
+    State* s = FindByNode(soldier);
+    if (s == NULL) {
+        return;
+    }
+    s->rank = rank;
+    s->post = ToVec(s->ai->m_position);
+    static const char* const names[] = {"contractor", "grunt", "guard", "nco", "officer"};
+    const NativeRankRule* rule = RuleOf(s);
+    // A rank's aim: contractors miss more.
+    if (rule != NULL && s->soldier && s->hostile && rule->aiAimScale > 0.0f && rule->aiAimScale != 1.0f) {
+        s->ai->m_inaccuracy *= rule->aiAimScale;
+    }
+    Trace("%p is %s (inaccuracy %.2f)", s->ai, rank >= 0 && rank < 5 ? names[rank] : "unranked", s->ai->m_inaccuracy);
+}
+
+const NativeRankRule* nai::RuleOf(const State* s) { return s != NULL ? NativeRankRuleOf(s->rank) : NULL; }
+bool nai::MayMove(const State* s) { const NativeRankRule* r = RuleOf(s); return r == NULL || r->aiMove; }
+bool nai::MayFlank(const State* s) { const NativeRankRule* r = RuleOf(s); return r == NULL || r->aiFlank; }
+bool nai::MayCharge(const State* s) { const NativeRankRule* r = RuleOf(s); return r == NULL || r->aiCharge; }
+bool nai::RanksFirst(const State* s) { const NativeRankRule* r = RuleOf(s); return r != NULL && r->aiFirst; }
+bool nai::BoundsLast(const State* s) { const NativeRankRule* r = RuleOf(s); return r != NULL && r->aiBoundLast; }
+bool nai::KeepsBehind(const State* s) { const NativeRankRule* r = RuleOf(s); return r != NULL && r->aiBehind; }
+float nai::PostRadius(const State* s) { const NativeRankRule* r = RuleOf(s); return r != NULL ? r->aiPost : 0.0f; }
+
 void NativeAIRemoved(CAIObject* ai) {
     State* s = Find(ai);
     if (s != NULL) {
@@ -352,11 +379,15 @@ void NativeAIRemoved(CAIObject* ai) {
     }
 }
 
-int NativeAIReactionFrames(int frames) {
+int NativeAIReactionFrames(CAIObject* ai, int frames) {
     if (frames <= 0) {
         return frames;
     }
-    int scaled = (int)(frames * g_profile.reaction + 0.5f);
+    float scale = g_profile.reaction;
+    if (const NativeRankRule* rule = RuleOf(Find(ai))) {
+        scale *= rule->aiReactScale > 0.0f ? rule->aiReactScale : 1.0f;  // contractors react slower
+    }
+    int scaled = (int)(frames * scale + 0.5f);
     return scaled < 1 ? 1 : scaled;
 }
 

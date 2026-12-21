@@ -30,6 +30,9 @@ static inline int AEMS_clampdist(int v) {
     return v;
 }
 
+// Rewritten: the last patch a bank player started (see aems.h).
+SNDAEMSNATIVEPLAY SNDAEMS_NativeLastPlay;
+
 // Player for bank patches: start on the gate's rising edge, stop on 0 (2 holds), and while
 // playing follow the inputs and report time left and position.
 void SNDAEMSI_updateplayerbank(AEMSCOMPDYNAMICPLAYER* d) {
@@ -70,6 +73,14 @@ void SNDAEMSI_updateplayerbank(AEMSCOMPDYNAMICPLAYER* d) {
                 }
                 bank = ADDR_TO_PTR(MODULEBANK, comp->p[1]);
                 d->handle = SNDBANK_play(bank->rt->sfxBank, d->entry & 0x3FFF, &opts);
+                if (SNDAEMS_NativeLastPlay.watch == 0 || SNDAEMS_NativeLastPlay.watch == bank->bankId) {
+                SNDAEMS_NativeLastPlay.bankId = bank->bankId;
+                SNDAEMS_NativeLastPlay.patch = d->entry & 0x3FFF;
+                SNDAEMS_NativeLastPlay.index = index;
+                SNDAEMS_NativeLastPlay.count = table->count;
+                SNDAEMS_NativeLastPlay.result = d->handle;
+                SNDAEMS_NativeLastPlay.serial++;
+                }
                 if (d->handle >= 0) {
                     d->out = 1;
                     d->timeLeft = 0x7FFFFFFF;

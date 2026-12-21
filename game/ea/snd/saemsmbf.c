@@ -134,7 +134,7 @@ int SNDAEMSI_asyncloadmodulebank(char* file, int offset, char* streamFile, int s
     SNDAEMSalmbpatchbankhandle = -1;
     SNDAEMSalmbmidibankhandle = -1;
     SNDAEMSalmbpriority = SNDAEMSalmbcurrentpriority;
-    for (SNDAEMSalmbmodulebankhandle = 0; SNDAEMSalmbmodulebankhandle < 16; SNDAEMSalmbmodulebankhandle++) {
+    for (SNDAEMSalmbmodulebankhandle = 0; SNDAEMSalmbmodulebankhandle < SNDAEMS_BANKSLOTS; SNDAEMSalmbmodulebankhandle++) {
         if (sndaems.banks[SNDAEMSalmbmodulebankhandle] == NULL) {
             break;
         }

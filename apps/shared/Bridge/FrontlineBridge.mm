@@ -172,3 +172,7 @@ void FrontlineEditorMouseButton(int button, bool down) { frontline::EditorMouseB
 void FrontlineEditorScrolled(float dx, float dy) { frontline::EditorScrolled(dx, dy); }
 void FrontlineEditorKey(int keyCode, bool down) { frontline::EditorKey(keyCode, down); }
 void FrontlineEditorText(const char* utf8) { frontline::EditorText(utf8); }
+
+bool FrontlineTextureReplacementsAvailable(void) { return frontline::TextureReplacementsAvailable(); }
+bool FrontlineTextureReplacementsOn(void) { return frontline::TextureReplacementsOn(); }
+void FrontlineSetTextureReplacementsOn(bool on) { frontline::SetTextureReplacementsOn(on); }

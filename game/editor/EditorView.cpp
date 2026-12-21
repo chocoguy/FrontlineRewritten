@@ -11,8 +11,10 @@
 // Without the editor showing (or built in), the platform hands out no frame
 // and no camera, and these do nothing else.
 
+#include "audio/Speak.h"
 #include <string.h>
 
+#include "frontline/ranks.h"
 #include "ai/AIDoodad.h"
 #include "ai/AIFilter.h"
 #include "ai/AIObject.h"
@@ -161,6 +163,7 @@ void AddLive(NativeEditorFrame* f, BSGO_Basic* list, int kind) {
 
 void FillSelected(NativeEditorFrame* f) {
     f->selected = -1;
+    f->selectedRank = NATIVE_RANK_NONE;
     f->selectedSize = 0;
     int index = NativeEditorSelected();
     if (index < 0 || index >= g_pNumTriggers || g_pTriggerObjects[index].m_data == NULL) {
@@ -173,6 +176,7 @@ void FillSelected(NativeEditorFrame* f) {
     }
     memcpy(f->selectedBytes, bytes, size);
     f->selected = index;
+    f->selectedRank = NativeRankOfRecord(index);
     f->selectedSize = size;
 }
 
@@ -262,7 +266,15 @@ extern "C" void NativeEditorBeginDraw(void) {
     if (NativeEditorTakeSights(&sights)) {
         NativeSightsTakeEditor(&sights);
     }
+    // The Speech window's audition, and what became of the last one.
+    static char s_speechStatus[128];
+    NativeEditorAudition audition;
+    if (NativeEditorTakeAudition(&audition)) {
+        frontline::speech::Audition(audition.mission, audition.stage, audition.bank, audition.patch,
+                                    audition.stop != 0, s_speechStatus, sizeof(s_speechStatus));
+    }
     if (g_frame != NULL) {
+        memcpy(g_frame->speechStatus, s_speechStatus, sizeof(s_speechStatus));
         CameraRows(camera, g_frame->gameRows, g_frame->gamePosition);
         camera->m_worldToCamera.GetGAMECUBEMatrix34(g_frame->gameView);
     }

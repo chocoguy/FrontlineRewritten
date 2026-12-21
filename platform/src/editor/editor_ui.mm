@@ -28,6 +28,7 @@
 // stage borrows from other stages, browsing them, soldier-types.json), and a
 // placed soldier's look and guns picked by name in the Inspector.
 //
+// FRONTLINE_EDITOR_SQUAD=1 opens the Squad window from the start,
 // FRONTLINE_EDITOR_SELECT=<record> selects a record from the start, and
 // FRONTLINE_EDITOR_FREEZE=0 / FRONTLINE_EDITOR_FREECAM=0 start those off (for
 // display dumps).
@@ -49,6 +50,7 @@
 
 #include "editor/editor_doc.h"
 #include "editor/editor_imports.h"
+#include "editor/editor_speech.h"
 #include "grade.h"
 #include "gx/gx_grade.h"
 #include "gx/gx_tint.h"
@@ -1452,6 +1454,56 @@ void SteadyLight(const NativeEditorFrame* f, Document* doc, const NativeEditorPl
     }
 }
 
+const char* const kRankKeys[] = {"contractor", "grunt", "guard", "nco", "officer"};
+const char* const kRankLabels[] = {"contractor", "grunt", "guard", "NCO", "officer"};
+
+const char* RankLabel(int rank) { return rank >= 0 && rank < 5 ? kRankLabels[rank] : "unranked"; }
+
+// One letter for the overlay: Contractor, Grunt, gUard, Nco, Officer.
+const char* RankLetter(int rank) {
+    static const char* const letters[] = {"C", "G", "U", "N", "O"};
+    return rank >= 0 && rank < 5 ? letters[rank] : "";
+}
+
+// An enemy soldier's rank (K4): the rules' choice (what the game handed out
+// at the stage's start), or one set by hand in the overlay's "ranks" block.
+void RankPicker(const NativeEditorFrame* f, Document* doc, const NativeEditorPlaced& p) {
+    const std::string hand = doc->RankFor(p);
+    int handIndex = -1;
+    for (int i = 0; i < 5; i++) {
+        if (hand == kRankKeys[i]) {
+            handIndex = i;
+        }
+    }
+    char automatic[64];
+    std::snprintf(automatic, sizeof(automatic), "by the rules (%s)",
+                  f->selectedRank >= 0 ? RankLabel(f->selectedRank) : "none: not an enemy, or ranks are off");
+    ImGui::AlignTextToFramePadding();
+    if (handIndex >= 0) {
+        ImGui::TextColored(ImVec4(0.3f, 0.9f, 1, 1), "rank");
+    } else {
+        ImGui::TextUnformatted("rank");
+    }
+    ImGui::SameLine(0, 52);
+    ImGui::SetNextItemWidth(250);
+    if (ImGui::BeginCombo("##rank", handIndex >= 0 ? kRankLabels[handIndex] : automatic)) {
+        if (ImGui::Selectable(automatic, handIndex < 0) && handIndex >= 0) {
+            doc->Checkpoint();
+            doc->SetRank(p, "");
+        }
+        for (int i = 0; i < 5; i++) {
+            if (ImGui::Selectable(kRankLabels[i], handIndex == i) && handIndex != i) {
+                doc->Checkpoint();
+                doc->SetRank(p, kRankKeys[i]);
+            }
+        }
+        ImGui::EndCombo();
+    }
+    if (handIndex >= 0 && handIndex != f->selectedRank) {
+        ImGui::TextDisabled("Set by hand; applies when the stage restarts (Apply).");
+    }
+}
+
 // A placed soldier's look and guns, picked by name (I7): the stage's own and
 // what it imports. Picking a gun the stage lacks imports its model.
 void SoldierPickers(const NativeEditorFrame* f, Document* doc, const NativeEditorPlaced& p) {
@@ -1565,6 +1617,7 @@ void PlacedInspector(const NativeEditorFrame* f, const NativeEditorPlaced& p) {
     }
     if (p.type == 3 && ImGui::CollapsingHeader("Soldier", ImGuiTreeNodeFlags_DefaultOpen)) {
         SoldierPickers(f, doc, p);
+        RankPicker(f, doc, p);
     }
     if (ImGui::CollapsingHeader("Fields", ImGuiTreeNodeFlags_DefaultOpen)) {
         if (ImGui::BeginTable("fields", 3, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_RowBg)) {
@@ -2329,9 +2382,20 @@ ImU32 PocketColor(int pocket, float alpha) {
     return ImGui::ColorConvertFloat4ToU32(ImVec4(r, g, b, alpha));
 }
 
+// FRONTLINE_EDITOR_SQUAD=1 opens the Squad window from the start (for display dumps).
 void SquadWindow(const NativeEditorFrame* f) {
-    ImGui::SetNextWindowPos(ImVec2(560, 12), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowCollapsed(true, ImGuiCond_FirstUseEver);
+    static const bool open = [] {
+        const char* v = std::getenv("FRONTLINE_EDITOR_SQUAD");
+        return v != nullptr && std::atoi(v) != 0;
+    }();
+    if (open) {
+        ImGui::SetNextWindowPos(ImVec2(440, 80), ImGuiCond_Once);
+        ImGui::SetNextWindowSize(ImVec2(640, 640), ImGuiCond_Once);
+        ImGui::SetNextWindowFocus();
+    } else {
+        ImGui::SetNextWindowPos(ImVec2(560, 12), ImGuiCond_FirstUseEver);
+    }
+    ImGui::SetNextWindowCollapsed(!open, ImGuiCond_FirstUseEver);
     if (!ImGui::Begin("Squad")) {
         ImGui::End();
         return;
@@ -2382,10 +2446,11 @@ void SquadWindow(const NativeEditorFrame* f) {
     }
     if (v.squadAI) {
         ImGui::SeparatorText("Squads");
-        if (ImGui::BeginTable("squads", 6, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingFixedFit,
+        if (ImGui::BeginTable("squads", 7, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingFixedFit,
                               ImVec2(0, 140))) {
             ImGui::TableSetupColumn("Squad");
             ImGui::TableSetupColumn("State");
+            ImGui::TableSetupColumn("Leader");
             ImGui::TableSetupColumn("Teams");
             ImGui::TableSetupColumn("Alive / most");
             ImGui::TableSetupColumn("See him");
@@ -2400,6 +2465,14 @@ void SquadWindow(const NativeEditorFrame* f) {
                 ImGui::PushStyleColor(ImGuiCol_Text, SquadStateColor(q.state, 1));
                 ImGui::TextUnformatted(SquadStateName(q.state));
                 ImGui::PopStyleColor();
+                ImGui::TableNextColumn();
+                if (q.hasLeader) {
+                    ImGui::TextUnformatted(RankLabel(q.leaderRank));
+                } else if (q.regroup > 0) {
+                    ImGui::TextColored(ImVec4(1, 0.6f, 0.3f, 1), "none, %.0f s", q.regroup);
+                } else {
+                    ImGui::TextDisabled("none");
+                }
                 ImGui::TableNextColumn();
                 ImGui::Text("%d", q.teams);
                 ImGui::TableNextColumn();
@@ -2417,9 +2490,11 @@ void SquadWindow(const NativeEditorFrame* f) {
         }
     }
     ImGui::SeparatorText("Enemy soldiers");
-    if (ImGui::BeginTable("soldiers", 6, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingFixedFit,
+    if (ImGui::BeginTable("soldiers", 8, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingFixedFit,
                           ImVec2(0, 220))) {
         ImGui::TableSetupColumn("Squad.team");
+        ImGui::TableSetupColumn("Rank");
+        ImGui::TableSetupColumn("Leads");
         ImGui::TableSetupColumn("Job");
         ImGui::TableSetupColumn("Sees");
         ImGui::TableSetupColumn("Token");
@@ -2436,6 +2511,10 @@ void SquadWindow(const NativeEditorFrame* f) {
             } else {
                 ImGui::TextDisabled("-");
             }
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(RankLabel(s.rank));
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(s.leads == 2 ? "squad" : s.leads == 1 ? "team" : "");
             ImGui::TableNextColumn();
             ImGui::PushStyleColor(ImGuiCol_Text, JobColor(s.job, 1));
             ImGui::TextUnformatted(JobName(s.job));
@@ -2545,10 +2624,16 @@ void DrawSquad(const NativeEditorFrame* f, const PictureRect& pic) {
                     draw->AddCircle(o.at, 4, JobColor(s.job, 0.9f), 0, 1.5f);
                 }
             }
-            if (s.squad >= 0) {
-                char label[16];
-                std::snprintf(label, sizeof(label), "%d.%d", s.squad, s.team);
-                draw->AddText(ImVec2(p.at.x + r + 2, p.at.y - 7), JobColor(s.job, 1), label);
+            if (s.squad >= 0 || s.rank >= 0) {
+                // Squad.team, its rank's letter, and * for a team leader, ** a squad's.
+                char where[16] = "";
+                if (s.squad >= 0) {
+                    std::snprintf(where, sizeof(where), "%d.%d ", s.squad, s.team);
+                }
+                char text[48];
+                std::snprintf(text, sizeof(text), "%s%s%s", where, RankLetter(s.rank),
+                              s.leads == 2 ? "**" : s.leads == 1 ? "*" : "");
+                draw->AddText(ImVec2(p.at.x + r + 2, p.at.y - 7), JobColor(s.job, 1), text);
             }
         }
         // Each squad: its state over its middle, and a cross where it last saw the player.
@@ -2661,6 +2746,7 @@ void frontline::editor::BuildUI(const NativeEditorFrame* f, const PictureRect& p
     SquadWindow(f);
     frontline::editor::ImportsWindow(f != nullptr ? f->mission : 0, f != nullptr ? f->stage : 0,
                                      f != nullptr ? f->difficulty : 0, DocumentOf(f));
+    frontline::editor::SpeechWindow(f);
     if (f != nullptr) {
         SendLightingPreview(f, DocumentOf(f));
         Shortcuts(f);

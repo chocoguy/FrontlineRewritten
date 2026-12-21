@@ -32,6 +32,7 @@
 #include <pthread.h>
 
 #include <atomic>
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -41,6 +42,9 @@
 #include "backends/imgui_impl_metal.h"
 #include "editor/editor_internal.h"
 #include "imgui.h"
+#include "imgui_internal.h"
+#import <Foundation/Foundation.h>
+#include <exception>
 
 namespace {
 
@@ -183,9 +187,123 @@ void Setup() {
     ImGuiIO& io = ImGui::GetIO();
     io.IniFilename = nullptr;  // no layout file yet (E1 decides where one lives)
     io.BackendPlatformName = "frontline_editor";
+    // A panel's mistake (an unbalanced Begin/End, a missing Pop) is repaired
+    // and logged (EditorLog) instead of stopping the app.
+    io.ConfigErrorRecoveryEnableAssert = false;
+    io.ConfigErrorRecoveryEnableDebugLog = true;
+    io.ConfigErrorRecoveryEnableTooltip = true;
     ImGui::StyleColorsDark();
     ImGui_ImplMetal_Init(frontline::MetalDevice());
     g_ready = true;
+}
+
+// FRONTLINE_EDITOR_SCRIPT=<frame>:m:<x>:<y>|<frame>:d|<frame>:u|<frame>:k:<code>|
+// <frame>:K:<code>[,...] (tests): at each editor frame (counted from the first
+// shown), the mouse moves to x,y (ImGui points), presses or releases its left
+// button, or a key (a Mac key code, decimal) goes down or up.
+void ScriptedInput() {
+    static int s_frame = 0;
+    static std::string s_script = [] {
+        const char* env = std::getenv("FRONTLINE_EDITOR_SCRIPT");
+        return std::string(env != nullptr ? env : "");
+    }();
+    s_frame++;
+    for (size_t at = 0; at < s_script.size();) {
+        size_t end = s_script.find(',', at);
+        std::string step = s_script.substr(at, end == std::string::npos ? std::string::npos : end - at);
+        at = end == std::string::npos ? s_script.size() : end + 1;
+        int frame = 0;
+        char what = 0;
+        float x = 0, y = 0;
+        if (std::sscanf(step.c_str(), "%d:%c:%f:%f", &frame, &what, &x, &y) < 2 || frame != s_frame) {
+            continue;
+        }
+        Event e;
+        if (what == 'm') {
+            e.kind = Event::MousePos;
+            e.x = x;
+            e.y = y;
+        } else if (what == 'k' || what == 'K') {
+            e.kind = Event::Key;
+            e.code = (int)x;
+            e.down = what == 'k';
+        } else {
+            e.kind = Event::MouseButton;
+            e.code = 0;
+            e.down = what == 'd';
+        }
+        pthread_mutex_lock(&g_lock);
+        g_events.push_back(e);
+        pthread_mutex_unlock(&g_lock);
+    }
+}
+
+// The editor's error log: stderr and ~/Library/Logs/Frontline Rewritten/editor.log.
+void EditorLog(const char* format, ...) {
+    char text[1024];
+    va_list args;
+    va_start(args, format);
+    std::vsnprintf(text, sizeof(text), format, args);
+    va_end(args);
+    std::fprintf(stderr, "[editor] %s\n", text);
+    static FILE* file = [] {
+        NSString* dir = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Logs/Frontline Rewritten"];
+        [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+        return std::fopen([dir stringByAppendingPathComponent:@"editor.log"].UTF8String, "a");
+    }();
+    if (file != nullptr) {
+        NSString* when = [NSDateFormatter localizedStringFromDate:NSDate.date
+                                                        dateStyle:NSDateFormatterShortStyle
+                                                        timeStyle:NSDateFormatterMediumStyle];
+        std::fprintf(file, "%s  %s\n", when.UTF8String, text);
+        std::fflush(file);
+    }
+}
+
+// New lines of ImGui's debug log (its recoverable errors) go to EditorLog.
+void FlushImGuiLog() {
+    ImGuiContext& g = *ImGui::GetCurrentContext();
+    static int s_read = 0;
+    if (g.DebugLogBuf.size() < s_read) {
+        s_read = 0;  // ImGui cleared it
+    }
+    const char* begin = g.DebugLogBuf.begin() + s_read;
+    const char* end = g.DebugLogBuf.end();
+    for (const char* line = begin; line < end;) {
+        const char* stop = (const char*)std::memchr(line, '\n', end - line);
+        if (stop == nullptr) {
+            break;
+        }
+        EditorLog("imgui: %.*s", (int)(stop - line), line);
+        line = stop + 1;
+        s_read = (int)(line - g.DebugLogBuf.begin());
+    }
+}
+
+// Builds the panels; a C++ or Objective-C exception from one is logged and the
+// frame's ImGui state put back, so the frame still ends (an unended frame
+// stops the app at the next NewFrame).
+void BuildUISafely(const NativeEditorFrame* frame, const frontline::editor::PictureRect& picture) {
+    ImGuiErrorRecoveryState state;
+    ImGui::ErrorRecoveryStoreState(&state);
+    bool failed = false;
+    @try {
+        try {
+            frontline::editor::BuildUI(frame, picture);
+        } catch (const std::exception& e) {
+            EditorLog("a panel threw %s", e.what());
+            failed = true;
+        } catch (...) {
+            EditorLog("a panel threw a C++ exception");
+            failed = true;
+        }
+    } @catch (NSException* e) {
+        EditorLog("a panel raised %s: %s", e.name.UTF8String, e.reason.UTF8String);
+        failed = true;
+    }
+    if (failed) {
+        ImGui::ErrorRecoveryTryToRecoverState(&state);
+    }
 }
 
 void Drain(ImGuiIO& io) {
@@ -280,6 +398,7 @@ void frontline::editor::Encode(id<MTLCommandBuffer> commands, id<MTLTexture> tar
     io.DisplayFramebufferScale = ImVec2(scale, scale);
     io.DeltaTime = g_lastTime > 0 && time > g_lastTime ? (float)(time - g_lastTime) : 1.0f / 60;
     g_lastTime = time;
+    ScriptedInput();
     Drain(io);
 
     frontline::editor::PictureRect picture = g_picture;
@@ -291,9 +410,19 @@ void frontline::editor::Encode(id<MTLCommandBuffer> commands, id<MTLTexture> tar
 
     MTLRenderPassDescriptor* pass = PassOver(target);
     ImGui_ImplMetal_NewFrame(pass);
+    // A frame left unended (seen in the app after the Speech window's category
+    // drop-down and the app losing focus) would stop the app at NewFrame:
+    // end it now, which recovers its windows, and say so.
+    if (ImGuiContext& g = *ImGui::GetCurrentContext(); g.FrameCount > 0 && g.FrameCountEnded != g.FrameCount) {
+        EditorLog("editor frame %d never ended (in frame scope: %d); ending it now", g.FrameCount,
+                  g.WithinFrameScope ? 1 : 0);
+        ImGui::EndFrame();
+        FlushImGuiLog();
+    }
     ImGui::NewFrame();
-    frontline::editor::BuildUI(frame, picture);
+    BuildUISafely(frame, picture);
     ImGui::Render();
+    FlushImGuiLog();
     id<MTLRenderCommandEncoder> encoder = [commands renderCommandEncoderWithDescriptor:pass];
     ImGui_ImplMetal_RenderDrawData(ImGui::GetDrawData(), commands, encoder);
     [encoder endEncoding];
@@ -378,6 +507,30 @@ extern "C" int NativeEditorTakeLighting(NativeLevelLighting* out) {
 }
 
 namespace {
+pthread_mutex_t g_auditionLock = PTHREAD_MUTEX_INITIALIZER;
+bool g_auditionWanted;
+NativeEditorAudition g_audition;
+}  // namespace
+
+void frontline::editor::Audition(int mission, int stage, int bank, int patch, bool stop) {
+    pthread_mutex_lock(&g_auditionLock);
+    g_audition = {mission, stage, bank, patch, stop ? 1 : 0};
+    g_auditionWanted = true;
+    pthread_mutex_unlock(&g_auditionLock);
+}
+
+extern "C" int NativeEditorTakeAudition(NativeEditorAudition* out) {
+    pthread_mutex_lock(&g_auditionLock);
+    const bool wanted = g_auditionWanted;
+    if (wanted) {
+        *out = g_audition;
+        g_auditionWanted = false;
+    }
+    pthread_mutex_unlock(&g_auditionLock);
+    return wanted ? 1 : 0;
+}
+
+namespace {
 pthread_mutex_t g_sightsLock = PTHREAD_MUTEX_INITIALIZER;
 bool g_sightsWanted;
 NativeEditorSights g_sights;
@@ -448,6 +601,7 @@ extern "C" NativeEditorFrame* NativeEditorBeginFrame(void) { return nullptr; }
 extern "C" void NativeEditorPublish(void) {}
 extern "C" int NativeEditorTakeLighting(NativeLevelLighting*) { return 0; }
 extern "C" int NativeEditorTakeSights(NativeEditorSights*) { return 0; }
+extern "C" int NativeEditorTakeAudition(NativeEditorAudition*) { return 0; }
 extern "C" int NativeEditorSightsFlags(void) { return 0; }
 
 #endif

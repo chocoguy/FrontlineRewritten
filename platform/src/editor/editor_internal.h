@@ -41,6 +41,10 @@ void PreviewLighting(const NativeLevelLighting& lighting);
 void PreviewSights(const NativeEditorSights& sights);
 void SetSightsFlags(int flags);
 
+// The Speech window: has the game play (or stop) one voice line at the
+// listener (NativeEditorTakeAudition).
+void Audition(int mission, int stage, int bank, int patch, bool stop);
+
 // Restarts stage <mission>_<stage> at `difficulty` (1-3) with a reboot (the
 // stage warp), so the game loads it with its overlay.
 bool RestartStage(int mission, int stage, int difficulty);

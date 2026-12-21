@@ -108,6 +108,7 @@ void AmbientTrack_Volume(float);  // 0x800EBE2C
 void AmbientTrack_Select(int);  // 0x800EBEDC
 void AmbientTrack_Start();  // 0x800EBF6C
 void AEMS_SetObject(CSoldierObject*);  // 0x800EBFF4
+void AEMS_ClearObject();  // Rewritten
 int AEMS_EndEvent(void*, int);  // 0x800EC004
 int AEMS_UpdateEvent(void*, int);  // 0x800EC0B4
 int AEMS_BeginEvent(void*);  // 0x800EC170

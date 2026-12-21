@@ -27,6 +27,11 @@ The idea is push the game to levels where it would have been impossible in origi
 - GP15: Checkpoint system
 - GP16: Hint system revamp, actual hints instead of just giving the answer
 - GP17: Disguise system underused, should complete entire levels with diguise
+- GP18: "Random" mod, THe whole game but everything is random (Random voice lines, random uniforms, etc..)
+- GP19: New Subtitles and hints
+- GP20: Enhanced Enemy speech system, enemies can hold conversations and the unused dialogue is implemented 
+- GP21: Inaccuracies: Refer to Inaccuracies.md
+- GP22: Decouple from gamecube memory cards to a modern load/save system
 
 ### Weapons
 
@@ -38,7 +43,7 @@ The idea is push the game to levels where it would have been impossible in origi
 - ✅ GPM6: Reloading a weapon when the magazine is not empty will show a N + 1 ammo count, to account for the round in the chamber (Done, always on in single player; see docs/port/rewritten-weapons-plan.md)
 
 ### Graphics
-
+ 
 - GR1: Ray tracing on supported Apple Silicon chips
 - GR2: MetalFX Frame interpolation for 120hz gameplay
 - GR3: HDR Output
@@ -46,6 +51,11 @@ The idea is push the game to levels where it would have been impossible in origi
 - GR5: Volumetric smoke and fog, better looking water
 - GR6: Spacial audio with Airpods
 - ✅ GR7: A brighter more saturated color palette (Applies outside of the D-Day mission) (Done, always on; see docs/port/color-palette-plan.md)
+- GR8: Fully native text rendering using CoreText
+- GR9: Realistic Skybox
+- GR10: Realistic Water
+- GR11: Native muzzle Flash effects and explosion effects rather than relying on textures
+- GR12: A whole new menu system, ability to switch between old and new menu system
 
 
 

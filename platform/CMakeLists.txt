@@ -12,6 +12,7 @@ add_library(frontline_platform STATIC
     src/editor/editor_catalog.mm
     src/editor/editor_doc.mm
     src/editor/editor_imports.mm
+    src/editor/editor_speech.mm
     src/editor/editor_ui.mm
     src/game_hooks.cpp
     src/gx/display.mm
@@ -19,6 +20,7 @@ add_library(frontline_platform STATIC
     src/gx/gx.cpp
     src/gx/gx_grade.cpp
     src/gx/gx_metal.mm
+    src/gx/gx_replace.mm
     src/gx/gx_shader.cpp
     src/gx/gx_texture.cpp
     src/gx/gx_tint.cpp
@@ -39,6 +41,7 @@ add_library(frontline_platform STATIC
     src/os/time.cpp
     src/pad.cpp
     src/prompts.cpp
+    src/ranks.mm
     src/settings.cpp
     src/text.mm
     src/vi.cpp
@@ -60,8 +63,8 @@ target_compile_features(frontline_platform PUBLIC cxx_std_20)
 target_include_directories(frontline_platform PRIVATE src)
 
 # The GX backend is Objective-C++ on Metal.
-set_source_files_properties(src/gx/display.mm src/gx/gx_metal.mm src/mesh/mesh_cache.mm
-    src/mesh/mesh_draw.mm src/editor/editor.mm src/editor/editor_catalog.mm src/editor/editor_doc.mm src/editor/editor_imports.mm src/editor/editor_ui.mm src/overlay.mm src/text.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+set_source_files_properties(src/gx/display.mm src/gx/gx_metal.mm src/gx/gx_replace.mm src/mesh/mesh_cache.mm
+    src/mesh/mesh_draw.mm src/editor/editor.mm src/editor/editor_catalog.mm src/editor/editor_doc.mm src/editor/editor_imports.mm src/editor/editor_speech.mm src/editor/editor_ui.mm src/overlay.mm src/ranks.mm src/text.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 
 # The level editor's overlay (FRONTLINE_EDITOR, macOS dev builds): Dear ImGui
 # and ImGuizmo from third_party/, drawn by src/editor/editor.mm. Without it,
@@ -83,11 +86,15 @@ if(FRONTLINE_EDITOR)
     # The editor reads and saves the stages' overlays in the source tree.
     target_compile_definitions(frontline_platform PRIVATE FRONTLINE_EDITOR=1
         "FRONTLINE_SOURCE_LEVELS=\"${PROJECT_SOURCE_DIR}/content/levels\""
-        "FRONTLINE_SOURCE_TEXT=\"${PROJECT_SOURCE_DIR}/content/text\"")
+        "FRONTLINE_SOURCE_TEXT=\"${PROJECT_SOURCE_DIR}/content/text\""
+        # Texture replacements as tools/upscale_textures.py writes them, and
+        # the dump's index.json that says which texture each PNG replaces.
+        "FRONTLINE_SOURCE_TEXTURES=\"${PROJECT_SOURCE_DIR}/build/textures_up\""
+        "FRONTLINE_SOURCE_TEXTURE_DUMP=\"${PROJECT_SOURCE_DIR}/build/textures\"")
 endif()
 target_link_libraries(frontline_platform PUBLIC
     "-framework AudioToolbox" "-framework Metal" "-framework QuartzCore" "-framework Foundation"
-    "-framework CoreGraphics" "-framework CoreText")
+    "-framework CoreGraphics" "-framework CoreText" "-framework ImageIO")
 
 # iOS and tvOS play through the shared audio session.
 if(FRONTLINE_UIKIT)

@@ -1,0 +1,30 @@
+Group	Category	Meaning	Lines
+
+
+Calm	chatter	said alone, while calm	36
+	opener	starts a calm exchange	22
+	reply	answers an opener	45
+	work	calm work talk (contractors, crews)	22
+	address	a leader to his men, while calm	3
+	ack	answers a leader	4
+
+
+
+Alert and combat	suspicious	heard or saw something	32
+
+	challenge	confronts someone who shouldn't be there	18
+	contact	sees the player	4
+	alarm	raises the alarm (leaders)	10
+	callout	says where the player is	9
+	hold	order: hold fire, wait for a shot	13
+	assault	order: rush him	3
+	flush	order: use grenades	1
+	grenade	the soldier throwing one	2
+	search	order: find him	11
+	taunt	at the player in a fight	14
+	melee	close-quarters threats (the cooks' cleavers)	18
+
+    
+Never reused	story	a scene's own line	52
+	pa	loudspeaker or radio	15
+	civilian	a civilian's line, never said by enemies	40

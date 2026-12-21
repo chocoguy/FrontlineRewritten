@@ -13,6 +13,7 @@
 #include "ai/AIFilter.h"
 #include "ai/AIObject.h"
 #include "ai/enhanced/EnhancedAI.h"
+#include "frontline/ranks.h"
 
 class CPlayerObject;
 class CCoverPoint;
@@ -74,6 +75,8 @@ struct Profile {
     float flushAfter;      // s he hides before a grenade flushes him (0: never)
     int searchSpots;       // spots a lost player's squad searches at once
     float barkRest;        // s between a squad's voice barks
+    // Ranks (K3): leaders
+    float regroup;         // s a squad or fireteam that lost its leader gives no orders
 };
 
 extern Profile g_profile;
@@ -93,6 +96,9 @@ struct State {
     bool hostile;  // fights the player (team 2)
     bool squad;    // a Soldier* script: hears callouts
     bool roamer;   // a *_Roamer script: free to take flanking cover
+    int rank;      // NATIVE_RANK_* (frontline/ranks.h): -1 unranked (ranks off, or not a placed soldier)
+    Vec3 post;     // where it was made: a rank with an "ai" post takes cover near it
+    float postTraceAt;  // next "no cover at its post" trace line
     float nextSight;     // next refresh of m_targetVisible
     float hiddenSince;   // when the target went out of sight (-1: in sight)
     bool token;          // aims accurately
@@ -138,6 +144,17 @@ struct State {
     float huntUntil;     // running at its search spot (as a charge) until then
 };
 
+// Its rank's "ai" rule (ranks.json), or NULL unranked; and the flags with
+// their defaults for an unranked soldier.
+const NativeRankRule* RuleOf(const State* s);
+bool MayMove(const State* s);
+bool MayFlank(const State* s);
+bool MayCharge(const State* s);
+bool RanksFirst(const State* s);   // picked first to rush and to throw
+bool BoundsLast(const State* s);
+bool KeepsBehind(const State* s);
+float PostRadius(const State* s);  // 0: any cover
+
 State* Find(const CAIObject* ai);
 State* FindByNode(const ISceneNode* node);
 int NumStates();
@@ -181,6 +198,9 @@ void ResetDirector();
 void ResetScriptBias();
 void ResetNavGraph();
 void ResetSquads();
+
+// The speech director's think, each AI frame (Speech.cpp).
+void SpeechThink(float now, CAIObject* player);
 
 // GP9's squad AI (docs/port/squad-ai-plan.md): whether it runs now (the
 // enhanced AI and the Squad AI setting, which can change at any time).

@@ -2,6 +2,7 @@
 #include "ea/snd/smix.h"
 #include "ea/snd/spktplay.h"
 #include <dolphin/ai.h>
+#include <dolphin/ar.h>
 #include <string.h>
 
 SNDDRV snddrv;
@@ -329,7 +330,9 @@ int SNDPLATFORM_outputcaps() {
     o->caps.initAram = 1;
     u32 base = ARGetBaseAddress() + 0x100;
     o->caps.aramBase = base;
-    o->caps.aramSize = 0x800000 - base;
+    // Rewritten: everything below the animation pool, the top 8 MB (game/anim/
+    // AnimDatabase.cpp): 8 MB on the console's 16, 56 on the port's 64.
+    o->caps.aramSize = (ARGetSize() - 0x800000) - base;
     o->caps.unk_0x14 = 10;
     *(u32*)&o->caps.speakerAz[0][0] = 0;
     o->caps.speakerAz[1][0] = 0x4000;

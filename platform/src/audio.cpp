@@ -34,7 +34,9 @@
 
 namespace {
 
-constexpr u32 kAramSize = 16u << 20;
+// 64 MB, not the console's 16: the sound pool gets all but the animation pool
+// (the top 8 MB), so borrowed banks (speech, imports) fit beside a stage's own.
+constexpr u32 kAramSize = 64u << 20;
 constexpr u32 kAramBase = 0x4000;  // the SDK reserves the start for the DSP
 u8* g_aram;
 u32 g_aramUsed = kAramBase;

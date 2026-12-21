@@ -147,8 +147,10 @@ set(FRONTLINE_GAME_SOURCES
     ai/enhanced/Drops.cpp
     ai/enhanced/Grenades.cpp
     ai/enhanced/NavGraph.cpp
+    ai/enhanced/Ranks.cpp
     ai/enhanced/ScriptBias.cpp
     ai/enhanced/SightCache.cpp
+    ai/enhanced/Speech.cpp
     ai/enhanced/Squad.cpp
     ai/enhanced/State.cpp
     ai/enhanced/Tactics.cpp
@@ -178,6 +180,7 @@ set(FRONTLINE_GAME_SOURCES
     audio/MusicPath.c
     audio/MusicStreams.c
     audio/Sound.cpp
+    audio/Speak.cpp
     audio/SoundSchedule.cpp
     audio/SoundTable.cpp
     # ui/

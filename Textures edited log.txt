@@ -1,0 +1,60 @@
+Textures edited:
+
+
+
+
+-- 1 --
+
+
+HALT Sign | 151_0df500.png - /Users/chocoguy/Documents/MOHTexturesEdited/1/1_1/level.viv/1_1_ART.cpt ✅
+
+
+BAR STG Shell (HUD) | /Users/chocoguy/Documents/MOHTexturesEdited/1/1_1/level.viv/BARSTGShell.png
+
+
+
+German Helmet | /Users/chocoguy/Documents/MOHTexturesEdited/1/1_1/level.viv/GM01GT01_HelmetGerman.msh/000_000ee0.png
+German Helmet Wehr (Multipe) | /Users/chocoguy/Documents/MOHTexturesEdited/1/1_1/level.viv/GM01GT01_HelmetGermanWehr.msh
+Officer Cap Germa Wehr | /Users/chocoguy/Documents/MOHTexturesEdited/1/1_1/level.viv/GM03GT05_OfficerCapGermanWehr.msh/000_001000.png
+Side Cap German Wehr | /Users/chocoguy/Documents/MOHTexturesEdited/1/1_1/level.viv/GM04GT09_SideCapGermanWehr.msh/000_000880.png
+American canteen | /Users/chocoguy/Documents/MOHTexturesEdited/1/1_1/level.viv/MedicinalCanteen.msh/000_000ba0.png
+Tank Textures (Several) | /Users/chocoguy/Documents/MOHTexturesEdited/1/1_1/level.viv
+
+
+Uniforms Weapon textures (Several) | /Users/chocoguy/Documents/MOHTexturesEdited/1/1_1/level.viv/tpk1_1.tpk\
+
+
+Uniform:
+
+US7_LEFT.png
+
+
+HUD:
+BARSTGShell.png
+RifleShell.png
+smgshell.png
+PistolShell.png
+bazookashell.png
+grenade.png
+stickgrenade.png
+shotgunshell.png
+fakeID.png
+
+dpad icons, buttons, pause.png will be native glpyh/text rendering
+
+
+
+
+
+
+
+
+
+
+
+SPERRGEBIET Jeder Verkehr einschl. 
+Fußgänger bei Strafe VERBOTEN
+Der Abschnittskommandeur
+
+
+

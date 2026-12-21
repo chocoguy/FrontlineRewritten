@@ -336,6 +336,9 @@ LevelFileContentsStruct_* MergeRecords(LevelFileContentsStruct_* host, int hostC
         memcpy(src.face, base, sizeof(base));
         memcpy(src.faceTexture, base, sizeof(base));
         memcpy(src.voice, base, sizeof(base));
+        if (im.keepVoice) {
+            memset(src.voice, 0, sizeof(src.voice));  // the stage's own (VoiceStageFor's 0)
+        }
         if (im.alias != 0 || composed != NULL) {
             TLTResourceField* fields = CopyFields(*found);
             if (fields == NULL) {

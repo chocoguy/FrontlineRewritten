@@ -159,14 +159,22 @@ final class GameSurfaceView: NSView {
     }
 
     // The game reads the keyboard through GCKeyboard; key events only reach
-    // the level editor's overlay (and F1 toggles it).
+    // the level editor's overlay (and F1 toggles it), and F2, which turns
+    // texture replacements off and on when there are any.
 
     /// Whether the level editor's overlay has the keyboard and mouse.
     private var editing: Bool { FrontlineEditorVisible() }
 
     private static let f1KeyCode: UInt16 = 0x7A
+    private static let f2KeyCode: UInt16 = 0x78
 
     override func keyDown(with event: NSEvent) {
+        if event.keyCode == Self.f2KeyCode && FrontlineTextureReplacementsAvailable() {
+            if !event.isARepeat {
+                FrontlineSetTextureReplacementsOn(!FrontlineTextureReplacementsOn())
+            }
+            return
+        }
         if event.keyCode == Self.f1KeyCode && FrontlineEditorAvailable() {
             if !event.isARepeat {
                 FrontlineSetEditorVisible(!editing)
@@ -185,7 +193,7 @@ final class GameSurfaceView: NSView {
     }
 
     override func keyUp(with event: NSEvent) {
-        if editing && event.keyCode != Self.f1KeyCode {
+        if editing && event.keyCode != Self.f1KeyCode && event.keyCode != Self.f2KeyCode {
             FrontlineEditorKey(Int32(event.keyCode), false)
         }
     }

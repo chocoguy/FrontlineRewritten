@@ -1,0 +1,208 @@
+{
+  "format": "frontline-ranks",
+  "version": 1,
+  "note": "Enemy ranks (docs/port/squad-ranks-plan.md once written). tools/ranks.py survey shows what these rules give each stage; tools/ranks.py check validates this file.",
+
+  "stages": {
+    "1_1": ["army"],
+    "1_2": ["navy"],
+    "1_3": ["navy"],
+    "1_4": ["navy"],
+    "2_1": ["ss", "army"],
+    "2_2": ["ss"],
+    "2_3": ["ss"],
+    "3_1": ["army", "ss"],
+    "3_2": ["army", "ss"],
+    "3_3": ["army", "ss"],
+    "4_1": ["army"],
+    "4_2": ["ss"],
+    "4_3": ["ss", "army"],
+    "5_1": ["air", "ss"],
+    "5_2": ["air", "ss"],
+    "5_3": ["air"],
+    "5_4": ["ss", "air"],
+    "6_1": ["army"],
+    "6_2": ["army"]
+  },
+
+  "dress": {
+    "BM01": "field", "BM02": "field", "BM03": "field", "BM04": "field", "BM05": "field",
+    "BM13": "field", "BM14": "field", "BM17": "field", "BM21": "field", "BM32": "field",
+    "BM33": "field", "BM37": "field", "BM37_20L": "field",
+    "BM06": "officer", "BM11": "officer", "BM12": "officer", "BM15": "officer", "BM30": "officer",
+    "BM41": "officer", "BM13/BT07a": "officer", "BM16/BT10": "officer",
+    "BM07": "worker", "BM08": "worker", "BM09": "worker", "BM18": "worker", "BM18a": "worker",
+    "BM20": "worker", "BM29": "worker", "BM61": "worker",
+    "BM10": "civilian", "BM16": "civilian", "BM24": "civilian", "BM25": "civilian",
+    "BM26": "civilian", "BM27": "civilian", "BM40": "civilian",
+    "BM19": "offduty",
+    "BM28": "special", "BM60": "special",
+    "BM22": "allied", "BM23": "allied", "BM34": "allied", "BM35": "allied", "BM36": "allied",
+    "BM82": "allied"
+  },
+
+  "headgear": [
+    ["OfficerCap", "officercap"],
+    ["SideCap", "sidecap"],
+    ["SailorCap", "fieldcap"],
+    ["CapGerman", "fieldcap"],
+    ["HelmetUS", "allied"],
+    ["HelmetBritish", "allied"],
+    ["HatBritish", "allied"],
+    ["Helmet", "helmet"],
+    ["Mask", "worker"],
+    ["HatGermanCook", "worker"],
+    ["HatCivilian", "civhat"]
+  ],
+
+  "branches": [
+    ["GermanWehr", "army"],
+    ["GermanSS", "ss"],
+    ["GermanCamo", "ss"],
+    ["GermanLuft", "air"],
+    ["GermanKrieg", "navy"],
+    ["GermanUb", "navy"],
+    ["GermanSturm", "special"]
+  ],
+
+  "uniformBranches": {
+    "BT01f": "navy", "BT09": "navy", "BT10": "navy", "BT11": "navy", "BT14": "navy",
+    "BT01g": "air", "BT02c": "air", "BT16": "air",
+    "BT03": "ss", "BT04": "ss", "BT07": "ss", "BT07a": "ss", "BT08a": "ss"
+  },
+
+  "ranks": {
+    "contractor": {
+      "looks": ["worker:bare", "worker:worker", "worker:civhat", "worker:fieldcap", "worker:sidecap",
+                "civilian:bare", "civilian:civhat"],
+      "civvies": { "share": 30, "from": ["worker:bare"], "looks": ["civilian:bare", "civilian:civhat"],
+                   "bodies": ["BM10", "BM25", "BM26", "BM27", "BM40"],
+                   "note": "This share of contractors in bare-headed work clothes (\"from\": not welders or cooks, whose headgear goes with their job) wear civilian clothes instead, borrowed where the stage has none. BM24 (a dress) and BM16 (a waiter) are left out." },
+      "guns": "handgun", "primary": 2, "grenade": false,
+      "ai": { "move": false, "flank": false, "charge": false, "aimScale": 1.6, "reactScale": 1.5 }
+    },
+    "grunt": {
+      "looks": ["field:helmet", "field:fieldcap"],
+      "guns": "long", "grenade": true,
+      "ai": {}
+    },
+    "guard": {
+      "looks": ["field:helmet", "field:fieldcap", "field:sidecap"],
+      "guns": "keep", "grenade": true,
+      "ai": { "move": false, "flank": false, "charge": false, "post": 6 }
+    },
+    "nco": {
+      "looks": ["field:sidecap", "field:fieldcap", "officer:sidecap", "officer:fieldcap"],
+      "borrow": ["field:sidecap"],
+      "avoid": ["BM14"],
+      "guns": "only", "primary": 19, "grenade": true,
+      "ai": { "first": true }
+    },
+    "officer": {
+      "looks": ["officer:officercap", "field:officercap", "officer:fieldcap", "officer:sidecap"],
+      "borrow": ["officer:officercap"],
+      "avoid": ["BM14"],
+      "guns": "handgun", "primary": 2, "grenade": false,
+      "ai": { "flank": false, "charge": false, "boundLast": true, "behind": true }
+    }
+  },
+  "aiNote": "Each rank's \"ai\" (the squad brain, game/ai/enhanced): move (bounds, fall backs, search spots), flank, charge (rushes, and the script's own charge roll), first (picked first to rush and to throw a flush grenade), boundLast (bounds only when nobody else can), behind (cover behind the squad's middle, not gaining ground), post (m: cover only this near where it was placed; 0 any), aimScale (times its aim error), reactScale (times its reaction delays). Left out: true, false for first/boundLast/behind, 0, 1, 1.",
+
+  "guns": {
+    "handgun": [0, 1, 2, 3, 6, 7, 8],
+    "long": [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 41, 42, 44],
+    "grenade": [34, 33],
+    "longWeights": { "12": 50, "19": 25, "13": 15, "22": 10 },
+    "animationChecks": [
+      { "state": 2248, "guns": [0, 1, 2, 3, 6, 7, 8],
+        "note": "Pistol holders play states 2201-2249; 2_2 and 6_1's animation files lack them (a soldier there with a pistol crashes), so ranks hand out no pistols there." }
+    ]
+  },
+
+  "assign": {
+    "skeleton": "Soldier.skl",
+    "areaJoin": 40,
+    "officerMin": 6,
+    "ncoMin": 3,
+    "ncoPer": 4.5,
+    "keepScripts": ["Pub_", "Sturm", "Captain", "Cook", "Cardplayers", "CardPlayer", "Interrogation",
+                    "Officer_", "DDay", "Soldier_Say", "DudeThatShootsConner", "MicroPhoneGuy",
+                    "TruckDriver", "Drunk_Nazi", "AskForPapers", "DisguiseGuard", "BazookaDude",
+                    "Soldier_BunkBed"],
+    "officerScripts": ["Officer", "Captain", "Supervisor"],
+    "uniformedWorkers": "soldier",
+    "donorBudget": 2,
+    "borrowPerNeed": 4,
+    "neverHandOut": ["BM14"],
+    "neverHandOutNote": "Bodies never given as a new look nor borrowed: BM14 (with BT08a) is a soldier in a kitchen apron (2_2's pub, 4_1). Soldiers the disc dresses in one keep it unless their rank \"avoid\"s it (leaders)."
+  },
+
+  "borrow": {
+    "1_1": [
+      { "rank": "nco", "from": "2_2", "crc": "5972597B" }
+    ],
+    "1_2": [
+      { "rank": "contractor", "from": "1_3", "crc": "EB4E3C38" }
+    ],
+    "2_1": [
+      { "rank": "nco", "from": "2_2", "crc": "10EEAC72" },
+      { "rank": "nco", "from": "2_2", "crc": "1958E059" },
+      { "rank": "nco", "from": "2_2", "crc": "5972597B" },
+      { "rank": "nco", "from": "2_2", "crc": "F03B456C" },
+      { "rank": "nco", "from": "2_2", "crc": "F7568175" }
+    ],
+    "3_1": [
+      { "rank": "contractor", "from": "2_2", "crc": "DB55F664" },
+      { "rank": "nco", "from": "2_2", "crc": "10EEAC72" },
+      { "rank": "nco", "from": "2_2", "crc": "1958E059" },
+      { "rank": "nco", "from": "2_2", "crc": "5972597B" },
+      { "rank": "nco", "from": "2_2", "crc": "F03B456C" },
+      { "rank": "nco", "from": "2_2", "crc": "F7568175" },
+      { "rank": "officer", "from": "2_2", "crc": "751DFA94" },
+      { "rank": "officer", "from": "3_2", "crc": "538685F7" },
+      { "rank": "officer", "from": "3_2", "crc": "6C5B1A44" },
+      { "rank": "officer", "from": "3_2", "crc": "77C0EF32" }
+    ],
+    "3_2": [
+      { "rank": "grunt", "from": "2_2", "crc": "620CD8FE" },
+      { "rank": "grunt", "from": "2_2", "crc": "67E99CE4" },
+      { "rank": "grunt", "from": "2_2", "crc": "693214D6" },
+      { "rank": "grunt", "from": "2_2", "crc": "6E5FD0CF" },
+      { "rank": "nco", "from": "2_2", "crc": "5972597B" }
+    ],
+    "3_3": [
+      { "rank": "nco", "from": "2_2", "crc": "10EEAC72" },
+      { "rank": "nco", "from": "2_2", "crc": "1958E059" },
+      { "rank": "nco", "from": "2_2", "crc": "5972597B" },
+      { "rank": "nco", "from": "2_2", "crc": "F03B456C" },
+      { "rank": "nco", "from": "2_2", "crc": "F7568175" }
+    ],
+    "4_3": [
+      { "rank": "officer", "from": "4_1", "crc": "0504AEC2" }
+    ],
+    "5_1": [
+      { "rank": "contractor", "from": "2_1", "crc": "BB8C25A6" },
+      { "rank": "contractor", "from": "2_1", "crc": "E22D5B24" },
+      { "rank": "grunt", "from": "5_2", "crc": "C922358E" },
+      { "rank": "officer", "from": "2_1", "crc": "569476EF" }
+    ],
+    "5_2": [
+      { "rank": "nco", "from": "2_2", "crc": "10EEAC72" },
+      { "rank": "officer", "from": "2_2", "crc": "751DFA94" }
+    ],
+    "5_4": [
+      { "rank": "nco", "from": "2_2", "crc": "10EEAC72" },
+      { "rank": "nco", "from": "2_2", "crc": "1958E059" },
+      { "rank": "nco", "from": "2_2", "crc": "F03B456C" },
+      { "rank": "officer", "from": "2_2", "crc": "751DFA94" },
+      { "rank": "officer", "from": "5_1", "crc": "A0AFAF9A" }
+    ],
+    "6_1": [
+      { "rank": "nco", "from": "4_1", "crc": "1D52FEBA" },
+      { "rank": "officer", "from": "4_1", "crc": "0504AEC2" }
+    ],
+    "6_2": [
+      { "rank": "nco", "from": "2_2", "crc": "5972597B" }
+    ]
+  }
+}

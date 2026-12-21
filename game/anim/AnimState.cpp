@@ -1,3 +1,4 @@
+#include <stdio.h>
 // Animation states: up to four blended state slots per animated object. The
 // current state fades in while older ones fade out; per-type callbacks start,
 // update and stop each state's animations.
@@ -18,7 +19,20 @@ static inline void CallStateCallback(AnimObjHdr_t* hdr, AnimChannel_t* chans, u1
     u16 type = hdr->objectType;
     if (!(state & 0x8000)) {
         g_AnimDB.GetStateAnimList(type, state, &_AnimSt_pStatAnimList);
-        _AnimSt_CallbackTable->entries[g_AnimDB.GetStateCallbackID(state, type)].callback(
+        const s32 id = g_AnimDB.GetStateCallbackID(state, type);
+        if (id < 0) {
+            // Rewritten: a state the level's animations lack (the original
+            // calls entries[-1] and crashes). Ranks avoid the known cases
+            // (pistols on 2_2 and 6_1); this keeps an unknown one alive.
+            static u16 s_reported;
+            if (s_reported != state) {
+                s_reported = state;
+                fprintf(stderr, "frontline: animation state %u (object type %u) isn't in this level's animations\n",
+                        (unsigned)state, (unsigned)type);
+            }
+            return;
+        }
+        _AnimSt_CallbackTable->entries[id].callback(
             &_AnimSt_pStatAnimList, state, hdr, chans, userData, event, arg, frames);
     }
 }

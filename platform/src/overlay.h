@@ -61,6 +61,15 @@
 // Imports window edits the block. FRONTLINE_IMPORTS=<file>
 // replaces every stage's block with that file's "imports" block (for tests).
 //
+// "ranks" sets enemy ranks by hand (frontline/ranks.h; the rules are in
+// ranks.json, tools/ranks.py shows what they give):
+//   "ranks": { "branches": ["ss", "army"],
+//              "records": [ { "record": 12 (or "clone": 0), "class": "3A5E75AD",
+//                             "at": [...], "rank": "officer", "note": "..." } ] }
+// "branches" replaces the stage's own (army, ss, air, navy); a record's rank is
+// contractor, grunt, guard, nco or officer. A clone is named by its ordinal
+// among the file's clones (counting deleted ones), "at" being its source's.
+//
 // Variants: <mission>_<stage>.<variant>.json (e.g. 6_2.night.json) is a whole
 // overlay of its own, used instead of the plain file when the Time of day
 // setting asks for that variant and the stage has one.
@@ -159,11 +168,23 @@ struct Import {
     bool operator==(const Import& o) const;
 };
 
+// One entry of the "ranks" block.
+struct RankEntry {
+    int record = -1;  // the record, or the clone's ordinal
+    bool clone = false;
+    uint32_t classCRC = 0;
+    float at[3] = {0, 0, 0};
+    std::string rank;  // contractor, grunt, guard, nco, officer
+    std::string note;
+};
+
 struct File {
     std::vector<Edit> edits;  // the edits to records, then the clones, in order
     int maxActiveSoldiers = 0;
     Lighting lighting;
     std::vector<Import> imports;  // weapons, soldiers, props, types: in the order read
+    std::vector<RankEntry> ranks;           // "ranks" "records"
+    std::vector<std::string> rankBranches;  // "ranks" "branches" (empty: the stage's own)
 };
 
 bool Read(const std::string& path, File& file, std::string& error);

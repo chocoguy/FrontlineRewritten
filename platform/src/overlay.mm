@@ -642,6 +642,69 @@ std::string frontline::overlay::WritePath(int mission, int stage) {
 #endif
 }
 
+// The "ranks" block (see overlay.h); false (with `error`) if an entry is malformed.
+static bool ReadRanks(id block, frontline::overlay::File& file, std::string& error) {
+    if (block == nil) {
+        return true;
+    }
+    if (![block isKindOfClass:NSDictionary.class]) {
+        error = "\"ranks\" isn't an object";
+        return false;
+    }
+    NSDictionary* d = block;
+    if (id branches = d[@"branches"]) {
+        if (![branches isKindOfClass:NSArray.class]) {
+            error = "\"ranks\" \"branches\" isn't a list";
+            return false;
+        }
+        for (id b in (NSArray*)branches) {
+            if (![b isKindOfClass:NSString.class]) {
+                error = "\"ranks\" \"branches\" holds a non-string";
+                return false;
+            }
+            file.rankBranches.push_back([(NSString*)b UTF8String]);
+        }
+    }
+    id records = d[@"records"];
+    if (records != nil && ![records isKindOfClass:NSArray.class]) {
+        error = "\"ranks\" \"records\" isn't a list";
+        return false;
+    }
+    int n = 0;
+    for (id item in (NSArray*)records) {
+        n++;
+        frontline::overlay::RankEntry r;
+        long long record = -1;
+        if (![item isKindOfClass:NSDictionary.class]) {
+            error = "\"ranks\" record " + std::to_string(n) + " isn't an object";
+            return false;
+        }
+        NSDictionary* e = item;
+        r.clone = e[@"clone"] != nil;
+        if (!Integer(r.clone ? e[@"clone"] : e[@"record"], &record) || record < 0 || !Floats(e[@"at"], r.at, 3) ||
+            ![e[@"rank"] isKindOfClass:NSString.class]) {
+            error = "\"ranks\" record " + std::to_string(n) + " needs \"record\" (or \"clone\"), \"at\" [3] and \"rank\"";
+            return false;
+        }
+        r.record = (int)record;
+        r.rank = [(NSString*)e[@"rank"] UTF8String];
+        id cls = e[@"class"];
+        if ([cls isKindOfClass:NSString.class]) {
+            r.classCRC = (uint32_t)std::strtoul([(NSString*)cls UTF8String], nullptr, 16);
+        } else if ([cls isKindOfClass:NSNumber.class]) {
+            r.classCRC = [(NSNumber*)cls unsignedIntValue];
+        } else {
+            error = "\"ranks\" record " + std::to_string(n) + " needs \"class\"";
+            return false;
+        }
+        if ([e[@"note"] isKindOfClass:NSString.class]) {
+            r.note = [(NSString*)e[@"note"] UTF8String];
+        }
+        file.ranks.push_back(r);
+    }
+    return true;
+}
+
 bool frontline::overlay::Read(const std::string& path, File& file, std::string& error) {
     file = File();
     std::vector<Edit>& edits = file.edits;
@@ -743,6 +806,9 @@ bool frontline::overlay::Read(const std::string& path, File& file, std::string& 
             }
         }
         if (!ReadImports(root[@"imports"], file, error)) {
+            return false;
+        }
+        if (!ReadRanks(root[@"ranks"], file, error)) {
             return false;
         }
     }
@@ -853,6 +919,32 @@ bool frontline::overlay::Write(const std::string& path, int mission, int stage, 
                 block[@"types"] = types;
             }
             root[@"imports"] = block;
+        }
+        if (!file.ranks.empty() || !file.rankBranches.empty()) {
+            NSMutableDictionary* block = [NSMutableDictionary dictionary];
+            if (!file.rankBranches.empty()) {
+                NSMutableArray* branches = [NSMutableArray array];
+                for (const std::string& b : file.rankBranches) {
+                    [branches addObject:@(b.c_str())];
+                }
+                block[@"branches"] = branches;
+            }
+            if (!file.ranks.empty()) {
+                NSMutableArray* records = [NSMutableArray array];
+                for (const RankEntry& r : file.ranks) {
+                    NSMutableDictionary* d = [NSMutableDictionary dictionary];
+                    d[r.clone ? @"clone" : @"record"] = @(r.record);
+                    d[@"class"] = [NSString stringWithFormat:@"%08X", r.classCRC];
+                    d[@"at"] = FloatArray(r.at, 3);
+                    d[@"rank"] = @(r.rank.c_str());
+                    if (!r.note.empty()) {
+                        d[@"note"] = @(r.note.c_str());
+                    }
+                    [records addObject:d];
+                }
+                block[@"records"] = records;
+            }
+            root[@"ranks"] = block;
         }
         NSError* jsonError = nil;
         NSData* data = [NSJSONSerialization

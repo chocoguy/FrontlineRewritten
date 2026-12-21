@@ -17,6 +17,7 @@
 #include "ui/UserMessages.h"
 #include "world/LevelFile.h"
 #include "world/imports/Imports.h"
+#include "audio/Speak.h"
 #include "core/Memory.h"
 #include "math/Matrix.h"
 #include "math/Vector.h"
@@ -221,6 +222,16 @@ int PlayScriptedSound(ISceneNode* node, CVector3 pos, const CSoundTable::SSoundP
     return handle;
 }
 
+// Rewritten: FRONTLINE_SPEECH_TRACE notes whose face a line's lip-sync moves
+// (once per speaker in a row).
+static void TraceLipSync(const char* kind) {
+    static CSoldierObject* s_last;
+    if (frontline::speech::Tracing() && g_objSound != s_last) {
+        s_last = g_objSound;
+        fprintf(stderr, "[speech] lip-sync (%s) moves %p's face\n", kind, (void*)g_objSound);
+    }
+}
+
 // Sound user data: face animations and subtitles, in chunks.
 static void _userdata_client(SNDUSERDATACBINFO* info) {
     u8* data = (u8*)info->m_data;
@@ -231,7 +242,10 @@ static void _userdata_client(SNDUSERDATACBINFO* info) {
     if (id == 'SPIL') {
         // A single lip-sync frame.
         s16 face = (s16)Swap16(*(u16*)(data + 4));
-        g_objSound->SetFaceAnimationState((u16)face, info->m_param);
+        TraceLipSync("SPIL");
+        if (g_objSound != NULL) {  // Rewritten: a line with no speaker (the speech catalog's)
+            g_objSound->SetFaceAnimationState((u16)face, info->m_param);
+        }
         return;
     }
     u8* chunk = data;
@@ -240,13 +254,19 @@ static void _userdata_client(SNDUSERDATACBINFO* info) {
         u32 size = Swap32(((u32*)chunk)[1]);
         switch (id) {
         case 'NYSL':
-            g_objSound->SetFaceAnimationState((u16)Swap32(((u32*)chunk)[2]), info->m_param);
+            TraceLipSync("NYSL");
+            if (g_objSound != NULL) {
+                g_objSound->SetFaceAnimationState((u16)Swap32(((u32*)chunk)[2]), info->m_param);
+            }
             break;
         case 'TBUS': {
             // A subtitle.
             u32 optional = Swap32(((u32*)chunk)[2]);
             u32 color = Swap32(((u32*)chunk)[3]);
             const char* text = (const char*)(chunk + 0x10);
+            if (frontline::speech::Tracing()) {
+                fprintf(stderr, "[speech] subtitle (%s, color %u): %s\n", optional ? "optional" : "always", color, text);
+            }
             if (strlen(text) != 0 && (optional == 0 || (g_Shell.field_0x218 & SHELL_SUBTITLES))) {
                 DisplaySubtitle(text, 5.0f, _subtitle_rgb[color]);
             }
@@ -260,6 +280,10 @@ static void _userdata_client(SNDUSERDATACBINFO* info) {
             u32 language = g_Shell.Get_LanguageSubtitleIndex();
             if (language < multi.m_count) {
                 const char* text = strings + multi.m_offsets[language];
+                if (frontline::speech::Tracing()) {
+                    fprintf(stderr, "[speech] subtitle (%s, color %u): %s\n", multi.m_optional ? "optional" : "always",
+                            (unsigned)multi.m_color, text);
+                }
                 if (strlen(text) != 0 && (multi.m_optional == 0 || (g_Shell.field_0x218 & SHELL_SUBTITLES))) {
                     DisplaySubtitle(text, 5.0f, _subtitle_rgb[multi.m_color]);
                 }
@@ -559,6 +583,11 @@ void AmbientTrack_Start() {
         err("AmbientTrack_Start():  SNDAEMS_beginevent() FAILED!!! (error == %d)\n", g_hAEMSAmbientTrack);
         g_hAEMSAmbientTrack = -1;
     }
+}
+
+// Rewritten: no speaker, so lines' lip-sync moves no face (an audition).
+void AEMS_ClearObject() {
+    g_objSound = NULL;
 }
 
 void AEMS_SetObject(CSoldierObject* obj) {
@@ -1032,7 +1061,7 @@ int SoundInit(ESoundMode mode) {
     SNDSYS_vectortoreal();
     SNDSYSOPTS opts;
     SNDSYS_getopts(&opts);
-    opts.caps.maxBanks = 16;  // Rewritten: room for donor stages' banks (world/imports/Sounds.cpp)
+    opts.caps.maxBanks = 32;  // Rewritten: room for donor stages' banks (world/imports/Sounds.cpp)
     opts.caps.unk_0x0 = 0x200;
     opts.caps.speakers = 2;
     opts.caps.unk_0x1F = 0;

@@ -23,6 +23,17 @@ Color palette setting on Vivid, each stage's changes to it, and `"original"` for
 the original picture (D-Day). Its format is in `platform/src/grade.h`; the level editor's Level
 window tunes and saves it.
 
+`ranks.json` gives enemies ranks (contractor, grunt, guard, NCO, officer) with looks and guns to
+match: each stage's branches, the dress of every body and uniform, the looks and gun rule of each
+rank, and how ranks are handed out. `tools/ranks.py survey` shows what it gives each stage's
+soldiers, `tools/ranks.py check` validates it, and `tools/ranks.py compare` checks a game log made
+with `FRONTLINE_RANK_TRACE=1` against it; the rules are in that tool's help. The game reads it each
+time a stage loads (`game/ai/enhanced/Ranks.cpp`). A stage's overlay can set ranks by hand in a
+`"ranks"` block (format in `platform/src/overlay.h`). Its `"borrow"` block lists, per stage, the
+soldier records of other stages it borrows for ranks it has no fitting look for (and civilian
+clothes for contractors); `tools/ranks.py borrow --write` writes it from the rules, and `check`
+fails when it's out of date (after a rule or overlay change).
+
 The format and the rules (each edit names the record it was made for, and is skipped if the data
 differs) are in `platform/src/overlay.h` and `docs/port/editor-status.md`. The files hold only
 numbers and the editor's notes, none of the game's own data.
