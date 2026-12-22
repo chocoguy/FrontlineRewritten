@@ -17,9 +17,9 @@ Hand-maintained. The design is [architecture/0006](../architecture/0006-renderer
 | E2.2 | The world, batched | done 2026-12-21 |
 | E2.3 | Props, characters and the weapon in hand | done 2026-12-21 |
 | E2.4 | Particles on the GPU | done 2026-12-21 |
-| E2.5 | Sky, decals, tracers, blob shadows, the muzzle flash sprite | |
-| E2.6 | 2D and movies | |
-| E2.7 | The frame's passes, and GX deleted | |
+| E2.5 | Sky, decals, tracers, blob shadows, the muzzle flash sprite | done 2026-12-21 |
+| E2.6 | 2D and movies | done 2026-12-21 |
+| E2.7 | The frame's passes, and GX deleted | done 2026-12-21 |
 | E2.8 | Float color, motion, the HUD's layer, a second view | |
 | E2.9 | Free wins | |
 
@@ -54,9 +54,9 @@ From 19 stages, 30 s each, walking and firing:
 | Bin | Takes | So the scene |
 |---|---|---|
 | Particles, tracers | The level's fog, on every stage they drew on: the blended world sets it again after the characters turned it off | gives them the fog |
-| Decals | The same fog, except on 6_2, where some had none | gives them the fog always (E2.9) |
+| Decals | The same fog, except on 6_2, where some had none | gives them what GX has (always the level's: E2.9) |
 | Decals | The light channel of the last piece of world drawn: 30 of 7,363 draws were lit by a light near that piece | leaves them unlit; expect the picture check to show those |
-| Sky, 2D | The last frame's fog, or none. Neither should show it, being drawn at a depth nearer than the fog starts | gives them none; the picture check will tell |
+| Sky, 2D | The last frame's fog, or none | gives them the same: it does show (E2.5) |
 | Particles, tracers | Decals' alpha test, which passes everything | gives them none |
 
 The plan guessed that particles lose their fog depending on what's in view. They didn't on any stage.
@@ -128,7 +128,7 @@ The scene renderer draws the level (`platform/src/render/world.mm`), with shader
 ### What it had to match
 
 - **Each shader stage keeps the math mode of the one it replaces:** positions strict, pixels fast. With strict pixels, leaves' edges differed, their alpha being right at the test.
-- **Triangles, not strips.** The blob shadows redraw the floor through the old path as triangles and need the very same depths, and a strip's triangles differ in the last bits. After E2.5 moves the shadows, strips would do.
+- **Triangles, not strips.** The blob shadows redraw the floor through the old path as triangles and need the very same depths, and a strip's triangles differ in the last bits. (E2.5 moved the shadows and tried strips: nothing gained.)
 - **Fog and filter are compiled in** (function constants). Decided per pixel, they cost 0.7 ms of GPU at 4K.
 
 ### Checked
@@ -152,7 +152,7 @@ Old and scene by turns of 5 s in one run (`FRONTLINE_RENDER=alternate`), 1080p a
 
 - **Against the goals:** the world itself takes 18 draws on 1_2, 6 on 2_1 and 9 on 5_4 (goal: under 100). The CPU goal, 0.3 ms on D-Day, is met on the beach but not at its widest view.
 - **GPU:** the same within the noise, at 1080p and 4K.
-- Most of what's left is writing the indices. Strips (after E2.5) are a third as many.
+- Most of what's left is writing the indices. (Strips are a third as many, but E2.5 found them no faster.)
 
 `FRONTLINE_PERF` counts the game thread's instructions now, which barely change between runs of one scene, unlike its milliseconds.
 
@@ -233,18 +233,131 @@ E2.3's state (`FRONTLINE_SCENE_PARTS=world,props,characters,weapon`) against the
 - **GPU:** the same within the noise.
 - D-Day's smoke at its full count (E2.9) costs the CPU nothing now.
 
+## E2.5: the rest of the 3D (2026-12-21)
+
+No 3D goes through GX any more. Traced on ten stages, it draws only the HUD, text and fades, and one face of the sky in the first frame, while the scene's shaders are still compiling. **For E2.6 and E2.7:** the menus come before any level, so the shaders have to be compiled before the first frame then.
+
+- **What's flat and made anew each frame** (`platform/src/render/flat.mm`, `NativeFlat*`): the sky's faces, bullet holes, tracers and the muzzle flash sprite. A bin hands over its shapes corner by corner, and they're one draw: all of a level's bullet holes, of 13 textures, are one. How each kind is blended and tested against the depth is the renderer's to know, not GX state. It's meant for E2.6's 2D as well.
+- **The blob shadows** are pieces of the level again, so they're in `world.mm` and draw from its meshes. A shadow is one or two draws, where each piece of ground was one.
+- **The game still sets GX's state** in these bins, though the scene doesn't need it: an untextured prop draws with the last texture and culling set. That goes with E2.7.
+
+### What it had to match
+
+- **The sky is fogged,** which E2.0 guessed wouldn't show. With no weapon in hand to turn it off, the last frame's fog hazes it: D-Day's landing, by up to some 80,000 pixels off by more than 8. The muzzle flash is fogged by a trace.
+- **Bullet holes in the original can be drawn with a soldier's bone** for a camera, if a soldier is in view and no see-through piece of the level is (6_2). They also take the light of the last wall drawn. The shown picture has had neither since E2.3 and E2.2. The old path is set right in both now, so that the two can be compared.
+- **The muzzle flash brings the color grade,** as the frame's first 2D. So on its frames the weapon in hand stays ungraded, plainly to be seen next to a frame without one: E2.9 has that.
+
+### Strips, tried
+
+The level drawn as strips again, which E2.2 expected to save time: the same picture, a third of the indices, the same GPU time, and slightly more instructions (6.9 M against 6.5 on 1_2; the compiler writes the triangles' indices many at a time). Left as triangles.
+
+### Checked
+
+- **`smoke.py --picture-check`,** 19 stages, 30 s each, corrected lighting, flash lights and blob shadows: all pass, with 2 clusters of 4 pixels in 55,000 frames.
+- **The five parts alone** are nearly always the same to the last bit: bullet holes at the player's feet, 1 of 3,480 frames differs at all; tracers and flash, none.
+- **With 4x MSAA at 720p,** 2_1, 2_2, 3_2 and 5_2 are over the limit, as after E2.4. Now traced on all four: it's the weapon in hand alone. The new parts have no cluster there.
+- **Also:** 21:9 with 4x draw distance, a level and sky tint, bilinear textures, and a reboot into another stage mid-run.
+- **With the grade, ambient occlusion and the particle buffer,** six moments of automatic fire frozen (`FRONTLINE_FREEZE_AT`): at most 304 of 3.7 million values differ, by up to 6.
+- **It sees mistakes:** the sky and flash dimmed, and the shadows, tracers or bullet holes left out, all fail. Shadows a fifth weaker or bullet holes 15% dimmer don't, being so dark; that's what "to the last bit" is for.
+- `smoke.py --draw-check` on 19 stages, boot, the unit tests, and the debug build on two stages: all pass.
+- **Not covered:** split screen (before E2.7), and all of it in the app.
+
+### What it saves
+
+E2.4's state (`FRONTLINE_SCENE_PARTS=world,props,characters,weapon,particles`) against the default: 1080p at 16:9, 4x MSAA, 2x draw distance, blob shadows, standing still.
+
+| Scene | Native draws | Game thread's instructions |
+|---|---|---|
+| 1_2 | 245 → 101 | 8.0 M → 6.4 M |
+| 5_4 | 337 → 282 | 9.7 M → 7.5 M |
+| D-Day's landing | 510 → 474 | 6.8 M → 6.0 M |
+| 3_3, no shadow in view | 14 → 20 | 4.0 M → 4.0 M |
+
+Nearly all of it is the shadows. The GPU's time is the same within the noise.
+
+## E2.6: 2D and movies (2026-12-21)
+
+Images, text, fades and movies are drawn by the scene. Traced through the menus and four stages with play, a pause and firing, **GX draws nothing any more**. What it still does is hold state: the projection, the viewport, the fog, and the frame copies.
+
+- **The screen is one pass** (`NativeScreenBegin` and `End`, from `CRenderList::Finish`): every bin after the weapon in hand adds its shapes to `flat.mm`'s list, in priority order, and they're one draw at the end. The HUD was 7 draws. A fade is a second one, having a projection of its own.
+- **Movies** (`movie.mm`, `NativeMovieDraw`): the frame's three planes go to the GPU as they are, and the shader adds them up. The original's tables still turn each byte of blue and red into what it adds to the colors, rounding and all. The swizzlers and their TEV setup only run for the old path, and go with it.
+- **The shaders** compile in the background as the device is made, and the first frame waits for them. Before, the old path drew until they were ready. macOS keeps them, so it's a millisecond but for the first launch after they changed, which wasn't measured.
+- **`CScreenSpace`** (`game/render/ScreenSpace.h`) is the 640 x 448 screen that images and text each set up for themselves.
+- **For E2.7:** the movie player's software driver (`GCSW_VD`), which writes the frame buffer directly, is never chosen and can go too.
+
+### What it had to match
+
+- **A sprite's "strip" is separate triangles.** The decompilation named primitive 3 `POLY_TRIANGLE_STRIP`, but it draws with GX's 0x90, which is triangles, as 3 was on the PS2. Drawn as a strip, the compass's glass was too bright. It's `POLY_TRIANGLES` now.
+- **Text is twice as bright** as its texture times its color; a tracer's brightness was the same kind of thing. Both are the material's now.
+- **The HUD could be lit** by the light of the last soldier or prop drawn, on 5_4 in a cutscene. The old path leaves it unlit now, as the scene does.
+
+### Checked
+
+- **The screen and movies alone** (`FRONTLINE_SCENE_PARTS=2d,flash,movies`), without MSAA: some 29,000 frames, not a pixel different. They went through the EA logo and title movies, the menus, the mission log, credits, records, the controller screens, loading, joining a multiplayer game, pause with the objectives, a hint, sights and a scope, the damage vignette, subtitles, the letterbox and fades.
+- **With everything on:** `smoke.py --picture-check`, which now has the boot and menus too, 20 runs: all pass. So do every options page and the BALLOWAX route to 1_1's briefing movie and journal.
+- **With 4x MSAA at 720p,** the screen and movies on 19 stages and the boot: all pass, no frame with a cluster. Also, with everything on, three stages at 21:9, and a reboot into another stage mid-run.
+- **With the grade, ambient occlusion and the particle buffer,** two moments frozen: at most 423 of 3.7 million values differ.
+- **It sees mistakes:** text not doubled, a movie's red and blue swapped, and a fade left out all fail.
+- `smoke.py --draw-check` on 19 stages, the unit tests, and the debug build: all pass.
+- **Not covered:** a split screen match, which needs two controllers; its HUD draws in halves of the screen. That's for the session before GX goes. The mission's end screens. And all of it in the app.
+
+### What it saves
+
+Little, there being little to draw: 1_1's game thread runs 4.0 M → 3.8 M instructions a frame, and a movie takes 1.4 ms of CPU → 1.2. The GPU's time is the same.
+
+## The crash on loading a level (2026-12-21)
+
+The user's first run after E2.6 aborted twice ("interrupt queue overflow" in `RaiseInterrupt`): the game thread went a second without a safe point, and was taken for stuck.
+
+- **A level's first frame** reads every texture in view, and with the upscaled replacements a PNG for each. GX's draws had a safe point between them; the scene's passes had none since E2.2. In the debug build, 6 of 8 levels crashed this way.
+- **After a rebuild,** macOS asks whether the app may read the Documents folder, and holds up whoever opens it. That's the game thread, looking for the replacements. It's older than E2: the same crash is in the reports from 2026-12-20.
+- **Now** (`os::RunAside`) finding the replacements, reading one and making a pipeline are done on another thread, while the game thread delivers interrupts. `SceneTexture` has a safe point. And the queue holds ten seconds, not one.
+- **Checked** in the debug build at the user's settings: all 19 levels load, the queue at 132 of 2,560 at most, and usually about 40. With the folder made to hang for 15 s, the boot and a level wait and go on.
+- **Why the checks missed it:** they ran the release build, which reads the PNGs several times faster. Before the user plays, load a few levels with `build/ninja` at their settings too.
+
+## E2.7: GX deleted (2026-12-21)
+
+The game has no GX call left, and `sdk/dolphin/gx.h`, `platform/src/gx/`, `platform/src/mesh/`, the movie swizzlers and the TEV shader are gone: about 10,000 lines fewer in all. The user went ahead without the play session planned before it.
+
+- **The game describes textures, lights and the view itself** (`frontline/scene.h`): `NativeTexture` with its palette, `NativeLight`, and `NativeSetViewport`, `-Scissor`, `-Projection` and `-Fog`. A bin's `Link` is now just its part of the scene. The files' vertex data is read as it is, without the GX set-up that was written into it at load.
+- **The renderer** (`platform/src/render/`): `frame.mm` has the picture, its one pass, the view and handing it to the display; `effects.mm` the particle buffer, ambient occlusion and the grade; `textures.mm` the decoding and replacements; `perf.mm` the `FRONTLINE_PERF` lines, by part.
+- **The weapon in hand** has the front 1/1024 of the depth range to itself, instead of a depth clear after a copy of the frame. So a frame is one pass, unless an effect needs to read it midway, and one depth buffer holds all of the scene (for MetalFX). Something of the scene nearer than a thousandth past the near plane could show through it; nothing is.
+- **The picture is 448 lines,** not the console's 528, of which 80 were never shown.
+- **The movie player's software driver** is gone, and with it the display's YUV path.
+
+### Checked while the old path was still there
+
+- The blending and depth test each part now says for itself, against GX's state at every draw: 19 stages, with and without MSAA, the same.
+- No prop or character without a texture is drawn on any stage, so "the last texture" isn't needed.
+- The weapon's slice, with the scene's depth kept: the picture check passes on 19 stages. The frame without the mid-frame copy, against the old one on five frozen scenes with smoke, occlusion and the grade: at most 337 of 3.7 million values differ, two of them by more than 8.
+
+### Checked after
+
+There's nothing left to compare with in one run. So two builds are: `FRONTLINE_FREEZE_AT` stops both at the same frame, and `tools/picture_diff.py` compares the closest of three tries each. The reference is kept in `build/e2.6-reference` (gitignored: the source and programs before this step, and the last program with GX in `last-with-gx/`).
+
+- **13 of 19 stages** differ in nothing but single pixels or a few dozen. On 2_1 only a soldier's pose differs, on 5_3 the gun's sway. 4_1 and 6_2 never stopped at the same moment, nor did the old build with itself. 3_2 and 6_1 were compared in the first round, 6_1 at its opening text.
+- **By eye:** smoke in its buffer, D-Day's spray, 16:9 and 21:9, all with 4x MSAA at 1440 lines.
+- `smoke.py --draw-check` on 19 stages, the boot and menus, and the unit tests: all pass.
+- **The debug build at the user's settings,** all 19 stages: none held up its interrupts.
+- **Metal's validation** (`MTL_DEBUG_LAYER=1`, usable now) on three stages and the menus: no complaint. Also a warp into another stage mid-run, and Exit Game with other settings.
+- **Not covered:** split screen, the screens at a mission's end, and all of it in the app.
+
+### What it saves
+
+4K at 16:9, 4x MSAA, 2x draw distance, blob shadows: 50 to 120 MB of memory, and 1–5% of the game thread's instructions. The GPU's time is the same within the noise.
+
 ## Switches (development)
 
 | Switch | What it does |
 |---|---|
-| `FRONTLINE_RENDER=old\|scene\|verify\|alternate` | Who draws: the GX path, the scene for the parts it has (default), both and compared, or by turns of 5 s (`platform/src/render/mode.h`) |
-| `FRONTLINE_SCENE_PARTS=world,props,...` | Only these of the scene's parts |
-| `FRONTLINE_VERIFY_NUDGE=<steps>[w]` | With `verify`: what rounding alone does to the picture |
-| `FRONTLINE_RENDER_TRACE=1` | The order bins link in and the GX state each draws with |
-| `FRONTLINE_NATIVE_VERIFY_DUMP=<folder>` | Also with `verify`: the first dozen frames with a cluster, both pictures and their difference |
-| `FRONTLINE_FREEZE_AT=<seconds>` | Stops the game from then on, still drawn. With `alternate` and `FRONTLINE_DISPLAY_DUMP`, compares what `verify` leaves out |
+| `FRONTLINE_FREEZE_AT=<seconds>` | Stops the game from then on, still drawn. With `FRONTLINE_DISPLAY_RATE` and `FRONTLINE_DISPLAY_DUMP`, for comparing two builds' pictures (`tools/picture_diff.py`) |
+| `FRONTLINE_PERF=1` | Lines each second: frame, GPU and game thread times, each part's, the particles, memory |
 | `FRONTLINE_SCENE_IDS=1` | Reports a drawn thing without an id, or two with the same |
-| `FRONTLINE_GX_TEXCHECK=1` | Hashes textures at every draw and reports one that changed though it was taken to be the same |
-| `FRONTLINE_PERF=1` | Has a "game thread" line now: the thread's own CPU time, and how much of it draws |
+| `FRONTLINE_TEXCHECK=1` | Hashes textures at every draw and reports one that changed though it was taken to be the same |
+| `FRONTLINE_PARTICLES=off\|alternate\|full\|buffer\|compare` | How the particles are drawn (`effects.mm`) |
+| `FRONTLINE_AO=show\|alternate`, `FRONTLINE_GRADE=split\|alternate\|0` | The effects alone, by turns, or off |
+| `FRONTLINE_FRAME_HASH=1` | A line per frame with a hash of it |
+| `FRONTLINE_SYNC=1` | Waits for the GPU at the end of each frame |
+| `MTL_DEBUG_LAYER=1` | Metal's own checks |
 
-`tools/smoke.py --picture-check` runs `verify` on every stage. `tools/render_bench.py` makes the baseline's table.
+`tools/render_bench.py` makes the baseline's table. The steps above name switches that went with the old path (`FRONTLINE_RENDER`, `FRONTLINE_SCENE_PARTS`, `FRONTLINE_VERIFY_NUDGE`, `FRONTLINE_RENDER_TRACE`, `smoke.py --picture-check`).

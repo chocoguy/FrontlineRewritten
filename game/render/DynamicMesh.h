@@ -23,7 +23,7 @@ struct CharSkel_t;
 struct DMRenderObject_T;
 
 // The two top-level bins character meshes draw under: m_type 3 for the
-// world, 8 for the first-person weapon (drawn after a z clear).
+// world, 8 for the first-person weapon (drawn in front of it all).
 // size 0x24; vtable 0x8018B5CC
 class CDMRenderBin : public CUcodeRenderBin {
 public:
@@ -59,7 +59,7 @@ public:
 // Morph targets use only `data`, as (position, normal) index pairs.
 #pragma pack(push, 2)
 struct CDMeshDisplayList {
-    /* 0x0 */ PTR32(u8) data;  // big-endian GX commands (read by the GPU, and by DMMorph)
+    /* 0x0 */ PTR32(u8) data;  // big-endian draw commands (read by NativeSkinLoad, and by DMMorph)
     /* 0x4 */ u16 size;  // 32-byte units
     /* 0x6 */ u16 numMatrices;
     /* 0x8 */ u8 matrices[10];
@@ -73,7 +73,6 @@ class CPartBin : public CPart {
 public:
     static void* operator new(unsigned long, void* where) { return where; }
     virtual int Render(CDmaPacket&, void*);  // 0x800F58CC
-    virtual void Link(CDmaTag*, CDmaPacket&);  // 0x800F5930
     virtual void Init();  // 0x800F6168
     virtual ~CPartBin() {}  // 0x800F6AB0 (weak)
     /* 0x20 */ u32 unk_0x20;

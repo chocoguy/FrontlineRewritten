@@ -19,7 +19,7 @@
 #include "render/Sprite.h"
 #include "world/LevelFile.h"
 #include "weapons/Weapon.h"
-#include "dolphin/gx.h"
+#include "frontline/scene.h"
 #include "dolphin/os.h"
 #include "dolphin/vi.h"
 #include "stdio.h"
@@ -2026,7 +2026,7 @@ bool CShellMenu::MemoryCardBootUpPortCheck(int port) {
         }
         if (mode == BOOT_TO_SYSTEM_MENU) {
             if (g_inputMgr.GetValueAnyPlayer(0x7F)) {
-                GXDrawDone();
+                NativeFrameDone();
                 VISetBlack(1);
                 VIFlush();
                 VIWaitForRetrace();

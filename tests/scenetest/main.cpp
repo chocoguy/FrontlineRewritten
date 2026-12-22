@@ -1,4 +1,4 @@
-// Checks the scene renderer's plain math (platform/src/render/) without the
+// Checks the renderer's plain math (platform/src/render/) without the
 // game (the particles' on the GPU):
 //   build/ninja/tests/scenetest/frontline_scenetest
 
@@ -8,81 +8,12 @@
 #include <cstdlib>
 #include <vector>
 
-#include "render/compare.h"
 #include "render/geometry.h"
 #include "scenetest.h"
 
 int g_failures;
 
 namespace {
-
-using frontline::render::Comparer;
-using frontline::render::Difference;
-
-constexpr uint32_t kWidth = 64, kHeight = 48;
-
-struct Picture {
-    std::vector<uint8_t> rgba = std::vector<uint8_t>(kWidth * kHeight * 4, 100);
-
-    void Set(uint32_t x, uint32_t y, int by) { rgba[(y * kWidth + x) * 4 + 1] = (uint8_t)(100 + by); }
-    void Fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, int by) {
-        for (uint32_t j = y; j < y + h; j++) {
-            for (uint32_t i = x; i < x + w; i++) {
-                Set(i, j, by);
-            }
-        }
-    }
-};
-
-Difference Against(const Picture& changed) {
-    static Comparer comparer;  // (kept, as the renderer keeps it)
-    const Picture same;
-    return comparer.Compare(same.rgba.data(), changed.rgba.data(), kWidth, kHeight);
-}
-
-void TestCompare() {
-    std::printf("comparing pictures\n");
-    Difference d = Against(Picture());
-    EXPECT(d.differ == 0 && d.clusters == 0, "%u differ, %u clusters", d.differ, d.clusters);
-
-    // An edge that flipped: any length, one pixel thick, straight or not.
-    Picture edge;
-    edge.Fill(0, 10, kWidth, 1, 80);
-    edge.Fill(5, 20, 1, 20, 80);
-    for (uint32_t i = 0; i < 12; i++) {
-        edge.Set(20 + i, 20 + i, 80);
-    }
-    d = Against(edge);
-    EXPECT(d.off == kWidth + 20 + 12, "%u off", d.off);
-    EXPECT(d.clusters == 0, "%u clusters in edges", d.clusters);
-
-    // Small differences don't make clusters, however many.
-    Picture faint;
-    faint.Fill(0, 0, kWidth, kHeight, (int)frontline::render::kOff);
-    d = Against(faint);
-    EXPECT(d.differ == kWidth * kHeight && d.off == 0 && d.clusters == 0, "%u differ, %u off, %u clusters", d.differ,
-           d.off, d.clusters);
-
-    // Two patches, one in the last corner, and an edge leading out of one.
-    Picture patches;
-    patches.Fill(4, 4, 6, 5, -50);
-    patches.Fill(10, 6, 20, 1, 50);
-    patches.Fill(kWidth - 3, kHeight - 2, 3, 2, 50);
-    d = Against(patches);
-    EXPECT(d.clusters == 2, "%u clusters", d.clusters);
-    EXPECT(d.clustered == 36 && d.largest == 30, "%u in clusters, %u in the largest", d.clustered, d.largest);
-    EXPECT(d.left == 4 && d.top == 4 && d.right == 9 && d.bottom == 8, "from %u,%u to %u,%u", d.left, d.top, d.right,
-           d.bottom);
-    EXPECT(d.most == 50, "by up to %u", d.most);
-
-    // Alpha isn't part of the picture.
-    Picture alpha;
-    for (uint32_t i = 0; i < kWidth * kHeight; i++) {
-        alpha.rgba[i * 4 + 3] = 0;
-    }
-    d = Against(alpha);
-    EXPECT(d.differ == 0, "%u differ in alpha alone", d.differ);
-}
 
 void TestTriangles() {
     std::printf("triangles of a draw\n");
@@ -116,13 +47,13 @@ void TestSkin() {
     const uint8_t later[] = {9};
     const SkinList lists[] = {{first, sizeof(first), bones, 10}, {second, sizeof(second), later, 1}};
     std::vector<SkinVertex> v;
-    std::vector<uint32_t> indices, ends;
-    EXPECT(DecodeSkin(lists, 2, positions, normals, coords, &v, &indices, &ends), "not understood");
-    if (v.size() != 6 || indices.size() != 6 || ends.size() != 2) {
-        EXPECT(false, "%zu vertices, %zu indices, %zu lists", v.size(), indices.size(), ends.size());
+    std::vector<uint32_t> indices;
+    EXPECT(DecodeSkin(lists, 2, positions, normals, coords, &v, &indices), "not understood");
+    if (v.size() != 6 || indices.size() != 6) {
+        EXPECT(false, "%zu vertices, %zu indices", v.size(), indices.size());
         return;
     }
-    EXPECT(ends[0] == 3 && ends[1] == 6 && indices[3] == 3, "lists end at %u and %u", ends[0], ends[1]);
+    EXPECT(indices[3] == 3, "the second list starts at %u", indices[3]);
     EXPECT(v[0].bone == 5 && v[1].bone == 6 && v[2].bone == 42, "bones %u %u %u", v[0].bone, v[1].bone, v[2].bone);
     // The second list sets the first slot only: the next keeps its bone.
     EXPECT(v[3].bone == 9 && v[4].bone == 6, "then %u %u", v[3].bone, v[4].bone);
@@ -132,8 +63,8 @@ void TestSkin() {
 
     // A list that ends in the middle of a draw.
     const SkinList cut = {first, 20, bones, 10};
-    v.clear(), indices.clear(), ends.clear();
-    EXPECT(!DecodeSkin(&cut, 1, positions, normals, coords, &v, &indices, &ends), "a cut list");
+    v.clear(), indices.clear();
+    EXPECT(!DecodeSkin(&cut, 1, positions, normals, coords, &v, &indices), "a cut list");
 }
 
 // Places compose as points do: through the world, then the view.
@@ -178,7 +109,6 @@ void TestCompose() {
 }  // namespace
 
 int main() {
-    TestCompare();
     TestTriangles();
     TestSkin();
     TestCompose();

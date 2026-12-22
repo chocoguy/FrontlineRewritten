@@ -62,7 +62,6 @@
 #include "ea/sys/timer.h"
 #include "movie/rcmp_main.h"
 #include <dolphin/dvd.h>
-#include <dolphin/gx.h>
 #include <dolphin/os.h>
 #include <dolphin/pad.h>
 #include <dolphin/vi.h>
@@ -231,7 +230,7 @@ void SendRenderList() {
 static void RestartGame() {
     WaitRenderList();
     WaitScreen();
-    GXDrawDone();
+    NativeFrameDone();
     VISetBlack(TRUE);
     VIFlush();
     VIWaitForRetrace();
@@ -532,7 +531,7 @@ static void GameLoop() {
     DebugProfTimerPause(4);
 
     // Debug drawing (compiled out) used this context; constructing it still
-    // loads the camera's projection and view into GX.
+    // sets the camera's projection.
     DebugProfTimerResume(2);
     CDrawContext ctx(g_camera.m_worldToCamera, g_camera.m_projection, g_viewport.GetTMClipToView(),
                      g_screen.GetTMViewToScreen(), 0);
@@ -813,7 +812,7 @@ int MohDVDErrorTask(int, int) {
             }
         } else if (resethappend >= 60) {
             PADRecalibrate(0xF0000000);
-            GXDrawDone();
+            NativeFrameDone();
             VISetBlack(TRUE);
             VIFlush();
             VIWaitForRetrace();

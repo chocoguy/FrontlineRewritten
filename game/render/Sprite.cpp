@@ -1,7 +1,6 @@
 // 2D sprites: screen-space images and polygons, queued through the render
-// list and drawn with GX in immediate mode.
+// list and drawn together.
 #include "render/Sprite.h"
-#include <dolphin/gx.h>
 #include "core/Main.h"
 #include "render/Screen.h"
 #include "core/GameConfig.h"
@@ -9,7 +8,9 @@
 #include "render/RenderList.h"
 #include "render/Shape.h"
 #include "world/LevelFile.h"
+#include "render/ScreenSpace.h"
 #include "render/Viewport.h"
+#include "frontline/scene.h"
 
 static CSpriteNoTextureBin g_SpriteNoTexture;
 static CSpriteDrawContext g_DrawContext;
@@ -153,94 +154,50 @@ int CSprite::Render(CDmaPacket& packet, void* data) {
     return 0;
 }
 
-// Vertex colors are 0..0x7F (0x80 = full); GX wants 0..0xFF.
-static inline u8 VtxColor(u8 c) {
-    return MathFunClamp<int>(c * 2, 0, 0xFF);
+// A queued image's corners on the screen, in whole pixels (the console's vertices
+// had 16-bit ones).
+struct SpriteBox {
+    s16 x0, y0, x1, y1;
+};
+static SpriteBox BoxOf(const CSpriteDrawContext& ctx, const CTexture& texture) {
+    // At its size, top-left at (x, y).
+    float x0 = ctx.x;
+    float y0 = ctx.y;
+    float x1 = (float)texture.m_width * g_screen.m_widthScale + x0;
+    float y1 = (float)(u16)(texture.m_height * g_HeightScale) * g_screen.m_heightScale + y0;
+    SpriteBox box = {(s16)x0, (s16)y0, (s16)x1, (s16)y1};
+    return box;
 }
 
-void CSprite::Link(CDmaTag* tags, CDmaPacket& packet) {
+// Draws the queued images and polygons.
+void CSprite::Link(CDmaTag* tags, CDmaPacket&) {
     if (tags == NULL) {
         return;
     }
-
-    f32 savedProjection[7];
-    f32 projection[4][4];
-    f32 view[3][4];
-    GXGetProjectionv(savedProjection);
-    // Widescreen: the 640 x 448 screen in the middle, the margins beyond it.
-    C_MTXOrtho(projection, 448.0f * g_viewport.m_top, 448.0f * g_viewport.m_bottom,
-               (640.0f + 2 * g_nativeWideMargin) * g_viewport.m_left - g_nativeWideMargin,
-               (640.0f + 2 * g_nativeWideMargin) * g_viewport.m_right - g_nativeWideMargin, 5.0f, 2000.0f);
-    GXSetProjection(projection, GX_ORTHOGRAPHIC);
-    PSMTXIdentity(view);
-    view[2][3] = -1200.0f;
-    GXLoadPosMtxImm(view, 0);
-    GXSetCurrentMtx(0);
-    GXClearVtxDesc();
-    GXSetVtxDesc(9, 1);    // position, direct
-    GXSetVtxDesc(0xB, 1);  // color 0
-    GXSetVtxDesc(0xD, 1);  // tex coord 0
-    GXSetVtxAttrFmt(0, 9, 1, 3, 0);    // xyz s16
-    GXSetVtxAttrFmt(0, 0xB, 1, 5, 0);  // rgba8
-    GXSetVtxAttrFmt(0, 0xD, 1, 4, 0);  // st f32
-    GXSetNumChans(1);
-    GXSetNumTexGens(1);
-    GXSetTexCoordGen2(0, 1, 4, 0x3C, 0, 0x7D);
-    GXSetNumTevStages(1);
-    GXSetBlendMode(1, 4, 5, 5);
-    GXSetZMode(0, 7, 0);
-    GXSetCullMode(0);
-    GXSetTevOrder(0, 0, 0, 4);
-    GXSetTevColorIn(0, 0xF, 8, 0xA, 0xF);
-    GXSetTevColorOp(0, 0, 0, 0, 1, 0);
-    GXSetTevAlphaIn(0, 7, 4, 5, 7);
-    GXSetTevAlphaOp(0, 0, 0, 0, 1, 0);
-    GXSetAlphaCompare(7, 0, 0, 7, 0);
-
+    const CScreenSpace screen;
+    // Before the weapon in hand it's a muzzle flash.
+    NativeFlatBegin(m_type < RENDER_TYPE_WEAPON ? NATIVE_PART_FLASH : NATIVE_PART_2D, screen.m_view);
+    NativeFlatMaterial(&m_texture.m_native, NATIVE_BRIGHT_ONCE);
     for (CDmaTag* tag = tags; tag != NULL; tag = tag->m_next) {
-        CSpriteDrawContext* ctx = (CSpriteDrawContext*)tag->m_data;
-        m_texture.Load(packet, NULL);
+        const CSpriteDrawContext* ctx = (CSpriteDrawContext*)tag->m_data;
         if (ctx->type == 0) {
-            // The image at its size, top-left at (x, y).
-            float x0 = ctx->x;
-            float y0 = ctx->y;
-            float x1 = (float)m_texture.m_width * g_screen.m_widthScale + x0;
-            u8 r = ctx->color.r;
-            u8 g = ctx->color.g;
-            u8 b = ctx->color.b;
-            u8 a = ctx->color.a;
-            float y1 = (float)(u16)(m_texture.m_height * g_HeightScale) * g_screen.m_heightScale + y0;
-            GXBegin(0x80, 0, 4);  // quads
-            GXPosition3s16(x0, y0, 0);
-            GXColor4u8(VtxColor(r), VtxColor(g), VtxColor(b), VtxColor(a));
-            GXTexCoord2f32(0.0f, 0.0f);
-            GXPosition3s16(x1, y0, 0);
-            GXColor4u8(VtxColor(r), VtxColor(g), VtxColor(b), VtxColor(a));
-            GXTexCoord2f32(1.0f, 0.0f);
-            GXPosition3s16(x1, y1, 0);
-            GXColor4u8(VtxColor(r), VtxColor(g), VtxColor(b), VtxColor(a));
-            GXTexCoord2f32(1.0f, 1.0f);
-            GXPosition3s16(x0, y1, 0);
-            GXColor4u8(VtxColor(r), VtxColor(g), VtxColor(b), VtxColor(a));
-            GXTexCoord2f32(0.0f, 1.0f);
+            const SpriteBox box = BoxOf(*ctx, m_texture);
+            const u32 color = VtxColors(ctx->color.r, ctx->color.g, ctx->color.b, ctx->color.a);
+            NativeCorner* corner = NativeFlatShape(4, 0);
+            NativeCornerSet(corner++, box.x0, box.y0, 0.0f, color, 0.0f, 0.0f);
+            NativeCornerSet(corner++, box.x1, box.y0, 0.0f, color, 1.0f, 0.0f);
+            NativeCornerSet(corner++, box.x1, box.y1, 0.0f, color, 1.0f, 1.0f);
+            NativeCornerSet(corner++, box.x0, box.y1, 0.0f, color, 0.0f, 1.0f);
         } else if (ctx->type == 1) {
-            int n = ctx->numVerts;
-            if (ctx->prim == POLY_TRIANGLE_FAN) {
-                GXBegin(0xA0, 0, n);
-            } else if (ctx->prim == POLY_TRIANGLE_STRIP) {
-                GXBegin(0x90, 0, n);
-            }
-            _spritepolyvert* verts = (_spritepolyvert*)(ctx + 1);
-            for (int i = 0; i < n; i++) {
-                _spritepolyvert v = verts[i];
-                GXPosition3s16(v.x, v.y, 10);
-                GXColor4u8(VtxColor(v.color[0]), VtxColor(v.color[1]), VtxColor(v.color[2]),
-                           VtxColor(v.color[3]));
-                GXTexCoord2f32(v.u, v.v);
+            const _spritepolyvert* v = (const _spritepolyvert*)(ctx + 1);
+            NativeCorner* corner = NativeFlatShape(ctx->numVerts, ctx->prim == POLY_TRIANGLES);
+            for (int i = 0; i < ctx->numVerts; i++, v++) {
+                NativeCornerSet(corner++, (s16)v->x, (s16)v->y, 10.0f,
+                                VtxColors(v->color[0], v->color[1], v->color[2], v->color[3]), v->u, v->v);
             }
         }
     }
-    GXSetProjectionv(savedProjection);
+    NativeFlatEnd();
 }
 
 void CSprite::Unload() {

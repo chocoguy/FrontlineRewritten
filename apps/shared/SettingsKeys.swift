@@ -121,7 +121,7 @@ enum Settings {
     static let msaa = "msaa"
     /// Times the level's own draw distance.
     static let drawDistance = "drawDistance"
-    /// The Modern renderer's corrected lighting: true directional and point
+    /// Corrected lighting: true directional and point
     /// lights.
     static let correctedLighting = "correctedLighting"
     /// The blob shadows under characters.

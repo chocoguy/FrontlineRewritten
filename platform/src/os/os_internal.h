@@ -22,6 +22,11 @@ void RaiseInterrupt(InterruptFn fn, void* arg);
 // Delivers pending interrupts if the running context allows it. Every
 // platform entry point calls it (as hardware would interrupt anywhere).
 void SafePoint();
+// Runs `work` on another thread and waits for it, with the game's interrupts
+// going on meanwhile: for what may take long (reading files, compiling), which
+// would hold them up here until RaiseInterrupt takes the game for stuck. From
+// a host thread, it just runs it.
+void RunAside(void (^work)(void));
 
 // For the other OS files, with the lock held: blocks the running thread on
 // `queue` until OSWakeupThread, and wakes a queue.
@@ -87,21 +92,20 @@ void RestoreMemoryState();
 // - time.cpp: no alarms.
 void ResetAlarms();
 // - The other libraries (vi.cpp, pad.cpp, dvd.cpp, card.cpp, audio.cpp, and
-//   the GX backend): callbacks, queues and work in flight dropped, the
+//   the renderer): callbacks, queues and work in flight dropped, the
 //   devices as before the game's first call. Host threads keep running.
 void ResetVi();
 void ResetPad();
 void ResetDvd();
 void ResetCard();
 void ResetAudio();
-void ResetGx();
-void ResetMeshes();  // the Modern renderer's (mesh/mesh.cpp), after ResetGx
+void ResetRenderer();
 void ResetEditor();  // the level editor's frames, camera and selection (editor/editor.mm)
 // Before StartGame starts a game that Exit Game stopped: the next boot is a
-// cold one (game_hooks.cpp: no shell state handed over), and the GX backend
-// makes its EFB and pipelines again if the run's settings changed.
+// cold one (game_hooks.cpp: no shell state handed over), and the renderer
+// makes its picture and pipelines again if the run's settings changed.
 void ForgetLoaderBlock();
-void ForgetGxRunSettings();
+void ForgetRenderSettings();
 
 // dvd.cpp: the host file a disc path (e.g. "data/4/4_2/level.viv") is read
 // from, or null if the disc has no such file (or isn't indexed yet). Any

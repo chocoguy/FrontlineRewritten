@@ -8,6 +8,7 @@
 #include "types.h"
 #include "core/GameTypes.h"
 #include "render/Color.h"
+#include "frontline/scene.h"
 
 class CFog;
 
@@ -27,6 +28,17 @@ public:
     /* 0x44 */ f32 m_start;
     /* 0x48 */ f32 m_range;  // particles fade out from 1.8x to 2x this distance
     /* 0x4C */ int m_enabled;
+
+    // What's drawn from now on is in it, through a camera with these planes.
+    void Apply(f32 nearPlane, f32 farPlane) const {
+        static const int kTypes[4] = {NATIVE_FOG_NONE, NATIVE_FOG_LINEAR, NATIVE_FOG_EXP, NATIVE_FOG_EXP2};
+        const u8 color[3] = {m_color.r, m_color.g, m_color.b};
+        NativeSetFog(kTypes[m_enabled], m_start, m_range, nearPlane, farPlane, color);
+    }
+    static void ApplyNone() {
+        const u8 color[3] = {0, 0, 0};
+        NativeSetFog(NATIVE_FOG_NONE, 0.0f, 0.0f, 0.0f, 0.0f, color);
+    }
 };
 
 #endif

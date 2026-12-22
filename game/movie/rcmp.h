@@ -102,7 +102,6 @@ public:
     static VIDEO_DRIVER* MOHFL_VD_create(DECODER*, FRAME*);  // 0x80102A20
     static CODEC* MPC_CODEC_create();  // 0x801042F0
     static bool MPC_CODEC_is_chunk_for_codec(unsigned int type);  // 0x80105218
-    static VIDEO_DRIVER* GCSW_VD_create(DECODER*, FRAME*, _GXRenderModeObj*, void*);  // 0x801086B4
     static RCMP_SYSTEM rcmp_sys;  // 0x803158AC
 };
 

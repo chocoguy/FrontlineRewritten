@@ -11,7 +11,7 @@
 #include "world/LevelFile.h"
 #include "core/Main.h"
 #include "frontline/hooks.h"
-#include "dolphin/gx.h"
+#include "frontline/scene.h"
 
 class CVector4 {
 public:
@@ -50,51 +50,27 @@ bool CSkyBoxRenderBin::IsUsed() {
     return used;
 }
 
-void CSkyBoxRenderBin::Link(CDmaTag* tag, CDmaPacket& packet) {
-    if (tag == NULL) {
+// Draws the queued faces, in the fog the last thing drawn left.
+void CSkyBoxRenderBin::Link(CDmaTag* tags, CDmaPacket&) {
+    if (tags == NULL) {
         return;
     }
-    NativeDrawClass(NATIVE_DRAW_SKY);
-    GXClearVtxDesc();
-    GXSetVtxDesc(9, 1);   // GX_VA_POS, direct
-    GXSetVtxDesc(11, 1);  // GX_VA_CLR0, direct
-    GXSetVtxDesc(13, 1);  // GX_VA_TEX0, direct
-    GXSetProjection(g_ProjectionMatrix.m, (GXProjectionType)0);
-    GXSetCurrentMtx(3);
-    GXSetVtxAttrFmt(0, 9, 1, 4, 0);   // xyz f32
-    GXSetVtxAttrFmt(0, 11, 1, 5, 0);  // rgba8
-    GXSetVtxAttrFmt(0, 13, 1, 4, 0);  // st f32
-    GXSetNumChans(1);
-    GXSetNumTexGens(1);
-    GXSetTexCoordGen2(0, 1, 4, 0x3C, 0, 0x7D);
-    GXSetNumTevStages(1);
-    GXSetBlendMode(1, 4, 5, 5);
-    GXSetZMode(0, 7, 0);
-    GXSetCullMode(0);
-    GXSetTevOrder(0, 0, 0, 4);
-    GXSetTevColorIn(0, 0xF, 8, 0xA, 0xF);
-    GXSetTevColorOp(0, 0, 0, 0, 1, 0);
-    GXSetTevAlphaIn(0, 7, 4, 5, 7);
-    GXSetTevAlphaOp(0, 0, 0, 0, 1, 0);
-    for (; tag != NULL; tag = tag->m_next) {
-        u32* data = (u32*)tag->m_data;
+    NativeSetProjection(g_ProjectionMatrix.m, 0);
+    for (CDmaTag* tag = tags; tag != NULL; tag = tag->m_next) {
+        const u32* data = (const u32*)tag->m_data;  // the sky and the face
         CSkyBox* sky = ADDR_TO_PTR(CSkyBox, data[0]);
-        int face = data[1];
-        f32 mtx[3][4];
-        sky->m_view.GetGAMECUBEMatrix34(mtx);
-        GXLoadPosMtxImm(mtx, 3);
-        sky->m_textures[face].Load(packet, NULL);
-        GXBegin(0xA0, 0, sky->m_numVerts[face]);  // GX_TRIANGLEFAN
+        const int face = data[1];
+        f32 view[3][4];
+        sky->m_view.GetGAMECUBEMatrix34(view);
+        NativeFlatBegin(NATIVE_PART_SKY, view);
+        NativeFlatMaterial(&sky->m_textures[face].m_native, NATIVE_BRIGHT_ONCE);
+        NativeCorner* corner = NativeFlatShape(sky->m_numVerts[face], 0);
         for (int i = 0; i < sky->m_numVerts[face]; i++) {
-            CSkyBox::SVertex& v = m_pSkyBox->m_verts[face][i];
-            GXPosition3f32(v.m_pos.x, v.m_pos.y, v.m_pos.z);
-            GXColor4u8(0xFF, 0xFF, 0xFF, 0xFF);
-            GXTexCoord2f32(v.m_u, v.m_v);
+            const CSkyBox::SVertex& v = sky->m_verts[face][i];
+            NativeCornerSet(corner++, v.m_pos.x, v.m_pos.y, v.m_pos.z, 0xFFFFFFFF, v.m_u, v.m_v);
         }
-        GXEnd();
+        NativeFlatEnd();
     }
-    GXSetCurrentMtx(0);
-    NativeDrawClass(NATIVE_DRAW_WORLD);
 }
 
 int CSkyBoxRenderBin::Render(CDmaPacket& packet, void* data) {

@@ -7,27 +7,28 @@
 
 #include <cstdint>
 
+#include "frame.h"
+#include "frontline/scene.h"
 #include "scene_shader.h"
 
 namespace frontline::render {
 
-// Whether the scene can draw: its shaders are compiled, in the background,
-// and the old path draws until they are.
-bool SceneReady();
+// Starts compiling the shaders, in the background, as the device is made.
+void CompileScene(id<MTLDevice> device, id<MTLCommandQueue> queue);
 
-// What a pipeline is made for, besides the EFB's samples. `coverage` follows
-// from the blend state.
+
+// What a pipeline is made for, besides the picture's samples.
 struct PipelineKey {
-    uint32_t blend = 0;  // gx::EfbBlendKey
-    uint32_t fog = 0;    // GXSetFog's type
-    bool blended = false, lit = false, bicubic = false, corrected = false, skinned = false;
+    Blend blend = Blend::kAlpha;
+    uint32_t fog = 0;  // NATIVE_FOG_*
+    bool particleBuffer = false;
+    bool lit = false, bicubic = false, corrected = false, skinned = false;
 };
 id<MTLRenderPipelineState> ScenePipeline(const PipelineKey& key, NSString* vertex, NSString* fragment);
 
-// The material for a GXTexObj with its GXTlutObj (null: no palette), or with
-// a null `texObj` for the texture GX has at its first map. False (and an
-// untextured material) if there's none. `*bicubic`: how it's magnified.
-bool SceneTexture(const void* texObj, const void* tlutObj, SceneMaterial* material, bool* bicubic);
+// The material for a texture (null: untextured). `*bicubic`: how it's
+// magnified.
+SceneMaterial MaterialFor(const NativeTexture* texture, bool* bicubic);
 
 // Rebooting: the textures are let go.
 void ResetSceneGpu();

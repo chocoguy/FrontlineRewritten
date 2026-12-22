@@ -1,7 +1,7 @@
 // Particle systems: emitters placed in the level (property systems) or
 // started on demand by id (instanced). Particles are never stored; each
-// frame RenderSystem replays every live emission from the emitter's seed,
-// drawing camera-facing quads sorted back to front by emitter.
+// frame every live emission is replayed from the emitter's seed (Describe), and
+// drawn as camera-facing quads, sorted back to front by emitter.
 #include "render/ParticleSystem.h"
 #include "render/Fog.h"
 #include "core/Main.h"
@@ -18,8 +18,6 @@
 #include "render/Screen.h"
 #include "math.h"
 #include "stdlib.h"
-#include <dolphin/gx.h>
-#include "frontline/render.h"
 #include "frontline/scene.h"
 #include "string.h"
 
@@ -50,7 +48,6 @@ static float g_HeightScale;
 static bool g_bReady;
 static bool g_bPaused;
 static CFog* g_pFog;
-int g_RenderTypeCache;
 static int g_ParticleCounter;
 static int g_ParticleCounterMax;
 int g_CurrentSeed;
@@ -60,10 +57,6 @@ static int s_identInit = (g_ModelToScreenMatrix.Ident(), 0);
 static inline int ParticleRand() {
     g_CurrentSeed = g_CurrentSeed * PARTICLE_RANDOM_MUL + PARTICLE_RANDOM_ADD;
     return g_CurrentSeed & 0x7FFF;
-}
-
-static inline float ParticleRandUnit() {
-    return ParticleRand() * 0.00003051851f;
 }
 
 template <class T>
@@ -230,23 +223,6 @@ static inline void UpdateMoving(CPropertyParticleSystem* sys) {
         moving = false;
     }
     sys->m_moving = moving;
-}
-
-// Rotates `v` by `angle` about the unit axis `axis` (Rodrigues).
-static inline void RotateAboutAxis(CVector3& out, const CVector3& v, const CVector3& axis, float s, float c) {
-    float k = 1.0f - c;
-    float m00 = k * axis.x * axis.x + c;
-    float m01 = k * axis.x * axis.y - s * axis.z;
-    float m02 = s * axis.y + k * axis.x * axis.z;
-    float m10 = s * axis.z + k * axis.x * axis.y;
-    float m11 = axis.y * (k * axis.y) + c;
-    float m12 = axis.z * (k * axis.y) - s * axis.x;
-    float m20 = k * axis.x * axis.z - s * axis.y;
-    float m21 = s * axis.x + axis.z * (k * axis.y);
-    float m22 = axis.z * (k * axis.z) + c;
-    out.x = v.x * m00 + v.y * m01 + v.z * m02;
-    out.y = v.x * m10 + v.y * m11 + v.z * m12;
-    out.z = v.x * m20 + v.y * m21 + v.z * m22;
 }
 
 inline CParticleSystem::CParticleSystem() {
@@ -998,8 +974,7 @@ bool CParticleSystem::Describe(NativeEmitter& e, NativeMatrix& place, std::vecto
         from.emitterAge += emitterAgeStep;
     }
 
-    e.texObj = &m_pBin->m_texture.m_texObj;
-    e.tlutObj = m_pBin->m_texture.m_isCI != 0 ? &m_pBin->m_texture.m_tlut : NULL;
+    e.texture = &m_pBin->m_texture.m_native;
     int renderType = GetRenderType();
     e.blend = renderType == 0   ? NATIVE_PARTICLES_ADD
               : renderType == 1 ? NATIVE_PARTICLES_SUBTRACT
@@ -1012,219 +987,28 @@ bool CParticleSystem::Describe(NativeEmitter& e, NativeMatrix& place, std::vecto
     return rate > 0 && !emissions.empty();
 }
 
-static void SetBlend(int blend) {
-    switch (blend) {
-    case NATIVE_PARTICLES_ADD:
-        GXSetBlendMode(1, 4, 1, 5);
-        break;
-    case NATIVE_PARTICLES_SUBTRACT:
-        GXSetBlendMode(3, 1, 1, 5);
-        break;
-    default:
-        GXSetBlendMode(1, 4, 5, 5);
-        break;
-    }
-}
-
-// Draws every live particle as a camera-facing quad. Each takes 11 random
-// numbers from the replayed seed: start offset, velocity, colour mix, size and
-// spin. (The scene renderer's shader does the same: scene_shader.cpp
-// ParticleCorner.)
-int CParticleSystem::RenderSystem(CDmaPacket&) {
-    static std::vector<NativeEmission> emissions;
-    NativeMatrix place;
-    NativeEmitter e;
-    if (!Describe(e, place, emissions)) {
-        return 1;
-    }
-    if (e.blend != g_RenderTypeCache) {
-        g_RenderTypeCache = e.blend;
-        SetBlend(e.blend);
-    }
-    GXSetCullMode(0);
-
-    CMatrix toView;
-    memcpy(toView.m, place.m, sizeof(toView.m));
-    toView.Multiply(toView, g_WorldToCamera);
-    float mtx[3][4];
-    toView.GetGAMECUBEMatrix34(mtx);
-    GXLoadPosMtxImm(mtx, 3);
-    GXSetCurrentMtx(3);
-
-    const CVector3 right(e.right[0], e.right[1], e.right[2]);
-    const CVector3 up(e.up[0], e.up[1], e.up[2]);
-    const CVector3 fwd(e.forward[0], e.forward[1], e.forward[2]);
-    for (const NativeEmission& from : emissions) {
-        g_CurrentSeed = from.seed;
-        float sysAge = from.emitterAge;
-        float age = from.age;
-        float t = from.t;
-        float sysAge2 = sysAge * sysAge;
-        float age2 = age * age;
-        CVector3 sysPos(sysAge * e.emitterVel[0] + sysAge2 * e.emitterAccel[0],
-                        sysAge * e.emitterVel[1] + sysAge2 * e.emitterAccel[1],
-                        sysAge * e.emitterVel[2] + sysAge2 * e.emitterAccel[2]);
-        CVector3 accelOffset(age2 * e.accel[0], age2 * e.accel[1], age2 * e.accel[2]);
-        float halfScale = 0.5f * (e.growth * t + 1.0f);
-        GXBegin(0x80, 0, e.rate * 4);
-        float tInv = 1.0f - t;
-        for (int i = 0; i < e.rate; i++) {
-            float px = e.posRange[0] * ParticleRandUnit() + e.pos[0];
-            float py = e.posRange[1] * ParticleRandUnit() + e.pos[1];
-            float pz = e.posRange[2] * ParticleRandUnit() + e.pos[2];
-            float vx = e.velRange[0] * ParticleRandUnit() + e.vel[0];
-            float vy = e.velRange[1] * ParticleRandUnit() + e.vel[1];
-            float vz = e.velRange[2] * ParticleRandUnit() + e.vel[2];
-            float mixStart = ParticleRandUnit();
-            float mixEnd = ParticleRandUnit();
-            float color[4];
-            for (int c = 0; c < 4; c++) {
-                color[c] = tInv * (e.startRange[c] * mixStart + e.start[c]) + t * (e.endRange[c] * mixEnd + e.end[c]);
-            }
-            float width = e.widthRange * ParticleRandUnit() + e.width;
-            float height = e.heightRange * ParticleRandUnit() + e.height;
-            float angle = t * (e.angleRange * ParticleRandUnit() + e.angle);
-
-            CVector3 center(sysPos.x + (px + (vx * age + accelOffset.x)),
-                            sysPos.y + (py + (vy * age + accelOffset.y)),
-                            sysPos.z + (pz + (vz * age + accelOffset.z)));
-            CVector3 r;
-            CVector3 u;
-            if (e.turning == 0) {
-                float w = halfScale * width;
-                float h = halfScale * height;
-                r.x = right.x * w;
-                r.y = right.y * w;
-                r.z = right.z * w;
-                u.x = up.x * h;
-                u.y = up.y * h;
-                u.z = up.z * h;
-            } else {
-                float s = sin(angle);
-                float c = cos(angle);
-                float w = halfScale * width;
-                float h = halfScale * height;
-                CVector3 rr;
-                CVector3 ru;
-                RotateAboutAxis(rr, right, fwd, s, c);
-                RotateAboutAxis(ru, up, fwd, s, c);
-                r.x = w * rr.x;
-                r.y = w * rr.y;
-                r.z = w * rr.z;
-                u.x = h * ru.x;
-                u.y = h * ru.y;
-                u.z = h * ru.z;
-            }
-            u8 cr = color[0];
-            u8 cg = color[1];
-            u8 cb = color[2];
-            u8 ca = color[3];
-            GXPosition3f32(center.x - r.x + u.x, center.y - r.y + u.y, center.z - r.z + u.z);
-            GXColor4u8(cr, cg, cb, ca);
-            GXTexCoord2f32(0.0f, 0.0f);
-            GXPosition3f32(center.x + r.x + u.x, center.y + r.y + u.y, center.z + r.z + u.z);
-            GXColor4u8(cr, cg, cb, ca);
-            GXTexCoord2f32(1.0f, 0.0f);
-            GXPosition3f32(center.x + r.x - u.x, center.y + r.y - u.y, center.z + r.z - u.z);
-            GXColor4u8(cr, cg, cb, ca);
-            GXTexCoord2f32(1.0f, 1.0f);
-            GXPosition3f32(center.x - r.x - u.x, center.y - r.y - u.y, center.z - r.z - u.z);
-            GXColor4u8(cr, cg, cb, ca);
-            GXTexCoord2f32(0.0f, 1.0f);
-            g_ParticleCounter++;
-        }
-    }
-    GXSetCurrentMtx(0);
-    return 1;
-}
-
 int CPropertyParticleSystem::Render(CDmaPacket&, void*) {
     return 0;
 }
 
-// Loads the texture unless the previous system drawn used the same one.
-void CPropertyParticleSystem::Link(CDmaTag*, CDmaPacket& packet) {
-    bool load = true;
-    CPropertyParticleSystem* prev = (CPropertyParticleSystem*)m_pPrev;
-    if (prev != NULL && m_pBin == prev->m_pBin) {
-        load = false;
-    }
-    if (load) {
-        m_pBin->m_texture.Load(packet, NULL);
-    }
-    RenderSystem(packet);
-}
-
-// The scene renderer draws every queued system, far to near. False if it can't
-// yet.
-static bool DrawInScene(CRenderBin* first) {
+// Draws every queued system, far to near (the shader makes the particles:
+// scene_shader.cpp ParticleCorner); logs the particle count every ten frames.
+void CParticleSystemManager::Link(CDmaTag*, CDmaPacket&) {
     static std::vector<NativeEmission> emissions;
     float view[3][4];
     g_WorldToCamera.GetGAMECUBEMatrix34(view);
-    if (NativeEmittersBegin(view) == 0) {
-        return false;
-    }
-    int blend = -1;
-    CParticleSystem* last = NULL;
-    for (CRenderBin* bin = first; bin != NULL; bin = bin->m_pNext) {
-        CParticleSystem* sys = (CParticleSystem*)bin;
+    g_ParticleCounter = 0;
+    NativeSolidDone();
+    NativeEmittersBegin(view);
+    for (CRenderBin* bin = m_pChildren; bin != NULL; bin = bin->m_pNext) {
         CParticleSystem::NativeMatrix place;
         NativeEmitter emitter;
-        if (sys->Describe(emitter, place, emissions)) {
+        if (((CParticleSystem*)bin)->Describe(emitter, place, emissions)) {
             NativeEmitterAdd(&emitter);
             g_ParticleCounter += emitter.rate * emitter.numEmissions;
-            blend = emitter.blend;
         }
-        last = sys;
     }
     NativeEmittersEnd();
-    // Leaves GX as drawing them there would have.
-    if (last != NULL) {
-        CDmaPacket none;
-        last->m_pBin->m_texture.Load(none, NULL);
-    }
-    if (blend >= 0) {
-        SetBlend(blend);
-        GXSetCullMode(0);
-    }
-    return true;
-}
-
-// Shared GX state, then every queued system; logs the particle count every
-// ten frames.
-void CParticleSystemManager::Link(CDmaTag*, CDmaPacket& packet) {
-    GXClearVtxDesc();
-    GXSetVtxDesc(9, 1);
-    GXSetVtxDesc(0xB, 1);
-    GXSetVtxDesc(0xD, 1);
-    GXSetVtxAttrFmt(0, 9, 1, 4, 0);
-    GXSetVtxAttrFmt(0, 0xB, 1, 5, 0);
-    GXSetVtxAttrFmt(0, 0xD, 1, 4, 0);
-    GXSetNumChans(1);
-    GXSetNumTexGens(1);
-    GXSetTexCoordGen2(0, 1, 4, 0x3C, 0, 0x7D);
-    GXSetNumTevStages(1);
-    GXSetZMode(1, 3, 0);
-    GXSetTevOrder(0, 0, 0, 4);
-    GXSetTevColorIn(0, 0xF, 8, 0xA, 0xF);
-    GXSetTevColorOp(0, 0, 0, 1, 1, 0);
-    GXSetTevAlphaIn(0, 7, 4, 5, 7);
-    GXSetTevAlphaOp(0, 0, 0, 2, 1, 0);
-    GXSetChanCtrl(4, 0, 0, 1, 0, 0, 2);
-    g_RenderTypeCache = -1;
-    g_ParticleCounter = 0;
-    NativeParticles(1);
-    const int by = NativePartBy(NATIVE_PART_PARTICLES);
-    const bool scene = (by & NATIVE_BY_SCENE) != 0 && DrawInScene(m_pChildren);
-    if ((by & NATIVE_BY_OLD) != 0 || !scene) {
-        NativeOldOnly(scene);
-        g_ParticleCounter = 0;
-        for (CRenderBin* bin = m_pChildren; bin != NULL; bin = bin->m_pNext) {
-            bin->Link(NULL, packet);
-        }
-        NativeOldOnly(0);
-    }
-    NativeParticles(0);
     static int counter = 10;
     if (counter-- <= 0) {
         counter = 10;

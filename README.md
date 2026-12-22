@@ -318,7 +318,7 @@ SIMCTL_CHILD_FRONTLINE_DISC="$PWD/orig/GMFE69/disc" xcrun simctl launch --consol
 |---|---|
 | `game/` | The game image (`FrontlineGame.so`), by area: `core/`, `math/`, `script/`, `world/`, `collision/`, `anim/`, `render/`, `ai/` (Rewritten's AI in `ai/enhanced/`), `player/`, `weapons/`, `audio/`, `ui/`, `editor/`, `mods/`, `entry/`; EA's libraries in `ea/`, the movie player in `movie/` |
 | `sdk/` | What the game and the platform share: `types.h`, the GameCube SDK headers (`dolphin/`), the hooks between them (`frontline/`) |
-| `platform/` | The GameCube system libraries, natively: OS, DVD, VI, PAD, CARD, audio, GX on Metal |
+| `platform/` | The GameCube system libraries, natively: OS, DVD, VI, PAD, CARD and audio; and the renderer, on Metal |
 | `apps/macos/` | SwiftUI + Metal app shell |
 | `apps/ios/` | The iOS and tvOS app: UIKit scene, SwiftUI setup screen, game controllers, touch controls (iOS), the card backup (tvOS) |
 | `apps/shared/` | What the apps share: the bridge to the game, settings, the display thread, controllers |

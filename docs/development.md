@@ -52,10 +52,15 @@ The code in `game/` and `sdk/` is ours to change directly; there's no GameCube b
   ```sh
   python3 tools/smoke.py --draw-check
   ```
-  After touching the renderer, `--picture-check`: the scene renderer's picture must match the GX path's, frame by frame ([0006](architecture/0006-renderer.md)). About a minute with `--seconds 30 --jobs 10 --boot 0`:
+- **Pictures,** after touching the renderer: keep the build from before (`apps/headless/frontline_headless` and `game/FrontlineGame.so`), and have both draw one moment, three times each. The closest pair should differ in single pixels, not clusters ([0006](architecture/0006-renderer.md)). Two runs don't always stop at the same moment, so a soldier's pose or the camera's sway can differ:
   ```sh
-  python3 tools/smoke.py --picture-check
+  FRONTLINE_WARP=1_1:hard FRONTLINE_FREEZE_AT=7 FRONTLINE_DISPLAY_RATE=30 FRONTLINE_DISPLAY_DUMP=<folder> build/release/apps/headless/frontline_headless <disc> 11
   ```
+  ```sh
+  python3 tools/picture_diff.py --closest old1.ppm old2.ppm old3.ppm -- new1.ppm new2.ppm new3.ppm
+  ```
+  `MTL_DEBUG_LAYER=1` has Metal check every call.
+- **Before handing over a build,** load a few levels with the debug build (`build/ninja`) at the settings it'll be played at, with the replacement textures: it's several times slower at loading them, which has found a crash the release build hid.
 - **Code check, for changes meant to do nothing** (moves, renames, removing dead code): snapshot the game's compiled code before and after, and compare. Every function should come out the same.
   ```sh
   python3 tools/codecheck.py snapshot build/release build/codecheck/before.json
@@ -75,6 +80,7 @@ The code in `game/` and `sdk/` is ours to change directly; there's no GameCube b
 | `tools/smoke.py` | The crash test above |
 | `tools/drawcheck.py` | Names what drawing changed, from logs made with `FRONTLINE_DRAW_CHECK=1` (`smoke.py --draw-check` runs it) |
 | `tools/codecheck.py` | The code comparison above |
+| `tools/picture_diff.py` | How much two pictures differ, for comparing two builds' renderers |
 | `tools/render_bench.py` | What drawing costs, by stage, standing still and in a scripted fight ([renderer-plan.md](port/renderer-plan.md)) |
 | `tools/bsdis.py` | Disassembles the level scripts (`.cbs`/`.sin`) |
 | `tools/bpd.py` | Reads a level's placed objects (`.bpd`) |

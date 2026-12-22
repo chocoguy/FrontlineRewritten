@@ -59,7 +59,7 @@ constexpr double kRetraceSeconds = 1001.0 / 60000.0;
 DisplayedFrame GetDisplayedFrame();
 
 // The displayed frame as rendered (RGBA8, width x height), for tools; false if
-// that frame buffer hasn't been drawn by GX. Pass null `rgba` for the size.
+// there's none yet. Pass null `rgba` for the size.
 bool ReadDisplayedFrame(uint8_t* rgba, uint32_t* width, uint32_t* height);
 
 // For runs without a window (headless): shows the game, from now on, as a
@@ -81,8 +81,6 @@ void SetCardChangeCallback(CardChangeCallback callback);
 // The picture, for the whole run (set before the game starts;
 // FRONTLINE_RESOLUTION=<lines>, FRONTLINE_WIDESCREEN=<w>:<h>,
 // FRONTLINE_MSAA=<samples> and FRONTLINE_DRAW_DISTANCE=<times> override them).
-// The Modern renderer (platform/src/mesh/) always draws the world, props and
-// characters natively, with per-pixel lighting.
 //   lines: the render's height on a 480-line screen: 480 (the original), 720,
 //     1080, 1440, 2160
 //   aspect: the screen's width / height for widescreen, 0 for 4:3
@@ -93,15 +91,15 @@ void SetCardChangeCallback(CardChangeCallback callback);
 //   blob shadows: the shadow under characters the game was designed with,
 //     which the GameCube version leaves out
 //   fast smoke: heavy smoke and spray are drawn into a buffer about the
-//     console's size and laid over the picture (gx_metal.mm's particles),
+//     console's size and laid over the picture (render/effects.mm),
 //     instead of at the render's resolution; on unless set.
 //     FRONTLINE_FAST_SMOKE=0|1 overrides it.
 //   bicubic textures: textures drawn larger than they are get a sharper,
-//     smoother filter than the original's bilinear (gx_shader.cpp
+//     smoother filter than the original's bilinear (scene_shader.cpp
 //     SampleBicubic); on unless set. FRONTLINE_TEXTURE_FILTER=
 //     bilinear|bicubic overrides it.
 //   ambient occlusion: creases and the ground under things are darkened,
-//     from the picture's depth (gx_metal.mm OccludeScene); off unless set.
+//     from the picture's depth (render/effects.mm); off unless set.
 //     FRONTLINE_AO=0|1 overrides it.
 //   flash lights: gunfire and explosions light what's around them for a
 //     moment (game/render/FlashLights.cpp); off unless set.
@@ -171,10 +169,10 @@ bool BicubicTextures();
 // Whether ambient occlusion is on for this run.
 bool AmbientOcclusion();
 
-// Samples a pixel the GX layer renders with.
+// Samples a pixel the renderer draws with.
 int MsaaSamples();
 
-// How many times the original resolution the GX layer renders at.
+// How many times the original resolution the renderer draws at.
 float RenderScale();
 
 // Sound: whether the DSP's mix plays on the default output device. On unless
@@ -246,7 +244,7 @@ void EditorMouseButton(int button, bool down);
 void EditorScrolled(float dx, float dy);
 void EditorKey(int macKeyCode, bool down);
 void EditorText(const char* utf8);
-// Rewritten's texture replacements (platform/src/gx/gx_replace.mm): PNGs in
+// Rewritten's texture replacements (platform/src/render/replace.mm): PNGs in
 // the texture dump's layout that stand in for the disc's textures, matched by
 // content. Available when a folder of them was found (FRONTLINE_TEXTURES, the
 // source tree's build/textures_up in editor builds, or the app's textures/

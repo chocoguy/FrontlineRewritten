@@ -41,7 +41,7 @@ FIELDS = ("temperature", "tint", "exposure", "contrast", "saturation", "vibrance
 IDENTITY = {"temperature": 0.0, "tint": 0.0, "exposure": 1.0, "contrast": 1.0, "saturation": 1.0,
             "vibrance": 0.0, "shadows": [0.0, 0.0, 0.0], "highlights": [0.0, 0.0, 0.0]}
 LUMA = (0.2126, 0.7152, 0.0722)
-PIVOT = 0.30  # gx_grade.cpp kPivot
+PIVOT = 0.30  # color_grade.cpp kPivot
 
 
 def read_ppm(path):
@@ -101,7 +101,7 @@ def stage_grade(stage, fallback, stages):
 
 
 def uniforms(g):
-    """gx_grade.cpp MakeGradeUniforms."""
+    """color_grade.cpp MakeGradeUniforms."""
     wb = [max(0.0, 1 + g["temperature"]), max(0.0, 1 + g["tint"]), max(0.0, 1 - g["temperature"])]
     luma = sum(w * l for w, l in zip(wb, LUMA))
     scale = g["exposure"] / luma if luma > 0 else g["exposure"]
@@ -109,7 +109,7 @@ def uniforms(g):
 
 
 def grade_pixels(width, height, px, g):
-    """gx_shader.cpp grade_fragment, on 8-bit pixels."""
+    """effect_shader.cpp grade_fragment, on 8-bit pixels."""
     gain = uniforms(g)
     contrast, sat, vib = g["contrast"], g["saturation"], g["vibrance"]
     sh, hi = g["shadows"], g["highlights"]

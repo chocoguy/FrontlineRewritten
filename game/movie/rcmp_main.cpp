@@ -7,7 +7,7 @@
 #include "render/Screen.h"
 #include "player/InputManager.h"
 #include "dolphin/os.h"
-#include "dolphin/gx.h"
+#include "frontline/scene.h"
 #include "dolphin/vi.h"
 #include "ea/real.h"
 #include "ea/sys/printstr.h"
@@ -37,28 +37,10 @@ void OPTION_PARSING_PLAYER::Play(bool skippable) {
     int startTime = 0x21;
 
     m_skippable = skippable;
-    if (m_software) {
-        numFrames = 1;
-        startTime = 0x10;
-    }
     frame = m_player->GetFirstFrame(numFrames, startTime);
     m_player->Pause();
     if (frame != NULL) {
-        if (m_software) {
-            GXRenderModeObj* rmode = g_screen.m_pRenderMode;
-            void* xfb = g_screen.m_pDrawBuffer;
-            m_driver = RCMP::GCSW_VD_create(m_player->m_decoder, frame, rmode, xfb);
-            static int FirstTime = 1;
-            if (FirstTime) {
-                MEM_fill(xfb, 0, rmode->xfbHeight * rmode->fbWidth * 2);
-                DCStoreRange(xfb, rmode->xfbHeight * rmode->fbWidth * 2);
-                VISetBlack(FALSE);
-                VIFlush();
-                FirstTime = 0;
-            }
-        } else {
-            m_driver = RCMP::MOHFL_VD_create(m_player->m_decoder, frame);
-        }
+        m_driver = RCMP::MOHFL_VD_create(m_player->m_decoder, frame);
         m_frameWidth = frame->m_shape->width;
         m_frameHeight = frame->m_shape->height;
         m_screenWidth = g_screen.GetWidth();
@@ -73,18 +55,14 @@ void OPTION_PARSING_PLAYER::Play(bool skippable) {
 
     for (;;) {
         int start = OSGetTick() * 12;  // in CPU cycles
-        if (!m_software) {
-            g_screen.Wait();
-        }
+        g_screen.Wait();
         if (redraw) {
             m_driver->ReDraw();
         } else {
             m_driver->Draw(frame);
         }
-        if (!m_software) {
-            GXDrawDone();
-            g_screen.Flip();
-        }
+        NativeFrameDone();
+        g_screen.Flip();
         SYNCTASK_run(0);
         THREAD_yield(0);
 

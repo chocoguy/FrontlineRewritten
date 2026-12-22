@@ -1,4 +1,4 @@
-// Checks Rewritten's made mipmaps (platform/src/gx/gx_texture.h) without the
+// Checks Rewritten's made mipmaps (platform/src/render/texture_decode.h) without the
 // game:
 //   build/ninja/tests/textest/frontline_textest
 
@@ -7,11 +7,11 @@
 #include <cstdlib>
 #include <vector>
 
-#include "gx_texture.h"
+#include "texture_decode.h"
 
 namespace {
 
-using namespace frontline::gx;
+using namespace frontline::render;
 
 int g_failures;
 

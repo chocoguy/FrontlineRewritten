@@ -2,9 +2,8 @@
 // object's state (its place, bones, lights and projection) is kept once in the
 // render list's memory (DrawnCharacter), and queued on each visible part with
 // the texture it has now (sleeve parts take one per object). The parts hang
-// under one of two top-level bins, the world's and the first-person weapon's
-// (which clears z first), which hands them all to the scene renderer, or
-// leaves each part to draw its own as skinned display lists.
+// under one of two top-level bins, the world's and the first-person weapon's,
+// which hands them all to the renderer.
 #include "render/DynamicMesh.h"
 #include "render/DynamicMeshRender.h"
 #include "render/DynamicMeshMorph.h"
@@ -16,19 +15,15 @@
 #include "render/TexturePack.h"
 #include "math/Matrix.h"
 #include "frontline/hooks.h"
-#include "frontline/render.h"
 #include "frontline/scene.h"
 #include "core/OffsetPtr.h"
 #include "render/Screen.h"
 #include "ui/ShellMenu.h"
 #include "core/Main.h"
-#include "dolphin/gx.h"
 #include "dolphin/os.h"
 #include "string.h"
 
 #include <vector>
-
-static int g_GCFogType[4] = {0, 2, 4, 5};  // GX_FOG_NONE, LIN, EXP, EXP2 by CFog type
 
 static CDMRenderBin _DMRenderBin(3);
 static CDMRenderBin _DMRenderBinWeapon(8);
@@ -50,8 +45,7 @@ struct DrawnCharacter {
     f32 world[4][4];
     f32 proj[4][4];
     DMRenderObject_T state;
-    f32 (*cameraBones)[3][4];  // its bones as the camera sees them, once a list needs them
-    int object;                // its number for the scene renderer, once it has it
+    int object;  // its number for the renderer, once it has it
 };
 
 // What CPartBin::Render queues for each of them.
@@ -62,7 +56,7 @@ struct DrawnPart {
 
 // The lights that are on, of the object's three. Returns how many.
 struct Lights {
-    GXColor color[3];
+    u8 color[3][4];
     int from[3];
     int count;
 };
@@ -72,68 +66,15 @@ static Lights LightsOn(const DMRenderObject_T& obj) {
     for (int i = 0; i < 3; i++) {
         const f32* color = obj.m_lightColor[i];
         if (color[0] != 0.0f || color[1] != 0.0f || color[2] != 0.0f) {
-            GXColor& c = on.color[on.count];
-            c.r = color[0];
-            c.g = color[1];
-            c.b = color[2];
-            c.a = obj.m_ambient[3];
+            u8* c = on.color[on.count];
+            c[0] = color[0];
+            c[1] = color[1];
+            c[2] = color[2];
+            c[3] = obj.m_ambient[3];
             on.from[on.count++] = i;
         }
     }
     return on;
-}
-
-static GXColor AmbientColor(const DMRenderObject_T& obj) {
-    GXColor c;
-    c.r = obj.m_ambient[0];
-    c.g = obj.m_ambient[1];
-    c.b = obj.m_ambient[2];
-    c.a = obj.m_ambient[3];
-    return c;
-}
-
-// The GX state parts draw with.
-static void SetState(bool weapon) {
-    GXColor fogColor;
-    GXClearVtxDesc();
-    GXSetVtxDesc(0, 1);  // GX_VA_PNMTXIDX, GX_DIRECT
-    GXSetVtxAttrFmt(1, 9, 1, 3, 14);   // pos xyz s16
-    GXSetVtxAttrFmt(1, 10, 0, 3, 15);  // nrm s16
-    GXSetVtxDesc(13, 3);  // GX_VA_TEX0, GX_INDEX16
-    GXSetVtxAttrFmt(1, 13, 1, 3, 14);  // st s16
-    GXSetNumChans(1);
-    GXSetNumTevStages(1);
-    GXSetNumTexGens(1);
-    GXSetTexCoordGen2(0, 1, 4, 60, 0, 125);
-    GXSetTevOrder(0, 0, 0, 4);
-    GXSetTevOp(0, 0);
-    if (weapon) {
-        GXSetFog(0, 0.0f, 0.0f, 0.0f, 0.0f, fogColor);
-    } else {
-        fogColor.r = g_pFog->m_color.r;
-        fogColor.g = g_pFog->m_color.g;
-        fogColor.b = g_pFog->m_color.b;
-        fogColor.a = 0xFF;
-        GXSetFog(g_GCFogType[g_pFog->m_enabled], g_pFog->m_start, g_pFog->m_range, g_NearPlane, g_FarPlane,
-                 fogColor);
-    }
-    GXSetBlendMode(1, 4, 5, 5);
-    GXSetAlphaCompare(7, 0, 0, 7, 0);
-    GXSetZCompLoc(1);
-    GXSetZMode(1, 3, 1);
-    GXSetCullMode(0);
-}
-
-// Leaves GX as the bins after these have always had it.
-static void EndState() {
-    GXColor fogColor;
-    f32 identity[3][4];
-    GXSetChanCtrl(4, 0, 0, 1, 0, 0, 2);
-    GXSetFog(0, 0.0f, 0.0f, 0.0f, 0.0f, fogColor);
-    PSMTXIdentity(identity);
-    for (int i = 0; i < 30; i += 3) {
-        GXLoadNrmMtxImm(identity, i);
-    }
 }
 
 int CPartBin::Render(CDmaPacket& packet, void* data) {
@@ -161,31 +102,36 @@ static int AddObject(const DrawnCharacter& character) {
     object.numLights = lights.count;
     for (int l = 0; l < lights.count; l++) {
         memcpy(object.lightDir[l], state.m_lightDir[lights.from[l]], sizeof(object.lightDir[l]));
-        memcpy(object.lightColor[l], &lights.color[l], sizeof(object.lightColor[l]));
+        memcpy(object.lightColor[l], lights.color[l], sizeof(object.lightColor[l]));
     }
-    const GXColor ambient = AmbientColor(state);
-    const GXColor white = {0xFF, 0xFF, 0xFF, ambient.a};
-    memcpy(object.ambient, &ambient, sizeof(object.ambient));
-    memcpy(object.material, lights.count != 0 ? &white : &ambient, sizeof(object.material));
+    for (int c = 0; c < 4; c++) {
+        object.ambient[c] = state.m_ambient[c];
+        object.material[c] = lights.count != 0 && c < 3 ? 0xFF : object.ambient[c];
+    }
     return NativeObjectAdd(&object);
 }
 
-// Whether the bins now linking draw their parts themselves (CDMRenderBin::Link).
-static bool s_oldDraws = true;
-static bool s_sceneDraws;  // and the scene has drawn them too, to be compared
+bool CDMRenderBin::IsUsed() {
+    return m_used;
+}
 
-// The scene renderer draws every part queued under `parent`, in the order they
-// would link. False if it can't yet.
-static bool DrawInScene(const CDMRenderBin& parent, bool weapon) {
+// Draws every part queued under it, in their order.
+void CDMRenderBin::Link(CDmaTag*, CDmaPacket&) {
+    const bool weapon = m_type == RENDER_TYPE_WEAPON;
+    m_used = false;
+    if (weapon) {
+        _finish_draw_weapon = true;
+        CFog::ApplyNone();
+    } else {
+        _finish_draw = true;
+        g_pFog->Apply(g_NearPlane, g_FarPlane);
+    }
     f32 view[3][4];
     g_View.GetGAMECUBEMatrix34(view);
-    SetState(weapon);
-    if (NativeObjectsBegin(weapon ? NATIVE_PART_WEAPON : NATIVE_PART_CHARACTERS, view, 1) == 0) {
-        return false;
-    }
+    NativeObjectsBegin(weapon ? NATIVE_PART_WEAPON : NATIVE_PART_CHARACTERS, view, 1);
     CTexture* texture = NULL;  // the last one: a part without draws with it
     bool any = false;
-    for (CRenderBin* bin = parent.m_pChildren; bin != NULL; bin = bin->m_pNext) {
+    for (CRenderBin* bin = m_pChildren; bin != NULL; bin = bin->m_pNext) {
         if (bin->m_count == 0) {
             continue;  // (and the finish bin, which is no part)
         }
@@ -195,8 +141,7 @@ static bool DrawInScene(const CDMRenderBin& parent, bool weapon) {
             if (!any || (drawn->texture != NULL && drawn->texture != texture)) {
                 any = true;
                 texture = drawn->texture;
-                NativeObjectMaterial(texture != NULL ? &texture->m_texObj : NULL,
-                                     texture != NULL && texture->m_isCI != 0 ? &texture->m_tlut : NULL, 0, 0);
+                NativeObjectMaterial(texture != NULL ? &texture->m_native : NULL, 0, 0);
             }
             DrawnCharacter& character = *drawn->character;
             if (character.object < 0) {
@@ -206,142 +151,8 @@ static bool DrawInScene(const CDMRenderBin& parent, bool weapon) {
         }
     }
     NativeObjectsEnd();
-    if (texture != NULL) {
-        CDmaPacket none;
-        texture->Load(none, NULL);
-    }
-    EndState();
-    return true;
-}
-
-void CPartBin::Link(CDmaTag* tag, CDmaPacket& packet) {
-    if (!s_oldDraws) {
-        return;
-    }
-    GXLightObj lights[3];
-    f32 nrm[3][4];
-    f32 proj[7];
-
-    NativeOldOnly(s_sceneDraws);
-    // Indexed s16 positions and normals, skinned by up to ten matrices.
-    SetState((m_flags & DMESHPART_WEAPON) != 0);
-    NativeMeshBin((m_flags & DMESHPART_WEAPON) ? NATIVE_BIN_VIEWMODEL : NATIVE_BIN_CHARACTER);
-
-    for (; tag != NULL; tag = tag->m_next) {
-        GXGetProjectionv(proj);
-        const DrawnPart* drawn = (const DrawnPart*)tag->m_data;
-        DrawnCharacter& character = *drawn->character;
-        const DMRenderObject_T* obj = &character.state;
-        CDMesh* mesh = obj->m_model;
-        if (character.cameraBones == NULL) {
-            const int count = mesh->m_numClusters;
-            character.cameraBones = CDMesh::FrameMatrices(count);
-            for (int i = 0; i < count; i++) {
-                CMatrix bone;
-                bone.Ident();
-                for (int r = 0; r < 4; r++) {
-                    for (int c = 0; c < 3; c++) {
-                        bone.m[r][c] = obj->m_clusterMatrices[i][c][r];
-                    }
-                }
-                bone.Multiply(bone, obj->m_localToCamera);
-                bone.GetGAMECUBEMatrix34(character.cameraBones[i]);
-            }
-        }
-        float (*matrices)[3][4] = character.cameraBones;
-        GXSetProjection(character.proj, GX_PERSPECTIVE);
-        // A morphed object draws its own copy of the list, with the
-        // vertices inline.
-        u8* morphed = NULL;
-        u32 morphedSize = 0;
-        if (obj->m_parts[0].m_blended != NULL) {
-            morphedSize = DMMorphWriteList(obj, &morphed);
-        }
-        if (morphed != NULL) {
-            GXSetVtxDesc(9, 1);
-            GXSetVtxDesc(10, 1);
-        } else {
-            GXSetVtxDesc(9, 3);
-            GXSetVtxDesc(10, 3);
-        }
-        GXSetArray(9, mesh->m_positions, 6);
-        GXSetArray(10, mesh->m_normals, 6);
-        GXSetArray(13, mesh->m_texCoords, 4);
-        GXSetArray(21, matrices, 0x30);  // GX_POS_MTX_ARRAY
-        GXInvalidateVtxCache();
-
-        const Lights on = LightsOn(*obj);
-        for (int l = 0; l < on.count; l++) {
-            const f32* dir = obj->m_lightDir[on.from[l]];
-            GXInitLightColor(&lights[l], on.color[l]);
-            GXInitLightPos(&lights[l], dir[0], dir[1], dir[2]);
-            GXLoadLightObjImm(&lights[l], 1 << l);
-        }
-        const GXColor ambColor = AmbientColor(*obj);
-        GXSetChanAmbColor(4, ambColor);  // GX_COLOR0A0
-        if (on.count != 0) {
-            const GXColor matColor = {0xFF, 0xFF, 0xFF, ambColor.a};
-            GXSetChanMatColor(4, matColor);
-            GXSetChanCtrl(4, 1, 0, 0, (1 << on.count) - 1, 2, 2);  // lit, clamped diffuse
-        } else {
-            GXSetChanMatColor(4, ambColor);
-            GXSetChanCtrl(4, 0, 0, 0, 0, 0, 2);
-        }
-        if (drawn->texture != NULL) {
-            drawn->texture->Load(packet, NULL);
-        }
-        PPCSync();
-
-        for (u32 i = 0; i < m_numLists; i++) {
-            CDMeshDisplayList* list = &m_lists[i];
-            for (int j = 0; j < list->numMatrices; j++) {
-                u8 matrix = list->matrices[j];
-                GXLoadPosMtxIndx(matrix, j * 3);
-                PSMTXInvXpose(matrices[matrix], nrm);
-                GXLoadNrmMtxImm(nrm, j * 3);
-            }
-            if (morphed != NULL) {
-                GXCallDisplayList(morphed, morphedSize);
-            } else {
-                GXCallDisplayList(list->data, list->size << 5);
-            }
-        }
-        GXSetProjectionv(proj);
-    }
-
-    EndState();
-    NativeMeshBin(NATIVE_BIN_NONE);
-    NativeOldOnly(0);
-}
-
-bool CDMRenderBin::IsUsed() {
-    return m_used;
-}
-
-void CDMRenderBin::Link(CDmaTag*, CDmaPacket&) {
-    m_used = false;
-    if (m_type == 8) {
-        _finish_draw_weapon = true;
-    }
-    if (m_type != 8) {
-        _finish_draw = true;
-    }
-    if (m_type == 8) {
-        // Clear z so the weapon draws over the world.
-        static const GXColor clear = {0, 0, 0, 0};
-        GXSetZMode(1, 3, 1);
-        GXSetColorUpdate(0);
-        GXSetCopyClear(clear, 0xFFFFFF);
-        // Before the copy, which then isn't taken for the frame's end.
-        NativeDrawClass(NATIVE_DRAW_VIEWMODEL);
-        GXCopyDisp(g_screen.m_pDrawBuffer, 1);
-        GXSetColorUpdate(1);
-    }
-    // Its parts link right after.
-    const bool weapon = m_type == 8;
-    const int by = NativePartBy(weapon ? NATIVE_PART_WEAPON : NATIVE_PART_CHARACTERS);
-    s_sceneDraws = (by & NATIVE_BY_SCENE) != 0 && DrawInScene(*this, weapon);
-    s_oldDraws = (by & NATIVE_BY_OLD) != 0 || !s_sceneDraws;
+    // (What comes next takes it: the level's, or none.)
+    CFog::ApplyNone();
 }
 
 float (*CDMesh::FrameMatrices(int count))[3][4] {
@@ -383,7 +194,6 @@ void CDMesh::Draw(CDrawContext& ctx, DMRenderObject_T* obj) {
     memcpy(drawn->world, ctx.m_pWorld->m, sizeof(drawn->world));
     memcpy(drawn->proj, ctx.m_pProj->m, sizeof(drawn->proj));
     memcpy(&drawn->state, obj, sizeof(drawn->state));
-    drawn->cameraBones = NULL;
     drawn->object = -1;
     DMGeomPartData_T* data = obj->m_parts;
     for (u32 i = 0; i < (u32)obj->m_numParts; i++, data++) {
@@ -493,9 +303,6 @@ void CDMesh::Init(bool weapon) {
     offsetPtr(m_positions, base);
     offsetPtr(m_normals, base);
     offsetPtr(m_texCoords, base);
-    DCStoreRange(m_positions, m_numPositions * 6);
-    DCStoreRange(m_normals, m_numNormals * 6);
-    DCStoreRange(m_texCoords, m_numTexCoords * 4);
     if (m_numParts > 1 && (m_parts[1].m_flags & DMESHPART_MORPH)) {
         m_flags |= DMESH_MORPH;
     }
@@ -506,7 +313,6 @@ void CDMesh::Init(bool weapon) {
         for (u32 j = 0; j < part->m_numLists; j++) {
             CDMeshDisplayList& list = part->m_lists[j];
             offsetPtr(list.data, base);
-            NativeMeshForget(list.data);
             NativeSkinList native = {list.data, (u32)list.size << 5, list.matrices, list.numMatrices};
             lists.push_back(native);
         }

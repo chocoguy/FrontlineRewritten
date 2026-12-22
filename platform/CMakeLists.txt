@@ -15,22 +15,8 @@ add_library(frontline_platform STATIC
     src/editor/editor_speech.mm
     src/editor/editor_ui.mm
     src/game_hooks.cpp
-    src/gx/display.mm
     src/grade.mm
-    src/gx/gx.cpp
-    src/gx/gx_grade.cpp
-    src/gx/gx_metal.mm
-    src/gx/gx_replace.mm
-    src/gx/gx_shader.cpp
-    src/gx/gx_texture.cpp
-    src/gx/gx_tint.cpp
-    src/gx/gx_trace.cpp
-    src/gx/gx_vertex.cpp
     src/key_icons.mm
-    src/mesh/mesh.cpp
-    src/mesh/mesh_cache.mm
-    src/mesh/mesh_draw.mm
-    src/mesh/mesh_shader.cpp
     src/mods.cpp
     src/mtx.cpp
     src/overlay.mm
@@ -43,14 +29,25 @@ add_library(frontline_platform STATIC
     src/pad.cpp
     src/prompts.cpp
     src/ranks.mm
-    src/render/compare.cpp
+    src/render/color_grade.cpp
+    src/render/display.mm
+    src/render/effect_shader.cpp
+    src/render/effects.mm
+    src/render/flat.mm
+    src/render/frame.mm
     src/render/geometry.cpp
     src/render/mode.cpp
+    src/render/movie.mm
     src/render/objects.mm
     src/render/particles.cpp
     src/render/particles.mm
+    src/render/perf.mm
+    src/render/replace.mm
     src/render/scene_gpu.mm
     src/render/scene_shader.cpp
+    src/render/texture_decode.cpp
+    src/render/textures.mm
+    src/render/tint.cpp
     src/render/world.mm
     src/speech.mm
     src/settings.cpp
@@ -73,9 +70,31 @@ target_compile_options(frontline_platform PUBLIC
 target_compile_features(frontline_platform PUBLIC cxx_std_20)
 target_include_directories(frontline_platform PRIVATE src)
 
-# The GX backend is Objective-C++ on Metal.
-set_source_files_properties(src/gx/display.mm src/gx/gx_metal.mm src/gx/gx_replace.mm src/mesh/mesh_cache.mm
-    src/mesh/mesh_draw.mm src/render/objects.mm src/render/particles.mm src/render/scene_gpu.mm src/render/world.mm src/editor/editor.mm src/editor/editor_catalog.mm src/editor/editor_doc.mm src/editor/editor_imports.mm src/editor/editor_speech.mm src/editor/editor_ui.mm src/overlay.mm src/ranks.mm src/speech.mm src/text.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+# The renderer, the editor and what reads the overlays are Objective-C++.
+set_source_files_properties(
+    src/editor/editor.mm
+    src/editor/editor_catalog.mm
+    src/editor/editor_doc.mm
+    src/editor/editor_imports.mm
+    src/editor/editor_speech.mm
+    src/editor/editor_ui.mm
+    src/overlay.mm
+    src/ranks.mm
+    src/render/display.mm
+    src/render/effects.mm
+    src/render/flat.mm
+    src/render/frame.mm
+    src/render/movie.mm
+    src/render/objects.mm
+    src/render/particles.mm
+    src/render/perf.mm
+    src/render/replace.mm
+    src/render/scene_gpu.mm
+    src/render/textures.mm
+    src/render/world.mm
+    src/speech.mm
+    src/text.mm
+    PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 
 # The level editor's overlay (FRONTLINE_EDITOR, macOS dev builds): Dear ImGui
 # and ImGuizmo from third_party/, drawn by src/editor/editor.mm. Without it,

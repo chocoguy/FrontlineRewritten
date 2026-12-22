@@ -8,7 +8,7 @@ class CMatrix;
 struct CLightDrawList;
 
 // CScene::Draw, once its lights are gathered: hands them to the renderer in
-// the camera's eye space (frontline/render.h NativeSceneLights).
+// the camera's eye space (frontline/scene.h NativeSceneLights).
 void NativeGatherSceneLights(const CLightDrawList* lights, const CMatrix& worldToCamera);
 
 // Rewritten's flash lighting (NativeFlashLights), implemented in

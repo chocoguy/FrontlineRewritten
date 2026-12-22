@@ -12,7 +12,7 @@
 #include <cstring>
 
 #include "grade.h"
-#include "gx/gx_tint.h"
+#include "render/tint.h"
 #include "frontline/limits.h"
 #include "frontline/overlay.h"
 
@@ -1201,7 +1201,7 @@ extern "C" void NativeLevelLightingFor(int mission, int stage, NativeLevelLighti
     }
     frontline::grade::ApplyForStage(mission, stage);
     const int flags = lighting.game.flags;
-    frontline::gx::SetLevelTints((flags & frontline::overlay::kLevelWorldTint) ? lighting.worldTint : nullptr,
+    frontline::render::SetLevelTints((flags & frontline::overlay::kLevelWorldTint) ? lighting.worldTint : nullptr,
                                  (flags & frontline::overlay::kLevelSkyTint) ? lighting.skyTint : nullptr);
     *out = lighting.game;
     out->flags &= 0xFFFF;  // the game's flags only

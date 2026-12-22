@@ -8,13 +8,14 @@
 #include "collision/Collision.h"
 #include "math/Matrix.h"
 #include "render/RenderList.h"
+#include "render/DrawContext.h"
 #include "world/Scene.h"
 #include "collision/SurfaceType.h"
 #include "world/LevelFile.h"
 #include "math/Vector.h"
 #include "core/GameLoop.h"
 #include "math.h"
-#include <dolphin/gx.h>
+#include "frontline/scene.h"
 
 // One decal type in decal.crp: six resource fields.
 struct DecalTypeDef {
@@ -46,7 +47,7 @@ static BulletDecal g_DecalList[BULLETDECAL_POOL_SIZE];
 static CMatrix g_Ident;
 static CRenderList* g_pRenderList;
 static CScreen* g_pScreen;
-static CDrawContext* g_pContext;
+static f32 g_view[3][4];  // the camera the decals are drawn through
 
 static inline DecalInfo* GetDecalInfo(LevelFileContentsStruct_* res) {
     return (DecalInfo*)res->fields;
@@ -272,7 +273,7 @@ bool CBulletDecalManager::IsUsed() {
 }
 
 void CBulletDecalManager::Draw(CDrawContext& ctx) {
-    g_pContext = &ctx;
+    ctx.m_pView->GetGAMECUBEMatrix34(g_view);
     for (int i = 0; i < BULLETDECAL_NUM_TYPES; i++) {
         if (m_bins[i].m_numDecals > 0) {
             g_pRenderList->Render(m_bins[i], NULL);
@@ -284,53 +285,26 @@ int CBulletDecalTextureBin::Render(CDmaPacket&, void*) {
     return 0;
 }
 
-// Draws every decal in the bin as one batch of quads, depth-tested without
-// depth writes.
-void CBulletDecalTextureBin::Link(CDmaTag*, CDmaPacket& packet) {
-    m_texture.Load(packet, NULL);
-    GXSetZMode(1, 3, 0);
-    BulletDecal* decal = m_pDecals;
-    int count = 0;
-    for (BulletDecal* d = decal; d != NULL; d = d->m_pNext) {
-        count++;
-    }
-    GXBegin(0x80, 0, count * 4);
-    for (; decal != NULL; decal = decal->m_pNext) {
-        for (int i = 0; i < 4; i++) {
-            BulletDecalVertex& v = decal->m_verts[i];
-            GXPosition3f32(v.x, v.y, v.z);
-            GXColor4u8(v.r, v.g, v.b, v.a);
-            GXTexCoord2f32(v.u, v.v);
-        }
-    }
-    GXSetZMode(1, 3, 1);
-}
-
 bool CBulletDecalTextureBin::IsUsed() {
     return m_pDecals != NULL;
 }
 
-// Vertex format and TEV setup shared by every decal bin: textured, vertex
-// coloured, alpha tested and blended.
+// Draws every bin's decals, in their order.
 void CBulletDecalManager::Link(CDmaTag*, CDmaPacket&) {
-    GXClearVtxDesc();
-    GXSetVtxDesc(9, 1);
-    GXSetVtxDesc(0xB, 1);
-    GXSetVtxDesc(0xD, 1);
-    GXSetVtxAttrFmt(0, 9, 1, 4, 0);
-    GXSetVtxAttrFmt(0, 0xB, 1, 5, 0);
-    GXSetVtxAttrFmt(0, 0xD, 1, 4, 0);
-    GXSetZCompLoc(1);
-    GXSetAlphaCompare(6, 0, 0, 3, 0xFF);
-    GXSetNumChans(1);
-    GXSetNumTexGens(1);
-    GXSetTexCoordGen2(0, 1, 4, 0x3C, 0, 0x7D);
-    GXSetNumTevStages(1);
-    GXSetBlendMode(1, 4, 5, 5);
-    GXSetCullMode(0);
-    GXSetTevOrder(0, 0, 0, 4);
-    GXSetTevColorIn(0, 0xF, 8, 0xA, 0xF);
-    GXSetTevColorOp(0, 0, 0, 0, 1, 0);
-    GXSetTevAlphaIn(0, 7, 4, 5, 7);
-    GXSetTevAlphaOp(0, 0, 0, 0, 1, 0);
+    NativeFlatBegin(NATIVE_PART_DECALS, g_view);
+    for (CRenderBin* bin = m_pChildren; bin != NULL; bin = bin->m_pNext) {
+        const CBulletDecalTextureBin* decals = (CBulletDecalTextureBin*)bin;
+        if (decals->m_pDecals == NULL) {
+            continue;
+        }
+        NativeFlatMaterial(&decals->m_texture.m_native, NATIVE_BRIGHT_ONCE);
+        for (const BulletDecal* decal = decals->m_pDecals; decal != NULL; decal = decal->m_pNext) {
+            NativeCorner* corner = NativeFlatShape(4, 0);
+            for (int i = 0; i < 4; i++) {
+                const BulletDecalVertex& v = decal->m_verts[i];
+                NativeCornerSet(corner++, v.x, v.y, v.z, (u32)v.r << 24 | v.g << 16 | v.b << 8 | v.a, v.u, v.v);
+            }
+        }
+    }
+    NativeFlatEnd();
 }

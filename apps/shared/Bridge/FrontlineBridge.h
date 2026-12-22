@@ -23,7 +23,7 @@ void FrontlineSetWidescreen(float aspect);
 void FrontlineSetMsaa(int samples);
 // Draw distance: times the level's own far plane and fog.
 void FrontlineSetDrawDistance(float times);
-// The Modern renderer's corrected lighting, and the blob shadows under
+// Corrected lighting, and the blob shadows under
 // characters.
 void FrontlineSetCorrectedLighting(bool on);
 void FrontlineSetBlobShadows(bool on);

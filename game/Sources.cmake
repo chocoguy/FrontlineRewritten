@@ -230,8 +230,6 @@ set(FRONTLINE_GAME_SOURCES
     # movie/
     movie/AudioPlayer.cpp
     movie/avplayer.cpp
-    movie/bigswizzler.cpp
-    movie/bigyuvswizzler.cpp
     movie/framework.cpp
     movie/getbits.cpp
     movie/getblk.cpp
@@ -247,7 +245,6 @@ set(FRONTLINE_GAME_SOURCES
     movie/rcmp_mpc_codec_chunk_types.cpp
     movie/rcmpbase.cpp
     movie/recon.cpp
-    movie/swvideodisplaylist.cpp
     # ea/sys/
     ea/sys/abortmsg.cpp
     ea/sys/aramalloc.cpp

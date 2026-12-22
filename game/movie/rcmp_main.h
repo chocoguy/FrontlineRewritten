@@ -25,7 +25,7 @@ public:
     /* 0x26 */ u8 m_skippable;
     /* 0x28 */ int m_delay;
     /* 0x2C */ u8 m_noSkip;  // show every frame
-    /* 0x2D */ u8 m_software;  // GCSW_VD into the frame buffer
+    /* 0x2D */ u8 unk_0x2D;  // (the original could draw into the frame buffer by itself)
     /* 0x2E */ u8 m_preload;
     /* 0x2F */ u8 m_sound;
     /* 0x30 */ u8 m_waitRightTime;  // wait for each frame's time
@@ -45,7 +45,7 @@ public:
         unk_0x32 = 0;
         m_preload = 0;
         m_sound = 0;
-        m_software = 0;
+        unk_0x2D = 0;
         unk_0x33 = 0;
         unk_0x34 = 0;
         m_delay = 0;

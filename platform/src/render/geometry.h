@@ -22,16 +22,15 @@ inline float BeFloat(const uint8_t* p) {
     return v;
 }
 
-// The triangles of `count` vertices drawn by GX command `op` (0x80 quads,
-// 0x90 triangles, 0x98 a strip, 0xA0 a fan), numbered from `first`, added to
-// `out`. Each triangle's corners come in the order the old path has them: its
-// depths depend on it in the last bits. False for what isn't triangles.
+// The triangles of `count` vertices drawn by one of the console's commands,
+// numbered from `first`, added to `out`. False for what isn't triangles.
+enum : uint32_t { kQuads = 0x80, kTriangles = 0x90, kStrip = 0x98, kFan = 0xA0 };
 bool Triangles(uint32_t op, uint32_t count, uint32_t first, std::vector<uint32_t>* out);
 
 // A character part's lists, one after another, as vertices and triangles
 // (numbered from 0). `bones` says which bone each of a list's matrix slots
-// is, and a slot it doesn't set keeps the last list's. `ends` gets the number
-// of indices up to the end of each list. False if a list isn't understood.
+// is, and a slot it doesn't set keeps the last list's. False
+// if a list isn't understood.
 struct SkinList {
     const uint8_t* data;
     uint32_t size;  // bytes
@@ -39,11 +38,10 @@ struct SkinList {
     uint32_t numBones;
 };
 bool DecodeSkin(const SkinList* lists, uint32_t count, const uint8_t* positions, const uint8_t* normals,
-                const uint8_t* texCoords, std::vector<SkinVertex>* vertices, std::vector<uint32_t>* indices,
-                std::vector<uint32_t>* ends);
+                const uint8_t* texCoords, std::vector<SkinVertex>* vertices, std::vector<uint32_t>* indices);
 
 // An object's place as this view sees it: `world` (the game's: rows are right,
-// front, up, position) times `view` (3 rows of 4, as GX takes it), and a bone
+// front, up, position) times `view` (3 rows of 4), and a bone
 // of an object's times that. To the last bit as CMatrix::Multiply works them
 // out, in the same order and with nothing fused.
 void Compose(const float world[4][4], const float view[3][4], float out[3][4]);

@@ -4,7 +4,7 @@
 // emissions still alive; the vertex shader works out the particles
 // (scene_shader.cpp ParticleCorner). A system is one draw. They're drawn when
 // whatever comes next is, into the picture or, when they cover a lot of it,
-// into the smaller particle buffer (gx_metal.mm, "Rewritten's particles").
+// into the smaller particle buffer (effects.mm).
 #pragma once
 
 #include <cstdint>

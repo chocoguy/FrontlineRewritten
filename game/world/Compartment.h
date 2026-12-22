@@ -11,7 +11,7 @@
 #include "render/RenderBin.h"
 #include "collision/CDBObject.h"
 #include "math/Vector.h"
-#include "dolphin/gx.h"
+#include "frontline/scene.h"
 #include "dwi/fast_vec.h"
 
 class CCPTMatBin;
@@ -48,13 +48,10 @@ class CCPTMatBin : public CPTMaterial {
 public:
     CCPTMatBin() {}
     virtual ~CCPTMatBin() {}  // 0x80073AC0 (weak)
-    virtual void Link(CDmaTag*, CDmaPacket&);  // 0x80073BD4
     virtual int Render(CDmaPacket&, void*);  // 0x800741B4
 
     /* 0x20 */ u8 unk_0x20[0x8];
-    /* 0x28 */ GXTexObj m_texObj;
-    /* 0x48 */ GXTlutObj m_tlut;
-    /* 0x54 */ int m_hasTlut;
+    /* 0x28 */ NativeTexture m_texture;
     /* 0x58 */ u8 unk_0x58[0x8];
     /* 0x60 */ ShapeFile* m_shape;  // NULL: untextured
     /* 0x64 */ u32 m_flags;  // CPTMAT_*
@@ -113,7 +110,7 @@ public:
 
 class CCptShadowBin : public CUcodeRenderBin {
 public:
-    // `cleanUp` runs after the shadows (it restores the GX state).
+    // `cleanUp` runs after the shadows.
     CCptShadowBin(CRenderBin* cleanUp) {
         m_pChildren = cleanUp;
         m_texture = NULL;
@@ -142,14 +139,15 @@ public:
 // A compartment display list (relocated in place).
 struct CPTDisplayList {
     /* 0x00 */ u16 m_flags;  // bit 0: 16-bit vertex indices
-    /* 0x02 */ u16 m_size;   // vertex count until Init, then the list's byte size
+    /* 0x02 */ u16 m_size;   // vertex count
     /* 0x04 */ PTR32(f32) m_positions;
     /* 0x08 */ PTR32(u32) m_colors;
     /* 0x0C */ PTR32(s8) m_normals;
     /* 0x10 */ PTR32(s16) m_texCoords;
-    /* 0x14 */ PTR32(gcVertex) m_list;  // GX commands: array setup (0x34 bytes), then the strip
+    /* 0x14 */ PTR32(gcVertex) m_list;  // room for set-up (CPT_LIST_HEAD), then the strip's indices
 };
 FILE_SIZE_ASSERT(CPTDisplayList, 0x18);
+enum { CPT_LIST_HEAD = 0x34 };
 
 // A piece of a node drawn with one material (0x14 bytes).
 struct CPTChunk {

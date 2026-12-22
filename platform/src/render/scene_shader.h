@@ -11,7 +11,8 @@ extern const char kSceneShaderSource[];
 // A row of a pass's material table.
 struct SceneMaterial {
     uint64_t texture, sampler;  // GPU resource ids
-    uint32_t textured, pad;
+    uint32_t textured;
+    uint32_t bright;  // (what's flat) NATIVE_BRIGHT_*
 };
 
 // The level: positions in one buffer (3 floats a vertex), the rest in another.
@@ -43,7 +44,7 @@ struct WorldUniforms {
     float proj[8];  // type, then the 6 terms (GXGetProjectionv)
     float fog[4];   // a, B mantissa, c, B shift (GXSetFog)
     float fogColor[4];
-    uint32_t tint;  // RGBA8, 128 = 1.0; 0 for none (gx_tint.h)
+    uint32_t tint;  // RGBA8, 128 = 1.0; 0 for none (tint.h)
     uint32_t pad[3];
 };
 
@@ -56,6 +57,29 @@ enum : uint32_t {
     kWorldRecords,
     kWorldMaterials,
     kWorldLights,
+};
+
+// The blob shadows (world.mm): the level's vertices again. Its draw's instance
+// number is the shadow's.
+struct SceneShadow {
+    float across[2][4], down[4];
+    float fade, pad[3];
+};
+static_assert(sizeof(SceneShadow) == 64);
+
+struct ShadowUniforms {
+    float view[3][4];
+    float proj[8];
+};
+
+// Buffers. A record is a chunk's material's row; the blob is the first.
+enum : uint32_t {
+    kShadowPositions,
+    kShadowVertices,
+    kShadowUniforms,
+    kShadowRecords,
+    kShadowMaterials,
+    kShadowShadows,
 };
 
 // Props, characters and the weapon in hand (objects.mm). A prop's vertices:
@@ -151,6 +175,29 @@ enum : uint32_t {
     kParticleEmissions,  // NativeEmission
     kParticleUniforms,
     kParticleMaterials,
+};
+
+// Flat things (flat.mm), whose vertices are NativeCorners.
+struct FlatUniforms {
+    float view[3][4];
+    float proj[8];
+    float fog[4], fogColor[4];
+    uint32_t tint;   // the sky's, as the level's
+    uint32_t pad[3];
+};
+
+// Buffers.
+enum : uint32_t {
+    kFlatVertices,
+    kFlatUniforms,
+    kFlatMaterials,
+};
+
+// Textures: a movie's planes (movie.mm).
+enum : uint32_t {
+    kMovieY,
+    kMovieU,  // what a texel adds to the green and the blue
+    kMovieV,  // to the red and the green
 };
 
 // Function constants.

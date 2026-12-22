@@ -1,4 +1,5 @@
-// The level drawn by the scene renderer (frontline/scene.h NativeWorld*).
+// The level drawn by the scene renderer (frontline/scene.h NativeWorld*), and
+// the blob shadows, which are pieces of it again (NativeShadow*).
 //
 // A compartment is one mesh, made as it loads: its strips one after another,
 // each vertex with its chunk's number. A frame lists the visible chunks'

@@ -40,7 +40,6 @@ struct DMBlendedVertex {
 // reused). size 0x10
 class CBlendBufferCache {
 public:
-    // size 0x28
     class BufferCacheData {
     public:
         BufferCacheData();  // 0x800F70D4
@@ -48,7 +47,6 @@ public:
         /* 0x0 */ DMRenderObject_T* m_owner;
         /* 0x4 */ int m_age;
         /* 0x8 */ CMemBuffer m_vertices;  // DMBlendedVertex each
-        /* 0x18 */ CMemBuffer m_list;     // for DMMorphWriteList
     };
 
     CBlendBufferCache(int count, int bufferSize);
@@ -60,9 +58,6 @@ public:
 
 // Free functions
 void DMMorphBlend(DMRenderObject_T*);  // 0x800F712C
-// The object's blended mesh as a GX list with the positions and normals in it
-// (what the original's blend made); returns its bytes.
-u32 DMMorphWriteList(const DMRenderObject_T*, u8** list);
 void DMMorphSetMaxActiveTargets(DMMorphObject_T*, unsigned long);  // 0x800F7618
 void DMMorphInitObject(DMMorphObject_T*, unsigned long);  // 0x800F7620
 

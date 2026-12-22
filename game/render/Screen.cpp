@@ -9,10 +9,10 @@
 #include "core/Memory.h"
 #include "math/Vector.h"
 #include "ea/real.h"
-#include <dolphin/gx.h>
 #include <dolphin/vi.h>
 #include "stdio.h"
 #include "frontline/hooks.h"
+#include "frontline/scene.h"
 
 float g_nativeWideScale = 1.0f;
 float g_nativeWideMargin = 0.0f;
@@ -91,19 +91,9 @@ CScreen* CScreen::GetCurrent() {
     return g_pScreen;
 }
 
-// Sets the GX viewport to the render mode's frame buffer, jittered by the
-// next field when rendering fields.
-static inline void SetFieldViewport(GXRenderModeObj* rm) {
-    if (rm->field_rendering) {
-        GXSetViewportJitter(0.0f, 0.0f, rm->fbWidth, rm->efbHeight, 0.0f, 1.0f, VIGetNextField());
-    } else {
-        GXSetViewport(0.0f, 0.0f, rm->fbWidth, rm->efbHeight, 0.0f, 1.0f);
-    }
-}
-
-// Makes this the current screen: sets up NTSC 480i video (with overscan),
-// allocates the two frame buffers and the GX FIFO, and starts GX. Returns the
-// previous screen.
+// Makes this the current screen: sets up the video (NTSC's 480 lines, less the
+// overscan) and allocates the two frame buffers. (Nothing is written to them:
+// they're what the frames are known by.) Returns the previous screen.
 CScreen* CScreen::SetCurrent() {
     m_widthScale = m_width / 640.0f;
     m_heightScale = m_height / 448.0f;
@@ -113,70 +103,49 @@ CScreen* CScreen::SetCurrent() {
     g_prevScreen = g_pScreen;
     g_pScreen = this;
 
-    m_pRenderMode = &GXNtsc480IntDf;
-    DebugMsg("INTERLACED MODE");
-    GXAdjustForOverscan(m_pRenderMode, &m_renderMode, 0, 16);
-    m_pRenderMode = &m_renderMode;
+    m_frameWidth = 640;
+    m_frameHeight = 448;
     // Room for a widescreen level's frames (NativeSetRenderWidth).
-    int fbWidth = NativeRenderWidth() > m_pRenderMode->fbWidth ? NativeRenderWidth() : m_pRenderMode->fbWidth;
-    int size = ((fbWidth + 15) & 0xFFF0) * m_pRenderMode->xfbHeight * 2;
+    int width = NativeRenderWidth() > m_frameWidth ? NativeRenderWidth() : m_frameWidth;
+    int size = ((width + 15) & 0xFFF0) * m_frameHeight * 2;
     m_frameBuffer1 = DWI_allocalign("FrameBuffer 1", size, 0x20, 0x400);
     m_frameBuffer2 = DWI_allocalign("FrameBuffer 2", size, 0x20, 0x400);
     m_pDrawBuffer = m_frameBuffer2;
-    VIConfigure(m_pRenderMode);
-    m_fifo = DWI_allocalign("Fifo", 0x40000, 0x20, 0x400);
-    m_pFifoObj = GXInit(m_fifo, 0x40000);
-
-    GXSetViewport(0.0f, 0.0f, m_pRenderMode->fbWidth, m_pRenderMode->efbHeight, 0.0f, 1.0f);
-    GXSetScissor(0, 0, m_pRenderMode->fbWidth, m_pRenderMode->efbHeight);
-    u16 xfbHeight = GXSetDispCopyYScale(GXGetYScaleFactor(m_pRenderMode->efbHeight, m_pRenderMode->xfbHeight));
-    GXSetDispCopySrc(0, 0, m_pRenderMode->fbWidth, m_pRenderMode->efbHeight);
-    GXSetDispCopyDst(m_pRenderMode->fbWidth, xfbHeight);
-    GXSetCopyFilter(m_pRenderMode->aa, m_pRenderMode->sample_pattern, TRUE, m_pRenderMode->vfilter);
-    if (m_pRenderMode->aa) {
-        GXSetPixelFmt(2, 0);  // RGB565, Z16 (antialiased)
-    } else {
-        GXSetPixelFmt(0, 0);  // RGB8, Z24
-    }
-    GXCopyDisp(m_pDrawBuffer, TRUE);
-    GXSetDispCopyGamma(0);
+    SetFrame();
+    const u8 black[3] = {0, 0, 0};
+    NativeShowFrame(m_pDrawBuffer, black);
 
     VISetNextFrameBuffer(m_frameBuffer1);
     m_pDrawBuffer = m_frameBuffer2;
     VIFlush();
     VIWaitForRetrace();
-    if (m_pRenderMode->viTVmode & 1) {
-        VIWaitForRetrace();
-    }
-    SetFieldViewport(m_pRenderMode);
-    GXInvalidateVtxCache();
     return g_prevScreen;
 }
 
+// The frame's size, to the video and what draws it.
+void CScreen::SetFrame() {
+    VIConfigure(m_frameWidth, m_frameHeight);
+    NativeSetFrameSize(m_frameWidth, m_frameHeight);
+    NativeSetScissor(0, 0, m_frameWidth, m_frameHeight);
+    NativeSetViewport(0.0f, 0.0f, m_frameWidth, m_frameHeight);
+}
+
 void CScreen::NativeSetRenderWidth(int width) {
-    if (width <= m_pRenderMode->fbWidth) {
+    if (width <= m_frameWidth) {
         return;
     }
-    m_renderMode.fbWidth = width;
-    m_renderMode.viWidth = width;
-    VIConfigure(m_pRenderMode);
-    GXSetScissor(0, 0, width, m_pRenderMode->efbHeight);
-    GXSetDispCopySrc(0, 0, width, m_pRenderMode->efbHeight);
-    GXSetDispCopyDst(width, m_pRenderMode->xfbHeight);
-    SetFieldViewport(m_pRenderMode);
+    m_frameWidth = width;
+    SetFrame();
     g_nativeWideScale = width / 640.0f;
     g_nativeWideMargin = (width - 640) / 2.0f;
 }
 
-// Copies the finished frame to the draw buffer (clearing the EFB) and queues
-// it to be shown at the next retrace.
+// Hands over the finished frame as the draw buffer and queues it to be shown at
+// the next retrace.
 int CScreen::Flip() {
-    GXSetZMode(TRUE, 3, TRUE);
-    GXSetColorUpdate(m_clear != 0);
-    GXColor clearColor = {m_clearColor.r, m_clearColor.g, m_clearColor.b};
-    GXSetCopyClear(clearColor, 0xFFFFFF);
-    GXCopyDisp(m_pDrawBuffer, TRUE);
-    GXDrawDone();
+    const u8 clearColor[3] = {m_clearColor.r, m_clearColor.g, m_clearColor.b};
+    NativeShowFrame(m_pDrawBuffer, m_clear ? clearColor : NULL);
+    NativeFrameDone();
     VISetNextFrameBuffer(m_pDrawBuffer);
     static bool DemoFirstFrame = true;
     if (DemoFirstFrame) {
@@ -202,11 +171,7 @@ int CScreen::Wait() {
     } else {
         m_pDrawBuffer = m_frameBuffer1;
     }
-    SetFieldViewport(m_pRenderMode);
-    GXInvalidateVtxCache();
-    if (!m_clear) {
-        GXSetColorUpdate(TRUE);
-    }
+    NativeSetViewport(0.0f, 0.0f, m_frameWidth, m_frameHeight);
     return retraces;
 }
 
@@ -271,9 +236,7 @@ const CRect& CScreen::GetClearRect() {
     return m_clearRect;
 }
 
-void CScreen::Clear() {
-    GXCopyDisp(m_pDrawBuffer, TRUE);
-}
+void CScreen::Clear() {}
 
 void CScreen::PutDisp() {}
 

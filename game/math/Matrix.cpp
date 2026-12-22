@@ -6,7 +6,7 @@
 #include "core/Endian.h"
 #include "math/Trig.h"
 
-extern "C" void C_MTXFrustum(float m[4][4], f32 t, f32 b, f32 l, f32 r, f32 n, f32 f);
+#include "dolphin/mtx.h"
 
 // MathSinCos angle units per radian (2^24 per turn).
 #define RAD_TO_ANGLE 2670176.8f
@@ -453,7 +453,7 @@ void CMatrix::TibToMOHFL() {
     }
 }
 
-// Transposed 3x4 copy, the layout GX expects.
+// Transposed 3x4 copy, the layout the renderer takes.
 void CMatrix::GetGAMECUBEMatrix34(float (&out)[3][4]) const {
     for (int i = 0; i < 3; i++) {
         for (int j = 0; j < 4; j++) {

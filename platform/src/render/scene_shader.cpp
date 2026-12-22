@@ -1,7 +1,5 @@
-// The scene renderer's shaders. They work out what the GX path's do for the
-// same draws, with only what the game's materials use: a texture times the
-// vertex color, one alpha test, fog. The filter, fog and coverage are the TEV
-// shader's (gx_shader.cpp), whose copies go with GX.
+// The scene's shaders. They give the console's picture with only what the game's
+// materials use of it: a texture times the vertex color, one alpha test, fog.
 
 #include "scene_shader.h"
 
@@ -21,6 +19,39 @@ constant bool kSkinned [[function_constant(6)]];
 constant bool kRigid = !kSkinned;
 constant bool kUnlit = !kLit;
 constant bool kLitOriginal = kLit && !kCorrected;
+
+// A number that's the same over a whole draw, handed to its pixels. Not flat:
+// with MSAA, that would keep the GPU from shading an edge's pixel once for the
+// triangles that meet there, and light it past the edge of each. (In screen space, a
+// constant stays exact.)
+#define SAME_ALL_OVER center_no_perspective
+
+// Into eye space by a matrix, then onto the screen by a projection
+// (GXGetProjectionv's type and 6 terms).
+template <typename View, typename Proj>
+static float4 Placed(float3 p, View view, Proj proj, thread float3& eye) {
+    for (int r = 0; r < 3; r++) {
+        eye[r] = view[r].x * p.x + view[r].y * p.y + view[r].z * p.z + view[r].w * 1.0;
+    }
+    float4 pos;
+    if (proj[0] == 0.0) {  // perspective
+        pos = float4(proj[1] * eye.x + proj[2] * eye.z, proj[3] * eye.y + proj[4] * eye.z, proj[5] * eye.z + proj[6],
+                     -eye.z);
+    } else {
+        pos = float4(proj[1] * eye.x + proj[2], proj[3] * eye.y + proj[4], proj[5] * eye.z + proj[6], 1.0);
+    }
+    pos.z += pos.w;
+    return pos;
+}
+
+// A color times a level tint (tint.h): RGBA8, 128 = 1.0; 0: none.
+static float4 Tinted(float4 color, uint tint) {
+    if (tint != 0) {
+        const float3 f = float3(float(tint & 0xFFu), float((tint >> 8) & 0xFFu), float((tint >> 16) & 0xFFu)) / 128.0;
+        color.rgb = clamp(color.rgb * f, 0.0, 1.0);
+    }
+    return color;
+}
 
 struct Vertex {
     packed_char3 nrm;
@@ -42,7 +73,8 @@ struct Lights {
 struct Material {
     texture2d<float> texture;
     sampler s;
-    uint textured, pad;
+    uint textured;
+    uint bright;
 };
 
 struct Uniforms {
@@ -68,25 +100,10 @@ vertex Out world_vertex(uint vid [[vertex_id]], const device packed_float3* posi
                         const device uint* records [[buffer(3)]]) {
     const float3 p = float3(positions[vid]);
     const Vertex v = verts[vid];
-    // As mesh_shader.cpp's Transform, term for term, so the blob shadows'
-    // redraw of the floor lands on the same depths.
     float3 eye;
-    for (int r = 0; r < 3; r++) {
-        eye[r] = u.view[r].x * p.x + u.view[r].y * p.y + u.view[r].z * p.z + u.view[r].w * 1.0;
-    }
     Out o;
-    if (u.proj[0] == 0.0) {  // perspective
-        o.pos = float4(u.proj[1] * eye.x + u.proj[2] * eye.z, u.proj[3] * eye.y + u.proj[4] * eye.z,
-                       u.proj[5] * eye.z + u.proj[6], -eye.z);
-    } else {
-        o.pos = float4(u.proj[1] * eye.x + u.proj[2], u.proj[3] * eye.y + u.proj[4], u.proj[5] * eye.z + u.proj[6], 1.0);
-    }
-    o.pos.z += o.pos.w;
-    o.color = float4(v.color) / 255.0;
-    if (u.tint != 0) {
-        const float3 f = float3(float(u.tint & 0xFFu), float((u.tint >> 8) & 0xFFu), float((u.tint >> 16) & 0xFFu)) / 128.0;
-        o.color.rgb = clamp(o.color.rgb * f, 0.0, 1.0);
-    }
+    o.pos = Placed(p, u.view, u.proj, eye);
+    o.color = Tinted(float4(v.color) / 255.0, u.tint);
     o.st = float2(v.st);
     o.record = records[v.chunk];
     if (kLit) {
@@ -195,6 +212,68 @@ fragment float4 world_fragment(Out in [[stage_in]], constant Uniforms& u [[buffe
     return Shaded(materials[in.record & 0xFFFFu], in.st, ras, in.pos.z, u.fog, u.fogColor);
 }
 
+// The blob shadows: the level again, darkened.
+struct Shadow {
+    float4 across[2], down;
+    float fade, pad0, pad1, pad2;
+};
+
+struct ShadowUniforms {
+    float4 view[3];
+    float proj[8];
+};
+
+struct ShadowOut {
+    float4 pos [[position]];
+    float2 st;
+    float3 at;  // across the blob, and down the slab
+    float record [[SAME_ALL_OVER]];
+    float fade [[SAME_ALL_OVER]];
+};
+
+vertex ShadowOut shadow_vertex(uint vid [[vertex_id]], uint iid [[instance_id]],
+                               const device packed_float3* positions [[buffer(0)]],
+                               const device Vertex* verts [[buffer(1)]], constant ShadowUniforms& u [[buffer(2)]],
+                               const device uint* records [[buffer(3)]], const device Shadow* shadows [[buffer(5)]]) {
+    const float3 p = float3(positions[vid]);
+    const device Shadow& s = shadows[iid];
+    ShadowOut o;
+    float3 eye;
+    o.pos = Placed(p, u.view, u.proj, eye);  // as the level's own, to the last bit of the depth
+    o.st = float2(verts[vid].st);
+    o.at.x = s.across[0].x * p.x + s.across[0].y * p.y + s.across[0].z * p.z + s.across[0].w * 1.0;
+    o.at.y = s.across[1].x * p.x + s.across[1].y * p.y + s.across[1].z * p.z + s.across[1].w * 1.0;
+    o.at.z = s.down.x * p.x + s.down.y * p.y + s.down.z * p.z + s.down.w * 1.0;
+    o.record = float(records[verts[vid].chunk]);
+    o.fade = s.fade;
+    return o;
+}
+
+// The level's blob is a soft disk in its color, white in the middle and dark
+// at the rim, and its alpha marks the disk with a hard edge. Around the disk
+// the color isn't black: a CMPR block's transparent texels keep the average of
+// its two colors. So the blob's strength is its red times its alpha, and with
+// the clamp everything past the slab reads the transparent edge and gets
+// nothing. The same again down the blob's middle column, at the height in the
+// slab, so what's well above or below (a sea floor seen through water) gets
+// nothing either.
+fragment float4 shadow_fragment(ShadowOut in [[stage_in]], const device Material* materials [[buffer(4)]]) {
+    const device Material& blob = materials[0];
+    const device Material& m = materials[uint(in.record + 0.5)];
+    const float solid = m.textured != 0 ? m.texture.sample(m.s, in.st).a : 1.0;
+    const float4 across = blob.texture.sample(blob.s, in.at.xy), down = blob.texture.sample(blob.s, float2(0.5, in.at.z));
+    // Only where the chunk passes its own alpha test, so a fence darkens just
+    // where it's solid.
+    if (round(solid * 255.0) <= 160.0) {
+        discard_fragment();
+    }
+    const float dark = in.fade * across.r * across.a * down.r * down.a;
+    if (round(dark * 255.0) <= 0.0) {
+        discard_fragment();
+    }
+    return float4(0.0, 0.0, 0.0, dark);
+}
+
 // Props, characters and the weapon in hand.
 struct RigidVertex {
     packed_char3 nrm;
@@ -239,13 +318,6 @@ struct ObjectUniforms {
 struct Transform {
     float4 rows[3];
 };
-
-// A number that's the same over a whole draw, handed to its pixels. Not flat:
-// with MSAA, that would keep the GPU from shading an edge's pixel once for the
-// triangles that meet there, as it does for the old path's draws (which have
-// nothing flat), and light it past the edge of each. (In screen space, a
-// constant stays exact.)
-#define SAME_ALL_OVER center_no_perspective
 
 struct ObjectOut {
     float4 pos [[position]];
@@ -294,20 +366,10 @@ vertex ObjectOut object_vertex(uint vid [[vertex_id]], uint iid [[instance_id]],
             color = float4(v.color) / 255.0;
         }
     }
-    // Term for term as mesh_shader.cpp's Transform.
     const Transform m = transforms[object.transform + bone];
-    float3 eye;
-    for (int r = 0; r < 3; r++) {
-        eye[r] = m.rows[r].x * p.x + m.rows[r].y * p.y + m.rows[r].z * p.z + m.rows[r].w * 1.0;
-    }
     const device float* proj = object.proj;
-    if (proj[0] == 0.0) {  // perspective
-        o.pos = float4(proj[1] * eye.x + proj[2] * eye.z, proj[3] * eye.y + proj[4] * eye.z, proj[5] * eye.z + proj[6],
-                       -eye.z);
-    } else {
-        o.pos = float4(proj[1] * eye.x + proj[2], proj[3] * eye.y + proj[4], proj[5] * eye.z + proj[6], 1.0);
-    }
-    o.pos.z += o.pos.w;
+    float3 eye;
+    o.pos = Placed(p, m.rows, proj, eye);
     o.record = float(iid);
     if (kUnlit) {
         o.color = color;
@@ -496,17 +558,8 @@ vertex ParticleOut particle_vertex(uint vid [[vertex_id]], uint iid [[instance_i
     const uint particle = vid / 4, corner = vid % 4;
     const Corner at = ParticleCorner(e, emissions[e.emission + particle / e.rate], particle % e.rate, corner);
     float3 eye;
-    for (int r = 0; r < 3; r++) {
-        eye[r] = e.place[r].x * at.pos.x + e.place[r].y * at.pos.y + e.place[r].z * at.pos.z + e.place[r].w;
-    }
     ParticleOut o;
-    if (u.proj[0] == 0.0) {  // perspective
-        o.pos = float4(u.proj[1] * eye.x + u.proj[2] * eye.z, u.proj[3] * eye.y + u.proj[4] * eye.z,
-                       u.proj[5] * eye.z + u.proj[6], -eye.z);
-    } else {
-        o.pos = float4(u.proj[1] * eye.x + u.proj[2], u.proj[3] * eye.y + u.proj[4], u.proj[5] * eye.z + u.proj[6], 1.0);
-    }
-    o.pos.z += o.pos.w;
+    o.pos = Placed(at.pos, e.place, u.proj, eye);
     o.color = at.color / 255.0;
     o.st = float2(corner == 1 || corner == 2 ? 1.0 : 0.0, corner < 2 ? 0.0 : 1.0);
     o.material = float(e.material);
@@ -521,6 +574,62 @@ fragment float4 particle_fragment(ParticleOut in [[stage_in]], constant Particle
     color = saturate(color * in.color * float4(2.0, 2.0, 2.0, 4.0));
     color.rgb = Fogged(color.rgb, in.pos.z, u.fog, u.fogColor);
     return color;
+}
+
+// Flat things: the sky, bullet holes, tracers, pictures on the screen.
+struct FlatVertex {
+    packed_float3 pos;
+    uchar4 color;
+    packed_float2 st;
+    uint material;
+};
+
+struct FlatUniforms {
+    float4 view[3];
+    float proj[8];
+    float4 fog;
+    float4 fogColor;
+    uint tint, pad0, pad1, pad2;
+};
+
+struct FlatOut {
+    float4 pos [[position]];
+    float4 color;
+    float2 st;
+    float material [[SAME_ALL_OVER]];
+};
+
+vertex FlatOut flat_vertex(uint vid [[vertex_id]], const device FlatVertex* verts [[buffer(0)]],
+                           constant FlatUniforms& u [[buffer(1)]]) {
+    const FlatVertex v = verts[vid];
+    float3 eye;
+    FlatOut o;
+    o.pos = Placed(float3(v.pos), u.view, u.proj, eye);
+    o.color = Tinted(float4(v.color) / 255.0, u.tint);
+    o.st = float2(v.st);
+    o.material = float(v.material);
+    return o;
+}
+
+fragment float4 flat_fragment(FlatOut in [[stage_in]], constant FlatUniforms& u [[buffer(1)]],
+                              const device Material* materials [[buffer(2)]]) {
+    const device Material& m = materials[uint(in.material + 0.5)];
+    float4 color = m.textured != 0 ? Sample(m, in.st) : float4(1.0);
+    const float4 bright = m.bright == 0 ? float4(1.0) : m.bright == 1 ? float4(2.0) : float4(2.0, 2.0, 2.0, 4.0);
+    color = saturate(color * in.color * bright);
+    color.rgb = Fogged(color.rgb, in.pos.z, u.fog, u.fogColor);
+    return color;
+}
+
+// A movie: what its blue and red planes add to each color comes halved and
+// raised by a half in all (movie.mm).
+fragment float4 movie_fragment(FlatOut in [[stage_in]], constant FlatUniforms& u [[buffer(1)]],
+                               texture2d<float> bright [[texture(0)]], texture2d<float> blue [[texture(1)]],
+                               texture2d<float> red [[texture(2)]]) {
+    constexpr sampler s(filter::linear, address::clamp_to_edge);
+    const float2 gb = blue.sample(s, in.st).rg, rg = red.sample(s, in.st).rg;
+    const float3 tint = (float3(rg.r, gb.r + rg.g, gb.g) - 0.5) * 2.0;
+    return float4(Fogged(saturate(bright.sample(s, in.st).r + tint), in.pos.z, u.fog, u.fogColor), 1.0);
 }
 )msl";
 

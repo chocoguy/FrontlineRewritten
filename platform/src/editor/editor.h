@@ -1,4 +1,4 @@
-// The level editor's overlay, for the display (gx/display.mm). Developer only:
+// The level editor's overlay, for the display (render/display.mm). Developer only:
 // built with FRONTLINE_EDITOR (macOS dev builds); otherwise these do nothing.
 // The app's side is in frontline/platform.h (SetEditorVisible and the input).
 #pragma once

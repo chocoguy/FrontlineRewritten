@@ -3,7 +3,6 @@
 #include "render/RenderBin.h"
 #include "core/Memory.h"
 #include "ea/real.h"
-#include "dolphin/gx.h"
 #include "frontline/hooks.h"
 #include "frontline/scene.h"
 
@@ -28,11 +27,17 @@ static inline void Rewind(CRenderList* list) {
 
 bool CRenderList::Finish() {
     const int work = NativeWork(NATIVE_WORK_LINK);
-    NativeDrawClass(NATIVE_DRAW_WORLD);
+    bool screen = false;
     for (CRenderBin* bin = m_bins; bin != NULL; bin = bin->m_pNext) {
+        if (bin->m_type > RENDER_TYPE_WEAPON && !screen) {
+            screen = true;  // the rest is on the screen
+            NativeScreenBegin();
+        }
         FinishBin(bin);
     }
-    NativeLinkBin(NULL);
+    if (screen) {
+        NativeScreenEnd();
+    }
     NativeWork(work);
     u32 used = m_ptr - m_begin;
     if (m_maxUsed < used) {
@@ -44,7 +49,6 @@ bool CRenderList::Finish() {
 // Links the chunks each used bin wrote (its first tag is in m_count).
 void CRenderList::FinishBin(CRenderBin* bin) {
     if (bin->IsUsed()) {
-        NativeLinkBin(bin);
         bin->Link(ADDR_TO_PTR(CDmaTag, bin->m_count), *this);
     }
     for (CRenderBin* child = bin->m_pChildren; child != NULL; child = child->m_pNext) {
@@ -65,7 +69,7 @@ void CRenderList::Restart() {
     if (!g_bEmptyList) {
         Rewind(this);
     }
-    GXDrawDone();
+    NativeFrameDone();
 }
 
 void CRenderList::Draw() {

@@ -29,7 +29,6 @@ struct ShapeFile;
 class CBulletDecalTextureBin : public CUcodeRenderBin {
 public:
     virtual bool IsUsed();  // 0x800831C4
-    virtual void Link(CDmaTag*, CDmaPacket&);  // 0x800831D8
     virtual int Render(CDmaPacket&, void*);  // 0x80083394
     virtual ~CBulletDecalTextureBin() {}  // 0x80083E08
     CBulletDecalTextureBin() { m_pDecals = NULL; }  // 0x80083E74

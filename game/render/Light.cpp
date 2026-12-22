@@ -271,7 +271,7 @@ CPropertyAnimLight::CPropertyAnimLight(MOH_animatedLight_Struct* info) {
     m_reverse = false;
     SetPosition(CVector3(info->pos[0], info->pos[1], info->pos[2]));
     m_radius = info->radius * 0.0625f;
-    GXInitLightDistAttn(&m_lightObj, 0.5f * m_radius, 0.15f, 2);
+    SetFalloff(0.15f, FALLOFF_MEDIUM);
 }
 
 CPropertyAnimLight::~CPropertyAnimLight() {}

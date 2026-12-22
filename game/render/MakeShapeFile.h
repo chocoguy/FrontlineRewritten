@@ -6,7 +6,7 @@
 #include "render/Shape.h"
 
 // A shape file holding `rgba` (width x height, both multiples of 4, rows of
-// r, g, b, a bytes) as a GX RGBA8 texture, allocated as `name`.
+// r, g, b, a bytes) as one of the console's RGBA8 textures, allocated as `name`.
 ShapeFile* NativeMakeShapeFile(const u8* rgba, int width, int height, const char* name);
 
 #endif

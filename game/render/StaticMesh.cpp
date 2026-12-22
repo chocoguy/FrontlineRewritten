@@ -1,12 +1,10 @@
 // staticmesh: static meshes and their drawing. Each Draw culls the mesh's
 // node tree against the camera frustum, queues the visible chunks on their
 // material bins and has the render list record them, with the mesh's place and
-// lights once (DrawnMesh). The bins' parent then hands them all to the scene
-// renderer, or each bin draws them as display lists. Mirrors the compartment
-// code.
+// lights once (DrawnMesh). The bins' parent then hands them all to the
+// renderer. Mirrors the compartment code.
 #include "render/StaticMesh.h"
 #include "frontline/hooks.h"
-#include "frontline/render.h"
 #include "frontline/scene.h"
 
 #include "render/RenderList.h"
@@ -18,15 +16,11 @@
 #include "render/LevelLight.h"
 #include "math/Matrix.h"
 #include "render/Shape.h"
-#include "render/GXStore.h"
 #include "core/GameConfig.h"
 #include "core/OffsetPtr.h"
-#include "dolphin/gx.h"
 #include "dolphin/os.h"
 #include "string.h"
 #include "math.h"
-
-static int g_GCFogType[4] = {0, 2, 4, 5};  // GX_FOG_NONE, LIN, EXP, EXP2 by CFog type
 
 static CMatrix g_ActualWorldToCameraMatrix;  // the view
 f32 g_LightParam[8][3];
@@ -42,8 +36,6 @@ static CFrustum* g_pFrustum;
 static CFog* g_pFog;
 static const CMatrix* g_pModelToWorld;
 bool g_bCacheLightParam;
-static int g_CurrState;  // 1 opaque, 2 alpha: emitted before the next chunk
-static CMSHMatBin* g_CurrMaterial;
 static f32 g_NearPlane;
 static f32 g_FarPlane;
 
@@ -60,9 +52,7 @@ struct DrawnMesh {
 };
 static DrawnMesh* g_pDrawn;  // the mesh being drawn
 
-// What a bin records for a chunk; ended by a null mesh. The first of a mesh's
-// opaque or alpha chunks has the state to draw them with before it (its value,
-// 1 opaque or 2 alpha, in `mesh`'s place).
+// What a bin records for a chunk; ended by a null mesh.
 struct ChunkRecord {
     PTR32(DrawnMesh) mesh;
     PTR32(MSHChunk) chunk;
@@ -100,55 +90,6 @@ void CStaticAnimMesh::Draw(CDrawContext& ctx, int frame) {
 
 CStaticAnimMesh::~CStaticAnimMesh() {}
 
-// The GX state chunks draw with. Later bins take some of it too (the fog, for
-// one), whoever draws the chunks.
-static void SetState(bool blended) {
-    GXClearVtxDesc();
-    GXSetVtxAttrFmt(0, 9, 1, 4, 0);   // xyz f32
-    GXSetVtxAttrFmt(0, 10, 0, 1, 0);  // normal s8
-    GXSetVtxAttrFmt(0, 11, 1, 5, 0);  // rgba8
-    GXSetVtxAttrFmt(0, 13, 1, 4, 0);  // st f32
-    GXSetNumChans(1);
-    GXSetNumTexGens(1);
-    GXSetTexCoordGen2(0, 0, 4, 60, 0, 125);
-    GXSetColorUpdate(1);
-    GXSetNumTevStages(1);
-    GXSetTevOp(0, 0);
-    GXSetTevOrder(0, 0, 0, 4);
-    GXColor fogColor;
-    fogColor.r = g_pFog->m_color.r;
-    fogColor.g = g_pFog->m_color.g;
-    fogColor.b = g_pFog->m_color.b;
-    fogColor.a = 0xFF;
-    GXSetFog(g_GCFogType[g_pFog->m_enabled], g_pFog->m_start, g_pFog->m_range, g_NearPlane, g_FarPlane, fogColor);
-    if (!blended) {
-        GXSetBlendMode(1, 1, 0, 5);
-        GXSetZCompLoc(0);
-        GXSetAlphaCompare(4, 0xA0, 0, 7, 0);
-    } else {
-        GXSetBlendMode(1, 4, 5, 5);
-        GXSetZCompLoc(1);
-        GXSetAlphaCompare(7, 0, 0, 7, 0);
-    }
-    GXSetZMode(1, 3, !blended);
-}
-
-// Leaves GX as the bins after these have always had it.
-static void EndState() {
-    GXSetChanCtrl(4, 0, 0, 1, 0, 0, 2);
-    f32 view[3][4];
-    g_ActualWorldToCameraMatrix.GetGAMECUBEMatrix34(view);
-    GXLoadPosMtxImm(view, 0);
-}
-
-static void LoadMaterial(CMSHMatBin* material) {
-    GXSetCullMode((material->m_flags & MSHMAT_TWO_SIDED) ^ 1);
-    if (material->m_hasTlut != 0) {
-        GXLoadTlut(&material->m_tlut, 0);
-    }
-    GXLoadTexObj(&material->m_texObj, 0);
-}
-
 // The mesh's lights as colors and directions, and what they light.
 static int AddObject(const DrawnMesh& mesh) {
     NativeObject object = {};
@@ -182,23 +123,16 @@ static int AddObject(const DrawnMesh& mesh) {
     return NativeObjectAdd(&object);
 }
 
-// Whether the bins now linking draw their chunks themselves (CMshSimpleBin::Link).
-static bool s_oldDraws = true;
-static bool s_sceneDraws;  // and the scene has drawn them too, to be compared
-
-// The scene renderer draws every chunk queued on `parent`'s materials, in the
-// order they would link. False if it can't yet.
-static bool DrawInScene(const CMshSimpleBin& parent, bool blended) {
+// Draws every chunk queued on its materials, in their order.
+void CMshSimpleBin::Link(CDmaTag*, CDmaPacket&) {
     f32 view[3][4];
     g_ActualWorldToCameraMatrix.GetGAMECUBEMatrix34(view);
     static u32 pass = 0;  // counted up; a mesh can be in both, opaque and blended
     pass++;
-    SetState(blended);
-    if (NativeObjectsBegin(NATIVE_PART_PROPS, view, blended) == 0) {
-        return false;
-    }
+    g_pFog->Apply(g_NearPlane, g_FarPlane);
+    NativeObjectsBegin(NATIVE_PART_PROPS, view, m_type == 7);
     CMSHMatBin* textured = NULL;  // the last with a texture: one without draws with it
-    for (CRenderBin* bin = parent.m_pChildren; bin != NULL; bin = bin->m_pNext) {
+    for (CRenderBin* bin = m_pChildren; bin != NULL; bin = bin->m_pNext) {
         if (bin->m_count == 0) {
             continue;
         }
@@ -206,15 +140,11 @@ static bool DrawInScene(const CMshSimpleBin& parent, bool blended) {
         if (material->m_shape != NULL) {
             textured = material;
         }
-        NativeObjectMaterial(textured != NULL ? &textured->m_texObj : NULL,
-                             textured != NULL && textured->m_hasTlut != 0 ? &textured->m_tlut : NULL,
-                             textured != NULL ? (textured->m_flags & MSHMAT_TWO_SIDED) ^ 1 : 0,
+        NativeObjectMaterial(textured != NULL ? &textured->m_texture : NULL,
+                             textured != NULL && !(textured->m_flags & MSHMAT_TWO_SIDED),
                              (material->m_flags & MSHMAT_UNLIT) != 0);
         for (CDmaTag* tag = ADDR_TO_PTR(CDmaTag, bin->m_count); tag != NULL; tag = tag->m_next) {
             for (const ChunkRecord* record = (const ChunkRecord*)tag->m_data; record->mesh != NULL; record++) {
-                if (record->mesh.addr() <= 2) {
-                    continue;  // a state marker
-                }
                 DrawnMesh& mesh = *record->mesh;
                 if (mesh.pass != pass) {
                     mesh.pass = pass;
@@ -225,112 +155,11 @@ static bool DrawInScene(const CMshSimpleBin& parent, bool blended) {
         }
     }
     NativeObjectsEnd();
-    if (textured != NULL) {
-        LoadMaterial(textured);
-    }
-    EndState();
-    return true;
 }
 
-// Draws the recorded chunks as display lists.
-void CMSHMatBin::Link(CDmaTag* tag, CDmaPacket&) {
-    if (!s_oldDraws) {
-        return;
-    }
-    static GXLightObj light[3];
-    static int CurIndexType = 0;  // 1 8-bit, 2 16-bit indices
-    NativeOldOnly(s_sceneDraws);
-    NativeMeshBin(NATIVE_BIN_PROP);
-    for (; tag != NULL; tag = tag->m_next) {
-        for (const ChunkRecord* record = (const ChunkRecord*)tag->m_data; record->mesh != NULL; record++) {
-            if (record->mesh.addr() <= 2) {
-                SetState(record->mesh.addr() == 2);
-                g_CurrMaterial = NULL;
-                CurIndexType = 0;
-                continue;
-            }
-
-            const DrawnMesh& mesh = *record->mesh;
-            GXLoadPosMtxImm(mesh.modelView, 0);
-            const f32(*params)[3] = mesh.lights;
-            if (!(m_flags & MSHMAT_UNLIT)) {
-                u32 lightMask = 0;
-                for (int n = 0; n < 3; n++) {
-                    const f32* color = params[3 + n];
-                    if (color[0] != 0.0f || color[1] != 0.0f || color[2] != 0.0f) {
-                        GXColor c;
-                        c.r = (u8)(int)color[0];
-                        c.g = (u8)(int)color[1];
-                        c.b = (u8)(int)color[2];
-                        c.a = 0xFF;
-                        GXInitLightColor(&light[n], c);
-                        GXInitLightPos(&light[n], params[n][0], params[n][1], params[n][2]);
-                        u32 id = 1 << n;
-                        GXLoadLightObjImm(&light[n], id);
-                        lightMask |= id;
-                    }
-                }
-                GXColor amb;
-                amb.r = (u8)(int)params[LIGHT_AMBIENT][0];
-                amb.g = (u8)(int)params[LIGHT_AMBIENT][1];
-                amb.b = (u8)(int)params[LIGHT_AMBIENT][2];
-                amb.a = 0xFF;
-                GXSetChanAmbColor(4, amb);
-                GXColor mat = {0xAC, 0xAC, 0xAC, 0xFF};
-                GXSetChanMatColor(4, mat);
-                if (lightMask != 0) {
-                    GXSetChanCtrl(4, 1, 0, 0, lightMask, 2, 2);
-                } else {
-                    GXSetChanMatColor(4, amb);
-                    GXSetChanCtrl(4, 0, 0, 0, 0, 0, 2);
-                }
-            } else {
-                GXColor white = {0xFF, 0xFF, 0xFF, 0xFF};
-                GXSetChanAmbColor(4, white);
-                GXSetChanCtrl(4, 0, 0, 1, 0, 0, 2);
-            }
-
-            MSHChunk* chunk = record->chunk;
-            MSHDisplayList* list = chunk->m_list;
-            CMSHMatBin* material = chunk->m_material;
-            if (list != NULL) {
-                if (material->m_shape != NULL && material != g_CurrMaterial) {
-                    g_CurrMaterial = material;
-                    LoadMaterial(material);
-                }
-                if (list->m_flags & 1) {
-                    if (CurIndexType != 1) {
-                        GXSetVtxDesc(9, 2);   // GX_INDEX8
-                        GXSetVtxDesc(10, 2);
-                        GXSetVtxDesc(11, 2);
-                        GXSetVtxDesc(13, 2);
-                        CurIndexType = 1;
-                    }
-                } else if (CurIndexType != 2) {
-                    GXSetVtxDesc(9, 3);  // GX_INDEX16
-                    GXSetVtxDesc(10, 3);
-                    GXSetVtxDesc(11, 3);
-                    GXSetVtxDesc(13, 3);
-                    CurIndexType = 2;
-                }
-                GXCallDisplayList(list->m_list, list->m_size);
-            }
-        }
-    }
-    EndState();
-    NativeMeshBin(NATIVE_BIN_NONE);
-    NativeOldOnly(0);
-}
-
-// Records this frame's chunks (the state marker first).
+// Records this frame's chunks.
 int CMSHMatBin::Render(CDmaPacket& packet, void*) {
     ChunkRecord* record = (ChunkRecord*)packet.m_ptr;
-    if (g_CurrState != 0) {
-        record->mesh = ADDR_TO_PTR(DrawnMesh, g_CurrState);
-        record->chunk = NULL;
-        record++;
-        g_CurrState = 0;
-    }
     while (m_chunks != NULL) {
         MSHChunk* chunk = m_chunks;
         record->mesh = g_pDrawn;
@@ -353,13 +182,6 @@ void CMshSimpleBin::Init() {
 
 bool CMshSimpleBin::IsUsed() {
     return m_used;
-}
-
-// Its materials link right after.
-void CMshSimpleBin::Link(CDmaTag*, CDmaPacket&) {
-    const int by = NativePartBy(NATIVE_PART_PROPS);
-    s_sceneDraws = (by & NATIVE_BY_SCENE) != 0 && DrawInScene(*this, m_type == 7);
-    s_oldDraws = (by & NATIVE_BY_OLD) != 0 || !s_sceneDraws;
 }
 
 // Queues the materials that collected chunks. The first records the mesh.
@@ -398,9 +220,7 @@ void CStaticMesh::Draw(CDrawContext& ctx, int) {
     g_pFog = (CFog*)ctx.field_0xD8;
     DrawNode(*m_pData->m_nodes, 0x3FF);
     g_pDrawn = NULL;
-    g_CurrState = 1;
     RenderMaterials(m_pData->m_opaque, m_pData->m_numOpaque, g_MshSimpleBin);
-    g_CurrState = 2;
     RenderMaterials(m_pData->m_alpha, m_pData->m_numAlpha, g_MshSimpleAlphaBin);
 }
 
@@ -528,34 +348,17 @@ static inline void InitMaterial(CMSHMatBin* material, int base) {
                     }
                 }
             }
-            material->m_hasTlut = palette != NULL;
-            switch (shape->format) {
-            case 0x16:
-            case 0x1E: {
-                u32 format = 6;  // GX_TF_RGBA8
-                if (shape->format == 0x1E) {
-                    format = 0xE;  // GX_TF_CMPR
-                }
-                GXInitTexObj(&material->m_texObj, shape->data, (u16)shape->width, (u16)shape->height, format,
-                             (material->m_flags & MSHMAT_WRAP) != 0, (material->m_flags >> 3) & 1, 0);
-                break;
-            }
-            case 0x18:
-            case 0x19: {
-                u32 format = 9;  // GX_TF_C8
-                if (shape->format == 0x18) {
-                    format = 8;  // GX_TF_C4
-                }
-                GXInitTexObjCI(&material->m_texObj, shape->data, (u16)shape->width, (u16)shape->height, format,
-                               (material->m_flags & MSHMAT_WRAP) != 0, (material->m_flags >> 3) & 1, 0, 0);
-                GXInitTlutObj(&material->m_tlut, palette + 0x10, 2, (u16)((Shape*)palette)->width);
-                break;
-            }
-            default:
+            const bool indexed = shape->format == 0x18 || shape->format == 0x19;
+            if (!indexed && shape->format != 0x16 && shape->format != 0x1E) {
                 OSReport("Unknown shape type\n");
-                break;
             }
-            NativeTextureMade(&material->m_texObj);
+            NativeTextureInit(&material->m_texture, shape->data, (u16)shape->width, (u16)shape->height,
+                              shape->format - 0x10, (material->m_flags & MSHMAT_WRAP) != 0, (material->m_flags >> 3) & 1);
+            if (indexed) {
+                NativeTexturePalette(&material->m_texture, palette + 0x10, NATIVE_PALETTE_RGB5A3,
+                                     (u16)((Shape*)palette)->width);
+            }
+            NativeTextureMade(&material->m_texture);
         }
     }
 }
@@ -603,53 +406,14 @@ static CMSHMatBin* InitMaterials(PTR32(CMSHMatBin) records, int count, NativeMat
     return set.objects;
 }
 
-// Relocates a display list and writes its array setup commands.
+// Relocates a display list: room for set-up, then its vertices' indices.
+enum { MSH_LIST_HEAD = 0x34 };
 static inline void InitDisplayList(MSHDisplayList* list, int base) {
     offsetPtr(list->m_positions, base);
     offsetPtr(list->m_normals, base);
     offsetPtr(list->m_texCoords, base);
     offsetPtr(list->m_colors, base);
     offsetPtr(list->m_list, base);
-    u8* cmd = (u8*)list->m_list;
-    // CP array bases (physical) and strides: position, normal, color, tex0.
-    cmd[0x00] = 8;
-    cmd[0x01] = 0xA0;
-    GX_STORE32(cmd + 0x02, (u32)PTR_TO_ADDR(list->m_positions) & 0x3FFFFFFF);
-    cmd[0x06] = 8;
-    cmd[0x07] = 0xB0;
-    GX_STORE32(cmd + 0x08, 12);
-    cmd[0x0C] = 8;
-    cmd[0x0D] = 0xA1;
-    GX_STORE32(cmd + 0x0E, (u32)PTR_TO_ADDR(list->m_normals) & 0x3FFFFFFF);
-    cmd[0x12] = 8;
-    cmd[0x13] = 0xB1;
-    GX_STORE32(cmd + 0x14, 3);
-    cmd[0x18] = 8;
-    cmd[0x19] = 0xA2;
-    GX_STORE32(cmd + 0x1A, (u32)PTR_TO_ADDR(list->m_colors) & 0x3FFFFFFF);
-    cmd[0x1E] = 8;
-    cmd[0x1F] = 0xB2;
-    GX_STORE32(cmd + 0x20, 4);
-    cmd[0x24] = 8;
-    cmd[0x25] = 0xA4;
-    GX_STORE32(cmd + 0x26, (u32)PTR_TO_ADDR(list->m_texCoords) & 0x3FFFFFFF);
-    cmd[0x2A] = 8;
-    cmd[0x2B] = 0xB4;
-    GX_STORE32(cmd + 0x2C, 8);
-    // Then the triangles (a strip or a list) of m_size vertices.
-    cmd[0x30] = 0;
-    cmd[0x31] = (list->m_flags & 4) ? 0x98 : 0x90;
-    GX_STORE16(cmd + 0x32, list->m_size);
-    int indexSize = 8;
-    if (list->m_flags & 1) {
-        indexSize = 4;
-    }
-    int size = list->m_size * indexSize + 0x34;
-    if (size & 0x1F) {
-        size += 0x20 - (size & 0x1F);
-    }
-    list->m_size = size;
-    DCFlushRange(list->m_list, 0x34);
 }
 
 // Relocates the mesh file, builds its materials and links them into the
@@ -674,9 +438,10 @@ void CStaticMesh::Init() {
         if (chunk->m_list != NULL) {
             MSHDisplayList* list = chunk->m_list;
             InitDisplayList(list, base);
-            NativeMeshForget(list->m_list);
             NativeStrip piece;
-            piece.list = list->m_list;
+            piece.indices = (const u8*)&*list->m_list + MSH_LIST_HEAD;
+            piece.count = list->m_size;
+            piece.triangles = !(list->m_flags & 4);
             piece.positions = list->m_positions;
             piece.normals = list->m_normals;
             piece.colors = list->m_colors;

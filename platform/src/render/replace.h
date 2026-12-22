@@ -1,0 +1,31 @@
+// Rewritten's texture replacements (replace.mm): PNGs that stand in for
+// the disc's textures, matched by what a texture is, not where it sits.
+#pragma once
+
+#include <cstdint>
+#include <vector>
+
+namespace frontline::render {
+
+// Whether replacements are on: a folder of them was found (loaded at the
+// first call) and they haven't been turned off (SetTextureReplacementsOn).
+bool ReplacementsOn();
+// Starts finding them, in the background: macOS may first ask whether the app
+// can read the folder, and holds up whoever opens it until that's answered.
+void FindReplacements();
+
+// The replacement for a texture in memory, or 0 if it has none: its content
+// key, as tools/extract_textures.py writes it to index.json (the first 8
+// bytes of a SHA-1 of the shape format, size, top level's texels and, for
+// the color-index formats, the palette's type and 16 or 256 entries).
+//   format: NATIVE_TEXTURE_*; texels: the top level, big-endian as loaded;
+//   palette, tlutFormat: the color-index formats' palette (else null, 0)
+uint64_t ReplacementFor(uint32_t format, uint32_t width, uint32_t height, const uint8_t* texels,
+                        const uint8_t* palette, uint32_t tlutFormat);
+
+// Decodes replacement `key`'s PNG to RGBA8 (straight alpha, no color
+// conversion): width x height x 4 bytes at the front of `rgba`, which is
+// sized twice that so mipmaps can be made in it. False if it can't be read.
+bool LoadReplacement(uint64_t key, uint32_t* width, uint32_t* height, std::vector<uint8_t>& rgba);
+
+}  // namespace frontline::render

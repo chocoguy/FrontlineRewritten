@@ -13,14 +13,10 @@
 
 // The game's headers define BOOL as int; Objective-C's is bool.
 #define BOOL FRONTLINE_GAME_BOOL
-#include "frontline/render.h"
 #include "frontline/scene.h"
-#include "gx/gx_efb.h"
-#include "gx/gx_metal.h"
-#include "gx/gx_state.h"
-#include "gx/gx_tint.h"
+#include "tint.h"
 #include "geometry.h"
-#include "mode.h"
+#include "perf.h"
 #include "scene_gpu.h"
 #include "scene_shader.h"
 #include "types.h"
@@ -68,13 +64,25 @@ bool g_blended, g_bicubic;
 
 id<MTLRenderPipelineState> PipelineFor(bool lit) {
     PipelineKey key;
-    key.blend = gx::EfbBlendKey();
-    key.blended = g_blended;
+    key.blend = g_blended ? Blend::kAlpha : Blend::kTested;
     key.lit = lit;
     key.bicubic = g_bicubic;
     key.fog = g_fog;
     return ScenePipeline(key, @"world_vertex", @"world_fragment");
 }
+
+// The shadows being put together (NativeShadowsBegin to End).
+struct Darkened {
+    uint32_t chunk;
+    uint16_t shadow;
+    uint8_t cull;
+};
+std::vector<Darkened> g_darkened;
+std::vector<SceneShadow> g_shadows;
+std::vector<uint32_t> g_shadowRecords;  // by chunk: its material's row, 0 until it has one (that's the blob's)
+std::vector<SceneMaterial> g_shadowMaterials;
+uint32_t g_shadowIndices;
+ShadowUniforms g_shadowUniforms;
 
 // A place in the numbers for `count` more chunks.
 uint32_t FreeNumbers(uint32_t count) {
@@ -95,8 +103,8 @@ void Pack() {
         total += m->numVertices;
     }
     const NSUInteger room = std::max<size_t>(total, 1);
-    id<MTLBuffer> positions = [gx::Device() newBufferWithLength:room * 12 options:MTLResourceStorageModeShared];
-    id<MTLBuffer> vertices = [gx::Device() newBufferWithLength:room * sizeof(WorldVertex)
+    id<MTLBuffer> positions = [Device() newBufferWithLength:room * 12 options:MTLResourceStorageModeShared];
+    id<MTLBuffer> vertices = [Device() newBufferWithLength:room * sizeof(WorldVertex)
                                                        options:MTLResourceStorageModeShared];
     float* pos = static_cast<float*>(positions.contents);
     WorldVertex* out = static_cast<WorldVertex*>(vertices.contents);
@@ -118,29 +126,57 @@ void Pack() {
     g_positions = positions;
     g_vertices = vertices;
     g_packed = true;
-    if (gx::EfbNativeCounts() != nullptr) {
+    if (g_perf.on) {
         std::fprintf(stderr, "[perf] world: %zu compartments, %u vertices packed in %.2f ms\n", g_meshes.size(), at,
                      (clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - start) * 1e-6);
     }
 }
 
+// How many indices a chunk's strip takes as triangles.
+uint32_t NumIndices(const Chunk& c) { return (c.numVertices - 2) * 3; }
+
+// Writes them. (Strips are a third as many, and were no faster on either side.)
+uint32_t* WriteIndices(const Chunk& c, uint32_t* to) {
+    const uint32_t first = c.mesh->firstVertex + c.firstVertex, count = c.numVertices - 2;
+    for (uint32_t v = 0; v < count; v++) {
+        to[v * 3] = first + v + (v & 1);
+        to[v * 3 + 1] = first + v + 1 - (v & 1);
+        to[v * 3 + 2] = first + v + 2;
+    }
+    return to + count * 3;
+}
+
+// The triangles from `from` to `to` of the indices at `offset`.
+void DrawRun(id<MTLRenderCommandEncoder> e, id<MTLBuffer> indices, uint32_t offset, uint32_t from, uint32_t to,
+             uint32_t instance) {
+    [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle
+                  indexCount:to - from
+                   indexType:MTLIndexTypeUInt32
+                 indexBuffer:indices
+           indexBufferOffset:offset + from * 4
+               instanceCount:1
+                  baseVertex:0
+                baseInstance:instance];
+    PerfDrew((to - from) / 3);
+}
+
 void Encode(id<MTLRenderCommandEncoder> e) {
     MTLViewport viewport;
     MTLScissorRect scissor;
-    if (!gx::EfbRect(&viewport, &scissor)) {
+    if (!ViewRect(&viewport, &scissor)) {
         return;
     }
     uint32_t indexOffset, recordOffset, materialOffset, lightOffset;
-    id<MTLBuffer> indices = gx::EfbUpload(nullptr, g_numIndices * 4, &indexOffset);
-    id<MTLBuffer> records = gx::EfbUpload(g_records.data(), (uint32_t)g_records.size() * 4, &recordOffset);
+    id<MTLBuffer> indices = Upload(nullptr, g_numIndices * 4, &indexOffset);
+    id<MTLBuffer> records = Upload(g_records.data(), (uint32_t)g_records.size() * 4, &recordOffset);
     id<MTLBuffer> materials =
-        gx::EfbUpload(g_materials.data(), (uint32_t)(g_materials.size() * sizeof(SceneMaterial)), &materialOffset);
+        Upload(g_materials.data(), (uint32_t)(g_materials.size() * sizeof(SceneMaterial)), &materialOffset);
     id<MTLBuffer> lights =
-        gx::EfbUpload(g_lightSets.data(), (uint32_t)(g_lightSets.size() * sizeof(WorldLights)), &lightOffset);
+        Upload(g_lightSets.data(), (uint32_t)(g_lightSets.size() * sizeof(WorldLights)), &lightOffset);
     if (indices == nil || records == nil || materials == nil || lights == nil) {
         return;
     }
-    [e setDepthStencilState:gx::EfbDepthState()];
+    [e setDepthStencilState:DepthState(true, !g_blended)];
     [e setViewport:viewport];
     [e setScissorRect:scissor];
     [e setVertexBytes:&g_uniforms length:sizeof(g_uniforms) atIndex:kWorldUniforms];
@@ -152,44 +188,74 @@ void Encode(id<MTLRenderCommandEncoder> e) {
     [e setFragmentBuffer:lights offset:lightOffset atIndex:kWorldLights];
 
     uint32_t* const out = reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(indices.contents) + indexOffset);
-    gx::NativeCounts* counts = gx::EfbNativeCounts();
     uint32_t written = 0, drawn = 0;
     int lit = -1, cull = -1;
     for (size_t i = 0; i < g_queue.size(); i++) {
         const Queued& q = g_queue[i];
-        const Chunk& c = g_chunks[q.chunk];
         if (q.lit != lit) {
             lit = q.lit;
             [e setRenderPipelineState:PipelineFor(q.lit)];
         }
         if (q.cull != cull) {
             cull = q.cull;
-            [e setCullMode:cull == 1 ? MTLCullModeFront : cull == 2 ? MTLCullModeBack : MTLCullModeNone];
+            [e setCullMode:cull != 0 ? MTLCullModeFront : MTLCullModeNone];
         }
-        // The strip as triangles, not as a strip: the blob shadows redraw the
-        // floor as triangles (BlobShadows.cpp), and a triangle's depths differ
-        // in the last bits with the order of its corners.
-        uint32_t* const to = out + written;
-        const uint32_t first = c.mesh->firstVertex + c.firstVertex, count = c.numVertices - 2;
-        for (uint32_t v = 0; v < count; v++) {
-            to[v * 3] = first + v + (v & 1);
-            to[v * 3 + 1] = first + v + 1 - (v & 1);
-            to[v * 3 + 2] = first + v + 2;
-        }
-        written += count * 3;
+        written = (uint32_t)(WriteIndices(g_chunks[q.chunk], out + written) - out);
         const Queued* next = i + 1 < g_queue.size() ? &g_queue[i + 1] : nullptr;
         if (next != nullptr && next->lit == q.lit && next->cull == q.cull) {
             continue;
         }
-        [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle
-                      indexCount:written - drawn
-                       indexType:MTLIndexTypeUInt32
-                     indexBuffer:indices
-               indexBufferOffset:indexOffset + drawn * 4];
-        if (counts != nullptr) {
-            counts->draws++;
-            counts->triangles += (written - drawn) / 3;
+        DrawRun(e, indices, indexOffset, drawn, written, 0);
+        drawn = written;
+    }
+}
+
+// A draw for each shadow, and for each kind of culling in what it reaches.
+void EncodeShadows(id<MTLRenderCommandEncoder> e) {
+    MTLViewport viewport;
+    MTLScissorRect scissor;
+    if (!ViewRect(&viewport, &scissor)) {
+        return;
+    }
+    uint32_t indexOffset, recordOffset, materialOffset, shadowOffset;
+    id<MTLBuffer> indices = Upload(nullptr, g_shadowIndices * 4, &indexOffset);
+    id<MTLBuffer> records =
+        Upload(g_shadowRecords.data(), (uint32_t)g_shadowRecords.size() * 4, &recordOffset);
+    id<MTLBuffer> materials = Upload(
+        g_shadowMaterials.data(), (uint32_t)(g_shadowMaterials.size() * sizeof(SceneMaterial)), &materialOffset);
+    id<MTLBuffer> shadows =
+        Upload(g_shadows.data(), (uint32_t)(g_shadows.size() * sizeof(SceneShadow)), &shadowOffset);
+    if (indices == nil || records == nil || materials == nil || shadows == nil) {
+        return;
+    }
+    PipelineKey key;
+    key.blend = Blend::kDarken;
+    [e setRenderPipelineState:ScenePipeline(key, @"shadow_vertex", @"shadow_fragment")];
+    [e setDepthStencilState:DepthState(true, false)];
+    [e setViewport:viewport];
+    [e setScissorRect:scissor];
+    [e setVertexBytes:&g_shadowUniforms length:sizeof(g_shadowUniforms) atIndex:kShadowUniforms];
+    [e setVertexBuffer:g_positions offset:0 atIndex:kShadowPositions];
+    [e setVertexBuffer:g_vertices offset:0 atIndex:kShadowVertices];
+    [e setVertexBuffer:records offset:recordOffset atIndex:kShadowRecords];
+    [e setVertexBuffer:shadows offset:shadowOffset atIndex:kShadowShadows];
+    [e setFragmentBuffer:materials offset:materialOffset atIndex:kShadowMaterials];
+
+    uint32_t* const out = reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(indices.contents) + indexOffset);
+    uint32_t written = 0, drawn = 0;
+    int cull = -1;
+    for (size_t i = 0; i < g_darkened.size(); i++) {
+        const Darkened& d = g_darkened[i];
+        if (d.cull != cull) {
+            cull = d.cull;
+            [e setCullMode:cull != 0 ? MTLCullModeFront : MTLCullModeNone];
         }
+        written = (uint32_t)(WriteIndices(g_chunks[d.chunk], out + written) - out);
+        const Darkened* next = i + 1 < g_darkened.size() ? &g_darkened[i + 1] : nullptr;
+        if (next != nullptr && next->shadow == d.shadow && next->cull == d.cull) {
+            continue;
+        }
+        DrawRun(e, indices, indexOffset, drawn, written, d.shadow);
         drawn = written;
     }
 }
@@ -202,6 +268,7 @@ void ResetWorld() {
     g_packed = false;
     g_chunks.clear();
     g_queue.clear();
+    g_darkened.clear();
 }
 
 }  // namespace frontline::render
@@ -219,11 +286,9 @@ extern "C" void NativeWorldLoad(const void* owner, const NativeStrip* strips, in
     if (g_chunks.size() < mesh->firstChunk + mesh->numChunks) {
         g_chunks.resize(mesh->firstChunk + mesh->numChunks);
     }
-    // A strip is in its GX list: 0x32 bytes of set-up, its length, its vertices'
-    // indices (position, normal, color, coordinate).
     uint32_t vertices = 0;
     for (int i = 0; i < count; i++) {
-        vertices += strips[i].list != nullptr ? Be16(static_cast<const uint8_t*>(strips[i].list) + 0x32) : 0;
+        vertices += strips[i].indices != nullptr ? (uint32_t)strips[i].count : 0;
     }
     mesh->numVertices = vertices;
     mesh->positions.resize(vertices * 3);
@@ -235,10 +300,9 @@ extern "C" void NativeWorldLoad(const void* owner, const NativeStrip* strips, in
         const NativeStrip& s = strips[i];
         const uint32_t number = mesh->firstChunk + (uint32_t)i, first = base;
         chunks[i] = number;
-        if (s.list != nullptr) {
-            const uint8_t* p = static_cast<const uint8_t*>(s.list) + 0x32;
-            const uint32_t n = Be16(p);
-            p += 2;
+        if (s.indices != nullptr) {
+            const uint8_t* p = static_cast<const uint8_t*>(s.indices);
+            const uint32_t n = (uint32_t)s.count;
             for (uint32_t v = 0; v < n; v++) {
                 uint32_t at[4];
                 for (uint32_t& index : at) {
@@ -263,7 +327,7 @@ extern "C" void NativeWorldLoad(const void* owner, const NativeStrip* strips, in
         g_chunks[number] = {mesh.get(), first, base - first};
     }
     g_packed = false;
-    if (std::getenv("FRONTLINE_PERF") != nullptr) {
+    if (g_perf.on) {
         std::fprintf(stderr, "[perf] world: compartment of %d chunks, %u vertices made in %.2f ms\n", count,
                      vertices, (clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - start) * 1e-6);
     }
@@ -282,14 +346,11 @@ extern "C" void NativeWorldFree(const void* owner) {
     }
 }
 
-extern "C" int NativeWorldBegin(const float view[3][4], int blended) {
-    if (!SceneReady()) {
-        return 0;
-    }
+extern "C" void NativeWorldBegin(const float view[3][4], int blended) {
     if (!g_packed) {
         Pack();
     }
-    g_started = gx::PerfListStart();
+    g_started = PartStart();
     g_blended = blended != 0;
     g_queue.clear();
     g_materials.clear();
@@ -297,32 +358,23 @@ extern "C" int NativeWorldBegin(const float view[3][4], int blended) {
     g_lightSets.assign(1, WorldLights{});
     g_numIndices = g_cull = g_lights = 0;
     g_bicubic = false;
-    const gx::State& s = gx::g_state;
     std::memset(&g_uniforms, 0, sizeof(g_uniforms));
     std::memcpy(g_uniforms.view, view, sizeof(g_uniforms.view));
-    std::memcpy(g_uniforms.proj, s.projection, sizeof(s.projection));
-    std::memcpy(g_uniforms.fog, s.fog, sizeof(s.fog));
-    for (int c = 0; c < 4; c++) {
-        g_uniforms.fogColor[c] = s.fogColor[c] / 255.0f;
-    }
-    g_fog = s.fogType & 7;
-    g_uniforms.tint = gx::g_worldTint.load(std::memory_order_relaxed);
-    return 1;
+    std::memcpy(g_uniforms.proj, g_view.projection, sizeof(g_view.projection));
+    std::memcpy(g_uniforms.fog, g_view.fog, sizeof(g_view.fog));
+    std::memcpy(g_uniforms.fogColor, g_view.fogColor, sizeof(g_view.fogColor));
+    g_fog = g_view.fogType;
+    g_uniforms.tint = g_worldTint.load(std::memory_order_relaxed);
 }
 
-extern "C" void NativeWorldMaterial(const void* texObj, const void* tlutObj, unsigned cull) {
-    SceneMaterial m = {};
-    if (texObj != nullptr) {
-        // (The level's textures all have the same filters.)
-        bool bicubic = false;
-        SceneTexture(texObj, tlutObj, &m, &bicubic);
-        g_bicubic |= bicubic;
-    }
-    g_materials.push_back(m);
-    g_cull = cull;
+extern "C" void NativeWorldMaterial(const NativeTexture* texture, int cull) {
+    bool bicubic;
+    g_materials.push_back(MaterialFor(texture, &bicubic));
+    g_bicubic |= bicubic;  // (the level's textures all have the same filters)
+    g_cull = (uint32_t)cull;
 }
 
-extern "C" void NativeWorldLights(const void* const* lightObjs, int count) {
+extern "C" void NativeWorldLights(const NativeLight* const* lights, int count) {
     g_lights = 0;
     if (count == 0) {
         return;
@@ -330,13 +382,13 @@ extern "C" void NativeWorldLights(const void* const* lightObjs, int count) {
     WorldLights set = {};
     set.count = (uint32_t)std::min(count, 3);
     for (uint32_t i = 0; i < set.count; i++) {
-        const auto* l = static_cast<const gx::LightObj*>(lightObjs[i]);
+        const NativeLight* l = lights[i];
         WorldLight& to = set.lights[i];
         for (int c = 0; c < 4; c++) {
             to.color[c] = l->color[c] / 255.0f;
         }
         for (int c = 0; c < 3; c++) {
-            to.pos[c] = l->pos[c], to.dir[c] = l->dir[c], to.a[c] = l->a[c], to.k[c] = l->k[c];
+            to.pos[c] = l->pos[c], to.dir[c] = l->dir[c], to.a[c] = l->angle[c], to.k[c] = l->distance[c];
         }
     }
     g_lights = (uint32_t)g_lightSets.size();
@@ -349,20 +401,56 @@ extern "C" void NativeWorldChunk(unsigned chunk) {
     }
     g_queue.push_back({chunk, (uint8_t)g_cull, g_lights != 0});
     g_records[chunk] = (uint32_t)(g_materials.size() - 1) | g_lights << 16;
-    g_numIndices += (g_chunks[chunk].numVertices - 2) * 3;
+    g_numIndices += NumIndices(g_chunks[chunk]);
 }
 
 extern "C" void NativeWorldEnd(void) {
     if (!g_queue.empty()) {
-        const gx::EfbPass pass = gx::EfbOpen();
-        id<MTLRenderCommandEncoder> e = Verifying() ? pass.verify : pass.encoder;
-        if (e != nil) {
-            Encode(e);
-        }
-        gx::EfbBoundOther();
-        if (Verifying()) {
-            gx::EfbNativeDrew();
-        }
+        Encode(OpenPicture(For::kScene));
     }
-    gx::PerfListEnd(g_started, NATIVE_BIN_WORLD);
+    PartEnd(NATIVE_PART_WORLD, g_started);
+}
+
+extern "C" void NativeShadowsBegin(const float view[3][4], const NativeTexture* blob) {
+    if (!g_packed) {
+        Pack();
+    }
+    g_started = PartStart();
+    g_darkened.clear();
+    g_shadows.clear();
+    g_shadowRecords.assign(g_chunks.size(), 0);
+    bool bicubic;  // (a mask: never)
+    g_shadowMaterials.assign(1, MaterialFor(blob, &bicubic));
+    g_shadowIndices = 0;
+    std::memcpy(g_shadowUniforms.view, view, sizeof(g_shadowUniforms.view));
+    std::memcpy(g_shadowUniforms.proj, g_view.projection, sizeof(g_view.projection));
+}
+
+extern "C" void NativeShadowAdd(const NativeShadow* shadow) {
+    SceneShadow s = {};
+    std::memcpy(s.across, shadow->across, sizeof(s.across));
+    std::memcpy(s.down, shadow->down, sizeof(s.down));
+    s.fade = shadow->fade;
+    g_shadows.push_back(s);
+}
+
+extern "C" void NativeShadowChunk(unsigned chunk, const NativeTexture* texture, int cull) {
+    if (chunk >= g_chunks.size() || g_chunks[chunk].numVertices < 3 || g_shadows.empty()) {
+        return;
+    }
+    uint32_t& record = g_shadowRecords[chunk];
+    if (record == 0) {
+        record = (uint32_t)g_shadowMaterials.size();
+        bool bicubic;
+        g_shadowMaterials.push_back(MaterialFor(texture, &bicubic));
+    }
+    g_darkened.push_back({chunk, (uint16_t)(g_shadows.size() - 1), (uint8_t)cull});
+    g_shadowIndices += NumIndices(g_chunks[chunk]);
+}
+
+extern "C" void NativeShadowsEnd(void) {
+    if (!g_darkened.empty() && g_shadowMaterials[0].textured != 0) {
+        EncodeShadows(OpenPicture(For::kScene));
+    }
+    PartEnd(NATIVE_PART_SHADOWS, g_started);
 }

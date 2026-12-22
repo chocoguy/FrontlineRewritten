@@ -1,6 +1,6 @@
 #include "render/DrawContext.h"
 
-#include <dolphin/gx.h>
+#include "frontline/scene.h"
 
 CDrawContext::CDrawContext(const CMatrix& view, const CMatrix& proj, const CMatrix& clip,
                            const CMatrix& screen, int arg4) {
@@ -25,8 +25,5 @@ CDrawContext::CDrawContext(const CMatrix& view, const CMatrix& proj, const CMatr
     m_ClipScreen.Multiply(*m_pClip, *m_pScreen);
     m_ViewScreen.Multiply(m_ViewProj, m_ClipScreen);
 
-    GXSetProjection(m_pProj->m, GX_PERSPECTIVE);
-    f32 mtx[3][4];
-    m_pView->GetGAMECUBEMatrix34(mtx);
-    GXLoadPosMtxImm(mtx, GX_PNMTX0);
+    NativeSetProjection(m_pProj->m, 0);
 }

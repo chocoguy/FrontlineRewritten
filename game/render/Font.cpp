@@ -2,12 +2,13 @@
 // which collects the glyphs into stringPacket and queues it on the render
 // list; Link then draws the glyphs as textured quads.
 #include "render/Font.h"
-#include <dolphin/gx.h>
 #include "render/Screen.h"
 #include "math/MathFun.h"
 #include "render/RenderList.h"
 #include "render/Shape.h"
+#include "render/ScreenSpace.h"
 #include "render/Viewport.h"
+#include "frontline/scene.h"
 #include "stdarg.h"
 #include "stdio.h"
 #include "string.h"
@@ -92,93 +93,49 @@ void CFontDriver::Draw(FONT*, const FONTCHAR* ch, float x, float y) {
 
 CFontDriver::~CFontDriver() {}
 
-// Vertex colors are 0..0x7F (0x80 = full); GX wants 0..0xFF.
-static inline u8 VtxColor(u8 c) {
-    return MathFunClamp<int>(c * 2, 0, 0xFF);
+// A queued glyph's place on the screen, in whole pixels (the console's
+// vertices had 16-bit ones), and in the texture.
+struct GlyphBox {
+    s16 x0, y0, x1, y1;
+    f32 u0, v0, u1, v1;
+};
+static GlyphBox BoxOf(const CFontGlyph& glyph, const CFontPacket& packet, const CTexture& texture) {
+    const f32 sx = packet.scaleX, sy = packet.scaleY;
+    const s16 texWidth = texture.m_width;
+    const s32 texHeight = texture.m_height;
+    GlyphBox box;
+    box.x0 = (s16)(sx * glyph.x);
+    box.y0 = (s16)(sy * glyph.y);
+    box.x1 = (s16)(sx * (glyph.x + glyph.width));
+    box.y1 = (s16)(sy * (glyph.y + glyph.height));
+    box.u0 = (float)glyph.texX / (float)texWidth;
+    box.u1 = (float)(glyph.texX + glyph.width) / (float)texWidth;
+    box.v0 = (float)glyph.texY / (float)texHeight;
+    box.v1 = (float)(glyph.texY + glyph.height) / (float)texHeight;
+    return box;
 }
 
-void CFont::Link(CDmaTag* tags, CDmaPacket& packet) {
+// Draws the queued strings.
+void CFont::Link(CDmaTag* tags, CDmaPacket&) {
     if (tags == NULL) {
         return;
     }
-
-    f32 savedProjection[7];
-    f32 projection[4][4];
-    f32 view[3][4];
-    GXGetProjectionv(savedProjection);
-    // Widescreen: the 640 x 448 screen in the middle, the margins beyond it.
-    C_MTXOrtho(projection, 448.0f * g_viewport.m_top, 448.0f * g_viewport.m_bottom,
-               (640.0f + 2 * g_nativeWideMargin) * g_viewport.m_left - g_nativeWideMargin,
-               (640.0f + 2 * g_nativeWideMargin) * g_viewport.m_right - g_nativeWideMargin, 5.0f, 2000.0f);
-    GXSetProjection(projection, GX_ORTHOGRAPHIC);
-    PSMTXIdentity(view);
-    view[2][3] = -1200.0f;
-    GXLoadPosMtxImm(view, 0);
-    GXClearVtxDesc();
-    GXSetVtxDesc(9, 1);
-    GXSetVtxDesc(0xB, 1);
-    GXSetVtxDesc(0xD, 1);
-    GXSetVtxAttrFmt(0, 9, 1, 3, 0);
-    GXSetVtxAttrFmt(0, 0xB, 1, 5, 0);
-    GXSetVtxAttrFmt(0, 0xD, 1, 4, 0);
-    GXSetNumChans(1);
-    GXSetNumTexGens(1);
-    GXSetTexCoordGen2(0, 1, 4, 0x3C, 0, 0x7D);
-    GXSetNumTevStages(2);
-    GXSetBlendMode(1, 4, 5, 5);
-    GXSetZMode(0, 7, 0);
-    GXSetTevOrder(0, 0, 0, 4);
-    GXSetTevColorIn(0, 0xF, 8, 0xA, 0xF);
-    GXSetTevColorOp(0, 0, 0, 0, 1, 0);
-    GXSetTevAlphaIn(0, 7, 4, 5, 7);
-    GXSetTevAlphaOp(0, 0, 0, 0, 1, 0);
-    GXSetTevOrder(1, 0xFF, 0x100, 0xFF);
-    GXSetTevColorIn(1, 0xF, 0xF, 0xF, 0);
-    GXSetTevColorOp(1, 0, 0, 1, 1, 0);
-    GXSetTevAlphaIn(1, 7, 7, 7, 0);
-    GXSetTevAlphaOp(1, 0, 0, 1, 1, 0);
-    m_texture->Load(packet, NULL);
-
+    const CScreenSpace screen;
+    NativeFlatBegin(NATIVE_PART_2D, screen.m_view);
+    NativeFlatMaterial(&m_texture->m_native, NATIVE_BRIGHT_TWICE);
     for (CDmaTag* tag = tags; tag != NULL; tag = tag->m_next) {
-        CFontPacket* p = (CFontPacket*)tag->m_data;
-        int n = p->numGlyphs;
-        if (n == 0) {
-            continue;
-        }
-        float sx = p->scaleX;
-        float sy = p->scaleY;
-        u8 r = p->color.r;
-        u8 g = p->color.g;
-        u8 b = p->color.b;
-        u8 a = p->color.a;
-        GXBegin(0x80, 0, n * 4);  // quads
-        CFontGlyph* glyph = p->glyphs;
-        for (int i = 0; i < n; i++, glyph++) {
-            s16 texWidth = m_texture->m_width;
-            s32 texHeight = m_texture->m_height;
-            float x0 = sx * glyph->x;
-            float y0 = sy * glyph->y;
-            float u0 = (float)glyph->texX / (float)texWidth;
-            float u1 = (float)(glyph->texX + glyph->width) / (float)texWidth;
-            float v0 = (float)glyph->texY / (float)texHeight;
-            float v1 = (float)(glyph->texY + glyph->height) / (float)texHeight;
-            float x1 = sx * (glyph->x + glyph->width);
-            float y1 = sy * (glyph->y + glyph->height);
-            GXPosition3s16(x0, y0, 0);
-            GXColor4u8(VtxColor(r), VtxColor(g), VtxColor(b), VtxColor(a));
-            GXTexCoord2f32(u0, v0);
-            GXPosition3s16(x1, y0, 0);
-            GXColor4u8(VtxColor(r), VtxColor(g), VtxColor(b), VtxColor(a));
-            GXTexCoord2f32(u1, v0);
-            GXPosition3s16(x1, y1, 0);
-            GXColor4u8(VtxColor(r), VtxColor(g), VtxColor(b), VtxColor(a));
-            GXTexCoord2f32(u1, v1);
-            GXPosition3s16(x0, y1, 0);
-            GXColor4u8(VtxColor(r), VtxColor(g), VtxColor(b), VtxColor(a));
-            GXTexCoord2f32(u0, v1);
+        const CFontPacket* p = (const CFontPacket*)tag->m_data;
+        const u32 color = VtxColors(p->color.r, p->color.g, p->color.b, p->color.a);
+        for (int i = 0; i < p->numGlyphs; i++) {
+            const GlyphBox box = BoxOf(p->glyphs[i], *p, *m_texture);
+            NativeCorner* corner = NativeFlatShape(4, 0);
+            NativeCornerSet(corner++, box.x0, box.y0, 0.0f, color, box.u0, box.v0);
+            NativeCornerSet(corner++, box.x1, box.y0, 0.0f, color, box.u1, box.v0);
+            NativeCornerSet(corner++, box.x1, box.y1, 0.0f, color, box.u1, box.v1);
+            NativeCornerSet(corner++, box.x0, box.y1, 0.0f, color, box.u0, box.v1);
         }
     }
-    GXSetProjectionv(savedProjection);
+    NativeFlatEnd();
 }
 
 // Copies the string's header and glyphs into the packet.

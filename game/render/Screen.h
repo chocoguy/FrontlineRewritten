@@ -3,7 +3,6 @@
 #define _GAME_SCREEN_H_
 
 #include "types.h"
-#include <dolphin/gx.h>
 #include "core/GameTypes.h"
 #include "render/Color.h"
 #include "math/Matrix.h"
@@ -90,13 +89,11 @@ public:
     /* 0xA4 */ u32 m_field;  // flips at each swap (interlace field)
     /* 0xA8 */ s32 m_retraces;  // retraces since the last swap
     /* 0xAC */ bool m_missedFrame;
-    /* 0xB0 */ GXRenderModeObj* m_pRenderMode;  // points at m_renderMode
-    /* 0xB4 */ GXRenderModeObj m_renderMode;
+    int m_frameWidth;  // the frame's, in the console's pixels: 640 x 448, or wider
+    int m_frameHeight;
     /* 0xF0 */ void* m_frameBuffer1;
     /* 0xF4 */ void* m_frameBuffer2;
     /* 0xF8 */ void* m_pDrawBuffer;  // the frame buffer being drawn
-    /* 0xFC */ void* m_fifo;
-    /* 0x100 */ void* m_pFifoObj;
 
     static void Capture();  // 0x8001B684
     int GetDepthBufferMax();  // 0x8001B840
@@ -108,6 +105,7 @@ public:
     // from now on, with the 2D's 640 x 448 screen in the middle. For a
     // level; the screen stays that wide until the process restarts.
     void NativeSetRenderWidth(int width);
+    void SetFrame();
 };
 
 // The screen as interlaced fields (size 0x110); vtable 0x80181D64

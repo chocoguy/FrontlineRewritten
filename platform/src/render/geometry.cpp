@@ -8,25 +8,25 @@ namespace frontline::render {
 
 bool Triangles(uint32_t op, uint32_t count, uint32_t first, std::vector<uint32_t>* out) {
     switch (op & 0xF8) {
-    case 0x80:
-    case 0x88:
+    case kQuads:
+    case kQuads + 8:
         for (uint32_t i = 0; i + 3 < count; i += 4) {
             const uint32_t v = first + i;
             out->insert(out->end(), {v, v + 1, v + 2, v, v + 2, v + 3});
         }
         return true;
-    case 0x90:
+    case kTriangles:
         for (uint32_t i = 0; i + 2 < count; i += 3) {
             out->insert(out->end(), {first + i, first + i + 1, first + i + 2});
         }
         return true;
-    case 0x98:
+    case kStrip:
         for (uint32_t i = 0; i + 2 < count; i++) {
             const uint32_t v = first + i, odd = i & 1;
             out->insert(out->end(), {v + odd, v + 1 - odd, v + 2});
         }
         return true;
-    case 0xA0:
+    case kFan:
         for (uint32_t i = 2; i < count; i++) {
             out->insert(out->end(), {first, first + i - 1, first + i});
         }
@@ -37,8 +37,7 @@ bool Triangles(uint32_t op, uint32_t count, uint32_t first, std::vector<uint32_t
 }
 
 bool DecodeSkin(const SkinList* lists, uint32_t count, const uint8_t* positions, const uint8_t* normals,
-                const uint8_t* texCoords, std::vector<SkinVertex>* vertices, std::vector<uint32_t>* indices,
-                std::vector<uint32_t>* ends) {
+                const uint8_t* texCoords, std::vector<SkinVertex>* vertices, std::vector<uint32_t>* indices) {
     uint8_t slots[32] = {};
     for (uint32_t l = 0; l < count; l++) {
         const SkinList& list = lists[l];
@@ -68,7 +67,6 @@ bool DecodeSkin(const SkinList* lists, uint32_t count, const uint8_t* positions,
                 vertices->push_back(v);
             }
         }
-        ends->push_back((uint32_t)indices->size());
     }
     return true;
 }

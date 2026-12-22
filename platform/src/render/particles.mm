@@ -11,12 +11,10 @@
 
 // The game's headers define BOOL as int; Objective-C's is bool.
 #define BOOL FRONTLINE_GAME_BOOL
+#include "effects.h"
 #include "frontline/hooks.h"
 #include "geometry.h"
-#include "gx/gx_efb.h"
-#include "gx/gx_metal.h"
-#include "gx/gx_state.h"
-#include "mode.h"
+#include "perf.h"
 #include "scene_gpu.h"
 #include "scene_shader.h"
 #undef BOOL
@@ -43,12 +41,12 @@ std::vector<NativeEmitter> g_given;          // to be sampled at the end
 std::vector<std::array<float, 16>> g_places;  // (theirs, which `world` points at)
 ParticleUniforms g_uniforms;
 uint32_t g_fog, g_particles;
-float g_view[3][4];
-const void *g_texObj, *g_tlutObj;
+float g_camera[3][4];
+const NativeTexture* g_texture;
+uint64_t g_started;
 bool g_bicubic;
 MTLViewport g_viewport;
 MTLScissorRect g_scissor;
-id<MTLDepthStencilState> g_depth;
 
 // Six indices for every four vertices, for as many particles as a draw has had.
 id<MTLBuffer> g_quads;
@@ -59,7 +57,7 @@ void MakeQuads(uint32_t count) {
         return;
     }
     g_numQuads = std::max(count, 4096u);
-    g_quads = [gx::Device() newBufferWithLength:(NSUInteger)g_numQuads * 24 options:MTLResourceStorageModeShared];
+    g_quads = [Device() newBufferWithLength:(NSUInteger)g_numQuads * 24 options:MTLResourceStorageModeShared];
     uint32_t* to = static_cast<uint32_t*>(g_quads.contents);
     for (uint32_t q = 0; q < g_numQuads; q++) {
         for (const uint32_t corner : {0u, 1u, 2u, 0u, 2u, 3u}) {
@@ -69,15 +67,15 @@ void MakeQuads(uint32_t count) {
 }
 
 // Draws the pass; into the particle buffer, whose pixels are `divisor` of the
-// EFB's a side, if it isn't 0. `repeat` times (FRONTLINE_PARTICLE_REPEAT).
+// picture's a side, if it isn't 0. `repeat` times (FRONTLINE_PARTICLE_REPEAT).
 void Encode(id<MTLRenderCommandEncoder> e, uint32_t divisor, uint32_t repeat) {
     uint32_t emitterAt, emissionAt, materialAt;
     id<MTLBuffer> emitters =
-        gx::EfbUpload(g_emitters.data(), (uint32_t)(g_emitters.size() * sizeof(SceneEmitter)), &emitterAt);
+        Upload(g_emitters.data(), (uint32_t)(g_emitters.size() * sizeof(SceneEmitter)), &emitterAt);
     id<MTLBuffer> emissions =
-        gx::EfbUpload(g_emissions.data(), (uint32_t)(g_emissions.size() * sizeof(NativeEmission)), &emissionAt);
+        Upload(g_emissions.data(), (uint32_t)(g_emissions.size() * sizeof(NativeEmission)), &emissionAt);
     id<MTLBuffer> materials =
-        gx::EfbUpload(g_materials.data(), (uint32_t)(g_materials.size() * sizeof(SceneMaterial)), &materialAt);
+        Upload(g_materials.data(), (uint32_t)(g_materials.size() * sizeof(SceneMaterial)), &materialAt);
     if (emitters == nil || emissions == nil || materials == nil) {
         return;
     }
@@ -86,14 +84,14 @@ void Encode(id<MTLRenderCommandEncoder> e, uint32_t divisor, uint32_t repeat) {
     if (divisor != 0) {
         const double d = divisor;
         viewport.originX /= d, viewport.originY /= d, viewport.width /= d, viewport.height /= d;
-        // Every pixel of the buffer the scissor touches (it ends at the EFB's
+        // Every pixel of the buffer the scissor touches (it ends at the picture's
         // edge at the latest, and the buffer's size is rounded up).
         const NSUInteger x1 = (scissor.x + scissor.width + divisor - 1) / divisor;
         const NSUInteger y1 = (scissor.y + scissor.height + divisor - 1) / divisor;
         scissor.x /= divisor, scissor.y /= divisor;
         scissor.width = x1 - scissor.x, scissor.height = y1 - scissor.y;
     }
-    [e setDepthStencilState:g_depth];
+    [e setDepthStencilState:DepthState(true, false)];
     [e setCullMode:MTLCullModeNone];
     [e setViewport:viewport];
     [e setScissorRect:scissor];
@@ -104,7 +102,7 @@ void Encode(id<MTLRenderCommandEncoder> e, uint32_t divisor, uint32_t repeat) {
     [e setFragmentBuffer:materials offset:materialAt atIndex:kParticleMaterials];
     PipelineKey key;
     key.fog = g_fog;
-    key.blended = true;
+    key.particleBuffer = divisor != 0;
     int blend = -1, bicubic = -1;
     for (uint32_t r = 0; r < repeat; r++) {
         for (uint32_t i = 0; i < g_draws.size(); i++) {
@@ -112,11 +110,9 @@ void Encode(id<MTLRenderCommandEncoder> e, uint32_t divisor, uint32_t repeat) {
             if (d.blend != blend || d.bicubic != bicubic) {
                 blend = d.blend;
                 bicubic = key.bicubic = d.bicubic;
-                // GXSetBlendMode's: source alpha and one, the destination less
-                // the source, source alpha and the rest.
-                key.blend = blend == NATIVE_PARTICLES_ADD        ? gx::EfbBlendKeyFor(1, 4, 1, divisor != 0)
-                            : blend == NATIVE_PARTICLES_SUBTRACT ? gx::EfbBlendKeyFor(3, 1, 1, divisor != 0)
-                                                                 : gx::EfbBlendKeyFor(1, 4, 5, divisor != 0);
+                key.blend = blend == NATIVE_PARTICLES_ADD        ? Blend::kAdd
+                            : blend == NATIVE_PARTICLES_SUBTRACT ? Blend::kSubtract
+                                                                 : Blend::kAlpha;
                 [e setRenderPipelineState:ScenePipeline(key, @"particle_vertex", @"particle_fragment")];
             }
             [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle
@@ -127,18 +123,19 @@ void Encode(id<MTLRenderCommandEncoder> e, uint32_t divisor, uint32_t repeat) {
                        instanceCount:1
                           baseVertex:0
                         baseInstance:i];
+            PerfDrew(d.particles * 2);
         }
     }
 }
 
-// The EFB's pixels the pass covers, reckoned.
+// The picture's pixels the pass covers, reckoned.
 double Cover() {
     ParticleCover onto = {{g_viewport.originX, g_viewport.originY, g_viewport.width, g_viewport.height},
                           {(double)g_scissor.x, (double)g_scissor.y, (double)g_scissor.width, (double)g_scissor.height},
                           {},
                           {}};
     std::memcpy(onto.proj, g_uniforms.proj, sizeof(onto.proj));
-    std::memcpy(onto.view, g_view, sizeof(onto.view));
+    std::memcpy(onto.view, g_camera, sizeof(onto.view));
     // Different ones every frame, and smoothed: one right at the camera can be
     // worth the rest together, and the picture shouldn't change with whether
     // it's among them.
@@ -154,10 +151,10 @@ double Cover() {
         e.emissions = &g_emissions[g_emitters[i].emission];
         pixels += EmitterCover(e, onto, stride, &next);
     }
-    if (gx::EfbFrame() - frame > 1) {
+    if (FrameNumber() - frame > 1) {
         smooth = pixels;  // none were drawn just before
     }
-    frame = gx::EfbFrame();
+    frame = FrameNumber();
     smooth += (pixels - smooth) * kSmoothing;
     return smooth;
 }
@@ -168,10 +165,8 @@ double Cover() {
 using namespace frontline;
 using namespace frontline::render;
 
-extern "C" int NativeEmittersBegin(const float view[3][4]) {
-    if (!SceneReady()) {
-        return 0;
-    }
+extern "C" void NativeEmittersBegin(const float view[3][4]) {
+    g_started = PartStart();
     g_draws.clear();
     g_emitters.clear();
     g_emissions.clear();
@@ -179,17 +174,13 @@ extern "C" int NativeEmittersBegin(const float view[3][4]) {
     g_given.clear();
     g_places.clear();
     g_particles = 0;
-    g_texObj = g_tlutObj = nullptr;
-    std::memcpy(g_view, view, sizeof(g_view));
-    const gx::State& s = gx::g_state;
+    g_texture = nullptr;
+    std::memcpy(g_camera, view, sizeof(g_camera));
     std::memset(&g_uniforms, 0, sizeof(g_uniforms));
-    std::memcpy(g_uniforms.proj, s.projection, sizeof(s.projection));
-    std::memcpy(g_uniforms.fog, s.fog, sizeof(s.fog));
-    for (int c = 0; c < 4; c++) {
-        g_uniforms.fogColor[c] = s.fogColor[c] / 255.0f;
-    }
-    g_fog = s.fogType & 7;
-    return 1;
+    std::memcpy(g_uniforms.proj, g_view.projection, sizeof(g_view.projection));
+    std::memcpy(g_uniforms.fog, g_view.fog, sizeof(g_view.fog));
+    std::memcpy(g_uniforms.fogColor, g_view.fogColor, sizeof(g_view.fogColor));
+    g_fog = g_view.fogType;
 }
 
 extern "C" void NativeEmitterAdd(const NativeEmitter* from) {
@@ -198,15 +189,12 @@ extern "C" void NativeEmitterAdd(const NativeEmitter* from) {
     if (particles == 0) {
         return;
     }
-    if (g_materials.empty() || e.texObj != g_texObj || e.tlutObj != g_tlutObj) {
-        SceneMaterial m;
-        SceneTexture(e.texObj, e.tlutObj, &m, &g_bicubic);
-        g_materials.push_back(m);
-        g_texObj = e.texObj;
-        g_tlutObj = e.tlutObj;
+    if (g_materials.empty() || e.texture != g_texture) {
+        g_materials.push_back(MaterialFor(e.texture, &g_bicubic));
+        g_texture = e.texture;
     }
     SceneEmitter to = {};
-    Compose(e.world, g_view, to.place);
+    Compose(e.world, g_camera, to.place);
     auto copy = [](float* into, const float* values, int count) { std::memcpy(into, values, (size_t)count * 4); };
     copy(to.right, e.right, 3), copy(to.up, e.up, 3), copy(to.forward, e.forward, 3);
     copy(to.pos, e.pos, 3), copy(to.posRange, e.posRange, 3);
@@ -229,25 +217,24 @@ extern "C" void NativeEmitterAdd(const NativeEmitter* from) {
 }
 
 extern "C" void NativeEmittersEnd(void) {
-    if (g_draws.empty() || !gx::EfbRect(&g_viewport, &g_scissor)) {
-        return;
+    if (!g_draws.empty() && ViewRect(&g_viewport, &g_scissor)) {
+        uint32_t most = 0;
+        bool subtracts = false;
+        for (const Draw& d : g_draws) {
+            most = std::max(most, d.particles);
+            subtracts |= d.blend == NATIVE_PARTICLES_SUBTRACT;
+        }
+        MakeQuads(most);
+        HeldParticles held = {};
+        held.systems = (uint32_t)g_draws.size();
+        held.particles = g_particles;
+        held.subtracts = subtracts;
+        held.scissor = g_scissor;
+        held.pixels = FastSmokeOn() ? Cover() : 0;
+        held.draw = ^(id<MTLRenderCommandEncoder> encoder, uint32_t divisor, uint32_t repeat) {
+            Encode(encoder, divisor, repeat);
+        };
+        HoldParticles(held);
     }
-    uint32_t most = 0;
-    bool subtracts = false;
-    for (const Draw& d : g_draws) {
-        most = std::max(most, d.particles);
-        subtracts |= d.blend == NATIVE_PARTICLES_SUBTRACT;
-    }
-    MakeQuads(most);
-    g_depth = gx::EfbDepthState();
-    gx::EfbParticles held = {};
-    held.draws = (uint32_t)g_draws.size();
-    held.quads = g_particles;
-    held.subtracts = subtracts;
-    held.scissor = g_scissor;
-    held.pixels = gx::EfbFastSmoke() ? Cover() : 0;
-    held.draw = ^(id<MTLRenderCommandEncoder> encoder, uint32_t divisor, uint32_t repeat) {
-        Encode(encoder, divisor, repeat);
-    };
-    gx::EfbHoldParticles(held);
+    PartEnd(NATIVE_PART_PARTICLES, g_started);
 }

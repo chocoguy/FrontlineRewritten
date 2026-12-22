@@ -13,7 +13,7 @@
 #include "math/Vector.h"
 #include "render/Color.h"
 #include "render/LevelLight.h"
-#include <dolphin/gx.h>
+#include "frontline/scene.h"
 
 class CAnimLightManager;
 struct CColor;
@@ -73,16 +73,33 @@ public:
         m_color[3] = 1.0f;
         m_spotAngle = 90.0f;
         m_radius = 10.0f;
-        GXColor color;
-        color.r = 255.0f * m_color[0];
-        color.g = 255.0f * m_color[1];
-        color.b = 255.0f * m_color[2];
-        color.a = 0xFF;
-        GXInitLightColor(&m_lightObj, color);
         CVector3 dir = *(const CVector3*)m_localToWorld.m[1];
-        GXInitLightDir(&m_lightObj, dir.x, dir.y, dir.z);
-        GXInitLightDistAttn(&m_lightObj, 0.5f * m_radius, 0.15f, 2);
-        GXInitLightSpot(&m_lightObj, 57.295776f * m_spotAngle, 2);
+        const NativeLight none = {};
+        m_native = none;
+        m_native.dir[0] = -dir.x;
+        m_native.dir[1] = -dir.y;
+        m_native.dir[2] = -dir.z;
+        m_native.angle[0] = 1.0f;  // (the same all around: the spot's angle is past 90 degrees)
+        SetFalloff(0.15f, FALLOFF_MEDIUM);
+    }
+
+    // How it falls off, to be `brightness` at half its radius: by the distance
+    // and its square alike, or by the square.
+    enum EFalloff { FALLOFF_MEDIUM, FALLOFF_STEEP };
+    void SetFalloff(f32 brightness, EFalloff falloff) {
+        const f32 distance = 0.5f * m_radius, rest = 1.0f - brightness;
+        f32* k = m_native.distance;
+        k[0] = 1.0f;
+        k[1] = k[2] = 0.0f;
+        if (distance < 0.0f) {
+            return;
+        }
+        if (falloff == FALLOFF_MEDIUM) {
+            k[1] = 0.5f * rest / (brightness * distance);
+            k[2] = 0.5f * rest / (brightness * distance * distance);
+        } else {
+            k[2] = rest / (brightness * distance * distance);
+        }
     }
 
     // The scene's words (extent links, then the light list links), pointers
@@ -95,7 +112,7 @@ public:
     u32 field_0x20;
     void* field_0x24;
     void* field_0x28;
-    /* 0x2C */ GXLightObj m_lightObj;
+    /* 0x2C */ NativeLight m_native;  // as it's drawn with
     /* 0x70 */ CMatrix m_localToWorld;
     /* 0xB0 */ f32 m_color[4];  // rgba; animated lights use 0..255
     /* 0xC0 */ f32 m_spotAngle;  // radians

@@ -1,4 +1,4 @@
-// Rewritten's corrected lighting: the scene's point lights for the Modern
+// Rewritten's corrected lighting: the scene's point lights for the
 // renderer (render/Lighting.h).
 //
 // The original folds the strongest light near an object into one of its
@@ -11,7 +11,8 @@
 #include "math/Matrix.h"
 #include "frontline/hooks.h"
 #include "render/Lighting.h"
-#include "frontline/render.h"
+#include "dolphin/mtx.h"
+#include "frontline/scene.h"
 
 void NativeFlashLightTest(const CMatrix& worldToCamera);  // flash_lights.cpp
 
@@ -32,7 +33,7 @@ void NativeGatherSceneLights(const CLightDrawList* list, const CMatrix& worldToC
         PSMTXMultVec(view, &pos.x, out.pos);  // as the compartments place them (CCPTMatBin::Link)
         out.radius = light->m_radius;
         for (int c = 0; c < 3; c++) {
-            out.color[c] = light->m_color[c] / 255.0f;  // (0..255, as the folds and GX take them)
+            out.color[c] = light->m_color[c] / 255.0f;  // (0..255, as the folds take them)
         }
     }
     NativeSceneLights(lights, count);

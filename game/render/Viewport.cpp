@@ -1,7 +1,6 @@
 #include "render/Viewport.h"
 
-#include <dolphin/gx.h>
-#include <dolphin/vi.h>
+#include "frontline/scene.h"
 #include "render/Screen.h"
 
 void CViewport::SetRect(float left, float top, float right, float bottom) {
@@ -21,12 +20,8 @@ void CViewport::SetViewport(CScreen& screen) const {
     float y = screenHeight * m_top;
     float w = screenWidth * m_width;
     float h = screenHeight * m_height;
-    if (screen.m_pRenderMode->field_rendering) {
-        GXSetViewportJitter(x, y, w, h, 0.0f, 1.0f, VIGetNextField());
-    } else {
-        GXSetViewport(x, y, w, h, 0.0f, 1.0f);
-    }
-    GXSetScissor(x, y, w, h);
+    NativeSetViewport(x, y, w, h);
+    NativeSetScissor(x, y, w, h);
 }
 
 // Maps clip space onto this viewport's rectangle (in clip space of the screen).

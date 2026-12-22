@@ -18,7 +18,7 @@
 #include "ui/ShellMenu.h"
 #include "core/Main.h"
 #include "math/MathFun.h"
-#include "dolphin/gx.h"
+#include "frontline/scene.h"
 
 #define BIG_FLOAT 3.4028235e38f
 
@@ -44,51 +44,22 @@ struct STracerDraw {
     /* 0x40 */ f32 m_width;
 };
 
-void CProjectileBulletRenderBin::Link(CDmaTag* tag, CDmaPacket& packet) {
-    GXClearVtxDesc();
-    GXSetVtxDesc(9, 1);   // GX_VA_POS, direct
-    GXSetVtxDesc(11, 1);  // GX_VA_CLR0, direct
-    GXSetVtxDesc(13, 1);  // GX_VA_TEX0, direct
-    GXSetVtxAttrFmt(0, 9, 1, 4, 0);   // xyz f32
-    GXSetVtxAttrFmt(0, 11, 1, 5, 0);  // rgba8
-    GXSetVtxAttrFmt(0, 13, 1, 4, 0);  // st f32
-    GXSetNumChans(1);
-    GXSetNumTexGens(1);
-    GXSetTexCoordGen2(0, 1, 4, 0x3C, 0, 0x7D);
-    GXSetNumTevStages(1);
-    GXSetBlendMode(1, 4, 5, 5);
-    GXSetZMode(1, 3, 0);  // test, no write
-    GXSetCullMode(0);
-    GXSetTevOrder(0, 0, 0, 4);
-    GXSetTevColorIn(0, 0xF, 8, 0xA, 0xF);
-    GXSetTevColorOp(0, 0, 0, 1, 1, 0);
-    GXSetTevAlphaIn(0, 7, 4, 5, 7);
-    GXSetTevAlphaOp(0, 0, 0, 2, 1, 0);
-    GXSetChanCtrl(4, 0, 0, 1, 0, 0, 2);
-    m_texture.Load(packet, NULL);
-    for (; tag != NULL; tag = tag->m_next) {
+// Draws the queued tracers.
+void CProjectileBulletRenderBin::Link(CDmaTag* tags, CDmaPacket&) {
+    f32 view[3][4];
+    g_WorldToCamera.GetGAMECUBEMatrix34(view);
+    NativeFlatBegin(NATIVE_PART_TRACERS, view);
+    NativeFlatMaterial(&m_texture.m_native, NATIVE_BRIGHT_TRACER);
+    for (CDmaTag* tag = tags; tag != NULL; tag = tag->m_next) {
         CVector3 verts[4];
         ((STracer*)tag->m_data)->GetVerts(verts);
-        f32 mtx[3][4];
-        g_WorldToCamera.GetGAMECUBEMatrix34(mtx);
-        GXLoadPosMtxImm(mtx, 0);
-        GXSetCurrentMtx(0);
-        GXBegin(0x80, 0, 4);  // GX_QUADS
-        GXPosition3f32(verts[0].x, verts[0].y, verts[0].z);
-        GXColor4u8(0xFF, 0xFF, 0xFF, 0xFF);
-        GXTexCoord2f32(0.0f, 0.0f);
-        GXPosition3f32(verts[1].x, verts[1].y, verts[1].z);
-        GXColor4u8(0xFF, 0xFF, 0xFF, 0xFF);
-        GXTexCoord2f32(0.0f, 1.0f);
-        GXPosition3f32(verts[2].x, verts[2].y, verts[2].z);
-        GXColor4u8(0xFF, 0xFF, 0xFF, 0xFF);
-        GXTexCoord2f32(1.0f, 1.0f);
-        GXPosition3f32(verts[3].x, verts[3].y, verts[3].z);
-        GXColor4u8(0xFF, 0xFF, 0xFF, 0xFF);
-        GXTexCoord2f32(1.0f, 0.0f);
-        GXEnd();
+        NativeCorner* corner = NativeFlatShape(4, 0);
+        for (int i = 0; i < 4; i++) {
+            NativeCornerSet(corner++, verts[i].x, verts[i].y, verts[i].z, 0xFFFFFFFF, i < 2 ? 0.0f : 1.0f,
+                            i == 1 || i == 2 ? 1.0f : 0.0f);
+        }
     }
-    GXSetZMode(1, 3, 1);
+    NativeFlatEnd();
     g_bCached = true;
 }
 

@@ -18,7 +18,7 @@
 #include "render/Shape.h"
 #include "render/StaticMesh.h"
 #include "render/DynamicMesh.h"
-#include "render/GXStore.h"
+#include "core/BigEndian.h"
 #include "core/OffsetPtr.h"
 #include "world/PropertyData.h"
 #include "ea/sys/font.h"
@@ -433,11 +433,11 @@ bool CheckDMF(const std::vector<uint8_t>& file, DmfStats& stats) {
                 CHECK(*cmd == 0x98 || *cmd == 0x90 || *cmd == 0xA0 || *cmd == 0x80 || (*cmd & 0xF8) == 0x98 ||
                           (*cmd & 0xF8) == 0x90,
                       "part %u list %u op %#x", i, j, *cmd);
-                u16 count = GX_LOAD16(cmd + 1);
+                u16 count = LoadBE16(cmd + 1);
                 u8* vtx = cmd + 3;
                 for (u16 k = 0; k < count; k++, vtx += 7) {
                     CHECK(vtx + 7 <= end, "part %u list %u overruns", i, j);
-                    CHECK(GX_LOAD16(vtx + 1) < m->m_numPositions && GX_LOAD16(vtx + 3) < m->m_numNormals,
+                    CHECK(LoadBE16(vtx + 1) < m->m_numPositions && LoadBE16(vtx + 3) < m->m_numNormals,
                           "part %u list %u vertex %u index", i, j, k);
                     stats.vertices++;
                 }

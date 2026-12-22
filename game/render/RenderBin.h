@@ -23,6 +23,10 @@ struct CDmaPacket {
     /* 0x8 */ u8* m_ptr;  // write position
 };
 
+// The weapon in hand's place in the order (CRenderBin::m_type). All 3D comes
+// before it, and after it everything on the screen, by priority.
+enum { RENDER_TYPE_WEAPON = 8 };
+
 // size 0x1C (no virtuals)
 class CRenderBinData {
 public:

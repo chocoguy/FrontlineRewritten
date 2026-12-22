@@ -1,6 +1,6 @@
 // Rewritten's color palette file (ROADMAP GR7): content/levels/grade.json,
 // kept with the level overlays (overlay.h says where they're read from and
-// saved to). Platform-internal; the renderer's side is gx/gx_grade.h.
+// saved to). Platform-internal; the renderer's side is render/color_grade.h.
 //
 //   {
 //     "format": "frontline-grade", "version": 1,
@@ -17,13 +17,13 @@
 // A stage is named by its disc folder (6_1 is DATA/6/6_1). With Time of day
 // set to Night, "<stage>.night" is looked for first, then "<stage>", then the
 // default. Fields left out of a stage's entry are the default's; fields left
-// out of the default change nothing (gx_grade.h Grade). No file, no grade.
+// out of the default change nothing (color_grade.h Grade). No file, no grade.
 #pragma once
 
 #include <map>
 #include <string>
 
-#include "gx/gx_grade.h"
+#include "render/color_grade.h"
 
 namespace frontline::grade {
 
@@ -43,11 +43,11 @@ enum : unsigned {
 struct Entry {
     bool original = false;  // "original": no grade
     unsigned fields = 0;    // the kField bits set in `values`
-    gx::Grade values;
+    render::Grade values;
 };
 
 struct File {
-    gx::Grade fallback;  // "default"
+    render::Grade fallback;  // "default"
     std::map<std::string, Entry> stages;
 };
 
@@ -60,7 +60,7 @@ bool Write(const File& file, std::string& error);
 // The stage's key for the Time of day setting now ("6_1" or "6_1.night").
 std::string StageKey(int mission, int stage);
 // The stage's grade from `file`; false for none ("original").
-bool Resolve(const File& file, int mission, int stage, gx::Grade* out);
+bool Resolve(const File& file, int mission, int stage, render::Grade* out);
 
 // As a stage loads (overlay.mm NativeLevelLightingFor): the renderer's grade
 // for it, from the file.

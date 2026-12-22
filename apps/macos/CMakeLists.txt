@@ -6,6 +6,20 @@
 set(FRONTLINE_BUNDLE_ID "io.github.chocoguy.FrontlineRewritten"
     CACHE STRING "Bundle identifier for the macOS app")
 
+# Who signs local builds: this Mac's Apple Development certificate if it has
+# one, else nobody ("-", ad hoc). macOS ties what the user allowed the app (the
+# Documents folder) to its signature, and an ad hoc one is new with every build,
+# so it would ask again each time.
+if(NOT DEFINED FRONTLINE_SIGN_IDENTITY)
+    execute_process(COMMAND security find-identity -v -p codesigning OUTPUT_VARIABLE _identities ERROR_QUIET)
+    string(REGEX MATCH "([0-9A-F]+) \"Apple Development" _found "${_identities}")
+    if(_found)
+        set(FRONTLINE_SIGN_IDENTITY "${CMAKE_MATCH_1}" CACHE STRING "Signs local builds (- for ad hoc)")
+    else()
+        set(FRONTLINE_SIGN_IDENTITY "-" CACHE STRING "Signs local builds (- for ad hoc)")
+    endif()
+endif()
+
 add_executable(FrontlineMac MACOSX_BUNDLE
     Sources/Bindings.swift
     Sources/BindingsView.swift
@@ -70,23 +84,30 @@ if(_text)
     set_source_files_properties(${_text} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/text)
 endif()
 
-# The game image goes in the app's Frameworks folder (Bridge finds it there).
-add_custom_command(TARGET FrontlineMac POST_BUILD
+# The game image goes in the app's Frameworks folder (Bridge finds it there),
+# and both are signed. (Xcode signs the app itself.)
+set(_app "$<TARGET_BUNDLE_DIR:FrontlineMac>")
+set(_app_image "$<TARGET_BUNDLE_CONTENT_DIR:FrontlineMac>/Frameworks/$<TARGET_FILE_NAME:frontline_game>")
+set(_put_game_in_app
     COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:FrontlineMac>/Frameworks"
-    COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:frontline_game>" "$<TARGET_BUNDLE_CONTENT_DIR:FrontlineMac>/Frameworks/"
-    COMMAND codesign --force --sign - "$<TARGET_BUNDLE_CONTENT_DIR:FrontlineMac>/Frameworks/$<TARGET_FILE_NAME:frontline_game>"
-    VERBATIM)
+    COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:frontline_game>" "${_app_image}"
+    COMMAND codesign --force --sign "${FRONTLINE_SIGN_IDENTITY}" --timestamp=none "${_app_image}")
+if(NOT CMAKE_GENERATOR STREQUAL "Xcode")
+    list(APPEND _put_game_in_app
+        COMMAND codesign --force --sign "${FRONTLINE_SIGN_IDENTITY}" --timestamp=none
+            --identifier "${FRONTLINE_BUNDLE_ID}" "${_app}")
+endif()
+add_custom_command(TARGET FrontlineMac POST_BUILD ${_put_game_in_app} VERBATIM)
 
-# That copy only runs when the app itself relinks, so a change to the game
-# alone (most work) would never reach the bundle: the app would keep running
-# the old game image. This copies it again whenever the game image changes.
+# That only runs when the app itself relinks, so a change to the game alone
+# (most work) would never reach the bundle: the app would keep running the old
+# game image. This does it again whenever the game image changes, or the files
+# in Resources, which the signature covers.
 set(_game_stamp "${CMAKE_CURRENT_BINARY_DIR}/game_in_app.stamp")
 add_custom_command(OUTPUT "${_game_stamp}"
-    COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:FrontlineMac>/Frameworks"
-    COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:frontline_game>" "$<TARGET_BUNDLE_CONTENT_DIR:FrontlineMac>/Frameworks/"
-    COMMAND codesign --force --sign - "$<TARGET_BUNDLE_CONTENT_DIR:FrontlineMac>/Frameworks/$<TARGET_FILE_NAME:frontline_game>"
+    ${_put_game_in_app}
     COMMAND "${CMAKE_COMMAND}" -E touch "${_game_stamp}"
-    DEPENDS "$<TARGET_FILE:frontline_game>"
+    DEPENDS "$<TARGET_FILE:frontline_game>" ${_levels} ${_speech} ${_text}
     COMMENT "Copying the game image into Frontline Rewritten.app"
     VERBATIM)
 add_custom_target(FrontlineMacGame ALL DEPENDS "${_game_stamp}")

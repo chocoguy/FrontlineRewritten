@@ -1,7 +1,6 @@
-// The game's side of the scene renderer (platform/src/render/, ROADMAP E2):
-// the frame described as a scene, instead of GX calls. It replaces the GX
-// path part by part; until a part is built, its render bin draws as before.
-// The plan and its state: docs/port/renderer-plan.md.
+// What the game draws with: each frame described as a scene, which the
+// renderer (platform/src/render/) draws. The design is
+// docs/architecture/0006-renderer.md.
 #ifndef _NATIVE_SCENE_H_
 #define _NATIVE_SCENE_H_
 
@@ -9,7 +8,7 @@
 extern "C" {
 #endif
 
-// The parts of a frame, each moved over on its own.
+// The parts of a frame, for how each is drawn and what each costs.
 enum {
     NATIVE_PART_SKY,
     NATIVE_PART_WORLD,       // the level's compartments
@@ -20,46 +19,119 @@ enum {
     NATIVE_PART_DECALS,      // bullet holes
     NATIVE_PART_PARTICLES,
     NATIVE_PART_TRACERS,
-    NATIVE_PART_FLASH,       // 2D drawn before the weapon (the muzzle flash)
+    NATIVE_PART_FLASH,       // 2D drawn before the weapon in hand (its muzzle flash)
     NATIVE_PART_2D,          // the HUD, text, fades and menus
     NATIVE_PART_MOVIES,
     NATIVE_PART_COUNT,
 };
 
-// Who draws `part` this frame: NATIVE_BY_SCENE, NATIVE_BY_OLD (its render
-// bin, as before), or both, to be compared (FRONTLINE_RENDER=verify).
-enum { NATIVE_BY_SCENE = 1, NATIVE_BY_OLD = 2 };
-int NativePartBy(int part);
-// While on, what the render bins draw is for the shown picture alone: the
-// scene has drawn the same thing into the one it's compared with.
-void NativeOldOnly(int on);
+// A texture as the disc has it: its texels in memory, in one of the console's
+// formats, and a palette for the indexed ones. Set up by NativeTextureInit.
+enum {
+    NATIVE_TEXTURE_RGB565 = 4,
+    NATIVE_TEXTURE_RGBA8 = 6,
+    NATIVE_TEXTURE_C4 = 8,  // indexed, by 4 bits or 8
+    NATIVE_TEXTURE_C8 = 9,
+    NATIVE_TEXTURE_CMPR = 14,
+};
+enum { NATIVE_PALETTE_IA8, NATIVE_PALETTE_RGB565, NATIVE_PALETTE_RGB5A3 };
+typedef struct {
+    unsigned texels, palette;  // 32-bit addresses (0: none)
+    // When its texels were said to be there to stay (NativeTextureMade), as a
+    // count of such calls; 0: they may change at any time.
+    unsigned made;
+    unsigned short width, height, paletteCount;
+    unsigned char format, paletteFormat;
+    unsigned char repeatS, repeatT;  // else clamped
+    unsigned char levels;            // smaller ones after the first, in memory
+    unsigned char mask;              // NativeTextureMask
+} NativeTexture;
+void NativeTextureInit(NativeTexture* texture, const void* texels, int width, int height, int format, int repeatS,
+                       int repeatT);
+void NativeTexturePalette(NativeTexture* texture, const void* entries, int format, int count);
+// `levels` smaller ones follow the first (no more than its size has).
+void NativeTextureLevels(NativeTexture* texture, int levels);
+// It's only a mask to project: clamped, and where it's drawn smaller than it
+// is, the nearest texel of the first level.
+void NativeTextureMask(NativeTexture* texture);
+// `texture` was just made, and its texels and palette won't change until
+// another is made over the same memory. The renderer then reads them once, at
+// its first draw, instead of checking them every frame.
+// FRONTLINE_TEXCHECK=1 finds textures that change all the same.
+void NativeTextureMade(NativeTexture* texture);
+
+// The view: what everything after it is drawn through. Places and sizes are in
+// the console's pixels, 640 x 448 (or wider, for widescreen).
+void NativeSetViewport(float left, float top, float width, float height);
+void NativeSetScissor(unsigned left, unsigned top, unsigned width, unsigned height);
+void NativeSetProjection(const float projection[4][4], int orthographic);  // (a CMatrix)
+// The projection now, as its seven terms, and putting it back.
+void NativeGetProjection(float terms[7]);
+void NativeRestoreProjection(const float terms[7]);
+// The fog, by a pixel's depth as the console's: linear from `start` to `end`
+// away, or thickening by the distance or its square.
+enum { NATIVE_FOG_NONE = 0, NATIVE_FOG_LINEAR = 2, NATIVE_FOG_EXP = 4, NATIVE_FOG_EXP2 = 5 };
+void NativeSetFog(int type, float start, float end, float nearZ, float farZ, const unsigned char color[3]);
+
+// The frame. Its size in the console's pixels:
+void NativeSetFrameSize(unsigned width, unsigned height);
+// The picture is finished: it goes to the display as the frame buffer
+// `address` (vi.h), and the next one starts from it, or cleared to `clearColor`
+// (RGB) if it isn't NULL. The depth is always cleared.
+void NativeShowFrame(void* address, const unsigned char* clearColor);
+// Hands what's drawn so far to the GPU, and waits for the frame before.
+void NativeFrameDone(void);
 
 // The level. A compartment's strips become one mesh as it loads, known by
 // `owner`; each strip gets a number, written to `chunks`, that it's drawn by.
 typedef struct {
-    const void* list;  // the strip's GX display list, set up; NULL: nothing
+    // For each of its `count` vertices, the indices of its position, normal,
+    // color and coordinate, big-endian (NULL: there's nothing to draw).
+    const void* indices;
+    int count;
+    int wide;       // 16-bit indices, not 8-bit
+    int triangles;  // (a prop's) three vertices each, not a strip
     const void *positions, *normals, *colors, *texCoords;
-    int wide;  // 16-bit indices, not 8-bit
 } NativeStrip;
 void NativeWorldLoad(const void* owner, const NativeStrip* strips, int count, unsigned* chunks);
 void NativeWorldFree(const void* owner);
+// A light on the level, in eye space. Its brightness falls off by the angle
+// from `dir` and by the distance: each is a polynomial's three terms.
+typedef struct {
+    unsigned char color[4];
+    float pos[3], dir[3], angle[3], distance[3];
+} NativeLight;
 // Drawing it: Begin, then the chunks in order, each with the material and
-// lights set last (at most three GXLightObjs, in eye space), and End draws
-// them. Its fog, blending and depth test are the GX state's for now. Begin
-// returns 0 while the scene can't draw yet (its shaders are compiling).
-int NativeWorldBegin(const float view[3][4], int blended);
-void NativeWorldMaterial(const void* texObj, const void* tlutObj, unsigned cull);  // NULL: untextured, no palette
-void NativeWorldLights(const void* const* lightObjs, int count);
+// lights set last (at most three), and End draws them. `cull`: whether only
+// their front shows.
+void NativeWorldBegin(const float view[3][4], int blended);
+void NativeWorldMaterial(const NativeTexture* texture, int cull);  // NULL: untextured
+void NativeWorldLights(const NativeLight* const* lights, int count);
 void NativeWorldChunk(unsigned chunk);
 void NativeWorldEnd(void);
+
+// The blob shadows: the level's chunks drawn again over themselves, darkened by
+// `blob`, a soft disk projected onto them (game/render/BlobShadows.cpp). Begin,
+// then each shadow with the chunks it reaches, and End draws them.
+typedef struct {
+    // A place in the world, times these, is a place in the blob: across it, and
+    // down the shadow's slab, 0 to 1.
+    float across[2][4], down[4];
+    float fade;  // 0 to 1
+} NativeShadow;
+void NativeShadowsBegin(const float view[3][4], const NativeTexture* blob);
+void NativeShadowAdd(const NativeShadow* shadow);
+// The texture's alpha says where the chunk is solid (NULL: all of it).
+void NativeShadowChunk(unsigned chunk, const NativeTexture* texture, int cull);
+void NativeShadowsEnd(void);
 
 // What has a place of its own in the level: props, characters, the weapon in
 // hand. A piece of one (a prop's chunk, a character's part) becomes a mesh as
 // its file loads, drawn by the number returned (0: there's nothing to draw).
-// It's kept until another is made from a list at the same address.
-unsigned NativePropLoad(const NativeStrip* piece);  // (a strip or triangles, as its list says)
+// It's kept until another is made from the same data.
+unsigned NativePropLoad(const NativeStrip* piece);
 typedef struct {
-    const void* list;            // as in the file: GX draws of matrix slots and 16-bit indices
+    const void* list;            // as in the file: strips and triangles of matrix slots and 16-bit indices
     unsigned size;               // bytes
     const unsigned char* bones;  // the bone in each matrix slot
     int numBones;
@@ -73,7 +145,7 @@ typedef struct {
     // had (CScene gives it to the node), and which part of it this is.
     unsigned id, slot;
     const float (*world)[4];       // its place (a CMatrix)
-    const float (*projection)[4];  // its own (a CMatrix), or NULL: the one GX has
+    const float (*projection)[4];  // its own (a CMatrix), or NULL: the view's
     const float (*bones)[3][4];    // relative to it; NULL: it has none (a prop)
     int numBones;
     const short (*blended)[6];  // this frame's positions and normals for the mesh's vertices, or NULL
@@ -88,15 +160,29 @@ typedef struct {
 } NativeObject;
 
 // Drawing them: Begin, then in the order they go on the screen each piece with
-// the material set last, and End draws them. The fog, blending and depth test
-// are the GX state's for now. Begin returns 0 while the scene can't draw yet.
-int NativeObjectsBegin(int part, const float view[3][4], int blended);
+// the material set last, and End draws them.
+void NativeObjectsBegin(int part, const float view[3][4], int blended);
 int NativeObjectAdd(const NativeObject* object);  // the number to draw it by, until End
-// A NULL `texObj`: the texture and culling GX has. `vertexColors`: unlit, in
-// the colors its vertices have.
-void NativeObjectMaterial(const void* texObj, const void* tlutObj, unsigned cull, int vertexColors);
+// `vertexColors`: unlit, in the colors its vertices have.
+void NativeObjectMaterial(const NativeTexture* texture, int cull, int vertexColors);
 void NativeObjectPiece(unsigned mesh, int object);
 void NativeObjectsEnd(void);
+
+// Corrected lighting (NativeCorrectedLighting): the scene's dynamic point
+// lights this frame, in eye space, which light characters and props per pixel
+// instead of the strongest one being folded into a directional slot. Colors
+// 0..1; up to NATIVE_MAX_POINT_LIGHTS.
+enum { NATIVE_MAX_POINT_LIGHTS = 16 };
+typedef struct {
+    float pos[3];
+    float radius;
+    float color[3];
+} NativePointLight;
+void NativeSceneLights(const NativePointLight* lights, int count);
+
+// The solid scene is drawn, and what's see-through comes next: where ambient
+// occlusion goes over it.
+void NativeSolidDone(void);
 
 // The particles. The game keeps none: a system's are worked out each frame,
 // from its seed and the time, by the GPU.
@@ -113,7 +199,7 @@ typedef struct {
 // random number from 0 to 1 scales.
 enum { NATIVE_PARTICLES_ADD, NATIVE_PARTICLES_SUBTRACT, NATIVE_PARTICLES_BLEND };
 typedef struct {
-    const void *texObj, *tlutObj;  // (NULL tlutObj: no palette)
+    const NativeTexture* texture;
     int blend;
     const float (*world)[4];  // its place (a CMatrix)
     float right[3], up[3], forward[3];  // the camera's
@@ -130,24 +216,53 @@ typedef struct {
     float angle, angleRange;  // turned by when they die
     float start[4], startRange[4], end[4], endRange[4];  // color, 0 to 255
 } NativeEmitter;
-// Drawing them: Begin, then the systems far to near, and End. Between
-// NativeParticles(1) and (0) (frontline/render.h). The fog and depth test are
-// the GX state's for now. Begin returns 0 while the scene can't draw yet.
-int NativeEmittersBegin(const float view[3][4]);
+// Drawing them: Begin, then the systems far to near, and End.
+void NativeEmittersBegin(const float view[3][4]);
 void NativeEmitterAdd(const NativeEmitter* emitter);
 void NativeEmittersEnd(void);
 
-// The GXTexObj `texObj` was just made, and its texels and palette won't change
-// until another is made over the same memory. The renderer then reads them
-// once, at its first draw, instead of checking them every frame. (The movies'
-// textures are rewritten in place, so they never say so.)
-// FRONTLINE_GX_TEXCHECK=1 finds textures that change all the same.
-void NativeTextureMade(void* texObj);
+// What's flat and made anew each frame: the sky's faces, bullet holes, tracers,
+// and everything on the screen (images, text, fades). How a part is blended and
+// tested against the depth, the renderer knows.
+typedef struct {
+    float pos[3];
+    unsigned char color[4];  // RGBA
+    float st[2];
+    unsigned material;  // (the renderer's)
+} NativeCorner;
+// Drawing them: Begin, then in the order they go on the screen each shape with
+// the material set last, and End draws them.
+void NativeFlatBegin(int part, const float view[3][4]);
+enum {
+    NATIVE_BRIGHT_ONCE,    // the texture times the color
+    NATIVE_BRIGHT_TWICE,   // and all of it doubled: text
+    NATIVE_BRIGHT_TRACER,  // the color doubled, and the alpha times four
+};
+void NativeFlatMaterial(const NativeTexture* texture, int bright);  // NULL: no texture
+// The corners of the next shape, to be filled in at once: a polygon's in turn
+// around it, or three for each of its `triangles`.
+NativeCorner* NativeFlatShape(int corners, int triangles);
+static inline void NativeCornerSet(NativeCorner* c, float x, float y, float z, unsigned rgba, float s, float t) {
+    c->pos[0] = x, c->pos[1] = y, c->pos[2] = z;
+    c->color[0] = (unsigned char)(rgba >> 24), c->color[1] = (unsigned char)(rgba >> 16);
+    c->color[2] = (unsigned char)(rgba >> 8), c->color[3] = (unsigned char)rgba;
+    c->st[0] = s, c->st[1] = t;
+}
+void NativeFlatEnd(void);
+// What's flat between these two is on the screen, over everything: it's
+// collected and drawn at the end, as few draws as it can be.
+void NativeScreenBegin(void);
+void NativeScreenEnd(void);
 
-// The render list links `bin` (a CRenderBin) now, or nothing (NULL).
-// FRONTLINE_RENDER_TRACE=1 logs the order bins link in and the GX state each
-// draws with (platform/src/gx/gx_trace.cpp).
-void NativeLinkBin(const void* bin);
+// A movie's picture: a plane of 8-bit brightnesses, and two of half its size
+// each way for the blue and the red.
+typedef struct {
+    const unsigned char *y, *u, *v;
+    int width, height;
+    float x0, y0, x1, y1;  // where it goes
+} NativeMovie;
+// Draws it at once. `fresh`: the planes aren't the last one's.
+void NativeMovieDraw(const NativeMovie* movie, const float view[3][4], int fresh);
 
 // What the game thread spends its time on, for FRONTLINE_PERF: from a call to
 // the next, on the thread's own CPU clock. Returns what it was doing before.

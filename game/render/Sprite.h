@@ -49,7 +49,7 @@ struct CSpriteDrawContext {
 class CSprite : public CRenderBin {
 public:
     enum EPolyPrimType {
-        POLY_TRIANGLE_STRIP = 3,
+        POLY_TRIANGLES = 3,
         POLY_TRIANGLE_FAN = 5,
     };
     enum ESpriteLoadType {

@@ -16,7 +16,6 @@
 
 #include <atomic>
 
-#include "dolphin/gx.h"
 #include "dolphin/vi.h"
 #include "frontline/platform.h"
 #include "os/os_internal.h"
@@ -159,9 +158,9 @@ VIRetraceCallback VISetPreRetraceCallback(VIRetraceCallback callback) {
     return prev;
 }
 
-void VIConfigure(const GXRenderModeObj* mode) {
+void VIConfigure(int width, int height) {
     frontline::os::SafePoint();
-    g_fbSize.store((uint32_t)mode->fbWidth << 16 | mode->xfbHeight, std::memory_order_relaxed);
+    g_fbSize.store((uint32_t)width << 16 | (uint32_t)height, std::memory_order_relaxed);
 }
 
 void VISetNextFrameBuffer(void* fb) {

@@ -39,8 +39,7 @@ int NativeRenderWidth(void);
 // (so the fog looks the same, only farther out).
 float NativeDrawDistance(void);
 
-// The Modern renderer always draws the world, props and characters natively,
-// with per-pixel lighting (native/render.h). Its corrected lighting: true
+// Corrected lighting: true
 // directional lights for characters and props, where the original's light
 // them from the camera.
 int NativeCorrectedLighting(void);
@@ -91,21 +90,6 @@ const char* NativeCacheFolder(void);
 // from the app's Settings (the original is 70 degrees across at 4:3), which
 // can change at any time (FRONTLINE_FOV=<degrees across>).
 float NativeBaseFov(void);
-
-// Rewritten's movies: marks a GXTexObj's texels as rows (the decoder's
-// planes as they are) rather than the console's blocks, filtered linearly,
-// so the movie can be drawn without the swizzle that needs point sampling.
-void NativeLinearTexture(void* texObj);
-
-// What the GX draws from now on are (the render bins tell). The weapon's
-// class comes just before the frame copy that clears the depth for it, so
-// that copy isn't taken for the frame's end; the sky is tinted (gx_tint.h).
-enum {
-    NATIVE_DRAW_WORLD,
-    NATIVE_DRAW_SKY,        // the sky box
-    NATIVE_DRAW_VIEWMODEL,  // the weapon in hand
-};
-void NativeDrawClass(int cls);
 
 // Keyboard and mouse: what the player does, as game actions rather than
 // GameCube buttons, so the bindings don't depend on the controller layout

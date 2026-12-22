@@ -849,7 +849,7 @@ Their lists set their own arrays as the compartments' do. Everything else comes 
   - `CCompartment::DrawShadows` queues each shadow with each visible compartment node its slab reaches, into the shadow bin (`CCptShadowBin`, render type 5).
   - On the GameCube, `g_config.noCharacterShadows` is set and the bin's `Render` and `Link` are empty.
 - **Turning them on:** `NativeBlobShadowLevelStart` (end of `LoadLevelSettings`) clears `noCharacterShadows` when shadows are on.
-- **Drawing them** (`game/render/BlobShadows.cpp`, with plain GX calls):
+- **Drawing them** (`game/render/BlobShadows.cpp`, with plain GX calls; since E2.5 the scene renderer draws them: [renderer-plan.md](renderer-plan.md)):
   - `Render` queues the (shadow, node) pairs (`NativeBlobShadowRender`).
   - `Link` draws each node's chunks again over themselves (`NativeBlobShadowLink`). The blend multiplies what's there by 1 − strength, and the depth test is less-or-equal with no depth write.
 - **The strength at a pixel** is the product of four things:

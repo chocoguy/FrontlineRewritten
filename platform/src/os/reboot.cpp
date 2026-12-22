@@ -159,8 +159,7 @@ void* Rebooter(void*) {
     ResetPad();
     ResetCard();
     ResetAlarms();
-    ResetGx();
-    ResetMeshes();
+    ResetRenderer();
     ResetEditor();
     ResetThreads();
     RestoreMemoryState();

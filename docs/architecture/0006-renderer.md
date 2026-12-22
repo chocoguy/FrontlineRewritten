@@ -1,16 +1,16 @@
 # 0006: The game describes a scene, one renderer draws it
 
-**Status:** accepted (2026-12-21), being built · **Covers:** ROADMAP E2. The steps, what's done and the numbers are in [renderer-plan.md](../port/renderer-plan.md).
+**Status:** accepted (2026-12-21); GX is gone since E2.7, E2.8 and E2.9 are left · **Covers:** ROADMAP E2. The steps, what's done and the numbers are in [renderer-plan.md](../port/renderer-plan.md).
 
 ## Problem
 
-The world, props and characters draw natively, but only by intercepting GX display lists while the game links its render bins (`platform/src/mesh/`). The renderer sees one list at a time with whatever GX state is set. It never sees the frame, which object a list belongs to, or where that object is in the world. Shadow maps, ray tracing, MetalFX and HDR (GR1 to GR4) all need some of that, and a frame's thousands of small draws are most of the game thread's work.
+The world, props and characters drew natively, but only by intercepting GX display lists while the game links its render bins (`platform/src/mesh/`). The renderer saw one list at a time with whatever GX state is set. It never saw the frame, which object a list belongs to, or where that object is in the world. Shadow maps, ray tracing, MetalFX and HDR (GR1 to GR4) all need some of that, and a frame's thousands of small draws are most of the game thread's work.
 
 ## Decision
 
 **The game's `Draw` functions submit a scene, and nothing is drawn until it's complete.** [0005](0005-update-and-drawing.md) makes that safe: drawing only reads.
 
-- **The API** is C, in `sdk/frontline/scene.h`; the renderer is `platform/src/render/`. GX goes when nothing uses it any more.
+- **The API** is C, in `sdk/frontline/scene.h`; the renderer is `platform/src/render/`.
 - **Meshes** are made once at load from the level, prop and character files, in explicit formats.
 - **Textures** are handles made at load, read by index from one GPU table.
 - **Objects** come with a world transform and an id that a reused address never shares.
@@ -26,15 +26,17 @@ Measured by moving every draw in the second picture by one such step (`smoke.py 
 
 World positions, for shadows and motion, come from the same data: the bone times the object's transform.
 
-## Moving over part by part
+## One pass
 
-Until a part (`NATIVE_PART_*`) is built, its bin draws as before; then its `Link` returns early. `FRONTLINE_RENDER=verify` draws both and compares every frame, and the reference is the renderer before E2, not bare GX.
+A frame is one pass over one picture, in the order the bins had: the sky, the solid scene, what's see-through, the weapon in hand, what's on the screen. It only stops for an effect that reads what's drawn so far (`effects.mm`). The weapon draws over the scene by having the front 1/1024 of the depth range to itself, so the scene's depth is never cleared.
+
+What's drawn through a view takes the projection, the viewport and the fog from it. A part says for itself how it's blended and tested against the depth.
 
 ## Checking a picture
 
-Two renderers that round differently flip single pixels along edges, at full contrast. That isn't a mistake. So a difference counts when it makes a cluster: pixels off by more than 8 in a block of 2 x 2 or more (`platform/src/render/compare.h`). An edge, however long, is one pixel thick.
+Two renderers that round differently flip single pixels along edges, at full contrast. That isn't a mistake. So a difference counts when it makes a cluster: pixels off by more than 8 in a block of 2 x 2 or more (`tools/picture_diff.py`). An edge, however long, is one pixel thick.
 
-A stage fails when more than one frame in 1,000 has a cluster. Rounding alone makes one in some 15,000.
+While the old path was there, both drew every frame of 19 stages and were compared; rounding alone made a cluster in one frame of some 15,000. Now two builds are compared, stopped at the same moment (`FRONTLINE_FREEZE_AT`, `tools/picture_diff.py`).
 
 ## Rejected
 

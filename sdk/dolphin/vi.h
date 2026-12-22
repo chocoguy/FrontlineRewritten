@@ -14,7 +14,7 @@ void VIInit(void);
 u32 VIGetCurrentLine(void);
 u32 VIGetTvFormat(void);  // 0 NTSC, 1 PAL, 2 MPAL
 VIRetraceCallback VISetPreRetraceCallback(VIRetraceCallback callback);
-void VIConfigure(const struct _GXRenderModeObj* rm);
+void VIConfigure(int width, int height);  // (the SDK's takes a render mode) the frame buffers' size
 void VISetNextFrameBuffer(void* fb);
 u32 VIGetNextField(void);
 void VISetBlack(BOOL black);

@@ -38,7 +38,7 @@ frontline::GameMain frontline::LoadGame(const char* path) {
 #if !TARGET_OS_OSX
     // A tvOS app writes to its Caches (the bundle is read-only, and there's
     // no lasting local storage), so relative paths (the FRONTLINE_*_DUMP
-    // folders, GX snapshots) go there, where `devicectl device copy from`
+    // folders) go there, where `devicectl device copy from`
     // finds them. HOME is the app's container. This runs before the game
     // image loads, since its code reads those paths.
     if (const char* home = std::getenv("HOME")) {

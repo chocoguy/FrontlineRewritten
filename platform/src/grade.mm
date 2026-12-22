@@ -24,18 +24,18 @@ struct Field {
     NSString* name;
     unsigned bit;
     int count;  // 1, or 3 for a color
-    float* (*at)(gx::Grade&);
+    float* (*at)(render::Grade&);
 };
 
 const Field kFields[] = {
-    {@"temperature", kTemperature, 1, [](gx::Grade& g) { return &g.temperature; }},
-    {@"tint", kTint, 1, [](gx::Grade& g) { return &g.tint; }},
-    {@"exposure", kExposure, 1, [](gx::Grade& g) { return &g.exposure; }},
-    {@"contrast", kContrast, 1, [](gx::Grade& g) { return &g.contrast; }},
-    {@"saturation", kSaturation, 1, [](gx::Grade& g) { return &g.saturation; }},
-    {@"vibrance", kVibrance, 1, [](gx::Grade& g) { return &g.vibrance; }},
-    {@"shadows", kShadows, 3, [](gx::Grade& g) { return g.shadows; }},
-    {@"highlights", kHighlights, 3, [](gx::Grade& g) { return g.highlights; }},
+    {@"temperature", kTemperature, 1, [](render::Grade& g) { return &g.temperature; }},
+    {@"tint", kTint, 1, [](render::Grade& g) { return &g.tint; }},
+    {@"exposure", kExposure, 1, [](render::Grade& g) { return &g.exposure; }},
+    {@"contrast", kContrast, 1, [](render::Grade& g) { return &g.contrast; }},
+    {@"saturation", kSaturation, 1, [](render::Grade& g) { return &g.saturation; }},
+    {@"vibrance", kVibrance, 1, [](render::Grade& g) { return &g.vibrance; }},
+    {@"shadows", kShadows, 3, [](render::Grade& g) { return g.shadows; }},
+    {@"highlights", kHighlights, 3, [](render::Grade& g) { return g.highlights; }},
 };
 
 // An object's fields into `entry`; false with `error` for a bad one.
@@ -66,9 +66,9 @@ bool ReadFields(NSDictionary* d, Entry& entry, const std::string& where, std::st
     return true;
 }
 
-NSDictionary* FieldsObject(const gx::Grade& values, unsigned fields) {
+NSDictionary* FieldsObject(const render::Grade& values, unsigned fields) {
     NSMutableDictionary* d = [NSMutableDictionary dictionary];
-    gx::Grade g = values;
+    render::Grade g = values;
     for (const Field& f : kFields) {
         if (!(fields & f.bit)) {
             continue;
@@ -165,7 +165,7 @@ std::string StageKey(int mission, int stage) {
     return variant.empty() ? key : key + "." + variant;
 }
 
-bool Resolve(const File& file, int mission, int stage, gx::Grade* out) {
+bool Resolve(const File& file, int mission, int stage, render::Grade* out) {
     *out = file.fallback;
     const std::string plain = std::to_string(mission) + "_" + std::to_string(stage);
     const std::string key = StageKey(mission, stage);
@@ -176,10 +176,10 @@ bool Resolve(const File& file, int mission, int stage, gx::Grade* out) {
     if (found != file.stages.end()) {
         const Entry& e = found->second;
         if (e.original) {
-            *out = gx::Grade();
+            *out = render::Grade();
             return false;
         }
-        gx::Grade values = e.values;
+        render::Grade values = e.values;
         for (const Field& f : kFields) {
             if (e.fields & f.bit) {
                 const float* from = f.at(values);
@@ -198,12 +198,12 @@ void ApplyForStage(int mission, int stage) {
     std::string error;
     if (!Read(file, error)) {
         std::fprintf(stderr, "frontline: color grade: %s\n", error.c_str());
-        gx::SetGrade(nullptr);
+        render::SetGrade(nullptr);
         return;
     }
-    gx::Grade grade;
+    render::Grade grade;
     const bool on = Resolve(file, mission, stage, &grade);
-    gx::SetGrade(on ? &grade : nullptr);
+    render::SetGrade(on ? &grade : nullptr);
     std::fprintf(stderr, "frontline: color grade %s: %s\n", StageKey(mission, stage).c_str(),
                  on ? "graded" : "original");
 }

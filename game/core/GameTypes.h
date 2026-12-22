@@ -264,8 +264,6 @@ struct UTALKSTATE;
 struct UnlockedLevelsInBits;
 struct WeaponProperties_struct;
 struct _AXVPB;
-struct _GXRenderModeObj;
-struct _GXTexObj;
 struct _PropBSPLeaf;
 struct _PropBSPNode;
 struct _ProximityData;
@@ -275,8 +273,6 @@ enum aifilter_target_mode {};  // passed by value: enum (values unknown)
 struct aistatus_match;
 enum aistatus_var {};  // passed by value: enum (values unknown)
 struct gcVertex;
-struct tBigSwizzler;
-struct tBigYUVSwizzler;
 struct xyzProperty_Struct;
 
 namespace SND {

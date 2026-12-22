@@ -138,7 +138,6 @@ public:
     virtual void SetParticleAcceleration(CVector3);  // 0x800812CC
     virtual void SetFogEnable(bool);  // 0x800812D0
     virtual void UpdateSystem(float);  // 0x800807E0
-    virtual int RenderSystem(CDmaPacket&);  // 0x8007D704
     virtual void UpdateBoundingBox();  // 0x8007FBE8
     virtual int IsVisible(CDrawContext&);  // 0x8007F7EC
     virtual void ValidateBoundingBox(bool);  // 0x8007EFC8
@@ -195,7 +194,6 @@ struct CParticlePool {
 // A system placed in the level data. size 0x100; vtable 0x80184B34
 class CPropertyParticleSystem : public CParticleSystem {
 public:
-    virtual void Link(CDmaTag*, CDmaPacket&);  // 0x8007D670
     virtual int Render(CDmaPacket&, void*);  // 0x8007D6FC
     virtual void SetSystemAcceleration(CVector3);  // 0x8007EEF4
     virtual void SetSystemInitialVelocity(CVector3);  // 0x8007EFD8
@@ -285,7 +283,6 @@ public:
 int IsBoxVisible(const CVolBox&, CDrawContext&);  // 0x8007F9A4
 
 // Globals defined in this unit (types unknown):
-//   g_RenderTypeCache  0x8034EA40 size 0x4
 //   g_CurrentSeed  0x8034EA4C size 0x4
 
 #endif

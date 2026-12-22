@@ -3,7 +3,7 @@
 
 #include <cmath>
 
-#include "dolphin/gx.h"
+#include "dolphin/mtx.h"
 
 extern "C" {
 
@@ -16,33 +16,6 @@ void PSMTXIdentity(f32 m[3][4]) {
 }
 
 // The inverse transpose of the upper 3x3 (for normals); 0 if it's singular.
-u32 PSMTXInvXpose(const f32 src[3][4], f32 invX[3][4]) {
-    f32 det = src[0][0] * src[1][1] * src[2][2] + src[0][1] * src[1][2] * src[2][0] +
-              src[0][2] * src[1][0] * src[2][1] - src[2][0] * src[1][1] * src[0][2] -
-              src[1][0] * src[0][1] * src[2][2] - src[0][0] * src[2][1] * src[1][2];
-    if (det == 0.0f) {
-        return 0;
-    }
-    det = 1.0f / det;
-    f32 m[3][4];
-    m[0][0] = (src[1][1] * src[2][2] - src[2][1] * src[1][2]) * det;
-    m[0][1] = -(src[1][0] * src[2][2] - src[2][0] * src[1][2]) * det;
-    m[0][2] = (src[1][0] * src[2][1] - src[2][0] * src[1][1]) * det;
-    m[1][0] = -(src[0][1] * src[2][2] - src[2][1] * src[0][2]) * det;
-    m[1][1] = (src[0][0] * src[2][2] - src[2][0] * src[0][2]) * det;
-    m[1][2] = -(src[0][0] * src[2][1] - src[2][0] * src[0][1]) * det;
-    m[2][0] = (src[0][1] * src[1][2] - src[1][1] * src[0][2]) * det;
-    m[2][1] = -(src[0][0] * src[1][2] - src[1][0] * src[0][2]) * det;
-    m[2][2] = (src[0][0] * src[1][1] - src[1][0] * src[0][1]) * det;
-    for (int r = 0; r < 3; r++) {
-        m[r][3] = 0.0f;
-        for (int c = 0; c < 4; c++) {
-            invX[r][c] = m[r][c];
-        }
-    }
-    return 1;
-}
-
 void PSMTXMultVec(const f32 m[3][4], const f32* src, f32* dst) {
     f32 x = src[0], y = src[1], z = src[2];
     dst[0] = m[0][0] * x + m[0][1] * y + m[0][2] * z + m[0][3];

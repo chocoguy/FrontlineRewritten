@@ -57,7 +57,7 @@ const char* BaseName(const char* path) {
 
 }  // namespace
 
-// A shape file holding `rgba` as a GX RGBA8 texture: 4x4 texel blocks, each
+// A shape file holding `rgba` as one of the console's RGBA8 textures: 4x4 texel blocks, each
 // 16 alpha-red pairs then 16 green-blue pairs. The header is written already
 // swapped ("SHPN"), as ShapeFileFromBigEndian leaves it.
 ShapeFile* NativeMakeShapeFile(const u8* rgba, int width, int height, const char* name) {

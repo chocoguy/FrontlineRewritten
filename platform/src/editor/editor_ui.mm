@@ -53,8 +53,8 @@
 #include "editor/editor_speech.h"
 #include "frontline/speech.h"
 #include "grade.h"
-#include "gx/gx_grade.h"
-#include "gx/gx_tint.h"
+#include "render/color_grade.h"
+#include "render/tint.h"
 #include "imgui.h"
 #include "frontline/limits.h"
 // The game's headers define BOOL as int; Objective-C's is bool.
@@ -663,7 +663,7 @@ void DrawGizmo(const NativeEditorFrame* f, const PictureRect& pic, Document* doc
         return;
     }
     const NativeEditorPlaced* p = &selected;
-    // GX's world to eye, and a projection with the frame's scales, as
+    // The world to eye, and a projection with the frame's scales, as
     // column-major OpenGL matrices.
     float view[16] = {0}, proj[16] = {0}, object[16] = {0};
     for (int r = 0; r < 3; r++) {
@@ -1912,7 +1912,7 @@ void SendLightingPreview(const NativeEditorFrame* f, const Document* doc) {
     game.flags &= 0xFFFF & ~NATIVE_LEVEL_VOLUME_TINT;  // the volumes' tint is applied once a load
     frontline::editor::PreviewLighting(game);
     const int flags = l.game.flags;
-    frontline::gx::SetLevelTints((flags & frontline::overlay::kLevelWorldTint) ? l.worldTint : nullptr,
+    frontline::render::SetLevelTints((flags & frontline::overlay::kLevelWorldTint) ? l.worldTint : nullptr,
                                  (flags & frontline::overlay::kLevelSkyTint) ? l.skyTint : nullptr);
 }
 
@@ -2094,7 +2094,7 @@ bool g_gradeLoaded, g_gradeDirty;
 std::string g_gradeError;
 bool g_gradeEditDefault;      // the sliders edit the default, not the stage's entry
 std::string g_gradeSentKey;   // the stage the preview was last sent for
-frontline::gx::Grade g_gradeSent;
+frontline::render::Grade g_gradeSent;
 bool g_gradeSentOn, g_gradeSentValid;
 
 void LoadGradeFile() {
@@ -2109,14 +2109,14 @@ void LoadGradeFile() {
 
 // Sends the stage's grade to the renderer when it changed.
 void SendGradePreview(const NativeEditorFrame* f) {
-    frontline::gx::Grade grade;
+    frontline::render::Grade grade;
     const bool on = frontline::grade::Resolve(g_gradeFile, f->mission, f->stage, &grade);
     const std::string key = frontline::grade::StageKey(f->mission, f->stage);
     if (g_gradeSentValid && key == g_gradeSentKey && on == g_gradeSentOn &&
         std::memcmp(&grade, &g_gradeSent, sizeof(grade)) == 0) {
         return;
     }
-    frontline::gx::SetGrade(on ? &grade : nullptr);
+    frontline::render::SetGrade(on ? &grade : nullptr);
     g_gradeSentKey = key;
     g_gradeSent = grade;
     g_gradeSentOn = on;
@@ -2125,7 +2125,7 @@ void SendGradePreview(const NativeEditorFrame* f) {
 
 void GradeControls(const NativeEditorFrame* f) {
     using namespace frontline::grade;
-    namespace gx = frontline::gx;
+    namespace render = frontline::render;
     if (!g_gradeLoaded) {
         LoadGradeFile();
     }
@@ -2153,12 +2153,12 @@ void GradeControls(const NativeEditorFrame* f) {
     ImGui::SameLine();
     ImGui::RadioButton("Edit the default", &editing, 1);
     g_gradeEditDefault = editing == 1;
-    bool compare = frontline::gx::GradeCompare();
+    bool compare = frontline::render::GradeCompare();
     if (ImGui::Checkbox("Compare (left half original)", &compare)) {
-        frontline::gx::SetGradeCompare(compare);
+        frontline::render::SetGradeCompare(compare);
     }
 
-    gx::Grade values;
+    render::Grade values;
     unsigned fields = kAllFields;
     bool editable = true;
     if (g_gradeEditDefault) {
@@ -2191,7 +2191,7 @@ void GradeControls(const NativeEditorFrame* f) {
     }
 
     ImGui::BeginDisabled(!editable);
-    gx::Grade edited = values;
+    render::Grade edited = values;
     unsigned touched = 0;
     auto slider = [&](const char* label, float* v, float lo, float hi, unsigned bit, const char* tip) {
         const bool own = g_gradeEditDefault || (fields & bit) != 0;
@@ -2249,7 +2249,7 @@ void GradeControls(const NativeEditorFrame* f) {
     ImGui::SameLine();
     if (ImGui::Button("Original values")) {
         if (g_gradeEditDefault) {
-            g_gradeFile.fallback = gx::Grade();
+            g_gradeFile.fallback = render::Grade();
         } else {
             Entry& e = g_gradeFile.stages[key];
             e = Entry();

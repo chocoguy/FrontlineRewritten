@@ -210,7 +210,7 @@ enum {
 // the level's objects.
 typedef struct {
     // The camera the frame was drawn with (the editor's free camera, or the
-    // game's): world to eye as GX takes it (the eye looks down -z), and the
+    // game's): world to eye (the eye looks down -z), and the
     // projection: ndc = (projX * eye.x, projY * eye.y) / -eye.z.
     float view[3][4];
     float projX, projY;

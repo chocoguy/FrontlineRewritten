@@ -12,6 +12,7 @@
 // threads. A thread's native state lives in its OSThread's register context,
 // which nothing else uses natively.
 
+#include <dispatch/dispatch.h>
 #include <pthread.h>
 #include <signal.h>
 #include <sys/mman.h>
@@ -67,7 +68,10 @@ struct Interrupt {
     InterruptFn fn;
     void* arg;
 };
-constexpr int kMaxInterrupts = 256;
+// Some ten seconds of them (200 audio frames and 60 retraces a second). They
+// were one second's, which a level's textures or a question from macOS could
+// take.
+constexpr int kMaxInterrupts = 2560;
 pthread_mutex_t g_queueLock = PTHREAD_MUTEX_INITIALIZER;
 Interrupt g_interrupts[kMaxInterrupts];
 int g_interruptHead;
@@ -647,6 +651,19 @@ void SafePoint() {
     pthread_mutex_unlock(&g_lock);
 }
 
+void RunAside(void (^work)(void)) {
+    if (t_self == nullptr || g_running != t_self) {
+        work();
+        return;
+    }
+    dispatch_group_t group = dispatch_group_create();
+    dispatch_group_async(group, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), work);
+    while (dispatch_group_wait(group, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_MSEC)) != 0) {
+        SafePoint();
+    }
+    dispatch_release(group);
+}
+
 void SleepLocked(OSThreadQueue* queue) {
     OSThread* cur = g_running;
     cur->state = OS_THREAD_STATE_WAITING;
@@ -671,7 +688,7 @@ void frontline::StartGame(int (*gameMain)()) {
         // Exit Game stopped it: a cold boot, with the run's settings as the
         // app set them since.
         ForgetLoaderBlock();
-        ForgetGxRunSettings();
+        ForgetRenderSettings();
         Resume();
         return;
     }

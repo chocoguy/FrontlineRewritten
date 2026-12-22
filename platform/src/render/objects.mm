@@ -15,14 +15,9 @@
 // The game's headers define BOOL as int; Objective-C's is bool.
 #define BOOL FRONTLINE_GAME_BOOL
 #include "frontline/hooks.h"
-#include "frontline/render.h"
 #include "frontline/scene.h"
 #include "geometry.h"
-#include "gx/gx_efb.h"
-#include "gx/gx_metal.h"
-#include "gx/gx_state.h"
-#include "mesh/mesh.h"
-#include "mode.h"
+#include "perf.h"
 #include "scene_gpu.h"
 #include "scene_shader.h"
 #include "types.h"
@@ -47,10 +42,6 @@ int g_filling[2] = {-1, -1};  // props', characters'
 struct Mesh {
     uint32_t block;
     uint32_t firstVertex, numVertices, firstIndex, numIndices;
-    // Verifying: where each of a character part's lists ends, to draw them one
-    // by one as the old path does. In one draw, the GPU works out a texture's
-    // level across the seams between them too, which changes a pixel or two.
-    std::vector<uint32_t> ends;
 };
 std::vector<Mesh> g_meshes(1);  // by number; the first is none
 std::unordered_map<uint32_t, uint32_t> g_byList;  // their numbers by their lists' addresses
@@ -72,20 +63,27 @@ std::vector<short> g_blended;           // BlendedVertex each
 std::vector<SceneMaterial> g_materials;
 constexpr uint32_t kNone = ~0u;
 ObjectUniforms g_uniforms;
-float g_view[3][4];
+float g_camera[3][4];
 uint32_t g_fog, g_cull;
 int g_part;
 uint64_t g_started;
+// The scene's point lights this frame (NativeSceneLights).
+float g_points[NATIVE_MAX_POINT_LIGHTS][2][4];
+uint32_t g_numPoints;
 bool g_blendedPass, g_corrected, g_bicubic, g_vertexColors;
 
-constexpr int kBins[3] = {NATIVE_BIN_PROP, NATIVE_BIN_CHARACTER, NATIVE_BIN_VIEWMODEL};
+// The weapon in hand is in front of everything: it has this much of the depth
+// range to itself, at its front. (A power of two, which leaves its depths as
+// exact as they were. In the scene, it's within a thousandth of the nearest
+// anything is drawn.)
+constexpr double kWeaponDepth = 1.0 / 1024;
 
 // FRONTLINE_SCENE_IDS=1: says when a thing has no id, or two have the same.
 void CheckId(const NativeObject& o) {
     static std::unordered_set<uint64_t> drawn, blended;  // (a prop can be in both of its passes)
     static uint32_t frame = ~0u, reported;
-    if (gx::EfbFrame() != frame) {
-        frame = gx::EfbFrame();
+    if (FrameNumber() != frame) {
+        frame = FrameNumber();
         if (frame % 600 == 0) {
             std::fprintf(stderr, "[ids] frame %u: %zu things, %u wrong so far\n", frame, drawn.size(), reported);
         }
@@ -138,7 +136,7 @@ uint32_t Add(const void* list, const std::vector<float>* positions, const std::v
         b.skinned = skinned;
         b.maxVertices = std::max(numVertices, kBlockVertices);
         b.maxIndices = std::max(numIndices, kBlockIndices);
-        id<MTLDevice> device = gx::Device();
+        id<MTLDevice> device = Device();
         if (!skinned) {
             b.positions = [device newBufferWithLength:b.maxVertices * 12 options:MTLResourceStorageModeShared];
         }
@@ -155,7 +153,7 @@ uint32_t Add(const void* list, const std::vector<float>* positions, const std::v
         filling = (int)at;
     }
     Block& b = g_blocks[filling];
-    const Mesh mesh = {(uint32_t)filling, b.numVertices, numVertices, b.numIndices, numIndices, {}};
+    const Mesh mesh = {(uint32_t)filling, b.numVertices, numVertices, b.numIndices, numIndices};
     if (!skinned) {
         std::memcpy(static_cast<float*>(b.positions.contents) + b.numVertices * 3, positions->data(), numVertices * 12);
     }
@@ -180,15 +178,15 @@ uint32_t Add(const void* list, const std::vector<float>* positions, const std::v
 void Encode(id<MTLRenderCommandEncoder> e) {
     MTLViewport viewport;
     MTLScissorRect scissor;
-    if (!gx::EfbRect(&viewport, &scissor)) {
+    if (!ViewRect(&viewport, &scissor)) {
         return;
     }
     // (An empty table still needs something to bind.)
     auto upload = [](const auto& table, uint32_t* offset) {
         using Row = typename std::decay_t<decltype(table)>::value_type;
         static const Row none = {};
-        return table.empty() ? gx::EfbUpload(&none, sizeof(Row), offset)
-                             : gx::EfbUpload(table.data(), (uint32_t)(table.size() * sizeof(Row)), offset);
+        return table.empty() ? Upload(&none, sizeof(Row), offset)
+                             : Upload(table.data(), (uint32_t)(table.size() * sizeof(Row)), offset);
     };
     uint32_t recordAt, objectAt, transformAt, materialAt, blendedAt;
     id<MTLBuffer> records = upload(g_records, &recordAt), objects = upload(g_objects, &objectAt);
@@ -197,7 +195,12 @@ void Encode(id<MTLRenderCommandEncoder> e) {
     if (records == nil || objects == nil || transforms == nil || materials == nil || blended == nil) {
         return;
     }
-    [e setDepthStencilState:gx::EfbDepthState()];
+    const bool blends = g_part != NATIVE_PART_PROPS || g_blendedPass;
+    // (Characters blend, to fade, but hide what's behind them all the same.)
+    [e setDepthStencilState:DepthState(true, g_part != NATIVE_PART_PROPS || !g_blendedPass)];
+    if (g_part == NATIVE_PART_WEAPON) {
+        viewport.zfar = kWeaponDepth;
+    }
     [e setViewport:viewport];
     [e setScissorRect:scissor];
     [e setVertexBuffer:records offset:recordAt atIndex:kObjectRecords];
@@ -209,11 +212,9 @@ void Encode(id<MTLRenderCommandEncoder> e) {
     [e setFragmentBuffer:objects offset:objectAt atIndex:kObjectObjects];
     [e setFragmentBuffer:materials offset:materialAt atIndex:kObjectMaterials];
 
-    gx::NativeCounts* counts = gx::EfbNativeCounts();
     PipelineKey key;
-    key.blend = gx::EfbBlendKey();
+    key.blend = blends ? Blend::kAlpha : Blend::kTested;
     key.fog = g_fog;
-    key.blended = g_blendedPass;
     key.corrected = g_corrected;
     key.skinned = g_part != NATIVE_PART_PROPS;
     const Block* block = nullptr;
@@ -228,29 +229,22 @@ void Encode(id<MTLRenderCommandEncoder> e) {
         }
         if (q.cull != cull) {
             cull = q.cull;
-            [e setCullMode:cull == 1 ? MTLCullModeFront : cull == 2 ? MTLCullModeBack : MTLCullModeNone];
+            [e setCullMode:cull != 0 ? MTLCullModeFront : MTLCullModeNone];
         }
         if (block != &g_blocks[m.block]) {
             block = &g_blocks[m.block];
             [e setVertexBuffer:block->positions offset:0 atIndex:kObjectPositions];
             [e setVertexBuffer:block->vertices offset:0 atIndex:kObjectVertices];
         }
-        const uint32_t* end = m.ends.empty() ? &m.numIndices : m.ends.data();
-        const uint32_t* const last = m.ends.empty() ? end + 1 : end + m.ends.size();
-        for (uint32_t from = 0; end != last; from = *end++) {
-            [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle
-                          indexCount:*end - from
-                           indexType:MTLIndexTypeUInt32
-                         indexBuffer:block->indices
-                   indexBufferOffset:(m.firstIndex + from) * 4
-                       instanceCount:1
-                          baseVertex:m.firstVertex
-                        baseInstance:i];
-        }
-        if (counts != nullptr) {
-            counts->draws++;
-            counts->triangles += m.numIndices / 3;
-        }
+        [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle
+                      indexCount:m.numIndices
+                       indexType:MTLIndexTypeUInt32
+                     indexBuffer:block->indices
+               indexBufferOffset:m.firstIndex * 4
+                   instanceCount:1
+                      baseVertex:m.firstVertex
+                    baseInstance:i];
+        PerfDrew(m.numIndices / 3);
     }
 }
 
@@ -263,7 +257,6 @@ void ResetObjects() {
     g_byList.clear();
     g_freeNumbers.clear();
     g_queue.clear();
-    ResetSceneGpu();
 }
 
 }  // namespace frontline::render
@@ -272,21 +265,15 @@ using namespace frontline;
 using namespace frontline::render;
 
 extern "C" unsigned NativePropLoad(const NativeStrip* piece) {
-    // Its GX list: 0x31 bytes of set-up, the draw's command and length, its
-    // vertices' indices (position, normal, color, coordinate).
     static std::vector<float> positions;
     static std::vector<RigidVertex> vertices;
     static std::vector<uint32_t> indices;
     positions.clear();
     vertices.clear();
     indices.clear();
-    const uint8_t* p = static_cast<const uint8_t*>(piece->list) + 0x31;
-    const uint32_t op = p[0], count = Be16(p + 1);
-    p += 3;
-    if (!Triangles(op, count, 0, &indices)) {
-        std::fprintf(stderr, "frontline: a prop's list draws %#x, which isn't triangles\n", op);
-        return 0;
-    }
+    const uint8_t* p = static_cast<const uint8_t*>(piece->indices);
+    const uint32_t count = (uint32_t)piece->count;
+    Triangles(piece->triangles ? kTriangles : kStrip, count, 0, &indices);
     for (uint32_t i = 0; i < count; i++) {
         uint32_t at[4];
         for (uint32_t& index : at) {
@@ -303,7 +290,7 @@ extern "C" unsigned NativePropLoad(const NativeStrip* piece) {
         v.st[1] = BeFloat(st + 4);
         vertices.push_back(v);
     }
-    return Add(piece->list, &positions, vertices, indices);
+    return Add(piece->indices, &positions, vertices, indices);
 }
 
 extern "C" unsigned NativeSkinLoad(const NativeSkinList* lists, int count, const void* positions, const void* normals,
@@ -312,7 +299,6 @@ extern "C" unsigned NativeSkinLoad(const NativeSkinList* lists, int count, const
     static std::vector<uint32_t> indices;
     vertices.clear();
     indices.clear();
-    std::vector<uint32_t> ends;
     std::vector<SkinList> parts;
     for (int i = 0; i < count; i++) {
         parts.push_back({static_cast<const uint8_t*>(lists[i].list), lists[i].size, lists[i].bones,
@@ -320,24 +306,17 @@ extern "C" unsigned NativeSkinLoad(const NativeSkinList* lists, int count, const
     }
     if (count == 0 || !DecodeSkin(parts.data(), (uint32_t)count, static_cast<const uint8_t*>(positions),
                                   static_cast<const uint8_t*>(normals), static_cast<const uint8_t*>(texCoords),
-                                  &vertices, &indices, &ends)) {
+                                  &vertices, &indices)) {
         if (count != 0) {
             std::fprintf(stderr, "frontline: a character's list isn't understood\n");
         }
         return 0;
     }
-    const uint32_t mesh = Add(lists[0].list, nullptr, vertices, indices);
-    if (Verifying() && mesh != 0) {
-        g_meshes[mesh].ends = std::move(ends);
-    }
-    return mesh;
+    return Add(lists[0].list, nullptr, vertices, indices);
 }
 
-extern "C" int NativeObjectsBegin(int part, const float view[3][4], int blended) {
-    if (!SceneReady()) {
-        return 0;
-    }
-    g_started = gx::PerfListStart();
+extern "C" void NativeObjectsBegin(int part, const float view[3][4], int blended) {
+    g_started = PartStart();
     g_part = part;
     g_blendedPass = blended != 0;
     g_corrected = NativeCorrectedLighting() != 0;
@@ -348,18 +327,15 @@ extern "C" int NativeObjectsBegin(int part, const float view[3][4], int blended)
     g_transforms.clear();
     g_blended.clear();
     g_materials.clear();
-    std::memcpy(g_view, view, sizeof(g_view));
-    const gx::State& s = gx::g_state;
+    std::memcpy(g_camera, view, sizeof(g_camera));
     std::memset(&g_uniforms, 0, sizeof(g_uniforms));
-    std::memcpy(g_uniforms.fog, s.fog, sizeof(s.fog));
-    for (int c = 0; c < 4; c++) {
-        g_uniforms.fogColor[c] = s.fogColor[c] / 255.0f;
-    }
-    g_fog = s.fogType & 7;
+    std::memcpy(g_uniforms.fog, g_view.fog, sizeof(g_view.fog));
+    std::memcpy(g_uniforms.fogColor, g_view.fogColor, sizeof(g_view.fogColor));
+    g_fog = g_view.fogType;
     if (g_corrected) {
-        g_uniforms.numPoints = mesh::ScenePoints(g_uniforms.points);
+        g_uniforms.numPoints = g_numPoints;
+        std::memcpy(g_uniforms.points, g_points, sizeof(g_points));
     }
-    return 1;
 }
 
 extern "C" int NativeObjectAdd(const NativeObject* object) {
@@ -369,11 +345,11 @@ extern "C" int NativeObjectAdd(const NativeObject* object) {
     }
     SceneObject o = {};
     if (object->projection != nullptr) {
-        const float(*m)[4] = object->projection;  // (as GXSetProjection takes a perspective)
+        const float(*m)[4] = object->projection;  // (as NativeSetProjection takes a perspective)
         const float terms[7] = {0.0f, m[0][0], m[0][2], m[1][1], m[1][2], m[2][2], m[2][3]};
         std::memcpy(o.proj, terms, sizeof(terms));
     } else {
-        std::memcpy(o.proj, gx::g_state.projection, sizeof(gx::g_state.projection));
+        std::memcpy(o.proj, g_view.projection, sizeof(g_view.projection));
     }
     o.numLights = (uint32_t)object->numLights;
     for (int l = 0; l < object->numLights; l++) {
@@ -390,7 +366,7 @@ extern "C" int NativeObjectAdd(const NativeObject* object) {
     }
     // Its place, or its bones', as the view sees them.
     float seen[3][4];
-    Compose(object->world, g_view, seen);
+    Compose(object->world, g_camera, seen);
     const size_t at = g_transforms.size();
     o.transform = (uint32_t)(at / 12);
     if (object->bones == nullptr) {
@@ -409,16 +385,14 @@ extern "C" int NativeObjectAdd(const NativeObject* object) {
     return (int)g_objects.size() - 1;
 }
 
-extern "C" void NativeObjectMaterial(const void* texObj, const void* tlutObj, unsigned cull, int vertexColors) {
-    SceneMaterial m;
-    SceneTexture(texObj, tlutObj, &m, &g_bicubic);
-    g_materials.push_back(m);
-    g_cull = texObj != nullptr ? cull : gx::g_state.cullMode;
+extern "C" void NativeObjectMaterial(const NativeTexture* texture, int cull, int vertexColors) {
+    g_materials.push_back(MaterialFor(texture, &g_bicubic));
+    g_cull = (uint32_t)cull;
     g_vertexColors = vertexColors != 0;
 }
 
 extern "C" void NativeObjectPiece(unsigned mesh, int object) {
-    if (mesh == 0 || mesh >= g_meshes.size() || g_cull == 3) {
+    if (mesh == 0 || mesh >= g_meshes.size()) {
         return;
     }
     SceneRecord r = {(uint32_t)object, (uint32_t)g_materials.size() - 1, 0};
@@ -435,15 +409,17 @@ extern "C" void NativeObjectPiece(unsigned mesh, int object) {
 
 extern "C" void NativeObjectsEnd(void) {
     if (!g_queue.empty()) {
-        const gx::EfbPass pass = gx::EfbOpen();
-        id<MTLRenderCommandEncoder> e = Verifying() ? pass.verify : pass.encoder;
-        if (e != nil) {
-            Encode(e);
-        }
-        gx::EfbBoundOther();
-        if (Verifying()) {
-            gx::EfbNativeDrew();
-        }
+        Encode(OpenPicture(g_part == NATIVE_PART_WEAPON ? For::kWeapon : For::kScene));
     }
-    gx::PerfListEnd(g_started, kBins[g_part - NATIVE_PART_PROPS]);
+    PartEnd(g_part, g_started);
+}
+
+extern "C" void NativeSceneLights(const NativePointLight* lights, int count) {
+    g_numPoints = 0;
+    for (int i = 0; i < count && i < NATIVE_MAX_POINT_LIGHTS; i++) {
+        const NativePointLight& l = lights[i];
+        const float point[2][4] = {{l.pos[0], l.pos[1], l.pos[2], l.radius}, {l.color[0], l.color[1], l.color[2], 0.0f}};
+        std::memcpy(g_points[g_numPoints++], point, sizeof(point));
+    }
+    g_perf.pointLights = std::max<uint64_t>(g_perf.pointLights, g_numPoints);
 }

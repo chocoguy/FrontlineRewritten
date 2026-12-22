@@ -1,8 +1,9 @@
 #include "render/Fader.h"
 
-#include <dolphin/gx.h>
 #include "math/MathFun.h"
 #include "render/RenderList.h"
+#include "render/ScreenSpace.h"
+#include "frontline/scene.h"
 
 static CFaderBin g_FaderBin;
 static CFaderControl* g_pFaderControl;
@@ -69,48 +70,18 @@ void CFaderControl::Update(float dt) {
     }
 }
 
-// Colors are doubled (the vertex color range is 0..128 for full intensity).
-static inline void FaderVertex(s16 x, s16 y) {
-    GXPosition3s16(x, y, 0);
-    GXColor4u8(MathFunClamp<int>(g_color.r * 2, 0, 255), MathFunClamp<int>(g_color.g * 2, 0, 255),
-               MathFunClamp<int>(g_color.b * 2, 0, 255), MathFunClamp<int>(g_color.a * 2, 0, 255));
-}
-
 // Draws a screen-covering quad in g_color.
 void CFaderBin::Link(CDmaTag*, CDmaPacket&) {
-    f32 savedProj[7];
-    GXGetProjectionv(savedProj);
-    f32 proj[4][4];
-    C_MTXOrtho(proj, 224.0f, -224.0f, -320.0f, 320.0f, 5.0f, 2000.0f);
-    GXSetProjection(proj, GX_ORTHOGRAPHIC);
-    f32 view[3][4];
-    PSMTXIdentity(view);
-    view[2][3] = -1200.0f;
-    GXLoadPosMtxImm(view, GX_PNMTX0);
-
-    GXClearVtxDesc();
-    GXSetVtxDesc(9, 1);   // GX_VA_POS, GX_DIRECT
-    GXSetVtxDesc(11, 1);  // GX_VA_CLR0, GX_DIRECT
-    GXSetVtxDesc(13, 0);  // GX_VA_TEX0, GX_NONE
-    GXSetVtxAttrFmt(0, 9, 1, 3, 0);   // xyz s16
-    GXSetVtxAttrFmt(0, 11, 1, 5, 0);  // rgba8
-    GXSetNumChans(1);
-    GXSetNumTexGens(0);
-    GXSetNumTevStages(1);
-    GXSetTevOrder(0, 0xFF, 0xFF, 4);
-    GXSetTevOp(0, 4);  // GX_PASSCLR
-    GXSetBlendMode(1, 4, 5, 5);
-    GXSetZMode(0, 7, 0);
-    GXSetCullMode(0);
-
-    GXBegin(0x80, 0, 4);  // GX_QUADS
-    FaderVertex(-320, 224);
-    FaderVertex(320, 224);
-    FaderVertex(320, -224);
-    FaderVertex(-320, -224);
-    GXEnd();
-
-    GXSetProjectionv(savedProj);
+    const CScreenSpace screen(224.0f, -224.0f, -320.0f, 320.0f);
+    NativeFlatBegin(NATIVE_PART_2D, screen.m_view);
+    NativeFlatMaterial(NULL, NATIVE_BRIGHT_ONCE);
+    const u32 color = VtxColors(g_color.r, g_color.g, g_color.b, g_color.a);
+    NativeCorner* corner = NativeFlatShape(4, 0);
+    NativeCornerSet(corner++, -320.0f, 224.0f, 0.0f, color, 0.0f, 0.0f);
+    NativeCornerSet(corner++, 320.0f, 224.0f, 0.0f, color, 0.0f, 0.0f);
+    NativeCornerSet(corner++, 320.0f, -224.0f, 0.0f, color, 0.0f, 0.0f);
+    NativeCornerSet(corner++, -320.0f, -224.0f, 0.0f, color, 0.0f, 0.0f);
+    NativeFlatEnd();
 }
 
 bool CFaderBin::IsUsed() {

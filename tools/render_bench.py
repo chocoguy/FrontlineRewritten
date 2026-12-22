@@ -9,12 +9,12 @@ other's GPU; leave the Mac alone meanwhile.
 
     python3 tools/render_bench.py                          # the four baseline stages at 1080p
     python3 tools/render_bench.py --lines 2160 --stages 6_1
-    python3 tools/render_bench.py --set FRONTLINE_RENDER=old
+    python3 tools/render_bench.py --set FRONTLINE_SHADOWS=blob
 
 The columns, all milliseconds a frame but the counts: the game thread's own CPU
 time, how much of it draws (submit: the draw half of the game loop; link: the
 render list handing it to the renderer), the particles' share by the clock, the
-GPU's time, and how many draws were made, GX's and native.
+GPU's time, and how many draws were made.
 
 The game thread's times aren't steady: one build has measured 2.9 and 5.3 ms for
 the same scene. Trust differences of a factor of two, not of ten percent; for
@@ -39,14 +39,13 @@ PLAY = "19:SUP+4,23:@LOOKRIGHT+0.6,24:@FIRE+2,26:SUP+3,29:@AIM+4,30:@FIRE+2,33:S
 
 PATTERNS = {
     "gpu": r"\[perf\] [\d.]+ fps .*? gpu ([\d.]+)",
-    "gx": r"\[perf\] [\d.]+ fps .*?\| (\d+) draws",
+    "draws": r"\[perf\] [\d.]+ fps .*?\| (\d+) draws",
     "fps": r"\[perf\] ([\d.]+) fps",
     "thread": r"\[perf\] game thread: ([\d.]+)",
     "draw": r"\[perf\] game thread: .*?drawing ([\d.]+)",
     "submit": r"\[perf\] game thread: .*?submit ([\d.]+)",
     "link": r"\[perf\] game thread: .*?link ([\d.]+)",
-    "particles": r"\[perf\] particles.*?cpu ([\d.]+)",
-    "native": r"\[perf\] native: (\d+) draws",
+    "particles": r"\[perf\] [\d.]+ fps .*?particles ([\d.]+)",
 }
 
 
@@ -80,8 +79,8 @@ def main() -> int:
                FRONTLINE_WIDESCREEN="16:9", FRONTLINE_MSAA=str(args.msaa), FRONTLINE_DRAW_DISTANCE="2")
     env.update(pair.split("=", 1) for pair in args.set)
     print(f"{args.lines} lines, 16:9, {args.msaa}x MSAA, 2x draw distance {' '.join(args.set)}")
-    print("| Stage | | fps | game thread | drawing | submit | link | particles | GPU | GX draws | native draws |")
-    print("|---|---|---|---|---|---|---|---|---|---|---|")
+    print("| Stage | | fps | game thread | drawing | submit | link | particles | GPU | draws |")
+    print("|---|---|---|---|---|---|---|---|---|---|")
     failed = 0
     for stage in args.stages:
         with tempfile.TemporaryFile("w+", errors="replace") as log:
@@ -104,7 +103,7 @@ def main() -> int:
             share = 100 * sum(s.get("draw", 0) for s in part) / max(sum(s.get("thread", 0) for s in part), 1e-9)
             print(f"| {stage} | {name} | {mean('fps', 1)} | {mean('thread', 2)} | {mean('draw', 2)} ({share:.0f}%) | "
                   f"{mean('submit', 2)} | {mean('link', 2)} | {mean('particles', 2)} | {mean('gpu', 2)} | "
-                  f"{mean('gx', 0)} | {mean('native', 0)} |", flush=True)
+                  f"{mean('draws', 0)} |", flush=True)
     return failed
 
 

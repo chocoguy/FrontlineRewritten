@@ -20,45 +20,25 @@
 
 namespace {
 
-// The frame as GX rendered it, or else the frame buffer's memory: YUV 4:2:2,
-// two pixels per word (Y0 U Y1 V), as the movie player writes it.
-void Dump(const char* folder, int second, const frontline::DisplayedFrame& frame) {
+// The displayed frame, if there's one yet.
+void Dump(const char* folder, int second) {
+    uint32_t w, h;
+    if (!frontline::ReadDisplayedFrame(nullptr, &w, &h)) {
+        return;
+    }
     char path[1024];
     std::snprintf(path, sizeof(path), "%s/frame%03d.ppm", folder, second);
     FILE* f = std::fopen(path, "wb");
     if (f == nullptr) {
         return;
     }
-    uint32_t w, h;
-    if (frontline::ReadDisplayedFrame(nullptr, &w, &h)) {
-        uint8_t* rgba = static_cast<uint8_t*>(std::malloc(w * h * 4));
-        frontline::ReadDisplayedFrame(rgba, &w, &h);
-        std::fprintf(f, "P6\n%u %u\n255\n", w, h);
-        for (uint32_t i = 0; i < w * h; i++) {
-            std::fwrite(rgba + i * 4, 1, 3, f);
-        }
-        std::free(rgba);
-        std::fclose(f);
-        return;
+    uint8_t* rgba = static_cast<uint8_t*>(std::malloc(w * h * 4));
+    frontline::ReadDisplayedFrame(rgba, &w, &h);
+    std::fprintf(f, "P6\n%u %u\n255\n", w, h);
+    for (uint32_t i = 0; i < w * h; i++) {
+        std::fwrite(rgba + i * 4, 1, 3, f);
     }
-    const int width = frame.width, height = frame.height;
-    std::fprintf(f, "P6\n%d %d\n255\n", width, height);
-    const u32* words = ADDR_TO_PTR(const u32, frame.xfb);
-    for (int y = 0; y < height; y++) {
-        for (int x = 0; x < width / 2; x++) {
-            u32 w = words[y * (width / 2) + x];
-            int y0 = w >> 24, u = (w >> 16) & 0xFF, y1 = (w >> 8) & 0xFF, v = w & 0xFF;
-            for (int yy : {y0, y1}) {
-                float c = 1.164f * (yy - 16);
-                int rgb[3] = {(int)(c + 1.596f * (v - 128)), (int)(c - 0.392f * (u - 128) - 0.813f * (v - 128)),
-                              (int)(c + 2.017f * (u - 128))};
-                for (int& k : rgb) {
-                    k = k < 0 ? 0 : k > 255 ? 255 : k;
-                    std::fputc(k, f);
-                }
-            }
-        }
-    }
+    std::free(rgba);
     std::fclose(f);
 }
 
@@ -137,7 +117,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "[headless] %d s: retrace %u, frame buffer %#x%s%s\n", i, f.retrace, f.xfb,
                      f.black ? " (black)" : "", rendered ? " (rendered)" : "");
         if (dump != nullptr && f.xfb != 0) {
-            Dump(dump, i, f);
+            Dump(dump, i);
         }
     }
     // The game's threads are still running: leave without static destructors.

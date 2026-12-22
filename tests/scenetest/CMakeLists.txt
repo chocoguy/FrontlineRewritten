@@ -2,7 +2,7 @@
 # game or a GPU:
 #   cmake --build --preset ninja --target frontline_scenetest
 #   build/ninja/tests/scenetest/frontline_scenetest
-add_executable(frontline_scenetest EXCLUDE_FROM_ALL main.cpp particles.mm "${PROJECT_SOURCE_DIR}/platform/src/render/compare.cpp"
+add_executable(frontline_scenetest EXCLUDE_FROM_ALL main.cpp particles.mm
     "${PROJECT_SOURCE_DIR}/platform/src/render/geometry.cpp"
     "${PROJECT_SOURCE_DIR}/platform/src/render/particles.cpp"
     "${PROJECT_SOURCE_DIR}/platform/src/render/scene_shader.cpp")

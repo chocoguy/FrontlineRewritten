@@ -12,7 +12,7 @@
 #include "render/MeshMaterial.h"
 #include "world/Compartment.h"
 #include "render/Shape.h"
-#include "dolphin/gx.h"
+#include "frontline/scene.h"
 
 struct BPDLightVolume;
 struct CDmaPacket;
@@ -41,7 +41,7 @@ FILE_SIZE_ASSERT(StaticMeshHardPoint, 0x50);
 struct MSHDisplayList {
     /* 0x00 */ u32 m_flags;  // bit 0: 8-bit indices, bit 2: a strip
     /* 0x04 */ u8 unk_0x4[0x8];
-    /* 0x0C */ u32 m_size;  // vertex count until Init, then the list's byte size
+    /* 0x0C */ u32 m_size;  // vertex count
     /* 0x10 */ PTR32(f32) m_positions;
     /* 0x14 */ PTR32(u32) m_colors;
     /* 0x18 */ PTR32(u8) m_normals;
@@ -197,15 +197,12 @@ class CMSHMatBin : public MSHMaterial {
 public:
     CMSHMatBin() {}
     /* 0x20 */ u8 unk_0x20[0x8];
-    /* 0x28 */ GXTexObj m_texObj;
-    /* 0x48 */ GXTlutObj m_tlut;
-    /* 0x54 */ int m_hasTlut;
+    /* 0x28 */ NativeTexture m_texture;
     /* 0x58 */ u8 unk_0x58[0x8];
     /* 0x60 */ ShapeFile* m_shape;  // NULL: untextured
     /* 0x64 */ u32 m_flags;  // MSHMAT_*
     /* 0x68 */ MSHChunk* m_chunks;  // queued this frame
     /* 0x6C */ u32 unk_0x6C;
-    virtual void Link(CDmaTag*, CDmaPacket&);  // 0x800F1690
     virtual int Render(CDmaPacket&, void*);  // 0x800F1C58
     virtual ~CMSHMatBin() {}  // 0x800F31C8 (weak)
 };
