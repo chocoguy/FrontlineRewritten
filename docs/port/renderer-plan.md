@@ -21,9 +21,15 @@ Hand-maintained. The design is [architecture/0006](../architecture/0006-renderer
 | E2.6 | 2D and movies | done 2026-12-21 |
 | E2.7 | The frame's passes, and GX deleted | done 2026-12-21 |
 | E2.8 | Float color, motion, the HUD's layer, a second view | done 2026-12-21 |
-| E2.9 | Free wins | |
+| E2.9 | Free wins | done 2026-12-22, all five kept |
 
 The user plays a firefight after E2.4, the menus and a movie after E2.6, split screen and a whole mission before GX goes, and each of E2.9.
+
+## E2 is done (2026-12-22)
+
+GX is gone. The game describes each frame as a scene, and one native renderer draws it in one pass, from the sky to the HUD. What the graphics features after it need can be asked for: world positions and ids, a float picture, motion, the HUD in a layer, the scene from the key light (E2.8). Each of GR1 to GR4 gets its own plan.
+
+**Never looked at:** split screen with this renderer (warping to its maps crashes, so it takes a match from the menus), and the screens at a mission's end.
 
 ## E2.0: groundwork (2026-12-21)
 
@@ -379,11 +385,24 @@ Nothing on screen changed. Four things can now be asked for (`platform/src/rende
 | Motion | +75 MB | 3.6 |
 | The key light's view | +105 MB | 5.7 |
 
+## E2.9: free wins (2026-12-21)
+
+The first changes to the picture since E2 began. Each was only a reading of the code in the plan, so each was looked for in play first: temporary counters on 19 stages, 34 s each, and 12 of them for 75 s. The user kept all five (2026-12-22), so the original ways are gone. Pictures of each, before on the left: `build/e2.9-before-after/` (gitignored).
+
+- **Smoke and spray on mission 6: all of it, and steady.** The original draws half, for speed. It also skips the random numbers of a whole emission when one dies, so those left took each other's places: 5% of the emissions drawn again on both of its stages, none anywhere else. With all of them drawn, none do. D-Day at 4K, 4x MSAA: up to 29,800 particles instead of 12,400, the GPU 8.2 ms a frame instead of 7.5, at most 13.7.
+- **The gun keeps its grade while it flashes.** The flash is 2D drawn before the gun, and brought the grade with it, so the gun went without for those frames: the hand from (97, 76, 59) to (82, 67, 58) and back, now to (96, 75, 58). The flash is graded too.
+- **Fog doesn't depend on what else is in view.** Bullet holes, smoke, tracers and the sky took what the last thing drawn left. Bullet holes had none in a third of 6_2's frames, smoke and tracers in 1%. The sky lost its own whenever there was a gun in hand. That shows on D-Day only, the one level whose fog starts nearer than the sky is drawn: the crossing's haze now stays on the beach. What's on the screen, and movies, have none.
+- **Tracers are as wide from everywhere.** The plan was to turn them to the current camera instead of the level's first. That did nothing: 0.62 to 0.67 of their width was seen on average either way, down to none, since the original widens them along the screen's diagonal whichever way they fly. They're now widened across the way they fly and the way to the eye, so they're about half as wide again as they were on average.
+- **Walls are lit by eight lights, not three.** In the runs above no wall had more than three near it, and three only on 1_1 and 5_4. So this shows in a big fight with flash lights at most. With it, running out of the pool of lights a frame hands out (256, now 4,096) leaves lights out; it crashed before.
+
+**Checked:** the unit tests; boot and 19 stages with `--draw-check`; Metal's validation; the 19 stages in the debug build at the user's settings. **Not covered:** split screen, the app, and a real tracer up close: the picture of them is of test ones.
+
 ## Switches (development)
 
 | Switch | What it does |
 |---|---|
 | `FRONTLINE_FREEZE_AT=<seconds>` | Stops the game from then on, still drawn, but without its HUD. With `FRONTLINE_DISPLAY_RATE` and `FRONTLINE_DISPLAY_DUMP`, for comparing two builds' pictures (`tools/picture_diff.py`) |
+| `FRONTLINE_DISPLAY_DUMP_RATE=<n>`, `_FROM=<seconds>` | Pictures a second for `FRONTLINE_DISPLAY_DUMP`, and from when |
 | `FRONTLINE_PERF=1` | Lines each second: frame, GPU and game thread times, each part's, the particles, memory |
 | `FRONTLINE_SCENE_FORMAT=rgba16f` | The float picture |
 | `FRONTLINE_SCENE_OUTPUTS=<motion,ids,ui,sun>` | Makes those outputs, for what they cost |

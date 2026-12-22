@@ -112,8 +112,9 @@ typedef struct {
     unsigned char color[4];
     float pos[3], dir[3], angle[3], distance[3];
 } NativeLight;
+enum { NATIVE_MAX_WALL_LIGHTS = 8 };
 // Drawing it: Begin, then the chunks in order, each with the material and
-// lights set last (at most three), and End draws them. `cull`: whether only
+// lights set last (at most NATIVE_MAX_WALL_LIGHTS), and End draws them. `cull`: whether only
 // their front shows.
 void NativeWorldBegin(const float view[3][4], int blended);
 void NativeWorldMaterial(const NativeTexture* texture, int cull);  // NULL: untextured

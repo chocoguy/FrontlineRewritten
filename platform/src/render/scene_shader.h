@@ -33,9 +33,9 @@ struct WorldLight {
     float k[4];
 };
 
-// Up to three lights a chunk.
+// A chunk's lights.
 struct WorldLights {
-    WorldLight lights[3];
+    WorldLight lights[8];  // NATIVE_MAX_WALL_LIGHTS
     uint32_t count, pad[3];
 };
 

@@ -23,10 +23,11 @@ static inline void CallStateCallback(AnimObjHdr_t* hdr, AnimChannel_t* chans, u1
         if (id < 0) {
             // Rewritten: a state the level's animations lack (the original
             // calls entries[-1] and crashes). Ranks avoid the known cases
-            // (pistols on 2_2 and 6_1); this keeps an unknown one alive.
-            static u16 s_reported;
-            if (s_reported != state) {
-                s_reported = state;
+            // (pistols on 2_2 and 6_1); this keeps an unknown one alive, and a
+            // gun an overlay hands out (a rocket launcher on 1_1).
+            static u8 s_reported[0x8000 / 8];  // (each once)
+            if (!(s_reported[state / 8] & 1 << state % 8)) {
+                s_reported[state / 8] |= 1 << state % 8;
                 fprintf(stderr, "frontline: animation state %u (object type %u) isn't in this level's animations\n",
                         (unsigned)state, (unsigned)type);
             }
@@ -305,12 +306,11 @@ void AnimStProcess(AnimStInfo_t* info, AnimObjHdr_t* hdr, AnimChannel_t* chans, 
             if (AnimChanGetNumActiveByState(hdr, chans, slot->state) == 0) {
                 if (slot->status == ANIMST_CURRENT) {
                     u16 state = slot->state;
-                    u16 type = hdr->objectType;
                     if (!(state & 0x8000)) {
-                        g_AnimDB.GetStateAnimList(type, state, &_AnimSt_pStatAnimList);
-                        _AnimSt_CallbackTable->entries[g_AnimDB.GetStateCallbackID(state, type)]
-                            .callback(&_AnimSt_pStatAnimList, state, hdr, chans, userData,
-                                      ANIMST_EVENT_FINISHED, 0, frames);
+                        // (A state the level lacks has nothing to play, so it's
+                        // finished at once: its script goes on.)
+                        CallStateCallback(hdr, chans, state, userData, ANIMST_EVENT_FINISHED, 0,
+                                          frames);
                         _AnimSt_FinishCb(state, userData);
                     }
                 } else {

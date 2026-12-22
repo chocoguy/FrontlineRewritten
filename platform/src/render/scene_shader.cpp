@@ -67,7 +67,7 @@ struct Light {
 };
 
 struct Lights {
-    Light lights[3];
+    Light lights[8];
     uint count, pad0, pad1, pad2;
 };
 

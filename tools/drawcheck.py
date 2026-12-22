@@ -33,7 +33,7 @@ RENDERER = [
     r"^core/Main\.cpp:_g_scene$",  # an object too: DrawCheck.cpp's kSceneFields decide
     r"^world/Compartment\.cpp:",  # the world's bins, matrices and light links
     r"^world/Corpses\.cpp:.*s_(drawPass|lastDrawn)",  # which bodies are out of view, to make room among them
-    r"^weapons/ProjectileBullet\.cpp:.*g_(pContext|BulletBin|WorldToCamera|XAxis|YAxis|bCached)",
+    r"^weapons/ProjectileBullet\.cpp:.*g_(pContext|BulletBin|WorldToCamera|Eye|pFog|NearPlane|FarPlane)",
     r"^weapons/PlayerWeaponObject\.cpp:.*g_Cam2clip",
     r"^weapons/IronSights\.cpp:_g_nativeSightsDrawn$",
     r"^weapons/IronSights\.cpp:__MergedGlobals$",  # its FRONTLINE_SIGHT_* switches, read on first use

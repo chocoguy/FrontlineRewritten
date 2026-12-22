@@ -434,7 +434,7 @@ id<MTLRenderCommandEncoder> OpenPicture(For for_) {
         return OpenLayer();
     }
     BeginPass();
-    if (for_ == For::kScreen || for_ == For::kFlash) {
+    if (for_ == For::kScreen) {
         GradePicture();
     } else {
         Drew3D();

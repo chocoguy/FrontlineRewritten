@@ -389,7 +389,8 @@ extern "C" void NativeWorldLights(const NativeLight* const* lights, int count) {
         return;
     }
     WorldLights set = {};
-    set.count = (uint32_t)std::min(count, 3);
+    set.count = (uint32_t)std::min(count, (int)NATIVE_MAX_WALL_LIGHTS);
+    static_assert(sizeof(set.lights) / sizeof(set.lights[0]) == NATIVE_MAX_WALL_LIGHTS);
     for (uint32_t i = 0; i < set.count; i++) {
         const NativeLight* l = lights[i];
         WorldLight& to = set.lights[i];

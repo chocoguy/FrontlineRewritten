@@ -3,7 +3,6 @@
 #include "mode.h"
 
 #include <cstdlib>
-
 #include "perf.h"
 
 namespace frontline::render {

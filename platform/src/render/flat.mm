@@ -156,6 +156,9 @@ extern "C" void NativeFlatBegin(int part, const float view[3][4]) {
     FlatUniforms uniforms = FlatUniformsFor(view, &fog);
     uniforms.tint = part == NATIVE_PART_SKY ? g_skyTint.load(std::memory_order_relaxed) : 0;
     const Kind kind = KindOf(part);
+    if (kind.screen) {
+        fog = NATIVE_FOG_NONE;  // (it's by the last thing drawn otherwise)
+    }
     MTLViewport viewport = {};
     MTLScissorRect scissor = {};
     const bool hidden = !ViewRect(&viewport, &scissor);

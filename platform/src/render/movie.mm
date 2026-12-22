@@ -97,6 +97,7 @@ extern "C" void NativeMovieDraw(const NativeMovie* movie, const float view[3][4]
     }
     uint32_t fog;
     const FlatUniforms uniforms = FlatUniformsFor(view, &fog);
+    fog = NATIVE_FOG_NONE;
     NativeCorner corners[6];
     static constexpr int kOrder[6] = {0, 1, 2, 0, 2, 3};  // around it from the top left, as two triangles
     for (int i = 0; i < 6; i++) {

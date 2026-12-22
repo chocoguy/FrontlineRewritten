@@ -1680,6 +1680,7 @@ The approved plan gives enemies five ranks with matching looks, guns and squad b
   - **Pistol animations:** pistol holders play animation states 2201–2249, and 2_2's and 6_1's animation files have none of them. A pistol-armed officer crashed 2_2 at about 60 s, calling the state callback table at -1. `guns.animationChecks` makes a gun available only where its state (2248) is in the stage's animations (the game asks `g_AnimDB`; the tool reads `emt_<stage>.emt`). So 2_2's and 6_1's officers keep their disc guns.
   - **Other gaps:** the other per-stage animation gaps belong to allied soldiers (states 2250–2284: M1 Garand, Mark II) or to set pieces.
 - **Missing-state guard:** `CallStateCallback` (`game/anim/AnimState.cpp`) now skips a state the level's animations lack and logs it once, instead of crashing. Ranks avoid the known cases; this protects against unknown ones.
+  - **Fixed 2026-12-22:** the end of a state had a call of its own without the guard, so a missing state still crashed, a moment after it was skipped. 1_1 did at the Browning, whose attackers have a soldier with a Panzerschreck (`content/levels/1_1.json`, record 98). His script is now told the state is over and goes on. He stands stiffly, which the user left for later (2026-12-22): it takes another stage's animations, or another gun.
 - **Checked headless:**
   - all 19 stages match the tool for every soldier (1,358, 0 differences);
   - 19 spawned soldiers on 1_3, 2_2, 3_2 and 5_1 hold their rank's guns and wear its look;

@@ -1,6 +1,6 @@
 # 0006: The game describes a scene, one renderer draws it
 
-**Status:** accepted (2026-12-21); GX is gone since E2.7, the outputs came with E2.8, E2.9 is left · **Covers:** ROADMAP E2. The steps, what's done and the numbers are in [renderer-plan.md](../port/renderer-plan.md).
+**Status:** accepted (2026-12-21); done 2026-12-22 · **Covers:** ROADMAP E2. The steps, what's done and the numbers are in [renderer-plan.md](../port/renderer-plan.md).
 
 ## Problem
 

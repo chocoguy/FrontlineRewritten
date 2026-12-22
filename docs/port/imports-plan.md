@@ -174,3 +174,7 @@ Not merged. Every stage already has the player-gun clips (fact 6). Merging a don
 - **Tanks** (hier records, type 0x15): the record merge accepts them; the factory path isn't checked.
 - **Borrowed guns' grip:** an enemy gun from another stage may need the original gun's hand and grip point. This belongs to roles and ranks; the framework only loads.
 - **Voice lines:** a borrowed voice bank only helps where the host's voice events match the donor's. A stage's scripted dialogue (ScrBnk, event 7) isn't routed.
+
+## Guns and animations (2026-12-22)
+
+An import brings a gun's model, sounds and numbers, not the animations a soldier holds it with: those are the stage's own (`DATA/emt_<stage>.emt`). A Panzerschreck needs states 1902-1955 and 14092. 1_2, 2_2, 2_3, 3_3, 4_2, 4_3, 5_1 to 5_4 and 6_2 have them; 1_1, 1_3, 1_4, 2_1, 3_1, 3_2, 4_1 and 6_1 don't. There a soldier skips every launcher animation, each logged once ("animation state N isn't in this level's animations"). Pistols lack theirs on 2_2 and 6_1.

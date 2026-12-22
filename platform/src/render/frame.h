@@ -37,7 +37,7 @@ bool ViewRect(MTLViewport* viewport, MTLScissorRect* scissor);
 enum class For {
     kScene,
     kWeapon,  // the weapon in hand, after all of the scene
-    kFlash,   // what's on the screen but under the weapon: over the graded picture
+    kFlash,   // what's on the screen but under the weapon: graded with it
     kScreen,  // what's on the screen: over that, or in a layer of its own (outputs.h)
 };
 id<MTLRenderCommandEncoder> OpenPicture(For for_);

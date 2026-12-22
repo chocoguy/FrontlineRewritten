@@ -8,6 +8,8 @@
 #include "collision/Collision.h"
 #include "math/Matrix.h"
 #include "render/RenderList.h"
+#include "render/Camera.h"
+#include "render/Fog.h"
 #include "render/DrawContext.h"
 #include "world/Scene.h"
 #include "collision/SurfaceType.h"
@@ -48,6 +50,8 @@ static CMatrix g_Ident;
 static CRenderList* g_pRenderList;
 static CScreen* g_pScreen;
 static f32 g_view[3][4];  // the camera the decals are drawn through
+static CFog* g_pFog;
+static f32 g_NearPlane, g_FarPlane;  // the camera's
 
 static inline DecalInfo* GetDecalInfo(LevelFileContentsStruct_* res) {
     return (DecalInfo*)res->fields;
@@ -274,6 +278,9 @@ bool CBulletDecalManager::IsUsed() {
 
 void CBulletDecalManager::Draw(CDrawContext& ctx) {
     ctx.m_pView->GetGAMECUBEMatrix34(g_view);
+    g_pFog = (CFog*)ctx.field_0xD8;
+    g_NearPlane = ((CCamera*)ctx.m_pCamera)->m_near;
+    g_FarPlane = ((CCamera*)ctx.m_pCamera)->m_far;
     for (int i = 0; i < BULLETDECAL_NUM_TYPES; i++) {
         if (m_bins[i].m_numDecals > 0) {
             g_pRenderList->Render(m_bins[i], NULL);
@@ -291,6 +298,7 @@ bool CBulletDecalTextureBin::IsUsed() {
 
 // Draws every bin's decals, in their order.
 void CBulletDecalManager::Link(CDmaTag*, CDmaPacket&) {
+    g_pFog->Apply(g_NearPlane, g_FarPlane);
     NativeFlatBegin(NATIVE_PART_DECALS, g_view);
     for (CRenderBin* bin = m_pChildren; bin != NULL; bin = bin->m_pNext) {
         const CBulletDecalTextureBin* decals = (CBulletDecalTextureBin*)bin;

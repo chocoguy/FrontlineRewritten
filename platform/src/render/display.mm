@@ -149,14 +149,27 @@ void WritePicture(const frontline::DisplayedFrame& frame, MTLPixelFormat format,
 
 // FRONTLINE_DISPLAY_DUMP=<folder>: what the window shows, as a PPM image every
 // second (for checking the display without a screen capture).
+// FRONTLINE_DISPLAY_DUMP_RATE=<n>: n a second, and _FROM=<seconds>: from then on.
 void DumpCheck(const frontline::DisplayedFrame& frame, id<MTLTexture> drawable, double time) {
     static const char* folder = std::getenv("FRONTLINE_DISPLAY_DUMP");
     static uint32_t dumps;
-    static double next;
+    static double next, start;
+    static const double every = [] {
+        const char* rate = std::getenv("FRONTLINE_DISPLAY_DUMP_RATE");
+        return rate != nullptr && std::atof(rate) > 0 ? 1 / std::atof(rate) : 1.0;
+    }();
+    static const double from = [] {
+        const char* seconds = std::getenv("FRONTLINE_DISPLAY_DUMP_FROM");
+        return seconds != nullptr ? std::atof(seconds) : 0.0;
+    }();
     if (folder == nullptr || time < next) {
         return;
     }
-    next = next == 0 ? time + 1 : next + 1;
+    start = start == 0 ? time : start;
+    if (time < start + from) {
+        return;
+    }
+    next = next == 0 ? time + every : next + every;
     char path[1024];
     std::snprintf(path, sizeof(path), "%s/display%03u.ppm", folder, ++dumps);
     WritePicture(frame, drawable.pixelFormat, (uint32_t)drawable.width, (uint32_t)drawable.height,

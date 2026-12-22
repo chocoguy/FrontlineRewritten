@@ -1,5 +1,5 @@
 // Compartments: the level's static geometry (.cpt) and collision (.cdb).
-// Each frame the compartment BSP is frustum-culled, nodes pick up to three
+// Each frame the compartment BSP is frustum-culled, nodes pick up the
 // nearby lights, and their chunks queue on the material bins, which draw
 // them as display lists through the "simple" ucode bins. Also character
 // shadows on the geometry, animated texture swaps and the shared
@@ -47,7 +47,7 @@ struct CLightPool {
         }
     }
     void Init() {
-        m_capacity = 0x100;
+        m_capacity = CAPACITY;
         m_data = m_links;
         Reset();
     }
@@ -63,12 +63,13 @@ struct CLightPool {
         return link;
     }
 
-    /* 0x000 */ CLightLink m_links[0x100];
-    /* 0xC00 */ CLightLink* m_data;
-    /* 0xC04 */ CLightLink* m_used;
-    /* 0xC08 */ CLightLink* m_free;
-    /* 0xC0C */ int m_capacity;
-    /* 0xC10 */ int m_count;
+    enum { CAPACITY = 0x1000 };  // (the original's 0x100 were for three a node)
+    CLightLink m_links[CAPACITY];
+    CLightLink* m_data;
+    CLightLink* m_used;
+    CLightLink* m_free;
+    int m_capacity;
+    int m_count;
 };
 
 // Constructed but otherwise unused in the retail game.
@@ -148,9 +149,9 @@ void CCptSimpleBin::Link(CDmaTag*, CDmaPacket&) {
                 }
                 if (chunk->m_node != node) {
                     node = chunk->m_node;
-                    const NativeLight* lights[3];
+                    const NativeLight* lights[NATIVE_MAX_WALL_LIGHTS];
                     int count = 0;
-                    for (CLightLink* link = node->m_lights; link != NULL && count < 3; link = link->m_next) {
+                    for (CLightLink* link = node->m_lights; link != NULL && count < NATIVE_MAX_WALL_LIGHTS; link = link->m_next) {
                         lights[count++] = PlaceLight(link->m_light);
                     }
                     NativeWorldLights(lights, count);
@@ -306,29 +307,26 @@ void CCompartment::Draw(CDrawContext& ctx) {
     }
 }
 
-// Hands the node up to three of the lights from the pool.
+// Hands the node the lights that reach it, from the pool: the original three at
+// most, the first of them. (With the pool empty, the rest are left out.)
 static inline void AssignLights(CPTNode& node, dwi::fast_vec<CLight*>& lights) {
-    if (lights.size() == 0) {
-        node.m_lights = NULL;
-        node.m_numLights = 0;
-    } else {
-        node.m_numLights = lights.size();
-        if (node.m_numLights > 3) {
-            node.m_numLights = 3;
-        }
+    node.m_lights = NULL;
+    node.m_numLights = 0;
+    CLightLink* last = NULL;
+    for (CLight** it = lights.begin(); it != lights.end() && node.m_numLights < NATIVE_MAX_WALL_LIGHTS; it++) {
         CLightLink* link = g_LightPool.Alloc();
-        node.m_lights = link;
-        CLight** it = lights.begin();
-        link->m_light = *it++;
-        int n = 1;
-        while (it != lights.end() && n != 3) {
-            CLightLink* next = g_LightPool.Alloc();
-            link->m_next = next;
-            link = next;
-            n++;
-            next->m_light = *it++;
+        if (link == NULL) {
+            break;
         }
+        link->m_light = *it;
         link->m_next = NULL;
+        if (last == NULL) {
+            node.m_lights = link;
+        } else {
+            last->m_next = link;
+        }
+        last = link;
+        node.m_numLights++;
     }
 }
 

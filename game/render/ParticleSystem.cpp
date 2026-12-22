@@ -48,6 +48,7 @@ static float g_HeightScale;
 static bool g_bReady;
 static bool g_bPaused;
 static CFog* g_pFog;
+static f32 g_NearPlane, g_FarPlane;  // the camera's
 static int g_ParticleCounter;
 static int g_ParticleCounterMax;
 int g_CurrentSeed;
@@ -793,6 +794,8 @@ void CParticleSystemManager::Draw(CDrawContext& ctx) {
     ctx.m_pCamera->GetForward(g_ZAxis);
     g_WorldToCamera = *ctx.m_pView;
     g_pFog = (CFog*)ctx.field_0xD8;
+    g_NearPlane = ((CCamera*)ctx.m_pCamera)->m_near;
+    g_FarPlane = ((CCamera*)ctx.m_pCamera)->m_far;
     CParticlePool<CInstancedParticleSystem>::node* i;
     for (i = m_instanced.m_used; i != NULL; i = i->next) {
         if (i->obj.IsVisible(ctx)) {
@@ -852,9 +855,9 @@ bool CParticleSystem::Describe(NativeEmitter& e, NativeMatrix& place, std::vecto
     if (!m_emitting && lastEmit > m_stopTime) {
         lastEmit = m_stopTime;
     }
-    if (g_Shell.Get_currentMission() == 6 && !g_bInMultiplayerMode) {
-        rate >>= 1;
-    }
+    // (The original drew half of mission 6's, for speed. But when an emission
+    // died, UpdateSystem skipped the random numbers of a whole one, so those
+    // left took each other's and changed places.)
 
     CColor startMin(0, 0, 0, 0x80);
     CColor startMax(0, 0, 0, 0x80);
@@ -999,6 +1002,7 @@ void CParticleSystemManager::Link(CDmaTag*, CDmaPacket&) {
     g_WorldToCamera.GetGAMECUBEMatrix34(view);
     g_ParticleCounter = 0;
     NativeSolidDone();
+    g_pFog->Apply(g_NearPlane, g_FarPlane);
     NativeEmittersBegin(view);
     for (CRenderBin* bin = m_pChildren; bin != NULL; bin = bin->m_pNext) {
         CParticleSystem::NativeMatrix place;

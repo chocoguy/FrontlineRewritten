@@ -6,7 +6,9 @@
 #include "render/SkyBoxRenderBin.h"
 #include "render/RenderList.h"
 #include "render/Screen.h"
+#include "render/Camera.h"
 #include "render/DrawContext.h"
+#include "render/Fog.h"
 #include "core/GameConfig.h"
 #include "world/LevelFile.h"
 #include "core/Main.h"
@@ -20,6 +22,8 @@ public:
 
 // Shared with the render bins: the frame's projection, then the cube.
 static CMatrix g_ProjectionMatrix;
+static CFog* g_pFog;
+static f32 g_NearPlane, g_FarPlane;  // the camera's
 static CVector3 g_skyBoxVerts[8] = {
     CVector3(-1.0f, -1.0f, -1.0f), CVector3(1.0f, -1.0f, -1.0f), CVector3(1.0f, -1.0f, 1.0f),
     CVector3(-1.0f, -1.0f, 1.0f),  CVector3(-1.0f, 1.0f, -1.0f), CVector3(1.0f, 1.0f, -1.0f),
@@ -50,12 +54,15 @@ bool CSkyBoxRenderBin::IsUsed() {
     return used;
 }
 
-// Draws the queued faces, in the fog the last thing drawn left.
+// Draws the queued faces, in the level's fog. The original's took what the last
+// thing drawn had left, so D-Day's haze (the only one that starts this near) went
+// when there was a gun in hand.
 void CSkyBoxRenderBin::Link(CDmaTag* tags, CDmaPacket&) {
     if (tags == NULL) {
         return;
     }
     NativeSetProjection(g_ProjectionMatrix.m, 0);
+    g_pFog->Apply(g_NearPlane, g_FarPlane);
     for (CDmaTag* tag = tags; tag != NULL; tag = tag->m_next) {
         const u32* data = (const u32*)tag->m_data;  // the sky and the face
         CSkyBox* sky = ADDR_TO_PTR(CSkyBox, data[0]);
@@ -159,6 +166,9 @@ void CSkyBox::SetTextures() {
 // The sky option off: the screen clears instead and no face draws.
 void CSkyBox::Draw(CDrawContext& ctx) {
     g_ProjectionMatrix = *ctx.m_pProj;
+    g_pFog = (CFog*)ctx.field_0xD8;
+    g_NearPlane = ((CCamera*)ctx.m_pCamera)->m_near;
+    g_FarPlane = ((CCamera*)ctx.m_pCamera)->m_far;
     if (g_config.field_0x7) {
         sm_pScreen->SetClear(true);
         SetFacesVisible(false);

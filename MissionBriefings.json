@@ -42,102 +42,84 @@
         },
         "page3": {
             "text": "As I mentioned earlier, you need to get to the far side of the facility. The least conspicuous access point to this area is through a hatch atop a warehouse near an occupied U-boat docking pen. Get up on the roof and sneak inside. These shipyards are active twenty-four hours a day, so be careful, Jimmy. We're counting on you to really put a wrench into this well-oiled machine. It's essential that we shut them down, Patterson. Best of luck!"
-        },
-        "page4": {
-            "text": ""
         }
     },
     "1_4_bLog.viv": {
         "page1": {
-            "title_1": "SPECIAL CARGO",
-            "title_2": "Near Lorient, France",
-            "title_3": "August 18 1944 - 0400 Hours",
-            "text": "Bonjour Monsieur Patterson! My name is Fabrice, and I am one of the many proud French citizens fighting against the occupation for over four years now. I believe you know my trusted friend, Manon. Her brother and I were great allies before he was killed in the Academy of Music ambush two years ago. When Colonel Hargrove informed me he was sending one of his agents for this mission, I was pleased to hear your name. I hope you"
+            "title_1": "A CHANCE MEETING",
+            "title_2": "Lorient, France",
+            "title_3": "August 18 1944 - 0600 Hours",
+            "text": "You've infiltrated one of Germany's most secure U-boat facilities no small accomplishment, Patterson! Now, get inside Lorient's U-boat production facility and wreak as much havoc as humanly possible. It's imperative that we somehow punch a hole in the Reich's production of these metal beasts."
         },
         "page2": {
-            "text": ""
-        },
-        "page3": {
-            "text": ""
-        },
-        "page4": {
-            "text": ""
+            "text": "Once inside, locate the production area and eliminate as many engines and other equipment as you can. Also, obtain any blueprints or documentation you're lucky enough to come across. Disable or demolish any docked U-boats awaiting deployment. Your final objective is to level Lorient's fuel depot near the far edge of the facility. In short seek, destroy, and exfiltrate as quickly as possible. Bonne Chance, Patterson!"
         }
     },
     "2_1_bLog.viv": {
         "page1": {
-            "title_1": "SPECIAL CARGO",
-            "title_2": "Near Lorient, France",
-            "title_3": "August 18 1944 - 0400 Hours",
-            "text": "Bonjour Monsieur Patterson! My name is Fabrice, and I am one of the many proud French citizens fighting against the occupation for over four years now. I believe you know my trusted friend, Manon. Her brother and I were great allies before he was killed in the Academy of Music ambush two years ago. When Colonel Hargrove informed me he was sending one of his agents for this mission, I was pleased to hear your name. I hope you"
+            "title_1": "ROUGH LANDING",
+            "title_2": "Near Kleveburg, Holland ",
+            "title_3": "September 17 1944 - 1830 Hours",
+            "text": "A Dutch resistance informant named Gerrit has news critical to Allied Command. However, we've lost contact with him and have begun to assume the worst. We must determine what happened to Gerrit, and just as importantly, what he knew. You'll be dropped outside Kleveburg. Now, which is around the last known position of the informant."
         },
         "page2": {
-            "text": ""
+            "text": "You'll be be assigned Team leader to a special operations fire team from the 82nd Airborne and dropped a safe distance from town, giving you a chance to survey the area and select the best route into the village. But don't be fooled by the green and peaceful landscape around Kleveburg - it's swarming with German forces on leave. Two team mates will accompany you. CPL Barnes is a sapper, who will aid you by destroying any tanks you encounter."
         },
         "page3": {
-            "text": ""
+            "text": "The other is PFC Connor, a rookie in terms of drops, but an excellent navigator and Dutch translator. Though the area may seem serene, keep in mind that Operation Market Garden is underway. Watch for and assist stray Allies who may have drifted off target during their drop. Also, it's been reported that German soldiers are mistreating Dutch civilians, so intervene as necessary."
         },
         "page4": {
-            "text": ""
+            "text": "Reach the gates of Kleveburg with your fire team once there, you'll have to search the town alone for any information on the fate of our informant, Gerrit. Ironic, isn't it? Not long ago, you were flying paratroopers to their destinations. Now, you're the one dropping into the fire. Here's to a soft landing!"
         }
     },
     "2_2_bLog.viv": {
         "page1": {
-            "title_1": "SPECIAL CARGO",
-            "title_2": "Near Lorient, France",
-            "title_3": "August 18 1944 - 0400 Hours",
-            "text": "Bonjour Monsieur Patterson! My name is Fabrice, and I am one of the many proud French citizens fighting against the occupation for over four years now. I believe you know my trusted friend, Manon. Her brother and I were great allies before he was killed in the Academy of Music ambush two years ago. When Colonel Hargrove informed me he was sending one of his agents for this mission, I was pleased to hear your name. I hope you"
+            "title_1": "THE GOLDEN LION",
+            "title_2": "Kleveburg, Holland",
+            "title_3": "September 17 1944 - 2000 Hours",
+            "text": "Jimmy, you must pursue any leads on your missing Dutch informant. Find a place to hideout just inside the town gate and wait for nightfall. Kleveburg is under strict curfew past sundown and the streets are full of German patrols. The OSS has arranged for an agent named Fox to provide transportation to the Golden Lion, a pub Gerrit is known to frequent."
         },
         "page2": {
-            "text": ""
+            "text": "Before meeting Fox, however, find some tools and perform 'repairs' on a German motor pool stopped for the night. A woman in the Dutch resistance will be watching closely for signs of your handiwork. Once you've accomplished your task, your trustworthiness will be confirmed and she will signal Fox of your arrival. Fox will then meet you at the far end of an alley in a garage marked with an orange ribbon. You will ease your passage through town if you and Fox pull over to quietly clip an electrical line or drain the oil of any German vehicles you spot"
         },
         "page3": {
-            "text": ""
-        },
-        "page4": {
-            "text": ""
+            "text": "Your main objective is to reach the pub and meet a resistance contact who may have further news on Gerrit. Don't worry about identifying the contact once there, he'll find you. However, as there's no combat currently in the area, this pub is likely to be crawling with rowdy German officers. Conceal your weapons before entering the pub, and I advise borrowing a German officer's uniform. Your driver, Fox, will assist you in that area. Happy hunting, Patterson."
         }
     },
     "2_3_bLog.viv": {
         "page1": {
-            "title_1": "SPECIAL CARGO",
-            "title_2": "Near Lorient, France",
-            "title_3": "August 18 1944 - 0400 Hours",
-            "text": "Bonjour Monsieur Patterson! My name is Fabrice, and I am one of the many proud French citizens fighting against the occupation for over four years now. I believe you know my trusted friend, Manon. Her brother and I were great allies before he was killed in the Academy of Music ambush two years ago. When Colonel Hargrove informed me he was sending one of his agents for this mission, I was pleased to hear your name. I hope you"
+            "title_1": "OPERATION RAPUNZEL",
+            "title_2": "Kleveburg, France",
+            "title_3": "September 17 1944 - 2215 Hours",
+            "text": "Now, I have important news. Gerrit has been detained at Dorne manor, an estate that serves not only as a recreation center for Nazi officials, but a holding cell of sorts for prisoners in transport. The manor is located a short distance outside of town. Fortunately, the Golden Lion has been ordered to provide refreshments for a massive rally at the manor tomorrow"
         },
         "page2": {
-            "text": ""
+            "text": "Your contact will deliver you there in the back of his truck, disguised as a member of the catering staff. Once inside, snoop around and determine where they keep the prisoners. The multitudes of Gestapo present will make this a risky endeavor. However, the activity in preparation for Sturmbannführer Rater's visit tomorrow might excuse a little curiosity on the part of the 'kitchen help'. There are a few other things you should know. We've confirmed that some of the serving staff of the manor have some rather strong ties to the Dutch resistance."
         },
         "page3": {
-            "text": ""
-        },
-        "page4": {
-            "text": ""
+            "text": "Gerrit had a map revealing the location of a resistance HQ (within the very walls of the manor if you can believe it), as well as some important stolen documents. The papers and map have been hidden somewhere in the manor by a sympathetic housemaid, but we're concerned the Gestapo will discover them, and the resistance will be flushed out or worse. Find the documents, free Gerrit, and get out of there as quickly as possible. Good luck, and enjoy the party!"
         }
     },
     "3_1_bLog.viv": {
         "page1": {
-            "title_1": "SPECIAL CARGO",
-            "title_2": "Near Lorient, France",
-            "title_3": "August 18 1944 - 0400 Hours",
-            "text": "Bonjour Monsieur Patterson! My name is Fabrice, and I am one of the many proud French citizens fighting against the occupation for over four years now. I believe you know my trusted friend, Manon. Her brother and I were great allies before he was killed in the Academy of Music ambush two years ago. When Colonel Hargrove informed me he was sending one of his agents for this mission, I was pleased to hear your name. I hope you"
+            "title_1": "NIJMEGEN BRIDGE",
+            "title_2": "Nijmegen, Holland",
+            "title_3": "September 20 1944 - 0500 Hours",
+            "text": "Jimmy, we've arranged to smuggle you from Arnhem to Emmerich, assisted by an OSS agent codenamed 'Jigs' The safest route to Emmerich is across the river Waal, by way of Nijmegen bridge smack dab in the middle of Operation Market Garden. CPT Tarver of the 82nd Airborne will escort you to the base of the bridge, but as the Allies are not yet"
         },
         "page2": {
-            "text": ""
+            "text": "ready for a full-scale assault, you'll be on your own the rest of the way. You should know that the Germans have fortified the bridge with machine gun nests and vehicle obstacles. And, as the enemy would rather demolish Nijmegen Bridge than surrender it to the Allies, the span has been wired with explosives. A special warning: this bridge is a prime location for Nazi sharp-shooters. Obviously, acquiring a sniper rifle of your own would certainly level the playing field"
         },
         "page3": {
-            "text": ""
-        },
-        "page4": {
-            "text": ""
+            "text": "Once you've crossed the bridge, you'll need a vehicle to get to Arnhem. British troops are in desperate need of support there, so a truck filled with any sort of rations or supplies, preferably medical, would be a very welcomed sight. Also, an anti-aircraft gun beyond the far side of the bridge has been costing us fighters lately. See if you can reduce it to scrap, Lieutenant."
         }
     },
     "3_2_bLog.viv": {
         "page1": {
-            "title_1": "SPECIAL CARGO",
-            "title_2": "Near Lorient, France",
-            "title_3": "August 18 1944 - 0400 Hours",
-            "text": "Bonjour Monsieur Patterson! My name is Fabrice, and I am one of the many proud French citizens fighting against the occupation for over four years now. I believe you know my trusted friend, Manon. Her brother and I were great allies before he was killed in the Academy of Music ambush two years ago. When Colonel Hargrove informed me he was sending one of his agents for this mission, I was pleased to hear your name. I hope you"
+            "title_1": "YARD BY YARD",
+            "title_2": "Arnhem, Holland",
+            "title_3": "September 20 1944 - 1200 Hours",
+            "text": "We just heard that Brigadefüher Harmel ordered Nijmegen bridge to be blown. Thanks to your efforts, Jimmy, the span remained intact, and Allied forces crossed into Nijmegen last night! Now, we must deliver those medical supplies you liberated to British troops holding out in Arnhem."
         },
         "page2": {
             "text": ""
