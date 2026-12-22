@@ -52,7 +52,7 @@ The code in `game/` and `sdk/` is ours to change directly; there's no GameCube b
   ```sh
   python3 tools/smoke.py --draw-check
   ```
-- **Pictures,** after touching the renderer: keep the build from before (`apps/headless/frontline_headless` and `game/FrontlineGame.so`), and have both draw one moment, three times each. The closest pair should differ in single pixels, not clusters ([0006](architecture/0006-renderer.md)). Two runs don't always stop at the same moment, so a soldier's pose or the camera's sway can differ:
+- **Pictures,** after touching the renderer: keep the build from before (`apps/headless/frontline_headless` and `game/FrontlineGame.so`), and have both draw one moment, three times each. The closest pair should differ in single pixels, not clusters ([0006](architecture/0006-renderer.md)). Two runs don't always stop at the same moment, so a soldier's pose or the camera's sway can differ. A stopped game hides its HUD: look at that, and at a movie, in a running one:
   ```sh
   FRONTLINE_WARP=1_1:hard FRONTLINE_FREEZE_AT=7 FRONTLINE_DISPLAY_RATE=30 FRONTLINE_DISPLAY_DUMP=<folder> build/release/apps/headless/frontline_headless <disc> 11
   ```

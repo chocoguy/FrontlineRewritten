@@ -1,6 +1,6 @@
 # 0006: The game describes a scene, one renderer draws it
 
-**Status:** accepted (2026-12-21); GX is gone since E2.7, E2.8 and E2.9 are left · **Covers:** ROADMAP E2. The steps, what's done and the numbers are in [renderer-plan.md](../port/renderer-plan.md).
+**Status:** accepted (2026-12-21); GX is gone since E2.7, the outputs came with E2.8, E2.9 is left · **Covers:** ROADMAP E2. The steps, what's done and the numbers are in [renderer-plan.md](../port/renderer-plan.md).
 
 ## Problem
 
@@ -31,6 +31,13 @@ World positions, for shadows and motion, come from the same data: the bone times
 A frame is one pass over one picture, in the order the bins had: the sky, the solid scene, what's see-through, the weapon in hand, what's on the screen. It only stops for an effect that reads what's drawn so far (`effects.mm`). The weapon draws over the scene by having the front 1/1024 of the depth range to itself, so the scene's depth is never cleared.
 
 What's drawn through a view takes the projection, the viewport and the fog from it. A part says for itself how it's blended and tested against the depth.
+
+## Outputs
+
+What HDR, MetalFX and shadow maps need besides the picture is made on request (`outputs.h`): a float picture, the motion of each pixel, the HUD in its own layer, and the scene's depth from the key light. Whoever wants one says so in `Wants()`; nothing else in the renderer needs to know.
+
+- **Motion is drawn after the picture,** in a pass of its own over the picture's depth. In the picture's pass it would cost every pixel a second color, with MSAA four.
+- **The key light's view is drawn by the game,** as a second player's would be, not by the renderer from what it has: only the game knows what's out of the player's sight.
 
 ## Checking a picture
 

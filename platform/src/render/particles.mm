@@ -14,6 +14,7 @@
 #include "effects.h"
 #include "frontline/hooks.h"
 #include "geometry.h"
+#include "outputs.h"
 #include "perf.h"
 #include "scene_gpu.h"
 #include "scene_shader.h"
@@ -102,7 +103,7 @@ void Encode(id<MTLRenderCommandEncoder> e, uint32_t divisor, uint32_t repeat) {
     [e setFragmentBuffer:materials offset:materialAt atIndex:kParticleMaterials];
     PipelineKey key;
     key.fog = g_fog;
-    key.particleBuffer = divisor != 0;
+    key.target = divisor != 0 ? Target::kParticles : Target::kPicture;
     int blend = -1, bicubic = -1;
     for (uint32_t r = 0; r < repeat; r++) {
         for (uint32_t i = 0; i < g_draws.size(); i++) {
@@ -113,7 +114,8 @@ void Encode(id<MTLRenderCommandEncoder> e, uint32_t divisor, uint32_t repeat) {
                 key.blend = blend == NATIVE_PARTICLES_ADD        ? Blend::kAdd
                             : blend == NATIVE_PARTICLES_SUBTRACT ? Blend::kSubtract
                                                                  : Blend::kAlpha;
-                [e setRenderPipelineState:ScenePipeline(key, @"particle_vertex", @"particle_fragment")];
+                const bool take = key.blend == Blend::kSubtract && divisor == 0 && FloatPicture();
+                [e setRenderPipelineState:ScenePipeline(key, @"particle_vertex", take ? @"particle_taken" : @"particle_fragment")];
             }
             [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle
                           indexCount:d.particles * 6
@@ -217,7 +219,7 @@ extern "C" void NativeEmitterAdd(const NativeEmitter* from) {
 }
 
 extern "C" void NativeEmittersEnd(void) {
-    if (!g_draws.empty() && ViewRect(&g_viewport, &g_scissor)) {
+    if (!g_draws.empty() && !InOtherView() && ViewRect(&g_viewport, &g_scissor)) {
         uint32_t most = 0;
         bool subtracts = false;
         for (const Draw& d : g_draws) {

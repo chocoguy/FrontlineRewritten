@@ -73,6 +73,17 @@ void NativeRestoreProjection(const float terms[7]);
 enum { NATIVE_FOG_NONE = 0, NATIVE_FOG_LINEAR = 2, NATIVE_FOG_EXP = 4, NATIVE_FOG_EXP2 = 5 };
 void NativeSetFog(int type, float start, float end, float nearZ, float farZ, const unsigned char color[3]);
 
+// Another view of the scene, for the light to be worked out from: what's drawn
+// between Begin and End is seen from there, and only the depth of what's solid
+// is kept. The game draws it, before the frame's own view, if it's wanted.
+enum {
+    NATIVE_VIEW_KEY_LIGHT,  // from the level's strongest light, around the player
+};
+int NativeViewWanted(int which);
+// (3 rows of 4 into its eye space; and a CMatrix, orthographic.)
+void NativeViewBegin(int which, const float view[3][4], const float projection[4][4]);
+void NativeViewEnd(void);
+
 // The frame. Its size in the console's pixels:
 void NativeSetFrameSize(unsigned width, unsigned height);
 // The picture is finished: it goes to the display as the frame buffer

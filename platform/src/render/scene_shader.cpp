@@ -16,6 +16,7 @@ constant bool kBicubic [[function_constant(3)]];  // the magnification filter
 constant uint kFog [[function_constant(4)]];      // GXSetFog's type
 constant bool kCorrected [[function_constant(5)]];  // the lighting (objects), else the original's
 constant bool kSkinned [[function_constant(6)]];
+constant bool kIds [[function_constant(7)]];  // (the motion) with the things' ids
 constant bool kRigid = !kSkinned;
 constant bool kUnlit = !kLit;
 constant bool kLitOriginal = kLit && !kCorrected;
@@ -210,6 +211,14 @@ fragment float4 world_fragment(Out in [[stage_in]], constant Uniforms& u [[buffe
         ras = saturate(ras);
     }
     return Shaded(materials[in.record & 0xFFFFu], in.st, ras, in.pos.z, u.fog, u.fogColor);
+}
+
+// Only where it's solid, for its depth (the key light's view).
+fragment void world_solid(Out in [[stage_in]], const device Material* materials [[buffer(4)]]) {
+    const device Material& m = materials[in.record & 0xFFFFu];
+    if (m.textured != 0 && round(m.texture.sample(m.s, in.st).a * in.color.a * 255.0) <= 160.0) {
+        discard_fragment();
+    }
 }
 
 // The blob shadows: the level again, darkened.
@@ -445,6 +454,177 @@ fragment float4 object_fragment(ObjectOut in [[stage_in]], constant ObjectUnifor
     return Shaded(materials[record.material & 0xFFFFu], in.st, ras, in.pos.z, u.fog, u.fogColor);
 }
 
+fragment void object_solid(ObjectOut in [[stage_in]], const device Record* records [[buffer(3)]],
+                           const device Material* materials [[buffer(4)]]) {
+    const device Material& m = materials[records[uint(in.record + 0.5)].material & 0xFFFFu];
+    if (m.textured != 0 && round(m.texture.sample(m.s, in.st).a * 255.0) <= 160.0) {
+        discard_fragment();
+    }
+}
+
+// The motion: where what's at a pixel was in the last frame, less where it is,
+// in the picture's pixels (right and down). First by the camera alone, from the
+// picture's depth, which goes on as one sample a pixel; then what moved over it,
+// where it's what the picture shows: at the same depth.
+struct MotionView {
+    float4 toLast[3];
+    float proj[8], lastProj[8];
+    float4 rect, lastRect;
+};
+
+struct MotionThing {
+    float proj[8], lastProj[8];
+    uint now, last, blended, lastBlended;
+    uint view, id, how, pad;
+};
+
+struct MotionPixel {
+    float2 motion [[color(0)]];
+    uint id [[color(1), function_constant(kIds)]];
+};
+
+struct MotionCameraPixel {
+    float2 motion [[color(0)]];
+    uint id [[color(1), function_constant(kIds)]];
+    float depth [[depth(any)]];
+};
+
+static float2 OnPicture(float4 clip, float4 rect) {
+    return rect.xy + (clip.xy / clip.w * float2(0.5, -0.5) + 0.5) * rect.zw;
+}
+
+struct CoverOut {
+    float4 pos [[position]];
+};
+
+vertex CoverOut motion_cover(uint vid [[vertex_id]]) {
+    CoverOut o;
+    o.pos = float4(float2((vid << 1) & 2, vid & 2) * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);
+    return o;
+}
+
+static MotionCameraPixel CameraMotion(float2 pos, float d, constant MotionView& u) {
+    MotionCameraPixel o;
+    o.depth = d;
+    o.motion = float2(0.0);
+    if (kIds) {
+        o.id = 0;
+    }
+    if (d < 1.0 / 1024.0 || u.rect.z <= 0.0) {
+        return o;  // the weapon in hand, or no scene at all
+    }
+    const float2 at = floor(pos) + 0.5;
+    const float2 ndc = (at - u.rect.xy) / u.rect.zw * float2(2.0, -2.0) + float2(-1.0, 1.0);
+    // The sky is as far as can be: only turning moves it.
+    const bool sky = d >= 1.0;
+    const float ez = sky ? -1.0 : u.proj[6] / (1.0 - d - u.proj[5]);
+    const float3 eye = float3((-ndc.x - u.proj[2]) * ez / u.proj[1], (-ndc.y - u.proj[4]) * ez / u.proj[3], ez);
+    float3 last;
+    for (int r = 0; r < 3; r++) {
+        last[r] = dot(u.toLast[r].xyz, eye) + (sky ? 0.0 : u.toLast[r].w);
+    }
+    if (last.z < 0.0) {
+        const float4 clip = float4(u.lastProj[1] * last.x + u.lastProj[2] * last.z,
+                                   u.lastProj[3] * last.y + u.lastProj[4] * last.z, 0.0, -last.z);
+        o.motion = OnPicture(clip, u.lastRect) - at;
+    }
+    return o;
+}
+
+fragment MotionCameraPixel motion_camera(CoverOut in [[stage_in]], depth2d<float> depth [[texture(0)]],
+                                         constant MotionView& u [[buffer(0)]]) {
+    return CameraMotion(in.pos.xy, depth.read(uint2(in.pos.xy)), u);
+}
+
+fragment MotionCameraPixel motion_camera_ms(CoverOut in [[stage_in]], depth2d_ms<float> depth [[texture(0)]],
+                                            constant MotionView& u [[buffer(0)]]) {
+    return CameraMotion(in.pos.xy, depth.read(uint2(in.pos.xy), 0), u);
+}
+
+struct MotionOut {
+    float4 pos [[position]];
+    float4 now, last;
+    float thing [[SAME_ALL_OVER]];
+};
+
+// (The place now is worked out as object_vertex does, to the last bit.)
+vertex MotionOut motion_vertex(uint vid [[vertex_id]], uint iid [[instance_id]],
+                               const device packed_float3* positions [[buffer(0), function_constant(kRigid)]],
+                               const device SkinVertex* skin [[buffer(1), function_constant(kSkinned)]],
+                               const device MotionThing* things [[buffer(2)]],
+                               const device MotionView* views [[buffer(3)]],
+                               const device Transform* transforms [[buffer(4)]],
+                               const device Transform* lastTransforms [[buffer(5)]],
+                               const device BlendedVertex* blended [[buffer(6), function_constant(kSkinned)]],
+                               const device BlendedVertex* lastBlended [[buffer(7), function_constant(kSkinned)]]) {
+    const device MotionThing& thing = things[iid];
+    float3 p, pLast;
+    uint bone = 0;
+    if (kSkinned) {
+        const SkinVertex v = skin[vid];
+        p = pLast = float3(short3(v.pos));
+        if (thing.blended != ~0u) {
+            p = pLast = float3(short3(blended[vid + thing.blended].pos));
+        }
+        if (thing.lastBlended != ~0u) {
+            pLast = float3(short3(lastBlended[vid + thing.lastBlended].pos));
+        }
+        const float unit = 1.0 / 16384.0;
+        p *= unit;
+        pLast *= unit;
+        bone = v.bone;
+    } else {
+        p = pLast = float3(positions[vid]);
+    }
+    const Transform m = transforms[thing.now + bone];
+    const device float* proj = thing.proj;
+    float3 eye, eyeLast;
+    MotionOut o;
+    o.pos = Placed(p, m.rows, proj, eye);
+    o.now = o.last = o.pos;
+    if (thing.how == 0) {
+        const Transform before = lastTransforms[thing.last + bone];
+        const device float* lastProj = thing.lastProj;
+        o.last = Placed(pLast, before.rows, lastProj, eyeLast);
+    } else if (thing.how == 1) {
+        const device MotionView& view = views[thing.view];
+        const device float* lastProj = view.lastProj;
+        o.last = Placed(eye, view.toLast, lastProj, eyeLast);
+    }
+    o.thing = float(iid);
+    return o;
+}
+
+// (Drawn twice, a triangle's depth at a pixel differs in the last bits. As much
+// as a twentieth of the way to the next pixel's is still the same one.)
+static MotionPixel ThingMotion(MotionOut in, float shown, const device MotionThing* things,
+                               const device MotionView* views) {
+    if (abs(in.pos.z - shown) > 2e-7 + 0.05 * fwidth(in.pos.z)) {
+        discard_fragment();
+    }
+    const device MotionThing& thing = things[uint(in.thing + 0.5)];
+    const device MotionView& view = views[thing.view];
+    MotionPixel o;
+    o.motion = in.last.w > 0.0 && thing.how != 2 ? OnPicture(in.last, view.lastRect) - OnPicture(in.now, view.rect)
+                                                 : float2(0.0);
+    if (kIds) {
+        o.id = thing.id;
+    }
+    return o;
+}
+
+fragment MotionPixel motion_fragment(MotionOut in [[stage_in]], depth2d<float> depth [[texture(0)]],
+                                     const device MotionThing* things [[buffer(2)]],
+                                     const device MotionView* views [[buffer(3)]]) {
+    return ThingMotion(in, depth.read(uint2(in.pos.xy)), things, views);
+}
+
+fragment MotionPixel motion_fragment_ms(MotionOut in [[stage_in]], depth2d_ms<float> depth [[texture(0)]],
+                                        const device MotionThing* things [[buffer(2)]],
+                                        const device MotionView* views [[buffer(3)]]) {
+    return ThingMotion(in, depth.read(uint2(in.pos.xy), 0), things, views);
+}
+
 // Particles.
 struct Emission {
     int seed;
@@ -567,13 +747,25 @@ vertex ParticleOut particle_vertex(uint vid [[vertex_id]], uint iid [[instance_i
 }
 
 // Twice as bright as the texture, and four times as solid.
-fragment float4 particle_fragment(ParticleOut in [[stage_in]], constant ParticleUniforms& u [[buffer(2)]],
-                                  const device Material* materials [[buffer(3)]]) {
+static float4 ParticleColor(ParticleOut in, constant ParticleUniforms& u, const device Material* materials) {
     const device Material& m = materials[uint(in.material + 0.5)];
     float4 color = m.textured != 0 ? Sample(m, in.st) : float4(1.0);
     color = saturate(color * in.color * float4(2.0, 2.0, 2.0, 4.0));
     color.rgb = Fogged(color.rgb, in.pos.z, u.fog, u.fogColor);
     return color;
+}
+
+fragment float4 particle_fragment(ParticleOut in [[stage_in]], constant ParticleUniforms& u [[buffer(2)]],
+                                  const device Material* materials [[buffer(3)]]) {
+    return ParticleColor(in, u, materials);
+}
+
+// One that takes its color away, into a float picture: down to nothing at the
+// least, as 8 bits stop.
+fragment float4 particle_taken(ParticleOut in [[stage_in]], float4 there [[color(0)]],
+                               constant ParticleUniforms& u [[buffer(2)]],
+                               const device Material* materials [[buffer(3)]]) {
+    return float4(max(there.rgb - ParticleColor(in, u, materials).rgb, 0.0), there.a);
 }
 
 // Flat things: the sky, bullet holes, tracers, pictures on the screen.

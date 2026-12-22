@@ -39,6 +39,8 @@ add_library(frontline_platform STATIC
     src/render/mode.cpp
     src/render/movie.mm
     src/render/objects.mm
+    src/render/output_shader.cpp
+    src/render/outputs.mm
     src/render/particles.cpp
     src/render/particles.mm
     src/render/perf.mm
@@ -86,6 +88,7 @@ set_source_files_properties(
     src/render/frame.mm
     src/render/movie.mm
     src/render/objects.mm
+    src/render/outputs.mm
     src/render/particles.mm
     src/render/perf.mm
     src/render/replace.mm

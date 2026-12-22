@@ -32,14 +32,30 @@ bool ViewRect(MTLViewport* viewport, MTLScissorRect* scissor);
 
 // The picture's pass, begun if it isn't, for drawing what `for_` says. What's
 // waiting to go under it (the particles, the color grade) is drawn first. Its
-// color is RGBA8Unorm and its depth Depth32Float. Nothing bound in it is kept
+// color is PictureFormat and its depth Depth32Float. Nothing bound in it is kept
 // from one call to the next.
 enum class For {
     kScene,
     kWeapon,  // the weapon in hand, after all of the scene
-    kScreen,  // what's on the screen, over the graded picture
+    kFlash,   // what's on the screen but under the weapon: over the graded picture
+    kScreen,  // what's on the screen: over that, or in a layer of its own (outputs.h)
 };
 id<MTLRenderCommandEncoder> OpenPicture(For for_);
+
+// What a pass draws into.
+enum class Target : uint8_t {
+    kPicture,
+    kParticles,  // the particle buffer (effects.mm)
+    kLayer,      // the HUD's (outputs.mm)
+    kSun,        // the key light's depth (outputs.mm)
+    kMotion,     // the motion (outputs.mm)
+};
+// The one OpenPicture gave last.
+Target OpenTarget();
+// RGBA8Unorm, or RGBA16Float: then the scene's colors can go past 1 until the
+// first of what's on the screen, before which they're graded or cut off there.
+MTLPixelFormat PictureFormat();
+bool FloatPicture();
 
 // Copies `size` bytes into the frame's memory (with the pass open); returns
 // the buffer and the offset (a multiple of 256), or nil if it doesn't fit.
@@ -65,9 +81,9 @@ enum class Blend : uint8_t {
     kSubtract,  // its color taken away
     kDarken,    // what's there, less its alpha of it
 };
-// A pipeline for one, without its functions: into the picture, or the particle
-// buffer (effects.mm).
-MTLRenderPipelineDescriptor* PipelineFor(Blend blend, bool particleBuffer);
+// A pipeline for one, without its functions. (Into a float picture kSubtract
+// isn't blended: its shader stops at 0 itself, which 8 bits did.)
+MTLRenderPipelineDescriptor* PipelineFor(Blend blend, Target target);
 
 // For the display (display.mm): the texture of the frame shown as the frame
 // buffer at `address`, or nil. It may still be being drawn; work committed to

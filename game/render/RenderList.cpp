@@ -56,6 +56,22 @@ void CRenderList::FinishBin(CRenderBin* bin) {
     }
 }
 
+// Links the 3D queued so far, and forgets it. What's queued for the screen
+// stays. `from`: where in the buffer the 3D began, which is used again.
+void CRenderList::DrawScene(u8* from) {
+    const int work = NativeWork(NATIVE_WORK_LINK);
+    for (CRenderBin* bin = m_bins; bin != NULL && bin->m_type <= RENDER_TYPE_WEAPON; bin = bin->m_pNext) {
+        FinishBin(bin);
+        bin->Init();
+    }
+    u32 used = m_ptr - m_begin;
+    if (m_maxUsed < used) {
+        m_maxUsed = used;
+    }
+    m_ptr = from;
+    NativeWork(work);
+}
+
 void CRenderList::Wait() {}
 
 void CRenderList::Kick() {

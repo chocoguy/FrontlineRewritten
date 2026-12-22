@@ -17,6 +17,7 @@
 #include "frontline/hooks.h"
 #include "frontline/scene.h"
 #include "geometry.h"
+#include "outputs.h"
 #include "perf.h"
 #include "scene_gpu.h"
 #include "scene_shader.h"
@@ -77,6 +78,107 @@ bool g_blendedPass, g_corrected, g_bicubic, g_vertexColors;
 // exact as they were. In the scene, it's within a thousandth of the nearest
 // anything is drawn.)
 constexpr double kWeaponDepth = 1.0 / 1024;
+
+// For the motion: this frame's solid things and the last's, with their bones as
+// their views saw them. Known by id, slot and view.
+struct Thing {
+    uint64_t key;
+    uint64_t pose;  // its place, bones and blended vertices, as a hash: the same if it stood still
+    float proj[8];
+    uint32_t transform, numTransforms;
+    uint32_t blended, numBlended;  // its first, or kNone
+    uint32_t id, view;
+    bool weapon;
+};
+struct Things {
+    std::vector<Thing> things;
+    std::vector<std::pair<uint32_t, uint32_t>> pieces;  // a mesh, and the thing it's of
+    std::vector<float> transforms;
+    std::vector<short> blended;
+    std::unordered_map<uint64_t, uint32_t> byKey;
+
+    void Clear() {
+        things.clear();
+        pieces.clear();
+        transforms.clear();
+        blended.clear();
+        byKey.clear();
+    }
+};
+Things g_things[2];
+int g_thisFrame;
+struct Identity {
+    uint64_t pose;
+    uint32_t id, slot;
+};
+std::vector<Identity> g_identities;  // the pass's objects'
+uint32_t g_viewNumber;                    // the pass's (NoteView)
+bool g_moving;                       // the pass's things are for the motion
+
+uint64_t Hash(uint64_t hash, const void* data, size_t bytes) {
+    const uint8_t* p = static_cast<const uint8_t*>(data);
+    for (; bytes >= 8; bytes -= 8, p += 8) {
+        uint64_t word;
+        std::memcpy(&word, p, 8);
+        hash = (hash ^ word) * 0x9E3779B97F4A7C15ull;
+        hash ^= hash >> 29;
+    }
+    for (; bytes != 0; bytes--, p++) {
+        hash = (hash ^ *p) * 0x100000001b3ull;
+    }
+    return hash;
+}
+
+uint64_t PoseOf(const NativeObject& o) {
+    uint64_t hash = Hash(0xcbf29ce484222325ull, o.world, 64);
+    if (o.bones != nullptr) {
+        hash = Hash(hash, o.bones, (size_t)o.numBones * 48);
+    }
+    if (o.blended != nullptr) {
+        hash = Hash(hash, o.blended, (size_t)o.numBlended * 12);
+    }
+    return hash;
+}
+
+// Keeps the pass's things for the motion.
+void KeepThings() {
+    Things& t = g_things[g_thisFrame];
+    const uint32_t first = (uint32_t)t.things.size(), transforms = (uint32_t)(t.transforms.size() / 12),
+                   blended = (uint32_t)(t.blended.size() / 6);
+    for (size_t i = 0; i < g_objects.size(); i++) {
+        const SceneObject& o = g_objects[i];
+        const Identity& who = g_identities[i];
+        Thing to = {};
+        to.key = ((uint64_t)who.id << 32 | who.slot) ^ (uint64_t)g_viewNumber << 60;
+        to.pose = who.pose;
+        std::memcpy(to.proj, o.proj, sizeof(to.proj));
+        const bool last = i + 1 == g_objects.size();
+        to.transform = transforms + o.transform;
+        to.numTransforms = (last ? (uint32_t)(g_transforms.size() / 12) : g_objects[i + 1].transform) - o.transform;
+        to.blended = kNone;
+        if (g_objectBlended[i] != kNone) {
+            uint32_t end = (uint32_t)(g_blended.size() / 6);
+            for (size_t next = i + 1; next < g_objects.size(); next++) {
+                if (g_objectBlended[next] != kNone) {
+                    end = g_objectBlended[next];
+                    break;
+                }
+            }
+            to.blended = blended + g_objectBlended[i];
+            to.numBlended = end - g_objectBlended[i];
+        }
+        to.id = who.id;
+        to.view = g_viewNumber;
+        to.weapon = g_part == NATIVE_PART_WEAPON;
+        t.byKey[to.key] = (uint32_t)t.things.size();
+        t.things.push_back(to);
+    }
+    t.transforms.insert(t.transforms.end(), g_transforms.begin(), g_transforms.end());
+    t.blended.insert(t.blended.end(), g_blended.begin(), g_blended.end());
+    for (size_t i = 0; i < g_queue.size(); i++) {
+        t.pieces.push_back({g_queue[i].mesh, first + g_records[i].object});
+    }
+}
 
 // FRONTLINE_SCENE_IDS=1: says when a thing has no id, or two have the same.
 void CheckId(const NativeObject& o) {
@@ -195,7 +297,7 @@ void Encode(id<MTLRenderCommandEncoder> e) {
     if (records == nil || objects == nil || transforms == nil || materials == nil || blended == nil) {
         return;
     }
-    const bool blends = g_part != NATIVE_PART_PROPS || g_blendedPass;
+    const bool blends = g_part != NATIVE_PART_PROPS || g_blendedPass, solid = InOtherView();
     // (Characters blend, to fade, but hide what's behind them all the same.)
     [e setDepthStencilState:DepthState(true, g_part != NATIVE_PART_PROPS || !g_blendedPass)];
     if (g_part == NATIVE_PART_WEAPON) {
@@ -225,11 +327,16 @@ void Encode(id<MTLRenderCommandEncoder> e) {
         if (q.lit != lit || q.bicubic != bicubic) {
             lit = key.lit = q.lit;
             bicubic = key.bicubic = q.bicubic;
-            [e setRenderPipelineState:ScenePipeline(key, @"object_vertex", @"object_fragment")];
+            if (solid) {  // only its depth; a character's textures have no holes
+                [e setRenderPipelineState:ScenePipeline({.blend = Blend::kTested, .skinned = key.skinned},
+                                                        @"object_vertex", key.skinned ? nil : @"object_solid")];
+            } else {
+                [e setRenderPipelineState:ScenePipeline(key, @"object_vertex", @"object_fragment")];
+            }
         }
         if (q.cull != cull) {
             cull = q.cull;
-            [e setCullMode:cull != 0 ? MTLCullModeFront : MTLCullModeNone];
+            [e setCullMode:cull != 0 && !solid ? MTLCullModeFront : MTLCullModeNone];
         }
         if (block != &g_blocks[m.block]) {
             block = &g_blocks[m.block];
@@ -250,7 +357,115 @@ void Encode(id<MTLRenderCommandEncoder> e) {
 
 }  // namespace
 
+void DrawMotion(const MotionPass& pass) {
+    const Things &now = g_things[g_thisFrame], &last = g_things[g_thisFrame ^ 1];
+    static std::vector<MotionThing> rows;
+    static std::vector<uint32_t> meshes;
+    static std::vector<bool> weapons;
+    rows.clear();
+    meshes.clear();
+    weapons.clear();
+    for (const auto& [mesh, index] : now.pieces) {
+        const Thing& t = now.things[index];
+        const auto at = last.byKey.find(t.key);
+        const Thing* before = at != last.byKey.end() && !pass.cut[t.view] ? &last.things[at->second] : nullptr;
+        // (Another thing altogether may be in its slot: a new gun in his hand.)
+        if (before != nullptr && (before->numTransforms != t.numTransforms || before->numBlended != t.numBlended)) {
+            before = nullptr;
+        }
+        // The weapon in hand goes by its place on the screen even at rest.
+        const bool moved = before != nullptr && (t.weapon || before->pose != t.pose);
+        if ((!moved && !pass.everything) || g_meshes[mesh].numIndices == 0) {
+            continue;
+        }
+        MotionThing row = {};
+        std::memcpy(row.proj, t.proj, sizeof(row.proj));
+        row.now = t.transform;
+        row.blended = t.blended != kNone ? t.blended - g_meshes[mesh].firstVertex : kNone;
+        row.lastBlended = kNone;
+        row.view = t.view;
+        row.id = t.id;
+        row.how = moved ? kMotionOwn : t.weapon ? kMotionNone : kMotionCamera;
+        if (moved) {
+            std::memcpy(row.lastProj, before->proj, sizeof(row.lastProj));
+            row.last = before->transform;
+            row.lastBlended = before->blended != kNone ? before->blended - g_meshes[mesh].firstVertex : kNone;
+        }
+        rows.push_back(row);
+        meshes.push_back(mesh);
+        weapons.push_back(t.weapon);
+    }
+    if (rows.empty()) {
+        return;
+    }
+    auto upload = [](const auto& table, uint32_t* offset) {
+        using Row = typename std::decay_t<decltype(table)>::value_type;
+        static const Row none = {};
+        return table.empty() ? Upload(&none, sizeof(Row), offset)
+                             : Upload(table.data(), (uint32_t)(table.size() * sizeof(Row)), offset);
+    };
+    uint32_t rowAt, nowAt, lastAt, blendedAt, lastBlendedAt;
+    id<MTLBuffer> things = upload(rows, &rowAt);
+    id<MTLBuffer> transforms = upload(now.transforms, &nowAt), lastTransforms = upload(last.transforms, &lastAt);
+    id<MTLBuffer> blended = upload(now.blended, &blendedAt), lastBlended = upload(last.blended, &lastBlendedAt);
+    if (things == nil || transforms == nil || lastTransforms == nil || blended == nil || lastBlended == nil) {
+        return;
+    }
+    id<MTLRenderCommandEncoder> e = pass.encoder;
+    [e setCullMode:MTLCullModeNone];  // (a hidden side isn't at the picture's depth)
+    [e setVertexBuffer:things offset:rowAt atIndex:kMotionThings];
+    [e setVertexBuffer:pass.views offset:pass.viewsAt atIndex:kMotionViews];
+    [e setVertexBuffer:transforms offset:nowAt atIndex:kMotionNow];
+    [e setVertexBuffer:lastTransforms offset:lastAt atIndex:kMotionLast];
+    [e setVertexBuffer:blended offset:blendedAt atIndex:kMotionBlended];
+    [e setVertexBuffer:lastBlended offset:lastBlendedAt atIndex:kMotionLastBlended];
+    [e setFragmentBuffer:things offset:rowAt atIndex:kMotionThings];
+    [e setFragmentBuffer:pass.views offset:pass.viewsAt atIndex:kMotionViews];
+    const MotionView* views =
+        reinterpret_cast<const MotionView*>(static_cast<const uint8_t*>(pass.views.contents) + pass.viewsAt);
+    NSString* const fragment = Samples() > 1 ? @"motion_fragment_ms" : @"motion_fragment";
+    int skinned = -1, weapon = -1, view = -1;
+    const Block* block = nullptr;
+    for (uint32_t i = 0; i < rows.size(); i++) {
+        const Mesh& m = g_meshes[meshes[i]];
+        const Block& b = g_blocks[m.block];
+        if (b.skinned != skinned) {
+            skinned = b.skinned;
+            [e setRenderPipelineState:ScenePipeline({.blend = Blend::kReplace, .target = Target::kMotion,
+                                                     .skinned = b.skinned},
+                                                    @"motion_vertex", fragment)];
+        }
+        if (weapons[i] != weapon || (int)rows[i].view != view) {
+            weapon = weapons[i];
+            view = (int)rows[i].view;
+            const float* r = views[view].rect;
+            [e setViewport:(MTLViewport){r[0] + pass.shift[0], r[1] + pass.shift[1], r[2], r[3], 0.0, weapon != 0 ? kWeaponDepth : 1.0}];
+        }
+        if (block != &b) {
+            block = &b;
+            [e setVertexBuffer:b.positions offset:0 atIndex:kMotionPositions];
+            [e setVertexBuffer:b.vertices offset:0 atIndex:kMotionVertices];
+        }
+        [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle
+                      indexCount:m.numIndices
+                       indexType:MTLIndexTypeUInt32
+                     indexBuffer:b.indices
+               indexBufferOffset:m.firstIndex * 4
+                   instanceCount:1
+                      baseVertex:m.firstVertex
+                    baseInstance:i];
+        PerfDrew(m.numIndices / 3);
+    }
+}
+
+void ThingsAreLast() {
+    g_thisFrame ^= 1;
+    g_things[g_thisFrame].Clear();
+}
+
 void ResetObjects() {
+    g_things[0].Clear();
+    g_things[1].Clear();
     g_blocks.clear();
     g_filling[0] = g_filling[1] = -1;
     g_meshes.assign(1, Mesh{});
@@ -323,6 +538,12 @@ extern "C" void NativeObjectsBegin(int part, const float view[3][4], int blended
     g_queue.clear();
     g_records.clear();
     g_objects.clear();
+    g_identities.clear();
+    // (What's seen through hides nothing, so it has no depth to go by.)
+    g_moving = Wants().motion && !InOtherView() && !(part == NATIVE_PART_PROPS && g_blendedPass);
+    if (g_moving) {
+        g_viewNumber = NoteView(view);
+    }
     g_objectBlended.clear();
     g_transforms.clear();
     g_blended.clear();
@@ -340,11 +561,14 @@ extern "C" void NativeObjectsBegin(int part, const float view[3][4], int blended
 
 extern "C" int NativeObjectAdd(const NativeObject* object) {
     static const bool checkIds = std::getenv("FRONTLINE_SCENE_IDS") != nullptr;
-    if (checkIds) {
+    if (checkIds && !InOtherView()) {
         CheckId(*object);
     }
+    if (g_moving) {
+        g_identities.push_back({PoseOf(*object), object->id, object->slot});
+    }
     SceneObject o = {};
-    if (object->projection != nullptr) {
+    if (object->projection != nullptr && !InOtherView()) {
         const float(*m)[4] = object->projection;  // (as NativeSetProjection takes a perspective)
         const float terms[7] = {0.0f, m[0][0], m[0][2], m[1][1], m[1][2], m[2][2], m[2][3]};
         std::memcpy(o.proj, terms, sizeof(terms));
@@ -408,8 +632,12 @@ extern "C" void NativeObjectPiece(unsigned mesh, int object) {
 }
 
 extern "C" void NativeObjectsEnd(void) {
-    if (!g_queue.empty()) {
+    const bool unseen = InOtherView() && (g_part == NATIVE_PART_WEAPON || (g_part == NATIVE_PART_PROPS && g_blendedPass));
+    if (!g_queue.empty() && !unseen) {
         Encode(OpenPicture(g_part == NATIVE_PART_WEAPON ? For::kWeapon : For::kScene));
+        if (g_moving) {
+            KeepThings();
+        }
     }
     PartEnd(g_part, g_started);
 }

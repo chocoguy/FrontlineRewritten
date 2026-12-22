@@ -25,6 +25,7 @@
 #include "render/DynamicMesh.h"
 #include "render/DynamicMeshRender.h"
 #include "render/DrawContext.h"
+#include "render/KeyLightView.h"
 #include "render/Fader.h"
 #include "render/Font.h"
 #include "core/GameConfig.h"
@@ -512,6 +513,7 @@ static void GameLoop() {
             }
             NativeEditorBeginDraw();  // the editor's free camera, while it flies
             drawcheck::Begin();
+            NativeDrawKeyLightView(g_scene, g_screen, theRenderList, g_fog);
             g_scene.Draw(g_viewport, g_screen, theRenderList, g_fog);
             drawcheck::End();
             NativeEditorEndDraw(editorFrozen);  // the camera put back; the editor's snapshot

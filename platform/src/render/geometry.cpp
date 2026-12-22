@@ -89,4 +89,54 @@ void ComposeBone(const float bone[3][4], const float object[3][4], float out[3][
     }
 }
 
+namespace {
+
+// The inverse of a matrix of 3 rows of 4.
+void Invert(const float m[3][4], double out[3][4]) {
+    double c[3][3];  // the cofactors
+    for (int r = 0; r < 3; r++) {
+        const int r1 = (r + 1) % 3, r2 = (r + 2) % 3;
+        for (int i = 0; i < 3; i++) {
+            const int i1 = (i + 1) % 3, i2 = (i + 2) % 3;
+            c[r][i] = (double)m[r1][i1] * m[r2][i2] - (double)m[r1][i2] * m[r2][i1];
+        }
+    }
+    const double det = m[0][0] * c[0][0] + m[0][1] * c[0][1] + m[0][2] * c[0][2];
+    for (int r = 0; r < 3; r++) {
+        for (int i = 0; i < 3; i++) {
+            out[r][i] = det != 0.0 ? c[i][r] / det : 0.0;
+        }
+        out[r][3] = -(out[r][0] * m[0][3] + out[r][1] * m[1][3] + out[r][2] * m[2][3]);
+    }
+}
+
+constexpr double kCutDistance = 4.0;   // in the world's units
+constexpr double kCutTurn = 0.5;       // the cosine of the angle: 60 degrees
+
+}  // namespace
+
+void Between(const float from[3][4], const float to[3][4], float out[3][4]) {
+    double back[3][4];
+    Invert(from, back);
+    for (int r = 0; r < 3; r++) {
+        for (int i = 0; i < 4; i++) {
+            out[r][i] = (float)(to[r][0] * back[0][i] + to[r][1] * back[1][i] + to[r][2] * back[2][i] +
+                                (i == 3 ? to[r][3] : 0.0));
+        }
+    }
+}
+
+bool IsCut(const float last[3][4], const float now[3][4]) {
+    double before[3][4], after[3][4];
+    Invert(last, before);
+    Invert(now, after);
+    double moved = 0.0, along = 0.0;
+    for (int r = 0; r < 3; r++) {
+        const double d = after[r][3] - before[r][3];
+        moved += d * d;
+        along += (double)last[2][r] * now[2][r];  // (the way they look)
+    }
+    return moved > kCutDistance * kCutDistance || along < kCutTurn;
+}
+
 }  // namespace frontline::render

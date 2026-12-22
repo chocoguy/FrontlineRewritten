@@ -1,0 +1,288 @@
+{
+    "1_1_bLog.viv": {
+        "page1": {
+            "title_1": "SEASIDE STOWAWAY",
+            "title_2": "St. Mathieu, France",
+            "title_3": "August 17 1944 - 0900 Hours",
+            "text": "French Resistance operatives have spotted a U-boat in the port city of St. Mathieu. After resupplying, we believe this submarine will head back to the docking pens at Lorient--the most protected German U-boat base in France. To gain access to the base at Lorient, you must stow away within the cargo being loaded aboard the U-boat."
+        },
+        "page2": {
+            "text": "You'll be attached to a special operations Platoon of the 101st Airborne and will be dropped just outside of St. Mathieu. Our operative has hidden a small package beneath a tree near your insertion point, which will provide you with further instructions once you're actually aboard U-4902 Unfortunately, many of the roads in the village have been blocked or destroyed, so getting across town to the cargo loading gate may be no simple task."
+        },
+        "page3": {
+            "text": "Although St. Mathieu has undergone heavy Allied bombing, enemy presence in the are wouldn't be out of the question. Stick to your unit and Watch for ambushes and enemy machine gun nests. If the opportunity presents itself, Jimmy, get to high ground and provide some much needed assistance. Best of luck, Lieutenant!"
+        }
+    },
+    "1_2_bLog.viv": {
+        "page1": {
+            "title_1": "SPECIAL CARGO",
+            "title_2": "Near Lorient, France",
+            "title_3": "August 18 1944 - 0400 Hours",
+            "text": "Bonjour Monsieur Patterson! My name is Fabrice, and I am one of the many proud French citizens fighting against the occupation for over four years now. I believe you know my trusted friend, Manon. Her brother and I were great allies before he was killed in the Academy of Music ambush two years ago. When Colonel Hargrove informed me he was sending one of his agents for this mission, I was pleased to hear your name. I hope you"
+        },
+        "page2": {
+            "text": "didn't have trouble finding your way through the village, or what's left of it. If you're reading this note, then the resistance drop I left for you was still intact. /n I have new information for you. Since U-4902 reached St.Mathieu, we have learned that the Kriegsmarine have plans for shore leave at Lorient. It is not a long journey, so sit tight until the U-boat begins docking at the port. I noticed that aside from standard provisions such as food and medical supplies brought onboard, you'll be glad to hear they're also carrying munitions and explosives."
+        },
+        "page3": {
+            "text": "You must scuttle the U-boat before you escape, plant a few delayed charges in her torpedo rooms. It might be a good idea to leave your grenades behind, you wouldn't want one of those going off in a pressurized U-boat! Destroy the radio to keep anyone from alerting the docks, and disable her engines"
+        },
+        "page4": {
+            "text": "If you're really lucky, Jimmy, you may even come across the prized Enigma book. once you have reached the shipyards, Read the next entry of the resistance drop. À votre santé, mon ami."
+        }
+    },
+    "1_3_bLog.viv": {
+        "page1": {
+            "title_1": "EYE OF THE STORM",
+            "title_2": "Lorient, France",
+            "title_3": "August 18 1944 - 0500 Hours",
+            "text": "Now that you've struck a blow in Admiral Karl Donitz's operation by sabotaging U-4902 and have managed to reach the dockyard, get to a safe distance and witness the results of your U-Boat handiwork. Then advance into the shipyards themselves. You must infiltrate the U-Boat bunkers, and halt all engineering research and production at this prized facility."
+        },
+        "page2": {
+            "text": "If we can get you to the far side of the facility to destroy the fuel depot, it may tip the scales for the Allies in the Battle of the Atlantic. One of our informants has concealed 'tools' for you on one of the nearby warehouses, a case containing a sniper rifle and demolition charges. You'll find the rifle quite effective against guard tower marksmen. The demolition charges will come in handy blowing-up German supply trucks along the way, keep an eye open for the wet docks and you'll know you're close to their supply area."
+        },
+        "page3": {
+            "text": "As I mentioned earlier, you need to get to the far side of the facility. The least conspicuous access point to this area is through a hatch atop a warehouse near an occupied U-boat docking pen. Get up on the roof and sneak inside. These shipyards are active twenty-four hours a day, so be careful, Jimmy. We're counting on you to really put a wrench into this well-oiled machine. It's essential that we shut them down, Patterson. Best of luck!"
+        },
+        "page4": {
+            "text": ""
+        }
+    },
+    "1_4_bLog.viv": {
+        "page1": {
+            "title_1": "SPECIAL CARGO",
+            "title_2": "Near Lorient, France",
+            "title_3": "August 18 1944 - 0400 Hours",
+            "text": "Bonjour Monsieur Patterson! My name is Fabrice, and I am one of the many proud French citizens fighting against the occupation for over four years now. I believe you know my trusted friend, Manon. Her brother and I were great allies before he was killed in the Academy of Music ambush two years ago. When Colonel Hargrove informed me he was sending one of his agents for this mission, I was pleased to hear your name. I hope you"
+        },
+        "page2": {
+            "text": ""
+        },
+        "page3": {
+            "text": ""
+        },
+        "page4": {
+            "text": ""
+        }
+    },
+    "2_1_bLog.viv": {
+        "page1": {
+            "title_1": "SPECIAL CARGO",
+            "title_2": "Near Lorient, France",
+            "title_3": "August 18 1944 - 0400 Hours",
+            "text": "Bonjour Monsieur Patterson! My name is Fabrice, and I am one of the many proud French citizens fighting against the occupation for over four years now. I believe you know my trusted friend, Manon. Her brother and I were great allies before he was killed in the Academy of Music ambush two years ago. When Colonel Hargrove informed me he was sending one of his agents for this mission, I was pleased to hear your name. I hope you"
+        },
+        "page2": {
+            "text": ""
+        },
+        "page3": {
+            "text": ""
+        },
+        "page4": {
+            "text": ""
+        }
+    },
+    "2_2_bLog.viv": {
+        "page1": {
+            "title_1": "SPECIAL CARGO",
+            "title_2": "Near Lorient, France",
+            "title_3": "August 18 1944 - 0400 Hours",
+            "text": "Bonjour Monsieur Patterson! My name is Fabrice, and I am one of the many proud French citizens fighting against the occupation for over four years now. I believe you know my trusted friend, Manon. Her brother and I were great allies before he was killed in the Academy of Music ambush two years ago. When Colonel Hargrove informed me he was sending one of his agents for this mission, I was pleased to hear your name. I hope you"
+        },
+        "page2": {
+            "text": ""
+        },
+        "page3": {
+            "text": ""
+        },
+        "page4": {
+            "text": ""
+        }
+    },
+    "2_3_bLog.viv": {
+        "page1": {
+            "title_1": "SPECIAL CARGO",
+            "title_2": "Near Lorient, France",
+            "title_3": "August 18 1944 - 0400 Hours",
+            "text": "Bonjour Monsieur Patterson! My name is Fabrice, and I am one of the many proud French citizens fighting against the occupation for over four years now. I believe you know my trusted friend, Manon. Her brother and I were great allies before he was killed in the Academy of Music ambush two years ago. When Colonel Hargrove informed me he was sending one of his agents for this mission, I was pleased to hear your name. I hope you"
+        },
+        "page2": {
+            "text": ""
+        },
+        "page3": {
+            "text": ""
+        },
+        "page4": {
+            "text": ""
+        }
+    },
+    "3_1_bLog.viv": {
+        "page1": {
+            "title_1": "SPECIAL CARGO",
+            "title_2": "Near Lorient, France",
+            "title_3": "August 18 1944 - 0400 Hours",
+            "text": "Bonjour Monsieur Patterson! My name is Fabrice, and I am one of the many proud French citizens fighting against the occupation for over four years now. I believe you know my trusted friend, Manon. Her brother and I were great allies before he was killed in the Academy of Music ambush two years ago. When Colonel Hargrove informed me he was sending one of his agents for this mission, I was pleased to hear your name. I hope you"
+        },
+        "page2": {
+            "text": ""
+        },
+        "page3": {
+            "text": ""
+        },
+        "page4": {
+            "text": ""
+        }
+    },
+    "3_2_bLog.viv": {
+        "page1": {
+            "title_1": "SPECIAL CARGO",
+            "title_2": "Near Lorient, France",
+            "title_3": "August 18 1944 - 0400 Hours",
+            "text": "Bonjour Monsieur Patterson! My name is Fabrice, and I am one of the many proud French citizens fighting against the occupation for over four years now. I believe you know my trusted friend, Manon. Her brother and I were great allies before he was killed in the Academy of Music ambush two years ago. When Colonel Hargrove informed me he was sending one of his agents for this mission, I was pleased to hear your name. I hope you"
+        },
+        "page2": {
+            "text": ""
+        },
+        "page3": {
+            "text": ""
+        },
+        "page4": {
+            "text": ""
+        }
+    },
+    "3_3_bLog.viv": {
+        "page1": {
+            "title_1": "SPECIAL CARGO",
+            "title_2": "Near Lorient, France",
+            "title_3": "August 18 1944 - 0400 Hours",
+            "text": "Bonjour Monsieur Patterson! My name is Fabrice, and I am one of the many proud French citizens fighting against the occupation for over four years now. I believe you know my trusted friend, Manon. Her brother and I were great allies before he was killed in the Academy of Music ambush two years ago. When Colonel Hargrove informed me he was sending one of his agents for this mission, I was pleased to hear your name. I hope you"
+        },
+        "page2": {
+            "text": ""
+        },
+        "page3": {
+            "text": ""
+        },
+        "page4": {
+            "text": ""
+        }
+    },
+    "4_1_bLog.viv": {
+        "page1": {
+            "title_1": "SPECIAL CARGO",
+            "title_2": "Near Lorient, France",
+            "title_3": "August 18 1944 - 0400 Hours",
+            "text": "Bonjour Monsieur Patterson! My name is Fabrice, and I am one of the many proud French citizens fighting against the occupation for over four years now. I believe you know my trusted friend, Manon. Her brother and I were great allies before he was killed in the Academy of Music ambush two years ago. When Colonel Hargrove informed me he was sending one of his agents for this mission, I was pleased to hear your name. I hope you"
+        },
+        "page2": {
+            "text": ""
+        },
+        "page3": {
+            "text": ""
+        },
+        "page4": {
+            "text": ""
+        }
+    },
+    "4_2_bLog.viv": {
+        "page1": {
+            "title_1": "SPECIAL CARGO",
+            "title_2": "Near Lorient, France",
+            "title_3": "August 18 1944 - 0400 Hours",
+            "text": "Bonjour Monsieur Patterson! My name is Fabrice, and I am one of the many proud French citizens fighting against the occupation for over four years now. I believe you know my trusted friend, Manon. Her brother and I were great allies before he was killed in the Academy of Music ambush two years ago. When Colonel Hargrove informed me he was sending one of his agents for this mission, I was pleased to hear your name. I hope you"
+        },
+        "page2": {
+            "text": ""
+        },
+        "page3": {
+            "text": ""
+        },
+        "page4": {
+            "text": ""
+        }
+    },
+    "4_3_bLog.viv": {
+        "page1": {
+            "title_1": "SPECIAL CARGO",
+            "title_2": "Near Lorient, France",
+            "title_3": "August 18 1944 - 0400 Hours",
+            "text": "Bonjour Monsieur Patterson! My name is Fabrice, and I am one of the many proud French citizens fighting against the occupation for over four years now. I believe you know my trusted friend, Manon. Her brother and I were great allies before he was killed in the Academy of Music ambush two years ago. When Colonel Hargrove informed me he was sending one of his agents for this mission, I was pleased to hear your name. I hope you"
+        },
+        "page2": {
+            "text": ""
+        },
+        "page3": {
+            "text": ""
+        },
+        "page4": {
+            "text": ""
+        }
+    },
+    "5_1_bLog.viv": {
+        "page1": {
+            "title_1": "SPECIAL CARGO",
+            "title_2": "Near Lorient, France",
+            "title_3": "August 18 1944 - 0400 Hours",
+            "text": "Bonjour Monsieur Patterson! My name is Fabrice, and I am one of the many proud French citizens fighting against the occupation for over four years now. I believe you know my trusted friend, Manon. Her brother and I were great allies before he was killed in the Academy of Music ambush two years ago. When Colonel Hargrove informed me he was sending one of his agents for this mission, I was pleased to hear your name. I hope you"
+        },
+        "page2": {
+            "text": ""
+        },
+        "page3": {
+            "text": ""
+        },
+        "page4": {
+            "text": ""
+        }
+    },
+    "5_2_bLog.viv": {
+        "page1": {
+            "title_1": "SPECIAL CARGO",
+            "title_2": "Near Lorient, France",
+            "title_3": "August 18 1944 - 0400 Hours",
+            "text": "Bonjour Monsieur Patterson! My name is Fabrice, and I am one of the many proud French citizens fighting against the occupation for over four years now. I believe you know my trusted friend, Manon. Her brother and I were great allies before he was killed in the Academy of Music ambush two years ago. When Colonel Hargrove informed me he was sending one of his agents for this mission, I was pleased to hear your name. I hope you"
+        },
+        "page2": {
+            "text": ""
+        },
+        "page3": {
+            "text": ""
+        },
+        "page4": {
+            "text": ""
+        }
+    },
+    "5_3_bLog.viv": {
+        "page1": {
+            "title_1": "SPECIAL CARGO",
+            "title_2": "Near Lorient, France",
+            "title_3": "August 18 1944 - 0400 Hours",
+            "text": "Bonjour Monsieur Patterson! My name is Fabrice, and I am one of the many proud French citizens fighting against the occupation for over four years now. I believe you know my trusted friend, Manon. Her brother and I were great allies before he was killed in the Academy of Music ambush two years ago. When Colonel Hargrove informed me he was sending one of his agents for this mission, I was pleased to hear your name. I hope you"
+        },
+        "page2": {
+            "text": ""
+        },
+        "page3": {
+            "text": ""
+        },
+        "page4": {
+            "text": ""
+        }
+    },
+    "5_4_bLog.viv": {
+        "page1": {
+            "title_1": "SPECIAL CARGO",
+            "title_2": "Near Lorient, France",
+            "title_3": "August 18 1944 - 0400 Hours",
+            "text": "Bonjour Monsieur Patterson! My name is Fabrice, and I am one of the many proud French citizens fighting against the occupation for over four years now. I believe you know my trusted friend, Manon. Her brother and I were great allies before he was killed in the Academy of Music ambush two years ago. When Colonel Hargrove informed me he was sending one of his agents for this mission, I was pleased to hear your name. I hope you"
+        },
+        "page2": {
+            "text": ""
+        },
+        "page3": {
+            "text": ""
+        },
+        "page4": {
+            "text": ""
+        }
+    }
+}

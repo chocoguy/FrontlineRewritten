@@ -10,6 +10,7 @@
 // The game's headers define BOOL as int; Objective-C's is bool.
 #define BOOL FRONTLINE_GAME_BOOL
 #include "os/os_internal.h"
+#include "outputs.h"
 #include "textures.h"
 #undef BOOL
 
@@ -84,15 +85,16 @@ static void WaitForShaders() {
 
 id<MTLRenderPipelineState> ScenePipeline(const PipelineKey& key, NSString* vertex, NSString* fragment) {
     WaitForShaders();
+    const Target target = key.target == Target::kPicture ? OpenTarget() : key.target;
     const uint64_t packed = (uint64_t)key.blend | (uint64_t)Samples() << 8 | (uint64_t)key.fog << 16 |
-                            (uint64_t)key.particleBuffer << 24 | (uint64_t)key.lit << 25 |
+                            (uint64_t)target << 29 | (uint64_t)FloatPicture() << 32 | (uint64_t)key.lit << 25 |
                             (uint64_t)key.bicubic << 26 | (uint64_t)key.corrected << 27 | (uint64_t)key.skinned << 28;
     for (const Pipeline& p : g_pipelines) {
         if (p.key == packed && p.vertex == vertex && p.fragment == fragment) {
             return p.state;
         }
     }
-    MTLRenderPipelineDescriptor* desc = PipelineFor(key.blend, key.particleBuffer);
+    MTLRenderPipelineDescriptor* desc = PipelineFor(key.blend, target);
     const bool coverage = desc.alphaToCoverageEnabled, blended = key.blend != Blend::kTested;
     MTLFunctionConstantValues* values = [MTLFunctionConstantValues new];
     [values setConstantValue:&blended type:MTLDataTypeBool atIndex:kConstantBlended];
@@ -102,15 +104,16 @@ id<MTLRenderPipelineState> ScenePipeline(const PipelineKey& key, NSString* verte
     [values setConstantValue:&key.fog type:MTLDataTypeUInt atIndex:kConstantFog];
     [values setConstantValue:&key.corrected type:MTLDataTypeBool atIndex:kConstantCorrected];
     [values setConstantValue:&key.skinned type:MTLDataTypeBool atIndex:kConstantSkinned];
+    [values setConstantValue:&Wants().ids type:MTLDataTypeBool atIndex:kConstantIds];
     __block NSError* error = nil;
     __block id<MTLRenderPipelineState> state = nil;
     os::RunAside(^{
         NSError* failure = nil;
         desc.vertexFunction = [g_vertexLibrary newFunctionWithName:vertex constantValues:values error:&failure];
-        if (desc.vertexFunction != nil) {
+        if (desc.vertexFunction != nil && fragment != nil) {
             desc.fragmentFunction = [g_fragmentLibrary newFunctionWithName:fragment constantValues:values error:&failure];
         }
-        if (desc.vertexFunction != nil && desc.fragmentFunction != nil) {
+        if (desc.vertexFunction != nil && (desc.fragmentFunction != nil || fragment == nil)) {
             state = [Device() newRenderPipelineStateWithDescriptor:desc error:&failure];
         }
         error = failure;

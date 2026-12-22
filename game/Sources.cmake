@@ -107,6 +107,7 @@ set(FRONTLINE_GAME_SOURCES
     render/Fader.cpp
     render/FlashLights.cpp
     render/Font.cpp
+    render/KeyLightView.cpp
     render/Light.cpp
     render/LightVolumeManager.cpp
     render/MotionBlur.cpp

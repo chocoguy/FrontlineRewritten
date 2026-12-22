@@ -21,9 +21,10 @@ void CompileScene(id<MTLDevice> device, id<MTLCommandQueue> queue);
 struct PipelineKey {
     Blend blend = Blend::kAlpha;
     uint32_t fog = 0;  // NATIVE_FOG_*
-    bool particleBuffer = false;
+    Target target = Target::kPicture;  // (then what OpenPicture gave: OpenTarget)
     bool lit = false, bicubic = false, corrected = false, skinned = false;
 };
+// `fragment`: nil for none (only depth).
 id<MTLRenderPipelineState> ScenePipeline(const PipelineKey& key, NSString* vertex, NSString* fragment);
 
 // The material for a texture (null: untextured). `*bicubic`: how it's

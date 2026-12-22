@@ -17,6 +17,7 @@
 #include "tint.h"
 #include "flat.h"
 #include "perf.h"
+#include "outputs.h"
 #include "scene_gpu.h"
 #include "scene_shader.h"
 #undef BOOL
@@ -117,8 +118,13 @@ void Encode(id<MTLRenderCommandEncoder> e) {
 
 // Draws what there is, and forgets it.
 void Draw() {
-    if (!g_shapes.empty() && !g_hidden) {
-        Encode(OpenPicture(g_kind.screen ? For::kScreen : For::kScene));
+    if (!g_shapes.empty() && !g_hidden && !InOtherView()) {
+        const bool hud = g_kind.screen && g_part != NATIVE_PART_FLASH;
+        if (hud && Wants().layerCheck) {
+            KeepBeforeHud();
+            Encode(OpenPicture(For::kFlash));  // over the picture, as without a layer
+        }
+        Encode(OpenPicture(!g_kind.screen ? For::kScene : g_part == NATIVE_PART_FLASH ? For::kFlash : For::kScreen));
     }
     g_shapes.clear();
     g_corners.clear();

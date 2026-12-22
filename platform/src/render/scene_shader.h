@@ -200,6 +200,35 @@ enum : uint32_t {
     kMovieV,  // to the red and the green
 };
 
+// The motion (outputs.h): a thing that moved, drawn as one instance for each of
+// its pieces. `now` and `last`: its first bone's matrix in this frame's
+// transforms and the last's; the same of a face's blended vertices, added to a
+// vertex's number.
+enum : uint32_t {
+    kMotionOwn,     // by its own places, now and in the last frame
+    kMotionCamera,  // it stood still, or is new: by the camera's
+    kMotionNone,    // it goes with the camera
+};
+struct MotionThing {
+    float proj[8], lastProj[8];
+    uint32_t now, last;
+    uint32_t blended, lastBlended;  // ~0: none
+    uint32_t view, id, how, pad;
+};
+static_assert(sizeof(MotionThing) == 96);
+
+// Buffers.
+enum : uint32_t {
+    kMotionPositions,
+    kMotionVertices,
+    kMotionThings,
+    kMotionViews,
+    kMotionNow,
+    kMotionLast,
+    kMotionBlended,
+    kMotionLastBlended,
+};
+
 // Function constants.
 enum : uint32_t {
     kConstantBlended,
@@ -209,6 +238,7 @@ enum : uint32_t {
     kConstantFog,
     kConstantCorrected,
     kConstantSkinned,
+    kConstantIds,
 };
 
 }  // namespace frontline::render

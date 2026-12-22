@@ -26,6 +26,7 @@ public:
     void Kick();  // 0x800F0ED8
     void Restart();  // 0x800F0FD4
     void Draw();  // 0x800F10FC
+    void DrawScene(u8* from);
     void Render(CRenderBin&, void*);  // 0x800F1168
     // Memory for what this frame's bins draw, until the list is drawn. (Not
     // from inside a bin's Render, which writes its chunk there.)

@@ -108,10 +108,64 @@ void TestCompose() {
 
 }  // namespace
 
+// From one frame's eye space to the last's, and what's a cut.
+void TestBetween() {
+    std::printf("between two views\n");
+    using namespace frontline::render;
+    // A camera at `at`, turned by `angle` about the world's up.
+    auto camera = [](float angle, const float (&at)[3], float (&view)[3][4]) {
+        const float c = std::cos(angle), s = std::sin(angle);
+        const float rows[3][3] = {{c, s, 0}, {0, 0, 1}, {s, -c, 0}};  // right, up, back
+        for (int r = 0; r < 3; r++) {
+            for (int i = 0; i < 3; i++) {
+                view[r][i] = rows[r][i];
+            }
+            view[r][3] = -(rows[r][0] * at[0] + rows[r][1] * at[1] + rows[r][2] * at[2]);
+        }
+    };
+    auto seen = [](const float (&view)[3][4], const float (&p)[3], float (&out)[3]) {
+        for (int r = 0; r < 3; r++) {
+            out[r] = (float)((double)view[r][0] * p[0] + (double)view[r][1] * p[1] + (double)view[r][2] * p[2] + view[r][3]);
+        }
+    };
+    float now[3][4], last[3][4], step[3][4];
+    camera(0.71f, {312.5f, -147.25f, 12.0f}, now);
+    camera(0.70f, {312.4f, -147.20f, 12.0f}, last);
+    Between(now, last, step);
+    float worst = 0;
+    for (int i = 0; i < 100; i++) {
+        const float p[3] = {300.0f + i % 7 * 5, -160.0f + i % 11 * 3, 8.0f + i % 5};
+        float a[3], b[3];
+        seen(now, p, a);
+        seen(last, p, b);
+        for (int r = 0; r < 3; r++) {
+            const float there = step[r][0] * a[0] + step[r][1] * a[1] + step[r][2] * a[2] + step[r][3];
+            worst = std::max(worst, std::fabs(there - b[r]));
+        }
+    }
+    EXPECT(worst < 2e-4f, "a place seen now is found where it was seen in the last frame");
+    Between(now, now, step);
+    float off = 0;
+    for (int r = 0; r < 3; r++) {
+        for (int i = 0; i < 4; i++) {
+            off = std::max(off, std::fabs(step[r][i] - (r == i ? 1.0f : 0.0f)));
+        }
+    }
+    EXPECT(off < 1e-6f, "a view that stands still doesn't move");
+    EXPECT(!IsCut(last, now), "a step isn't a cut");
+    camera(1.40f, {312.5f, -147.25f, 12.0f}, last);
+    EXPECT(!IsCut(last, now), "a quick turn isn't a cut");
+    camera(3.80f, {312.5f, -147.25f, 12.0f}, last);
+    EXPECT(IsCut(last, now), "turning right round is a cut");
+    camera(0.71f, {319.0f, -147.25f, 12.0f}, last);
+    EXPECT(IsCut(last, now), "jumping away is a cut");
+}
+
 int main() {
     TestTriangles();
     TestSkin();
     TestCompose();
+    TestBetween();
     TestParticles();
     TestCover();
     std::printf(g_failures == 0 ? "all passed\n" : "%d failed\n", g_failures);

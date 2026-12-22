@@ -8,7 +8,15 @@
 // between them but the culling and the kind of shader.
 #pragma once
 
+#include "outputs.h"
+
 namespace frontline::render {
+
+// The motion (outputs.h) of what this frame drew solid, once it's all there:
+// draws each thing that moved, by where it and its bones were in the last frame.
+void DrawMotion(const MotionPass& pass);
+// The frame is over: it's the last one now.
+void ThingsAreLast();
 
 // Rebooting, with the GPU done: every mesh is forgotten.
 void ResetObjects();

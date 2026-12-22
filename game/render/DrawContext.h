@@ -77,6 +77,7 @@ public:
     // each its own as it's added) and which part of the node this is.
     u32 m_objectId;
     u32 m_objectSlot;  // DRAW_SLOT_*
+    bool m_keyLight;   // it's the key light's view, not a player's (KeyLightView.cpp)
 
     CDrawContext(const CMatrix& view, const CMatrix& proj, const CMatrix& clip,
                  const CMatrix& screen, int arg4);  // 0x8007761C

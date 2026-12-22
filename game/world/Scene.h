@@ -92,6 +92,7 @@ public:
     void AddNodeExtents(ISceneNode&);  // 0x800DA374
     CPlayerObject* FindClosestPlayer(CVector3);  // 0x800DA540
     void Draw(CViewport&, CScreen&, CRenderList&, CFog&);  // 0x800DA67C
+    void DrawSolid(CDrawContext& ctx);
     void Update(float);  // 0x800DA8F4
     void Advance(float);  // Update but for its end
     void FinishUpdate(float);  // every node's FinishUpdate

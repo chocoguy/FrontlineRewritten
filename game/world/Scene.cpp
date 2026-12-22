@@ -561,6 +561,32 @@ void CScene::Draw(CViewport& viewport, CScreen& screen, CRenderList&, CFog& fog)
     RunModCommands(this);
 }
 
+// What's solid, for a view that isn't a player's: the level, props, characters,
+// bodies and what's thrown. Not the sky, effects or lights, and nothing of the
+// players' own (the weapon in hand; the player node's Draw is his sights).
+void CScene::DrawSolid(CDrawContext& ctx) {
+    m_lights.m_size = 0;  // (Draw gathers its own after)
+    m_shadows.m_size = 0;
+    ctx.m_pLights = (CLightDrawList*)&m_lights;
+    ctx.m_pShadows = (CShadowDrawList*)&m_shadows;
+    m_deferMods = true;
+    for (ISceneNode* node = m_pFirst; node != NULL; node = View(node)->m_next) {
+        const bool solid = node->AsWorldObject() != NULL || node->AsStaticObject() != NULL ||
+                           (node->AsAnimObject() != NULL && node->AsPlayerWeaponObject() == NULL) ||
+                           node->AsBullet() != NULL;
+        if (solid && node->IsDrawEnabled() && node->IsVisible(ctx)) {
+            ctx.m_objectId = View(node)->m_drawId;
+            ctx.m_objectSlot = DRAW_SLOT_BODY;
+            node->Draw(ctx);
+        }
+    }
+    if (NativeCorpsesOn()) {
+        NativeCorpsesDraw(ctx);
+    }
+    m_deferMods = false;
+    RunModCommands(this);
+}
+
 // One frame: everything moves (Advance), then every node finishes the update
 // with what the frame shows and the next one reads.
 void CScene::Update(float dt) {

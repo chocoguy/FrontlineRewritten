@@ -78,6 +78,19 @@ fragment float4 particle_composite(BlitOut in [[stage_in]], texture2d<float> par
     return u.negative != 0 ? float4(max(-c.rgb, 0.0), 1.0) : float4(max(c.rgb, 0.0), c.a);
 }
 
+// The same, taking away in a float picture, down to nothing at the least.
+fragment float4 particle_take(BlitOut in [[stage_in]], float4 there [[color(0)]],
+                              texture2d<float> particles [[texture(0)]], constant ParticleUniforms& u [[buffer(0)]]) {
+    constexpr sampler s(filter::linear, address::clamp_to_edge);
+    const float4 c = particles.sample(s, in.pos.xy / u.size);
+    return float4(max(there.rgb - max(-c.rgb, 0.0), 0.0), there.a);
+}
+
+// A float picture's colors as far as the display goes, each sample's.
+fragment float4 cut_off(BlitOut in [[stage_in]], float4 there [[color(0)]]) {
+    return float4(saturate(there.rgb), there.a);
+}
+
 // Rewritten's ambient occlusion (effects.mm): creases and
 // the ground under things are darkened, from the picture's depth alone. The
 // occlusion is worked out at half size (ao_fragment), smoothed without
@@ -193,7 +206,7 @@ struct GradeUniforms {
 fragment float4 grade_fragment(BlitOut in [[stage_in]], float4 efb [[color(0)]],
                                constant GradeUniforms& u [[buffer(0)]]) {
     if (in.pos.x < u.shape.w) {
-        return efb;
+        return float4(saturate(efb.rgb), efb.a);
     }
     float3 c = efb.rgb * u.gain.rgb;
     c = (c - u.shape.z) * u.gain.a + u.shape.z;

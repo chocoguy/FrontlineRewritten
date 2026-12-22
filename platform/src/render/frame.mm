@@ -30,6 +30,7 @@
 #include "mode.h"
 #include "objects.h"
 #include "os/os_internal.h"
+#include "outputs.h"
 #include "perf.h"
 #include "picture.h"
 #include "replace.h"
@@ -98,6 +99,7 @@ id<MTLCommandBuffer> g_previousFrame;  // committed by the last FrameDone
 uint32_t g_frames;
 uint32_t g_frameSize[2] = {640, kLines};  // NativeSetFrameSize
 bool g_shownSinceDraw;                    // so FrameDone ends the frame
+Target g_target;                          // OpenTarget
 
 // What the next pass does with the last one's color and depth.
 bool g_clearColor = true, g_clearDepth = true;
@@ -144,7 +146,7 @@ void MakePicture() {
     if (p.samples > 1 && ![g_device supportsTextureSampleCount:p.samples]) {
         p.samples = 1;
     }
-    MTLTextureDescriptor* desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
+    MTLTextureDescriptor* desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:PictureFormat()
                                                                                     width:p.width
                                                                                    height:p.height
                                                                                 mipmapped:NO];
@@ -187,6 +189,7 @@ void Commit() {
         BeginPass();
     }
     EndPass();
+    EndOutputPasses();
     if (g_picture.commands == nil) {
         return;
     }
@@ -245,7 +248,7 @@ id<MTLTexture> TextureFor(uint32_t address, uint32_t width, uint32_t height) {
                                                                                         width:width
                                                                                        height:height
                                                                                     mipmapped:g_picture.scale > 1.0f];
-        desc.usage = MTLTextureUsageShaderRead;
+        desc.usage = MTLTextureUsageShaderRead | (NeedsFinish() ? MTLTextureUsageRenderTarget : 0);
         desc.storageMode = MTLStorageModePrivate;
         at->texture = [g_device newTextureWithDescriptor:desc];
     }
@@ -282,23 +285,32 @@ void HashFrame(id<MTLBlitCommandEncoder> blit, id<MTLTexture> texture) {
 void ShowFrame(uint32_t address, const uint8_t* clearColor) {
     MakePicture();
     ResolveParticles(false);
-    BeginPass();  // so a frame with nothing drawn still clears
-    GradePicture();
-    End(true, clearColor != nullptr);
+    StartCommands();  // (a movie, or split screen, has handed over all it drew by now)
+    if (g_clearDepth || !Wants().layer || GradePending() || ResultsWait()) {
+        BeginPass();  // so a frame with nothing drawn still clears
+        GradePicture();
+    }
+    End(!Wants().motion, clearColor != nullptr);
+    MakeOutputs(clearColor != nullptr);
     g_shownSinceDraw = true;
     const uint32_t width = std::min((uint32_t)std::lround(g_frameSize[0] * g_picture.scale), g_picture.width);
     const uint32_t height = std::min((uint32_t)std::lround(g_frameSize[1] * g_picture.scale), g_picture.height);
     id<MTLTexture> target = TextureFor(address, width, height);
+    if (NeedsFinish()) {
+        FinishFrame(target);
+    }
     id<MTLBlitCommandEncoder> blit = [g_picture.commands blitCommandEncoder];
-    [blit copyFromTexture:g_picture.color
-              sourceSlice:0
-              sourceLevel:0
-             sourceOrigin:MTLOriginMake(0, 0, 0)
-               sourceSize:MTLSizeMake(width, height, 1)
-                toTexture:target
-         destinationSlice:0
-         destinationLevel:0
-        destinationOrigin:MTLOriginMake(0, 0, 0)];
+    if (!NeedsFinish()) {
+        [blit copyFromTexture:g_picture.color
+                  sourceSlice:0
+                  sourceLevel:0
+                 sourceOrigin:MTLOriginMake(0, 0, 0)
+                   sourceSize:MTLSizeMake(width, height, 1)
+                    toTexture:target
+             destinationSlice:0
+             destinationLevel:0
+            destinationOrigin:MTLOriginMake(0, 0, 0)];
+    }
     if (target.mipmapLevelCount > 1 && g_displayShrinks.load(std::memory_order_relaxed)) {
         [blit generateMipmapsForTexture:target];
     }
@@ -347,17 +359,23 @@ void FrameDone() {
 
 }  // namespace
 
-void BeginPass() {
-    Picture& p = g_picture;
-    if (p.encoder != nil) {
-        return;
-    }
+void StartCommands() {
     MakePicture();
-    if (p.commands == nil) {
-        p.commands = [g_queue commandBuffer];
+    if (g_picture.commands == nil) {
+        g_picture.commands = [g_queue commandBuffer];
         g_frameBuffers = [NSMutableArray array];
         g_buffer = nil;
     }
+}
+
+void BeginPass() {
+    Picture& p = g_picture;
+    g_target = Target::kPicture;
+    if (p.encoder != nil) {
+        return;
+    }
+    StartCommands();
+    EndOutputPasses();
     MTLRenderPassDescriptor* pass = [MTLRenderPassDescriptor renderPassDescriptor];
     auto* color = pass.colorAttachments[0];
     if (p.msaa != nil) {
@@ -374,12 +392,16 @@ void BeginPass() {
     pass.depthAttachment.storeAction = MTLStoreActionUnknown;
     pass.depthAttachment.loadAction = g_clearDepth ? MTLLoadActionClear : MTLLoadActionLoad;
     pass.depthAttachment.clearDepth = 1.0;
+    const bool fresh = g_clearDepth, kept = !g_clearColor;  // the frame's first pass, over the last's picture
     g_clearColor = g_clearDepth = false;
     if (g_perf.on) {
         pass.visibilityResultBuffer = VisibilityBuffer();
     }
     p.encoder = [p.commands renderCommandEncoderWithDescriptor:pass];
     [p.encoder setFrontFacingWinding:MTLWindingClockwise];
+    if (fresh && kept) {
+        PutLastLayer(p.encoder);
+    }
     PassBegan();
 }
 
@@ -397,16 +419,33 @@ id<MTLCommandQueue> Queue() {
 
 id<MTLRenderCommandEncoder> OpenPicture(For for_) {
     MakePicture();
+    if (InOtherView()) {
+        g_target = Target::kSun;
+        return OpenOtherView();
+    }
     ResolveParticles(for_ == For::kWeapon);
-    BeginPass();
     g_shownSinceDraw = false;
-    if (for_ == For::kScreen) {
+    if (for_ == For::kScreen && Wants().layer) {
+        if (g_target != Target::kLayer || !OutputPassOpen()) {
+            BeginPass();  // (a frame of nothing else has one too, for its clears)
+            GradePicture();
+        }
+        g_target = Target::kLayer;
+        return OpenLayer();
+    }
+    BeginPass();
+    if (for_ == For::kScreen || for_ == For::kFlash) {
         GradePicture();
     } else {
         Drew3D();
     }
     return g_picture.encoder;
 }
+
+Target OpenTarget() { return g_target; }
+
+bool FloatPicture() { return Wants().floatColor; }
+MTLPixelFormat PictureFormat() { return FloatPicture() ? MTLPixelFormatRGBA16Float : MTLPixelFormatRGBA8Unorm; }
 
 id<MTLBuffer> Upload(const void* data, uint32_t bytes, uint32_t* offset) {
     const NSUInteger size = (bytes + 255) & ~NSUInteger(255);
@@ -439,6 +478,11 @@ uint32_t FrameNumber() { return g_frames; }
 
 bool ViewRect(MTLViewport* viewport, MTLScissorRect* scissor) {
     MakePicture();
+    if (InOtherView()) {
+        *viewport = {0, 0, (double)kSunSize, (double)kSunSize, 0, 1};
+        *scissor = {0, 0, kSunSize, kSunSize};
+        return true;
+    }
     const Picture& p = g_picture;
     const float* v = g_view.viewport;
     const uint32_t* s = g_view.scissor;
@@ -466,7 +510,7 @@ id<MTLDepthStencilState> DepthState(bool test, bool write) {
     return state;
 }
 
-MTLRenderPipelineDescriptor* PipelineFor(Blend blend, bool particleBuffer) {
+MTLRenderPipelineDescriptor* PipelineFor(Blend blend, Target target) {
     MTLRenderPipelineDescriptor* desc = [MTLRenderPipelineDescriptor new];
     auto* att = desc.colorAttachments[0];
     desc.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
@@ -485,7 +529,26 @@ MTLRenderPipelineDescriptor* PipelineFor(Blend blend, bool particleBuffer) {
         att.destinationRGBBlendFactor = blend == Blend::kAdd ? MTLBlendFactorOne : MTLBlendFactorOneMinusSourceAlpha;
         break;
     }
-    if (particleBuffer) {
+    switch (target) {
+    case Target::kSun:
+        att.blendingEnabled = NO;
+        return desc;  // (it has no color)
+    case Target::kMotion:
+        att.blendingEnabled = NO;
+        att.pixelFormat = MTLPixelFormatRG16Float;
+        if (Wants().ids) {
+            desc.colorAttachments[1].pixelFormat = MTLPixelFormatR32Uint;
+        }
+        return desc;
+    case Target::kLayer:
+        // Its colors are times what they cover, which its alpha adds up.
+        att.pixelFormat = MTLPixelFormatRGBA8Unorm;
+        att.sourceAlphaBlendFactor = MTLBlendFactorOne;
+        att.destinationAlphaBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
+        desc.depthAttachmentPixelFormat = MTLPixelFormatInvalid;
+        desc.rasterSampleCount = g_picture.samples;
+        return desc;
+    case Target::kParticles:
         // The buffer's color is what the particles add to what's behind them
         // and its alpha how much of that still shows. So blending colors as
         // into the picture, while scaling the alpha by what a draw lets
@@ -495,8 +558,12 @@ MTLRenderPipelineDescriptor* PipelineFor(Blend blend, bool particleBuffer) {
         att.destinationAlphaBlendFactor =
             blend == Blend::kAlpha ? MTLBlendFactorOneMinusSourceAlpha : MTLBlendFactorOne;
         return desc;
+    case Target::kPicture: break;
     }
-    att.pixelFormat = MTLPixelFormatRGBA8Unorm;
+    if (blend == Blend::kSubtract && FloatPicture()) {
+        att.blendingEnabled = NO;
+    }
+    att.pixelFormat = PictureFormat();
     att.writeMask = MTLColorWriteMaskRed | MTLColorWriteMaskGreen | MTLColorWriteMaskBlue;  // (it has no alpha)
     desc.rasterSampleCount = g_picture.samples;
     desc.alphaToCoverageEnabled = blend == Blend::kTested && g_picture.samples > 1;
@@ -534,6 +601,7 @@ void frontline::os::ResetRenderer() {
     }
     g_previousFrame = nil;
     ResetEffects();
+    ResetOutputs();
     ResetTextures();
     ResetWorld();
     ResetObjects();
@@ -549,6 +617,7 @@ void frontline::os::ForgetRenderSettings() {
     }
     g_picture = {.scale = 1.0f, .samples = 1};
     ForgetEffects();
+    ForgetOutputs();
     os_unfair_lock_lock(&g_shownLock);
     for (Shown& s : g_shown) {
         s = {};

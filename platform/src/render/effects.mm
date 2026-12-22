@@ -14,6 +14,7 @@
 #include "frontline/platform.h"
 #include "frontline/scene.h"
 #include "os/os_internal.h"
+#include "outputs.h"
 #include "perf.h"
 #include "picture.h"
 #undef BOOL
@@ -53,7 +54,7 @@ id<MTLRenderPipelineState> Cover(MTLRenderPipelineDescriptor* desc, NSString* fr
 // A descriptor for one over the picture, writing its color.
 MTLRenderPipelineDescriptor* OverPicture() {
     MTLRenderPipelineDescriptor* p = [MTLRenderPipelineDescriptor new];
-    p.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
+    p.colorAttachments[0].pixelFormat = PictureFormat();
     p.colorAttachments[0].writeMask = MTLColorWriteMaskRed | MTLColorWriteMaskGreen | MTLColorWriteMaskBlue;
     p.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
     p.rasterSampleCount = g_picture.samples;
@@ -145,7 +146,10 @@ void MakeSmoke() {
     // picture, so what the particles take away is subtracted by a second draw.)
     att.destinationRGBBlendFactor = MTLBlendFactorOne;
     att.rgbBlendOperation = MTLBlendOperationReverseSubtract;
-    g_smokeSubtract = Cover(p, @"particle_composite");
+    if (FloatPicture()) {
+        att.blendingEnabled = NO;  // (nothing stops it at 0 there but the shader)
+    }
+    g_smokeSubtract = Cover(p, FloatPicture() ? @"particle_take" : @"particle_composite");
     if (g_fillDepth == nil) {
         g_fillDepth = DepthState(false, true);
     }
@@ -265,7 +269,7 @@ void MakeAo() {
 bool g_gradeSplit, g_gradeAlternate, g_gradeOff;
 bool g_gradePending;  // 3D since the frame's grade, or its start
 bool g_gradeDone;     // graded; 3D drawn after it stays ungraded
-id<MTLRenderPipelineState> g_grade;
+id<MTLRenderPipelineState> g_grade, g_cutOff;
 
 float Tuned(const char* name, float value) {
     const char* set = std::getenv(name);
@@ -315,7 +319,7 @@ void SetUpEffects() {
 void ForgetEffects() {
     g_smoke = g_smokeDepth = g_aoRaw = g_aoSmooth = nil;
     g_smokeDepthPipeline = g_smokeOver = g_smokeSubtract = nil;
-    g_aoPipeline = g_aoBlur = g_aoOver = g_grade = nil;
+    g_aoPipeline = g_aoBlur = g_aoOver = g_grade = g_cutOff = nil;
 }
 
 void ResetEffects() {
@@ -420,6 +424,9 @@ void ResolveParticles(bool weaponNext) {
 }
 
 void OccludeScene() {
+    if (InOtherView()) {
+        return;
+    }
     // Only a scene in perspective, drawn in this frame's pass.
     const View& v = g_view;
     MTLViewport viewport;
@@ -458,6 +465,8 @@ void Drew3D() {
     g_perf.gradeLate += g_gradeDone ? 1 : 0;
 }
 
+bool GradePending() { return g_gradePending; }
+
 void GradePicture() {
     Grade grade;
     if (!g_gradePending) {
@@ -465,6 +474,14 @@ void GradePicture() {
     }
     g_gradePending = false;
     if (g_gradeDone || g_gradeOff || (g_gradeAlternate && g_otherSecond) || !CurrentGrade(&grade)) {
+        if (FloatPicture()) {
+            // The display shows no more than 1, and what's to go over the
+            // picture is to blend with what it shows.
+            if (g_cutOff == nil) {
+                g_cutOff = Cover(OverPicture(), @"cut_off");
+            }
+            DrawCover(g_picture.encoder, g_cutOff, {0, 0, g_picture.width, g_picture.height});
+        }
         return;
     }
     g_gradeDone = true;

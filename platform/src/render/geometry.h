@@ -47,4 +47,13 @@ bool DecodeSkin(const SkinList* lists, uint32_t count, const uint8_t* positions,
 void Compose(const float world[4][4], const float view[3][4], float out[3][4]);
 void ComposeBone(const float bone[3][4], const float object[3][4], float out[3][4]);
 
+// From one eye space to another's: `to` times the inverse of `from`, both from
+// the world (3 rows of 4). In doubles: the world's coordinates run to some
+// hundreds, and what's left between two frames is a hair.
+void Between(const float from[3][4], const float to[3][4], float out[3][4]);
+
+// Whether a camera's step from one frame to the next is a cut, not a motion: it
+// jumped, or turned right round. (A quick turn of the mouse isn't.)
+bool IsCut(const float last[3][4], const float now[3][4]);
+
 }  // namespace frontline::render

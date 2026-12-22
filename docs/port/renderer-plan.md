@@ -20,7 +20,7 @@ Hand-maintained. The design is [architecture/0006](../architecture/0006-renderer
 | E2.5 | Sky, decals, tracers, blob shadows, the muzzle flash sprite | done 2026-12-21 |
 | E2.6 | 2D and movies | done 2026-12-21 |
 | E2.7 | The frame's passes, and GX deleted | done 2026-12-21 |
-| E2.8 | Float color, motion, the HUD's layer, a second view | |
+| E2.8 | Float color, motion, the HUD's layer, a second view | done 2026-12-21 |
 | E2.9 | Free wins | |
 
 The user plays a firefight after E2.4, the menus and a movie after E2.6, split screen and a whole mission before GX goes, and each of E2.9.
@@ -346,12 +346,50 @@ There's nothing left to compare with in one run. So two builds are: `FRONTLINE_F
 
 4K at 16:9, 4x MSAA, 2x draw distance, blob shadows: 50 to 120 MB of memory, and 1–5% of the game thread's instructions. The GPU's time is the same within the noise.
 
+## E2.8: what the later features need (2026-12-21)
+
+Nothing on screen changed. Four things can now be asked for (`platform/src/render/outputs.h`); until something does, they aren't made. For now only development switches ask.
+
+- **The float picture** (for HDR): RGBA16F, so the scene's colors can go past 1. Color is taken away by a shader that stops at 0, which 8 bits did by themselves. Before the first of what's on the screen, the picture is graded or cut off at 1, so the frame shown is still SDR.
+- **Motion** (for MetalFX): for each pixel, where it was in the last frame less where it is, in pixels; with the depth at one sample a pixel. First the camera's, worked out from the depth. Then each prop, character and gun that moved is drawn over it, by its place, bones and face in the last frame, known by its id. A cut (the camera jumped more than 4 units, or turned more than 60 degrees), a restart or a new thing has no motion. Particles, tracers and bullet holes have none of their own. **Ids** can come with it, a number a pixel.
+- **The HUD's layer** (for MetalFX): what's on the screen in a texture of its own, put over the picture at the end. The muzzle flash stays in the picture, under the weapon.
+- **The key light's view** (for shadow maps): the depth of all that's solid within 40 units of the player, as the level's strongest directional light sees it, 2048 a side. The game draws the scene once more for it (`game/render/KeyLightView.cpp`), culled against the light's box, so what's behind the player is in it. Walls stop light from both sides. Single player only for now.
+
+### Checked
+
+- **With nothing asked for:** the same picture as E2.7's build on the 19 stages, wherever two runs stopped at the same moment (`build/e2.7-reference`), and the same instructions, memory and GPU time on 5_4.
+- **Motion:** the last picture moved by it, against the next (`FRONTLINE_MOTION_CHECK`), 1080 lines, turning and walking. On 2_1 1.5% of the level's pixels are off after the move and 15% without it; of things, 0.1% and 15%. The control, a motion a tenth too short or too long, leaves 5% and 2%. On all 19 stages it's better than none or, where nothing moves, no worse. What's left is leaves, whose edges flicker, and spray.
+- **Ids:** none missing or shared on 19 stages.
+- **The HUD's layer:** drawn both ways in one frame (`FRONTLINE_LAYER_CHECK`) on seven stages: rounding, mostly by 1 or 2, and at most 14 pixels a frame off by more than 8, on edges with MSAA. The menus are the same to the bit. Movies by eye.
+- **Float:** at most 4 of 255 off 8 bits in the frozen scenes where two runs stopped at the same moment (1_1, 3_3 and 4_2; 1_2, 5_4 and 6_2 never did). No stage's first half minute has particles that take color away, so half of D-Day's spray was made to, for a test: the same average brightness, into the picture and the particle buffer.
+- **The key light's view:** by eye, on three stages, that the shadows it gives lie where they should (`FRONTLINE_SCENE_VIEW=lit`). Drawing it changes nothing in the game (`FRONTLINE_DRAW_CHECK` on 19 stages with all four on).
+- Metal's validation, a warp mid-run and Exit Game with other settings, all with the four on.
+- **Two mistakes these found:** movies stood still with the layer on (they hand their frame to the GPU before showing it; split screen does too). And frozen pictures have no HUD, since a stopped game hides it: comparing them says nothing about 2D.
+- **Not covered:** split screen, and the app itself.
+
+### What each costs
+
+5_4, 4K at 16:9, 4x MSAA. The GPU's time moves by as much as 1 ms from run to run, more than any of these adds.
+
+| | Memory | Game thread, million instructions |
+|---|---|---|
+| None | 895 MB | 3.4 |
+| Float | +151 MB | 3.4 |
+| The HUD's layer | +158 MB | 3.4 |
+| Motion | +75 MB | 3.6 |
+| The key light's view | +105 MB | 5.7 |
+
 ## Switches (development)
 
 | Switch | What it does |
 |---|---|
-| `FRONTLINE_FREEZE_AT=<seconds>` | Stops the game from then on, still drawn. With `FRONTLINE_DISPLAY_RATE` and `FRONTLINE_DISPLAY_DUMP`, for comparing two builds' pictures (`tools/picture_diff.py`) |
+| `FRONTLINE_FREEZE_AT=<seconds>` | Stops the game from then on, still drawn, but without its HUD. With `FRONTLINE_DISPLAY_RATE` and `FRONTLINE_DISPLAY_DUMP`, for comparing two builds' pictures (`tools/picture_diff.py`) |
 | `FRONTLINE_PERF=1` | Lines each second: frame, GPU and game thread times, each part's, the particles, memory |
+| `FRONTLINE_SCENE_FORMAT=rgba16f` | The float picture |
+| `FRONTLINE_SCENE_OUTPUTS=<motion,ids,ui,sun>` | Makes those outputs, for what they cost |
+| `FRONTLINE_SCENE_VIEW=motion\|ids\|depth\|ui\|sun\|lit` | Shows one instead of the picture. `lit`: what the key light reaches |
+| `FRONTLINE_MOTION_CHECK=1` | A line each second: how well the motion predicts the next picture. `0.9`: with that share of it, as a control |
+| `FRONTLINE_LAYER_CHECK=1` | A line each second: the HUD through its layer against the HUD drawn over the picture |
 | `FRONTLINE_SCENE_IDS=1` | Reports a drawn thing without an id, or two with the same |
 | `FRONTLINE_TEXCHECK=1` | Hashes textures at every draw and reports one that changed though it was taken to be the same |
 | `FRONTLINE_PARTICLES=off\|alternate\|full\|buffer\|compare` | How the particles are drawn (`effects.mm`) |

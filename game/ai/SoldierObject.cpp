@@ -1018,7 +1018,9 @@ void CSoldierObject::Draw(CDrawContext& ctx) {
     if (g_config.field_0x4) {
         return;
     }
-    shottrace::Drawn(this);
+    if (!ctx.m_keyLight) {
+        shottrace::Drawn(this);
+    }
     m_anim.BindTexture(m_pBodyTexture, m_bodyTexturePart);
     m_face.BindTexture(m_pFaceTexture, -1);
     CAnimObject::Draw(local);

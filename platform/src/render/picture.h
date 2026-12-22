@@ -28,6 +28,9 @@ extern Picture g_picture;
 // and ended, keeping its color and depth for the next.
 void BeginPass();
 void EndPass();
+void StartCommands();    // the frame's command buffer, for another pass
+void EndOutputPasses();  // the HUD layer's or the key light's (outputs.mm), if it's open
+bool OutputPassOpen();
 
 // The effects' parts in it (effects.mm).
 void SetUpEffects();       // with the picture's size known
@@ -38,6 +41,7 @@ void ResolveParticles(bool weaponNext);  // draws the particles that wait, if an
 bool ResultsWait();        // something is to go over it when it begins again
 void Drew3D();             // for the grade: it comes after
 void GradePicture();       // the 3D drawn so far, once a frame
+bool GradePending();       // there's some that isn't
 void FrameEnded();         // the next is graded afresh
 void SecondPassed();       // FRONTLINE_*=alternate: the other way for the next second
 // FRONTLINE_PERF: the pass's visibility buffer, and its counts when done.

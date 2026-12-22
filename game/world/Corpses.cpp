@@ -168,11 +168,15 @@ void NativeCorpsesUpdate(float dt) {
 }
 
 void NativeCorpsesDraw(CDrawContext& ctx) {
-    s_drawPass++;
+    if (!ctx.m_keyLight) {
+        s_drawPass++;
+    }
     for (int i = 0; i < s_numCorpses; i++) {
         CSoldierObject* soldier = s_corpses[i].soldier;
         if (soldier->IsDrawEnabled() && soldier->IsVisible(ctx)) {
-            s_lastDrawn[i] = s_drawPass;
+            if (!ctx.m_keyLight) {  // (that isn't the player seeing it)
+                s_lastDrawn[i] = s_drawPass;
+            }
             ctx.m_objectId = soldier->m_drawId;  // as it had alive
             ctx.m_objectSlot = DRAW_SLOT_BODY;
             soldier->Draw(ctx);

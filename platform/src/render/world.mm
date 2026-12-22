@@ -16,6 +16,7 @@
 #include "frontline/scene.h"
 #include "tint.h"
 #include "geometry.h"
+#include "outputs.h"
 #include "perf.h"
 #include "scene_gpu.h"
 #include "scene_shader.h"
@@ -68,6 +69,10 @@ id<MTLRenderPipelineState> PipelineFor(bool lit) {
     key.lit = lit;
     key.bicubic = g_bicubic;
     key.fog = g_fog;
+    if (InOtherView()) {
+        key = {.blend = Blend::kTested};
+        return ScenePipeline(key, @"world_vertex", @"world_solid");
+    }
     return ScenePipeline(key, @"world_vertex", @"world_fragment");
 }
 
@@ -198,7 +203,8 @@ void Encode(id<MTLRenderCommandEncoder> e) {
         }
         if (q.cull != cull) {
             cull = q.cull;
-            [e setCullMode:cull != 0 ? MTLCullModeFront : MTLCullModeNone];
+            // (A wall with one side stops the light from both.)
+            [e setCullMode:cull != 0 && !InOtherView() ? MTLCullModeFront : MTLCullModeNone];
         }
         written = (uint32_t)(WriteIndices(g_chunks[q.chunk], out + written) - out);
         const Queued* next = i + 1 < g_queue.size() ? &g_queue[i + 1] : nullptr;
@@ -365,6 +371,9 @@ extern "C" void NativeWorldBegin(const float view[3][4], int blended) {
     std::memcpy(g_uniforms.fogColor, g_view.fogColor, sizeof(g_view.fogColor));
     g_fog = g_view.fogType;
     g_uniforms.tint = g_worldTint.load(std::memory_order_relaxed);
+    if (!g_blended) {
+        NoteView(view);
+    }
 }
 
 extern "C" void NativeWorldMaterial(const NativeTexture* texture, int cull) {
@@ -405,7 +414,7 @@ extern "C" void NativeWorldChunk(unsigned chunk) {
 }
 
 extern "C" void NativeWorldEnd(void) {
-    if (!g_queue.empty()) {
+    if (!g_queue.empty() && !(InOtherView() && g_blended)) {
         Encode(OpenPicture(For::kScene));
     }
     PartEnd(NATIVE_PART_WORLD, g_started);
@@ -449,7 +458,7 @@ extern "C" void NativeShadowChunk(unsigned chunk, const NativeTexture* texture, 
 }
 
 extern "C" void NativeShadowsEnd(void) {
-    if (!g_darkened.empty() && g_shadowMaterials[0].textured != 0) {
+    if (!g_darkened.empty() && !InOtherView() && g_shadowMaterials[0].textured != 0) {
         EncodeShadows(OpenPicture(For::kScene));
     }
     PartEnd(NATIVE_PART_SHADOWS, g_started);
