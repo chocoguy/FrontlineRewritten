@@ -40,6 +40,16 @@ enum {
     DRAW_REJECT_RIGHT = 0x80000000,
 };
 
+// CDrawContext::m_objectSlot. (A tank's parts have their addresses, which are
+// far past these.)
+enum {
+    DRAW_SLOT_BODY = 0,
+    DRAW_SLOT_FACE = 1,
+    DRAW_SLOT_FLASH = 0x10,       // a muzzle flash, and up for a tank's guns
+    DRAW_SLOT_MOUNT_FLASH = 0x20,  // that of a gun he's manning
+    DRAW_SLOT_ATTACHED = 0x100,   // what's held or worn, by attach point
+};
+
 class CDrawContext {
 public:
     /* 0x000 */ CMatrix m_ViewProj;   // *m_pView x *m_pProj
@@ -63,6 +73,10 @@ public:
     /* 0x104 */ f32 m_screenMin[2];  // screen rect of the last TestVisibility
     /* 0x10C */ f32 m_screenMax[2];
     /* 0x114 */ int field_0x114;
+    // What's drawn, for the renderer: the scene node's number (CScene gives
+    // each its own as it's added) and which part of the node this is.
+    u32 m_objectId;
+    u32 m_objectSlot;  // DRAW_SLOT_*
 
     CDrawContext(const CMatrix& view, const CMatrix& proj, const CMatrix& clip,
                  const CMatrix& screen, int arg4);  // 0x8007761C

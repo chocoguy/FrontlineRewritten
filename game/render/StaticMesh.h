@@ -1,7 +1,7 @@
 // staticmesh: static meshes (.msh, relocated in place) and their drawing:
 // the node tree is frustum-culled, visible nodes queue their chunks on the
-// material bins, which record the model-view matrix and up to three
-// directional lights per chunk and draw the display lists. Mirrors the
+// material bins. Link hands them to the scene renderer (frontline/scene.h), or
+// draws their display lists. Mirrors the
 // compartment code. Hand-maintained.
 #ifndef _GAME_STATICMESH_H_
 #define _GAME_STATICMESH_H_
@@ -57,7 +57,8 @@ struct MSHChunk {
     /* 0x08 */ PTR32(MSHDisplayList) m_list;
     /* 0x0C */ u32 unk_0xC;
     /* 0x10 */ PTR32(MSHChunk) m_next;  // in the material's queue
-    /* 0x14 */ u8 unk_0x14[0xC];
+    /* 0x14 */ u32 m_native;  // the scene renderer's mesh of it (Init)
+    /* 0x18 */ u8 unk_0x18[0x8];
 };
 FILE_SIZE_ASSERT(MSHChunk, 0x20);
 
@@ -228,7 +229,7 @@ public:
 };
 
 // Free functions
-void UpdateLightingParams(CDmaPacket&);  // 0x800F2CE4
+void UpdateLightingParams(f32 (*out)[3]);  // 0x800F2CE4
 
 // Light parameters handed to the chunks: three directions, their three
 // colors, the ambient color and an unused slot (model space, 0..255).

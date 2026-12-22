@@ -11,27 +11,16 @@
 #include "core/Endian.h"
 #include "math/Matrix.h"
 
-// Natively a slot for every animated object, as g_animSkinnedCache.
-static CAnimMatrixCache g_animMorphCache(0x80, 0x180, 8);
-
 CAnimMorph::CAnimMorph() {}
 
 CAnimMorph::~CAnimMorph() {}
 
-// Re-blends the morph display lists only when the object is big enough on
+// Re-blends the morph's vertices only when the object is big enough on
 // screen: a 2-unit span at its position must cover over 1.5 (squared)
 // projected units.
 void CAnimMorph::Draw(CDrawContext& ctx) {
     if (m_pMesh == NULL) {
         return;
-    }
-    g_animMorphCache.Update();
-    bool isNew;
-    CAnimMatrixCacheEntry entry = g_animMorphCache.GetEntry(this, isNew);
-    m_clusterMatrices = entry.matrices;
-    m_numClusterMatrices = 8;
-    if (isNew) {
-        DMRenderSetFlags((DMRenderObject_T*)m_render, 1);
     }
 
     const CMatrix* world = ctx.m_pWorld;
@@ -53,7 +42,7 @@ void CAnimMorph::Draw(CDrawContext& ctx) {
     float dy = b.y - a.y;
     float dx = b.x - a.x;
     if (dx * dx + dy * dy > 1.5f) {
-        DMMorphBlendDisplayLists((DMRenderObject_T*)m_render);
+        DMMorphBlend((DMRenderObject_T*)m_render);
     }
     CAnimated::Draw(ctx);
 }
@@ -63,8 +52,6 @@ void CAnimMorph::Init(CAnimObject* owner, unsigned short arg, CharFrame_t* baseF
     CAnimated::Init(owner, arg);
     m_pBaseFrame = baseFrame;
     DMRenderInitObject((DMRenderObject_T*)m_render, NULL, NULL, 0);
-    DMClusterInitObject((DMClusterObject_T*)&m_numClusterMatrices, NULL, NULL, 0);
-    DMRenderBindClusterObj((DMRenderObject_T*)m_render, (DMClusterObject_T*)&m_numClusterMatrices);
     DMMorphInitObject((DMMorphObject_T*)m_weights, ANIMMORPH_NUM_WEIGHTS);
     DMRenderBindMorphObj((DMRenderObject_T*)m_render, (DMMorphObject_T*)m_weights);
     DMMorphSetMaxActiveTargets((DMMorphObject_T*)m_weights, 12);

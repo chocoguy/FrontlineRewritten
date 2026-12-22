@@ -9,6 +9,7 @@ set(FRONTLINE_BUNDLE_ID "io.github.chocoguy.FrontlineRewritten"
 add_executable(FrontlineMac MACOSX_BUNDLE
     Sources/Bindings.swift
     Sources/BindingsView.swift
+    Sources/BuildStamp.swift
     Sources/FrontlineApp.swift
     Sources/GameView.swift
     Sources/Input.swift

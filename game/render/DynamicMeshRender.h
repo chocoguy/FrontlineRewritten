@@ -11,7 +11,6 @@
 
 class CDMesh;
 class CMatrix;
-struct DMClusterObject_T;
 // Lights for a DM render object (size 0x64): up to three directional
 // lights plus ambient (color[3]); colors are 0..255.
 struct DMLighting_T {
@@ -37,7 +36,7 @@ struct DMRenderObject_T {
     /* 0x038 */ u8 unk_0x38[0x8];
     /* 0x040 */ CMatrix m_viewProj;
     /* 0x080 */ CMatrix m_localToCamera;
-    /* 0x0C0 */ float (*m_clusterMatrices)[3][4];
+    /* 0x0C0 */ float (*m_clusterMatrices)[3][4];  // relative to the object, for this frame
     /* 0x0C4 */ u32 unk_0xC4;
     /* 0x0C8 */ f32 m_scale[3];
     /* 0x0D4 */ u32 m_2dReject;
@@ -47,7 +46,7 @@ struct DMRenderObject_T {
     /* 0x148 */ u8 unk_0x148[0x8];
     /* 0x150 */ int m_numParts;
     /* 0x154 */ DMGeomPartData_T m_parts[DMGEOM_MAX_NODES];
-    /* 0x254 */ DMClusterObject_T* m_cluster;
+    /* 0x254 */ u32 unk_0x254;
     /* 0x258 */ DMMorphObject_T* m_morph;
     /* 0x25C */ u32 unk_0x25C;
 };
@@ -58,7 +57,6 @@ void DMLightingScaleAlpha(DMRenderObject_T*, float);  // 0x800F4A98
 void DMLightingUpdate(DMRenderObject_T*, DMLighting_T*);  // 0x800F4AA8
 void DMRenderSetClusterMatrices(DMRenderObject_T*, float(*)[3][4]);  // 0x800F4C74
 void DMRenderBindMorphObj(DMRenderObject_T*, DMMorphObject_T*);  // 0x800F4C7C
-void DMRenderBindClusterObj(DMRenderObject_T*, DMClusterObject_T*);  // 0x800F4C84
 void DMRenderUpdateParts(DMRenderObject_T*);  // 0x800F4C8C
 void DMRenderSetScale(DMRenderObject_T*, float, float, float);  // 0x800F4CE4
 void DMRenderSetLocalToCamera(DMRenderObject_T*, CMatrix*, CMatrix*);  // 0x800F4CF4

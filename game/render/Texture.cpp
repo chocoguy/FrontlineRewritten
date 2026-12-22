@@ -4,6 +4,7 @@
 #include <string.h>
 #include "core/Main.h"
 #include "render/Shape.h"
+#include "frontline/scene.h"
 
 // GX texture formats by shape format (0x14 + index).
 #define SHAPE_FMT_RGB565 0x14
@@ -94,6 +95,7 @@ void CTexture::Set(Shape* shape, bool) {
         GXInitTexObjLOD(&m_texObj, m_isCI != 0 ? 3 : 5, 1, 0.0f, (float)m_numMips, 9.0f, 1, 1,
                         m_isCI == 0);
     }
+    NativeTextureMade(&m_texObj);
     if (m_numMips > 1) {
         printf("Mipmaps! - [%d]\n", (int)m_numMips);
     }

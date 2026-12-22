@@ -23,8 +23,15 @@ struct SetupView: View {
 
     var body: some View {
         VStack(spacing: 20) {
-            Text("Frontline Rewritten")
-                .font(.largeTitle.weight(.bold))
+            VStack(spacing: 4) {
+                Text("Frontline Rewritten")
+                    .font(.largeTitle.weight(.bold))
+                Text(BuildStamp.text)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                    .help(Bundle.main.bundlePath)
+            }
 
             Form {
                 Section("Picture") {

@@ -2870,6 +2870,7 @@ void CPlayerObject::Draw(CDrawContext& ctx) {
     }
     if (m_onMG && m_pMGWeapon != m_pMGCannon && (u8)m_pMGWeapon->GetMuzzleFlashStatus() && !g_cheats.field_0xB &&
         g_pStaticObjectMuzzleFlashPlayer != NULL) {
+        ctx.m_objectSlot = DRAW_SLOT_MOUNT_FLASH;
         g_pStaticObjectMuzzleFlashPlayer->Draw(ctx);
     }
 }

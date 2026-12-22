@@ -157,7 +157,7 @@ struct CPTChunk {
     /* 0x04 */ PTR32(CPTChunk) m_next;  // in the material's queue
     /* 0x08 */ PTR32(CCPTMatBin) m_material;  // natively a separate object, not the file record
     /* 0x0C */ PTR32(CPTDisplayList) m_list;
-    /* 0x10 */ u32 unk_0x10;
+    /* 0x10 */ u32 m_native;  // unused in the file: the scene renderer's number for it
 };
 FILE_SIZE_ASSERT(CPTChunk, 0x14);
 

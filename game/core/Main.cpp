@@ -69,6 +69,7 @@
 #include "stdio.h"
 #include "frontline/editor.h"
 #include "frontline/hooks.h"
+#include "frontline/scene.h"
 
 u8 InternalFont[0x62B0] __attribute__((aligned(32))) = {
 #include "game/Moh2_InternalFont.inc"
@@ -463,6 +464,7 @@ static void GameLoop() {
     // in the game (docs/architecture/0005; the pause menu, over a stopped game,
     // still animates as it draws).
     PROFILE_BEGIN(PROFBIN_DRAW);
+    NativeWork(NATIVE_WORK_SUBMIT);
     DebugProfTimerResume(2);
     g_prevDrawTime = g_drawTime;
     g_drawTime = 0;
@@ -522,6 +524,7 @@ static void GameLoop() {
     g_drawTime += OSGetTick();
     DebugProfTimerPause(2);
     PROFILE_END(PROFBIN_DRAW);
+    NativeWork(NATIVE_WORK_GAME);
 
     DebugProfTimerResume(4);
     DebugStats_Draw(g_prevListDraw, g_prevMainTime - g_prevUpdateTime - g_prevDrawTime, g_prevUpdateTime,

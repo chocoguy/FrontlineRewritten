@@ -5,6 +5,8 @@
 CDrawContext::CDrawContext(const CMatrix& view, const CMatrix& proj, const CMatrix& clip,
                            const CMatrix& screen, int arg4) {
     m_pWorld = NULL;
+    m_objectId = 0;
+    m_objectSlot = DRAW_SLOT_BODY;
     m_pView = &view;
     m_pProj = &proj;
     m_pClip = &clip;

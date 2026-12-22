@@ -1,5 +1,5 @@
-// Character meshes (.dmesh): skinned models drawn as display lists through
-// their parts' render bins. Hand-maintained.
+// Character meshes (.dmesh): skinned models drawn through their parts' render
+// bins, by the scene renderer (frontline/scene.h) or as display lists. Hand-maintained.
 #ifndef _GAME_DMESH_H_
 #define _GAME_DMESH_H_
 
@@ -16,7 +16,6 @@ struct CDmaTag;
 class CDrawContext;
 class CPart;
 class CPartBin;
-class CRemapBin;
 class CRenderList;
 class CTexture;
 class CTexturePack;
@@ -83,23 +82,10 @@ public:
     /* 0x2C */ u32 m_numLists;
     /* 0x30 */ CDMeshDisplayList* m_lists;
     /* 0x34 */ void* field_0x34;
+    u32 m_native;  // the scene renderer's mesh of it (CDMesh::Init)
 };
 SIZE_ASSERT(CPartBin, 0x38);
 typedef CPartBin CDMeshPart;
-
-// Draws a sleeve part with one texture: each distinct texture a sleeve part
-// is drawn with gets one of these, queued under the part.
-// size 0x28; vtable 0x8018B630
-class CRemapBin : public CRenderBin {
-public:
-    CRemapBin() {}  // 0x800F6D20 (weak)
-    virtual void Link(CDmaTag*, CDmaPacket&);  // 0x800F5FB8
-    virtual int Render(CDmaPacket&, void*);  // 0x800F6134
-    virtual ~CRemapBin() {}  // 0x800F6A54 (weak)
-    /* 0x20 */ CPartBin* m_part;
-    /* 0x24 */ CTexture* m_texture;
-};
-SIZE_ASSERT(CRemapBin, 0x28);
 
 #define DMESHPART_WEAPON 0x10    // no fog (the mesh was Init for the weapon bin)
 #define DMESHPART_MORPH 0x100    // on parts[1]: parts after 0 are morph targets
@@ -178,6 +164,8 @@ public:
     void BindSkeleton(CharSkel_t*);  // 0x800F647C
     void Init(bool);  // 0x800F6634
     static void InitClass(CRenderList*);  // 0x800F69E4
+    // Room for a drawn object's matrices, until the frame is drawn.
+    static float (*FrameMatrices(int count))[3][4];
 };
 FILE_SIZE_ASSERT(CDMesh, 0x74);
 

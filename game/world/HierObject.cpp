@@ -2,6 +2,7 @@
 // guns). Each part keeps its position and rotation relative to its parent's
 // hard point; the root keeps the part table and a CSG volume over the parts.
 #include "world/HierObject.h"
+#include "render/DrawContext.h"
 
 #include "render/StaticMesh.h"
 #include "world/StaticObjectFactory.h"
@@ -599,6 +600,7 @@ void CHierObject::SetInheritedMatrix(CMatrix& tm) {
 void CHierObject::Draw(CDrawContext& ctx) {
     CStaticObject::Draw(ctx);
     for (CHierObject* child = m_pFirstChild; child != NULL; child = child->m_pNextSibling) {
+        ctx.m_objectSlot = PTR_TO_ADDR(child);
         child->Draw(ctx);
     }
 }

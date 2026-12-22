@@ -1,6 +1,7 @@
 // Tanks: hierarchical objects with up to three weapons on their parts, tank
 // AI, muzzle flashes and sparks when bullets hit them.
 #include "ai/TankObject.h"
+#include "render/DrawContext.h"
 
 #include "weapons/Weapon.h"
 #include "weapons/WeaponFactory.h"
@@ -147,6 +148,7 @@ void CTankObject::Draw(CDrawContext& ctx) {
                 scale.Scale(3.0f);
                 tm.Multiply(scale, tm);
             }
+            ctx.m_objectSlot = DRAW_SLOT_FLASH + i;
             flash->DrawAt(ctx, tm);
         }
     }

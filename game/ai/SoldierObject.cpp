@@ -927,6 +927,7 @@ void CSoldierObject::DrawMuzzleFlash(CDrawContext& ctx, CWeapon* weapon, bool mm
         }
         tm.RotateY(spin);
     }
+    local.m_objectSlot = mmg ? DRAW_SLOT_MOUNT_FLASH : DRAW_SLOT_FLASH;
     flash->DrawAt(local, tm);
 }
 
@@ -1021,10 +1022,12 @@ void CSoldierObject::Draw(CDrawContext& ctx) {
     m_anim.BindTexture(m_pBodyTexture, m_bodyTexturePart);
     m_face.BindTexture(m_pFaceTexture, -1);
     CAnimObject::Draw(local);
+    local.m_objectSlot = DRAW_SLOT_FACE;
     m_face.Draw(local);
     CharSkel_t* skel = m_anim.m_pSkel;
     CMatrix tm;
     for (u32 i = 0; i < skel->numMatrices; i++) {
+        local.m_objectSlot = DRAW_SLOT_ATTACHED + i;
         switch (m_attachType[i]) {
         case SOLDIER_ATTACH_NONE:
             break;

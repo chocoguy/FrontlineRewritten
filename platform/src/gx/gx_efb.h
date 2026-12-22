@@ -43,9 +43,23 @@ uint32_t EfbFrame();
 // at its next draw.
 void EfbForeign();
 
+// The same, for a caller that keeps no record of its own bindings: what
+// others bound is stale too (EfbPass stamp).
+void EfbBoundOther();
+
+// The decoded texture and sampler for a GXTexObj with its GXTlutObj (null if
+// it has no palette), and whether it's filtered bicubically where it's
+// magnified. False if there's none.
+bool EfbTexture(const void* texObj, const void* tlutObj, id<MTLTexture> __strong* texture,
+                id<MTLSamplerState> __strong* sampler, bool* bicubic);
+
+// The same for what's loaded at texture map 0.
+bool EfbBoundTexture(id<MTLTexture> __strong* texture, id<MTLSamplerState> __strong* sampler, bool* bicubic);
+
 // Copies `size` bytes into the frame's vertex memory, as GX's own draws'
 // (with the pass open, EfbOpen); returns the buffer and the offset (a
-// multiple of 256), or nil if it doesn't fit.
+// multiple of 256), or nil if it doesn't fit. Null `data` leaves the bytes to
+// be written by the caller.
 id<MTLBuffer> EfbUpload(const void* data, uint32_t size, uint32_t* offset);
 
 // The EFB's samples a pixel (1, or 4 with MSAA). Its color is RGBA8Unorm and
@@ -61,7 +75,24 @@ bool EfbRect(MTLViewport* viewport, MTLScissorRect* scissor);
 // as GX's own pipelines have them), without its functions.
 id<MTLDepthStencilState> EfbDepthState();
 uint32_t EfbBlendKey();
+// The key for GXSetBlendMode(type, src, dst), or in the particle buffer.
+uint32_t EfbBlendKeyFor(uint32_t type, uint32_t src, uint32_t dst, bool particleBuffer);
 MTLRenderPipelineDescriptor* EfbPipelineDescriptor(uint32_t key);
+
+// The particles, held until whatever's drawn next (gx_metal.mm, "Rewritten's
+// particles"), or drawn at once while the two pictures are compared.
+struct EfbParticles {
+    // Draws them, `repeat` times over; into the particle buffer, whose pixels
+    // are `divisor` of the EFB's a side, unless it's 0.
+    void (^draw)(id<MTLRenderCommandEncoder> encoder, uint32_t divisor, uint32_t repeat);
+    double pixels;  // of the EFB's that they cover, added up
+    MTLScissorRect scissor;
+    bool subtracts;  // some take color away
+    uint32_t draws, quads;
+};
+void EfbHoldParticles(const EfbParticles& particles);
+// Whether they may go into the buffer, so `pixels` is needed.
+bool EfbFastSmoke();
 
 // The TEV shader's uniforms for the TEV setup now, with the textures and
 // samplers it reads (index m valid if u->texValid has bit m).

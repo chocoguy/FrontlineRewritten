@@ -5,6 +5,8 @@
 #include "mesh_cache.h"
 #include "frontline/render.h"
 #include "os/os_internal.h"
+#include "render/objects.h"
+#include "render/world.h"
 #include "types.h"
 
 namespace frontline::mesh {
@@ -28,4 +30,6 @@ extern "C" void NativeMeshForget(const void* list) {
 void frontline::os::ResetMeshes() {
     frontline::mesh::g_bin = NATIVE_BIN_NONE;
     frontline::mesh::ForgetMeshes();
+    frontline::render::ResetWorld();
+    frontline::render::ResetObjects();
 }

@@ -25,6 +25,7 @@
 #define BOOL FRONTLINE_GAME_BOOL
 #include "frontline/platform.h"
 #include "os/os_internal.h"
+#include "render/mode.h"
 #undef BOOL
 
 #if FRONTLINE_EDITOR
@@ -448,7 +449,9 @@ void frontline::os::ResetEditor() {
     frontline::editor::ResetUI();
 }
 
-extern "C" int NativeEditorFrozen(void) { return g_visible.load(std::memory_order_relaxed) && frontline::editor::FreezeWanted(); }
+extern "C" int NativeEditorFrozen(void) {
+    return (g_visible.load(std::memory_order_relaxed) && frontline::editor::FreezeWanted()) || frontline::render::Frozen();
+}
 
 extern "C" int NativeEditorSelected(void) { return frontline::editor::SelectedRecord(); }
 
@@ -594,7 +597,7 @@ void frontline::editor::Encode(id<MTLCommandBuffer>, id<MTLTexture>, double) {}
 void frontline::editor::EncodeAgain(id<MTLCommandBuffer>, id<MTLTexture>) {}
 void frontline::editor::SetPicture(double, double, double, double) {}
 void frontline::os::ResetEditor() {}
-extern "C" int NativeEditorFrozen(void) { return 0; }
+extern "C" int NativeEditorFrozen(void) { return frontline::render::Frozen(); }
 extern "C" int NativeEditorCamera(float[3][3], float[3]) { return 0; }
 extern "C" int NativeEditorSelected(void) { return -1; }
 extern "C" NativeEditorFrame* NativeEditorBeginFrame(void) { return nullptr; }

@@ -1,6 +1,5 @@
 // dmmorph: morph target blending. An object's (up to four) strongest
-// morph targets are blended into a copy of its base part's display list,
-// with the positions and normals written directly instead of indexed.
+// morph targets are blended into its own copy of the base part's vertices.
 #include "render/DynamicMeshMorph.h"
 #include "render/GXStore.h"
 #include "render/DynamicMeshRender.h"
@@ -11,8 +10,6 @@
 #include "string.h"
 
 CBlendBufferCache _blendCache(0x10, 0x4C00);
-
-static u8 s_listPad = 0;
 
 inline void CMemBuffer::Allocate(const char* name, int size) {
     if (m_owned) {
@@ -27,11 +24,10 @@ inline void CMemBuffer::Allocate(const char* name, int size) {
 CBlendBufferCache::CBlendBufferCache(int count, int bufferSize) {
     m_count = count;
     m_bufferSize = bufferSize;
-    m_current = 0;
     m_entries = new BufferCacheData[count];
     for (int i = 0; i < count; i++) {
-        m_entries[i].m_buffers[0].Allocate("Animation memory buffer", m_bufferSize);
-        m_entries[i].m_buffers[1].Allocate("Animation memory buffer", m_bufferSize);
+        m_entries[i].m_vertices.Allocate("Animation memory buffer", m_bufferSize);
+        m_entries[i].m_list.Allocate("Animation memory buffer", m_bufferSize);
     }
 }
 
@@ -58,16 +54,7 @@ struct SMorphTarget {
     f32 m_weight;
 };
 
-// A blended vertex (unaligned in the list). size 0xF
-struct SBlendVertex {
-    u8 m_0;
-    s16 m_pos[3];
-    s16 m_nrm[3];
-    u16 m_6;
-};
-
-void DMMorphBlendDisplayLists(DMRenderObject_T* obj) {
-    SBlendVertex v;
+void DMMorphBlend(DMRenderObject_T* obj) {
     SMorphTarget targets[DMMORPH_MAX_ACTIVE + 1];
     u32 numTargets = 0;
     DMMorphObject_T* morph = obj->m_morph;
@@ -116,7 +103,7 @@ void DMMorphBlendDisplayLists(DMRenderObject_T* obj) {
     for (int i = 0; i < _blendCache.m_count; i++, entry++) {
         if (entry->m_owner == obj) {
             _blendCache.m_entries[i].m_age = 0;
-            buffer = &_blendCache.m_entries[i].m_buffers[_blendCache.m_current];
+            buffer = &_blendCache.m_entries[i].m_vertices;
             break;
         }
         if (entry->m_owner == NULL) {
@@ -130,67 +117,74 @@ void DMMorphBlendDisplayLists(DMRenderObject_T* obj) {
     if (buffer == NULL) {
         _blendCache.m_entries[pick].m_owner = obj;
         _blendCache.m_entries[pick].m_age = 0;
-        buffer = &_blendCache.m_entries[pick].m_buffers[_blendCache.m_current];
+        buffer = &_blendCache.m_entries[pick].m_vertices;
     }
 
-    buffer->m_used = 0;
-    obj->m_parts[0].m_list = buffer->m_data;
-    int pairOffset = 0;
-    u8* cmd = base->data;
-    u8* end = base->data + (base->size << 5);
-    while (*cmd != 0 && cmd != end) {
+    DMBlendedVertex* out = (DMBlendedVertex*)buffer->m_data;
+    int pair = 0;  // each target's indices for a vertex: 4 bytes
+    const u8* cmd = base->data;
+    const u8* end = cmd + (base->size << 5);
+    while (cmd != end && *cmd != 0) {
         // Primitive header: op byte and vertex count.
-        u8* out = buffer->m_data + buffer->m_used;
-        out[0] = cmd[0];
-        *(u16*)(out + 1) = *(u16*)(cmd + 1);
-        buffer->m_used += 3;
-        u8* vtx = cmd + 3;
-        u8* vtxEnd = vtx + GX_LOAD16(cmd + 1) * 7;
-        int pair = pairOffset;
-        for (; vtx != vtxEnd; vtx += 7) {
-            s16* pos = mesh->m_positions[GX_LOAD16(vtx + 1)];
-            s16* nrm = mesh->m_normals[GX_LOAD16(vtx + 3)];
-            v.m_0 = vtx[0];
-            v.m_pos[0] = GX_LOADS16(&pos[0]);
-            v.m_pos[1] = GX_LOADS16(&pos[1]);
-            v.m_pos[2] = GX_LOADS16(&pos[2]);
-            v.m_nrm[0] = GX_LOADS16(&nrm[0]);
-            v.m_nrm[1] = GX_LOADS16(&nrm[1]);
-            v.m_nrm[2] = GX_LOADS16(&nrm[2]);
-            v.m_6 = *(u16*)(vtx + 5);
+        const u8* vtx = cmd + 3;
+        const u8* vtxEnd = vtx + GX_LOAD16(cmd + 1) * 7;
+        for (; vtx != vtxEnd; vtx += 7, pair += 4, out++) {
+            const s16* pos = mesh->m_positions[GX_LOAD16(vtx + 1)];
+            const s16* nrm = mesh->m_normals[GX_LOAD16(vtx + 3)];
+            for (int c = 0; c < 3; c++) {
+                out->m_pos[c] = GX_LOADS16(&pos[c]);
+                out->m_nrm[c] = GX_LOADS16(&nrm[c]);
+            }
             for (u32 i = 0; i < numTargets; i++) {
                 f32 w = targets[i].m_weight;
-                u16* indices = (u16*)(parts[targets[i].m_target].m_lists->data + pair);
-                s16* tp = mesh->m_positions[GX_LOAD16(&indices[0])];
-                s16* tn = mesh->m_normals[GX_LOAD16(&indices[1])];
-                v.m_pos[0] += (int)((f32)GX_LOADS16(&tp[0]) * w);
-                v.m_pos[1] += (int)((f32)GX_LOADS16(&tp[1]) * w);
-                v.m_pos[2] += (int)((f32)GX_LOADS16(&tp[2]) * w);
-                v.m_nrm[0] += (int)((f32)GX_LOADS16(&tn[0]) * w);
-                v.m_nrm[1] += (int)((f32)GX_LOADS16(&tn[1]) * w);
-                v.m_nrm[2] += (int)((f32)GX_LOADS16(&tn[2]) * w);
+                const u16* indices = (const u16*)(parts[targets[i].m_target].m_lists->data + pair);
+                const s16* tp = mesh->m_positions[GX_LOAD16(&indices[0])];
+                const s16* tn = mesh->m_normals[GX_LOAD16(&indices[1])];
+                for (int c = 0; c < 3; c++) {
+                    out->m_pos[c] += (int)((f32)GX_LOADS16(&tp[c]) * w);
+                    out->m_nrm[c] += (int)((f32)GX_LOADS16(&tn[c]) * w);
+                }
             }
-            pair += 4;
-            pairOffset += 4;
-            u8* o = buffer->m_data + buffer->m_used;
-            o[0] = v.m_0;
-            GX_STORE16(o + 1, v.m_pos[0]);
-            GX_STORE16(o + 3, v.m_pos[1]);
-            GX_STORE16(o + 5, v.m_pos[2]);
-            GX_STORE16(o + 7, v.m_nrm[0]);
-            GX_STORE16(o + 9, v.m_nrm[1]);
-            GX_STORE16(o + 0xB, v.m_nrm[2]);
-            *(u16*)(o + 0xD) = v.m_6;
-            buffer->m_used += 0xF;
+        }
+        cmd = vtxEnd;
+    }
+    obj->m_parts[0].m_blended = (const DMBlendedVertex*)buffer->m_data;
+    obj->m_parts[0].m_numBlended = pair / 4;
+}
+
+u32 DMMorphWriteList(const DMRenderObject_T* obj, u8** list) {
+    const DMBlendedVertex* in = obj->m_parts[0].m_blended;
+    CBlendBufferCache::BufferCacheData* entry = _blendCache.m_entries;
+    while (entry->m_vertices.m_data != (const u8*)in) {
+        entry++;
+    }
+    CDMeshDisplayList* base = obj->m_model->m_parts[0].m_lists;
+    u8* out = entry->m_list.m_data;
+    const u8* cmd = base->data;
+    const u8* end = cmd + (base->size << 5);
+    while (cmd != end && *cmd != 0) {
+        memcpy(out, cmd, 3);
+        out += 3;
+        const u8* vtx = cmd + 3;
+        const u8* vtxEnd = vtx + GX_LOAD16(cmd + 1) * 7;
+        // A vertex: the matrix slot, its position and normal, its coordinate's index.
+        for (; vtx != vtxEnd; vtx += 7, in++) {
+            out[0] = vtx[0];
+            for (int c = 0; c < 3; c++) {
+                GX_STORE16(out + 1 + c * 2, in->m_pos[c]);
+                GX_STORE16(out + 7 + c * 2, in->m_nrm[c]);
+            }
+            memcpy(out + 0xD, vtx + 5, 2);
+            out += 0xF;
         }
         cmd = vtxEnd;
     }
     // Pad to 32 bytes.
-    while (buffer->m_used & 0x1F) {
-        buffer->m_data[buffer->m_used] = s_listPad;
-        buffer->m_used++;
+    while ((out - entry->m_list.m_data) & 0x1F) {
+        *out++ = 0;
     }
-    obj->m_parts[0].m_listSize = buffer->m_used;
+    *list = entry->m_list.m_data;
+    return out - entry->m_list.m_data;
 }
 
 void DMMorphSetMaxActiveTargets(DMMorphObject_T* morph, unsigned long max) {

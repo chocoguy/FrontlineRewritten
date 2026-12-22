@@ -475,7 +475,7 @@ The dead no longer fade away after a few seconds; their bodies stay where they f
     - The first version kept bodies until the cap, and the user found it lagged badly as they built up (2026-10-30), so the 90 s hold was added.
   - The factory gets 64 extra slots for bodies, so the living get as many as ever. When they run out, the oldest body out of view is released.
   - Soldiers removed alive (out of sight, to make room under the soldier limit) and scripted removals (state 73) still vanish.
-- **Animation matrix caches** (both modes, natively). The skinned and morph caches had 16 slots, and the GPU reads a slot's matrices only when the render list is drawn. With more characters in a frame than that, earlier ones draw with later ones' bones. With 20 or more bodies in view, the rifle vanished. Natively both caches now have 128 slots.
+- **Animation matrix caches** (both modes, natively). The skinned and morph caches had 16 slots, and the GPU reads a slot's matrices only when the render list is drawn. With more characters in a frame than that, earlier ones draw with later ones' bones. With 20 or more bodies in view, the rifle vanished. Natively both caches had 128 slots until E2.3, which did away with them ([renderer-plan.md](renderer-plan.md)).
 - **Mode:** Rewritten, single player. `FRONTLINE_CORPSES=off` turns it off.
 - **Checked** headless on D-Day (Easy, 270 s): 87 bodies kept, the 64 cap reached and recycled, up to 30 drawn in one frame. The rifle stays visible, and bodies lie in their death poses. GameCube build unchanged (`regress.py`: 0 dropped).
   - With the 90 s hold (D-Day, 300 s): 45 bodies faded and were released. The count still levels off at about 60 there, since that many GIs die on the beach within 90 s; other levels should keep far fewer.
@@ -939,6 +939,8 @@ Their lists set their own arrays as the compartments' do. Everything else comes 
 - **Worst frames:** the per-second worst frame is about 21 ms in every run, even at the menus with 0.5 ms of CPU. That's the headless runner's timing, not load.
 
 ### Fast smoke (Rewritten; built 2026-11-13, not yet playtested)
+
+(Since E2.4 the GPU works the particles out, and what they cover is reckoned from a sample: [renderer-plan.md](renderer-plan.md).)
 
 **The problem.** Heavy smoke and spray lagged the game, worst on the Apple TV (and in Dolphin too). The game keeps no particles: each frame every system draws every live emission as its own `GXBegin` of camera-facing quads, blended and depth tested but not written to depth (`CParticleSystem::RenderSystem`). The developers already halve the emission rate on D-Day.
 

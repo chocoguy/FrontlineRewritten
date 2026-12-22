@@ -101,11 +101,8 @@ void CAnimated::Draw(CDrawContext& ctx) {
 
     CMatrix localToCamera;
     localToCamera.Multiply(*ctx.m_pWorld, *ctx.m_pView);
-    g_matStack->Push();
-    g_matStack->Load(&localToCamera);
-    DMClusterSynthesizeMatrices(0, (DMClusterObject_T*)&m_numClusterMatrices, m_pMesh,
-                                (CharOrient3_t*)m_pBaseFrame->jointData, m_pOwner->m_bones);
-    g_matStack->Pop();
+    float (*bones)[3][4] = CDMesh::FrameMatrices(m_pMesh->m_numClusters);
+    DMClusterSynthesizeMatrices(bones, m_pMesh, m_pSkel, (CharOrient3_t*)m_pBaseFrame->jointData, m_pOwner->m_bones);
 
     DMRenderResetState(render);
     CMatrix viewProj;
@@ -114,7 +111,7 @@ void CAnimated::Draw(CDrawContext& ctx) {
     DMRenderSet2dReject(render, ctx.m_2dReject);
     DMRenderSetLocalToCamera(render, &localToCamera, NULL);
     DMRenderSetScale(render, ctx.m_scale[0], ctx.m_scale[1], ctx.m_scale[2]);
-    DMRenderSetClusterMatrices(render, (float(*)[3][4])m_clusterMatrices);
+    DMRenderSetClusterMatrices(render, bones);
 
     g_matStack->Push();
     g_matStack->Load(ctx.m_pView);
@@ -258,62 +255,5 @@ void CAnimated::SetAnimSpeed(unsigned char channel, float speed) {
 }
 
 void CAnimated::BindSkeleton(CharSkel_t* skel) {
-    DMClusterBindSkeleton((DMClusterObject_T*)&m_numClusterMatrices, skel);
     m_pSkel = skel;
-}
-
-CAnimMatrixCache::CAnimMatrixCache(int numSlots, int vectorsPerSlot, int matricesPerSlot) {
-    m_numSlots = numSlots;
-    m_vectorsPerSlot = vectorsPerSlot;
-    m_matricesPerSlot = matricesPerSlot;
-    m_buffer = 0;
-    m_slots = (Slot*)DWI_alloc("Animation Matrix Cache", m_numSlots * sizeof(Slot), 0x400);
-    for (int i = 0; i < m_numSlots; i++) {
-        m_slots[i].key = NULL;
-        m_slots[i].age = 0;
-    }
-    m_vectorBuffers[0] = NULL;
-    m_vectorBuffers[1] = NULL;
-    m_matrixBuffers[0] = (u8*)DWI_alloc("Animation Matrix buffer 0",
-                                        m_matricesPerSlot * (m_numSlots * 0x30), 0x400);
-    m_matrixBuffers[1] = NULL;
-}
-
-// Ages every used slot.
-void CAnimMatrixCache::Update() {
-    m_buffer = 0;
-    for (int i = 0; i < m_numSlots; i++) {
-        if (m_slots[i].key != NULL) {
-            m_slots[i].age++;
-        }
-    }
-}
-
-CAnimMatrixCacheEntry CAnimMatrixCache::GetEntry(void* key, bool& isNew) {
-    CAnimMatrixCacheEntry entry;
-    int victim = 0;
-    int victimAge = 0;
-    isNew = false;
-    for (int i = 0; i < m_numSlots; i++) {
-        Slot* slot = &m_slots[i];
-        if (slot->key == key) {
-            m_slots[i].age = 0;
-            entry.vectors = m_vectorBuffers[m_buffer] + i * m_vectorsPerSlot * 0x10;
-            entry.matrices = m_matrixBuffers[m_buffer] + i * m_matricesPerSlot * 0x30;
-            return entry;
-        }
-        if (slot->key == NULL) {
-            victim = i;
-            victimAge = 0x7FFFFFF;
-        } else if (slot->age > victimAge) {
-            victim = i;
-            victimAge = slot->age;
-        }
-    }
-    isNew = true;
-    m_slots[victim].key = key;
-    m_slots[victim].age = 0;
-    entry.vectors = m_vectorBuffers[m_buffer] + victim * m_vectorsPerSlot * 0x10;
-    entry.matrices = m_matrixBuffers[m_buffer] + victim * m_matricesPerSlot * 0x30;
-    return entry;
 }

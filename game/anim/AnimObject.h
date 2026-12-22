@@ -67,15 +67,16 @@ public:
         m_pMaxX = NULL;
         m_pMinY = NULL;
         m_pMaxY = NULL;
-        m_sceneData[0] = 0;
-        m_sceneData[1] = 0;
+        m_drawId = 0;
+        unk_0x20 = 0;
     }
 
     /* 0x0C */ CSceneNodeData::SExtentLink* m_pMinX;
     /* 0x10 */ CSceneNodeData::SExtentLink* m_pMaxX;
     /* 0x14 */ CSceneNodeData::SExtentLink* m_pMinY;
     /* 0x18 */ CSceneNodeData::SExtentLink* m_pMaxY;
-    /* 0x1C */ u32 m_sceneData[2];
+    /* 0x1C */ u32 m_drawId;  // its number for the renderer (CDrawContext::m_objectId), from CScene
+    /* 0x20 */ u32 unk_0x20;
     /* 0x24 */ CAnimObject* m_pPrevAnim;  // CScene's list of animated objects
     /* 0x28 */ CAnimObject* m_pNextAnim;
     /* 0x2C */ CAnimObject* m_pNextFree;  // CAnimObjectFactory's free list

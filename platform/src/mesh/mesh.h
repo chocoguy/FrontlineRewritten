@@ -17,4 +17,9 @@ extern int g_bin;
 // not drawn natively, a GX state it can't draw, its pipeline compiling).
 bool Call(const uint8_t* list, uint32_t size);
 
+// The scene's point lights this frame (NativeSceneLights) for corrected
+// lighting, with FRONTLINE_NATIVE_DEBUG=pointlight's: eye-space position and
+// radius, and color. Returns how many, up to 16.
+uint32_t ScenePoints(float (*out)[2][4]);
+
 }  // namespace frontline::mesh

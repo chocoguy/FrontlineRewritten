@@ -29,9 +29,7 @@ bool g_nativeCorpsesOn;
 namespace {
 
 // Bodies kept at most (and the factory's extra slots): enough for a level's
-// fights to stay strewn behind the player. The animation matrix caches
-// (animskinned.cpp, animmorph.cpp) have a slot for each of these and the 26
-// living ones, or bodies in view would draw with others' bones.
+// fights to stay strewn behind the player.
 const int kMaxCorpses = 64;
 
 // How long a body stays (from the script's FadeOut), and how long it then
@@ -175,6 +173,8 @@ void NativeCorpsesDraw(CDrawContext& ctx) {
         CSoldierObject* soldier = s_corpses[i].soldier;
         if (soldier->IsDrawEnabled() && soldier->IsVisible(ctx)) {
             s_lastDrawn[i] = s_drawPass;
+            ctx.m_objectId = soldier->m_drawId;  // as it had alive
+            ctx.m_objectSlot = DRAW_SLOT_BODY;
             soldier->Draw(ctx);
         }
     }

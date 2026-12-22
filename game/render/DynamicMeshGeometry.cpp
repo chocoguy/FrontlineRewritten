@@ -21,8 +21,8 @@ int DMGeomBuildPartList(DMGeomPartData_T* parts, CDMesh* mesh, DMGeometryState_T
             for (int i = v.m_numParts; i > 0; i--) {
                 if (*index != 0xFFFF) {
                     parts->m_part = *index;
-                    parts->m_listSize = 0;
-                    parts->m_list = NULL;
+                    parts->m_numBlended = 0;
+                    parts->m_blended = NULL;
                 }
                 index++;
                 parts++;

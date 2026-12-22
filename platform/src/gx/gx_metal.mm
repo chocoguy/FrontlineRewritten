@@ -14,6 +14,7 @@
 
 #import <Metal/Metal.h>
 #include <TargetConditionals.h>
+#include <dlfcn.h>
 #include <mach/mach.h>
 #if !TARGET_OS_OSX
 #include <os/proc.h>
@@ -42,10 +43,15 @@
 #include "gx_tint.h"
 #include "gx_state.h"
 #include "gx_texture.h"
+#include "gx_trace.h"
 #include "gx_vertex.h"
 #include "frontline/hooks.h"
 #include "frontline/render.h"
+#include "frontline/scene.h"
 #include "os/os_internal.h"
+#include "render/compare.h"
+#include "render/mode.h"
+#include "render/particles.h"
 #include "types.h"
 
 // What @autoreleasepool compiles to: GX runs on game threads, which have no
@@ -231,6 +237,11 @@ struct Perf {
     // The color grade (GradeScene): frames graded, and 3D draws after it in
     // the same frame (left ungraded).
     uint64_t grades, gradeLate, gradeMissed;  // (missed: 3D and nothing 2D after it)
+    // The game thread's own CPU time by what it was doing (NativeWork), where
+    // `cpu` above is wall time, the sound's mixing and other threads' turns in it.
+    uint64_t work[NATIVE_WORK_COUNT];
+    uint64_t instructions[NATIVE_WORK_COUNT];  // as many, which the core's clock doesn't change
+    int doing;
 } g_perf;
 
 // Rewritten's particles (further down): whether the scope's draws are
@@ -278,6 +289,32 @@ void PerfGpu(double start, double end) {
 uint32_t g_compiling;  // specialized pipelines started and not handed over yet (Specialized)
 
 uint64_t NowNanos() { return clock_gettime_nsec_np(CLOCK_UPTIME_RAW); }
+
+// Instructions the calling thread has run, or 0 if the system doesn't say.
+uint64_t ThreadInstructions() {
+    using Counts = int (*)(uint32_t kind, void* to, size_t size);
+    static const Counts counts = reinterpret_cast<Counts>(dlsym(RTLD_DEFAULT, "thread_selfcounts"));
+    uint64_t instructionsAndCycles[2] = {};
+    return counts != nullptr && counts(1, instructionsAndCycles, sizeof(instructionsAndCycles)) == 0
+               ? instructionsAndCycles[0]
+               : 0;
+}
+
+// What the game thread did since the last call goes to what it was doing.
+int PerfWork(int next) {
+    static thread_local uint64_t from, instructionsFrom;  // (each thread's clock is its own)
+    const uint64_t instructions = ThreadInstructions();
+    const uint64_t now = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID);
+    const int before = g_perf.doing;
+    if (from != 0) {
+        g_perf.work[before] += now - from;
+        g_perf.instructions[before] += instructions - instructionsFrom;
+    }
+    instructionsFrom = instructions;
+    from = now;
+    g_perf.doing = next;
+    return before;
+}
 
 void PerfFrame(uint64_t start, uint64_t waited) {
     Perf& p = g_perf;
@@ -356,6 +393,21 @@ void PerfFrame(uint64_t start, uint64_t waited) {
         g_gradeSkipped = !g_gradeSkipped;
     }
     g_particleCompareBuffer = !g_particleCompareBuffer;
+    PerfWork(p.doing);
+    if (p.work[NATIVE_WORK_SUBMIT] != 0) {
+        const uint64_t *w = p.work, total = w[NATIVE_WORK_GAME] + w[NATIVE_WORK_SUBMIT] + w[NATIVE_WORK_LINK];
+        const uint64_t* in = p.instructions;
+        std::fprintf(stderr,
+                     "[perf] game thread: %.2f ms a frame | drawing %.2f (submit %.2f, link %.2f), %.0f%% | million "
+                     "instructions: %.2f, submit %.2f, link %.2f\n",
+                     total / n * ms, (w[NATIVE_WORK_SUBMIT] + w[NATIVE_WORK_LINK]) / n * ms,
+                     w[NATIVE_WORK_SUBMIT] / n * ms, w[NATIVE_WORK_LINK] / n * ms,
+                     (w[NATIVE_WORK_SUBMIT] + w[NATIVE_WORK_LINK]) * 100.0 / total,
+                     (in[NATIVE_WORK_GAME] + in[NATIVE_WORK_SUBMIT] + in[NATIVE_WORK_LINK]) / n * 1e-6,
+                     in[NATIVE_WORK_SUBMIT] / n * 1e-6, in[NATIVE_WORK_LINK] / n * 1e-6);
+    }
+    std::memset(p.work, 0, sizeof(p.work));
+    std::memset(p.instructions, 0, sizeof(p.instructions));
     const NativeCounts& nc = p.native;
     if (nc.draws + nc.fallbacks[0] + nc.fallbacks[1] + nc.fallbacks[2] != 0) {
         std::fprintf(stderr,
@@ -404,8 +456,12 @@ bool g_nativeVerify;
 bool g_mainOnly;    // GX draws for the EFB alone (EfbMainOnly)
 bool g_nativeDrew;  // since the last frame copy (EfbNativeDrew): else the two EFBs are the same
 
-// Whether there's a second EFB to draw into (either check).
-bool Shadowed() { return g_verify || g_nativeVerify; }
+// FRONTLINE_RENDER=verify (render/mode.h): the EFB is drawn as before, the
+// second EFB with the scene renderer's parts in place of GX's ("[scene]" lines).
+bool g_sceneVerify;
+
+// Whether there's a second EFB to draw into (any of the checks).
+bool Shadowed() { return g_verify || g_nativeVerify || g_sceneVerify; }
 
 // FRONTLINE_GX_SYNC=1: GXDrawDone waits for the GPU to finish the frame, as
 // on the console, instead of letting it run while the game goes on.
@@ -415,9 +471,9 @@ bool g_sync;
 // set them (no made mipmaps, trilinear or anisotropic), for comparison.
 bool g_originalFiltering;
 
-// FRONTLINE_GX_TEXCHECK=1: hash textures at every draw instead of once a
-// frame copy, and say when one changed within a copy (which the once-a-copy
-// check would miss).
+// FRONTLINE_GX_TEXCHECK=1: hash textures at every draw, and say when one
+// changed that was taken to be the same: after the game made it, or within a
+// frame copy ("[texcheck]" lines).
 bool g_texCheck;
 
 // FRONTLINE_GX_HASH=1: a line per frame copy with a hash of the copied frame,
@@ -498,7 +554,8 @@ void InitDevice() {
         g_uber = std::getenv("FRONTLINE_GX_UBER") != nullptr;
         g_verify = !g_uber && std::getenv("FRONTLINE_GX_VERIFY") != nullptr;
         g_nativeVerify = !g_verify && std::getenv("FRONTLINE_NATIVE_VERIFY") != nullptr;
-        g_syncShaders = g_verify || g_nativeVerify || std::getenv("FRONTLINE_GX_SYNC_SHADERS") != nullptr;
+        g_sceneVerify = !g_verify && !g_nativeVerify && render::Verifying();
+        g_syncShaders = Shadowed() || std::getenv("FRONTLINE_GX_SYNC_SHADERS") != nullptr;
     });
 }
 
@@ -606,8 +663,8 @@ id<MTLBuffer> AcquireBuffer() {
 }
 
 // Copies `size` bytes into this frame's vertex memory; returns the buffer and offset.
-id<MTLBuffer> Upload(const void* data, NSUInteger size, NSUInteger* offset) {
-    size = (size + 255) & ~NSUInteger(255);
+id<MTLBuffer> Upload(const void* data, NSUInteger bytes, NSUInteger* offset) {
+    const NSUInteger size = (bytes + 255) & ~NSUInteger(255);
     if (g_vertexBuffer == nil || g_vertexUsed + size > kVertexBufferSize) {
         if (size > kVertexBufferSize) {
             return nil;
@@ -616,7 +673,9 @@ id<MTLBuffer> Upload(const void* data, NSUInteger size, NSUInteger* offset) {
         g_vertexUsed = 0;
     }
     *offset = g_vertexUsed;
-    std::memcpy(static_cast<uint8_t*>(g_vertexBuffer.contents) + g_vertexUsed, data, size);
+    if (data != nullptr) {
+        std::memcpy(static_cast<uint8_t*>(g_vertexBuffer.contents) + g_vertexUsed, data, bytes);
+    }
     g_vertexUsed += size;
     return g_vertexBuffer;
 }
@@ -1109,6 +1168,7 @@ id<MTLSamplerState> Sampler(const TexObj& t, bool mipmapped) {
         desc.magFilter = t.magFilter == 0 ? MTLSamplerMinMagFilterNearest : MTLSamplerMinMagFilterLinear;
         // GX min filters: 0 near, 1 linear, 2 near-mip-near, 3 lin-mip-near, 4 near-mip-lin, 5 lin-mip-lin.
         desc.minFilter = (t.minFilter & 1) ? MTLSamplerMinMagFilterLinear : MTLSamplerMinMagFilterNearest;
+        desc.supportArgumentBuffers = YES;  // the scene renderer's material table
         desc.mipFilter = !mipmapped || t.minFilter < 2 ? MTLSamplerMipFilterNotMipmapped
                          : t.minFilter >= 4            ? MTLSamplerMipFilterLinear
                                                        : MTLSamplerMipFilterNearest;
@@ -1163,6 +1223,7 @@ struct TexEntry {
     uint64_t contents;  // Hash of the texels and palette
     uint32_t checked;   // the frame copy (g_copyCount) that last hashed them
     uint32_t decoded;   // the frame copy that last decoded them
+    uint32_t made;      // g_texturesMade when last hashed: they stand for every texture made by then
     CFTypeRef texture;
 };
 Table<TexEntry> g_textures;
@@ -1238,13 +1299,16 @@ id<MTLTexture> ReplacementTexture(uint64_t key, bool mipmapped) {
 }
 
 // The decoded texture for a texture map, cached by address, format, size and
-// palette. The contents are hashed once a frame copy: the movie player
-// rewrites its textures in place every frame, so a changed texture is decoded
-// again into a new one (an in-flight frame may still read the old one).
+// palette. The game says when a texture's texels are there to stay
+// (NativeTextureMade), so they're hashed once, at its first draw. Memory used
+// again comes with a texture made later than that, which has it hashed again.
+// Others are hashed once a frame copy: the movie player rewrites its textures
+// in place every frame, so a changed texture is decoded again into a new one
+// (an in-flight frame may still read the old one).
 // Rewritten makes mipmaps for linearly filtered textures the game gave none
 // (the levels' textures and models have none, so they shimmer in the
 // distance); `levelsOut` counts them.
-id<MTLTexture> Texture(const TexObj& t, uint32_t* levelsOut) {
+id<MTLTexture> Texture(const TexObj& t, const Tlut* tlut, uint32_t* levelsOut) {
     if (t.image == 0 || t.width == 0 || t.height == 0) {
         return nil;
     }
@@ -1256,7 +1320,6 @@ id<MTLTexture> Texture(const TexObj& t, uint32_t* levelsOut) {
             levels++;
         }
     }
-    const Tlut* tlut = t.isCI ? &g_state.tluts[t.tlut % 20] : nullptr;
     uint64_t key = ((uint64_t)t.image << 32) ^ ((uint64_t)t.format << 24) ^ ((uint64_t)t.width << 12) ^
                    ((uint64_t)t.height) ^ ((uint64_t)levels << 56) ^ ((uint64_t)t.linear << 63);
     if (tlut != nullptr && tlut->addr != 0) {
@@ -1268,7 +1331,8 @@ id<MTLTexture> Texture(const TexObj& t, uint32_t* levelsOut) {
     key = key != 0 ? key : 1;
     *levelsOut = levels;
     TexEntry& entry = g_textures[key];
-    if (entry.texture != nullptr && entry.checked == g_copyCount && !g_texCheck) {
+    const bool settled = entry.texture != nullptr && t.made != 0 && t.made <= entry.made;
+    if (entry.texture != nullptr && (settled || entry.checked == g_copyCount) && !g_texCheck) {
         return (__bridge id<MTLTexture>)entry.texture;
     }
     uint32_t total = 0;
@@ -1280,14 +1344,16 @@ id<MTLTexture> Texture(const TexObj& t, uint32_t* levelsOut) {
         contents ^= Hash(ADDR_TO_PTR(const uint8_t, tlut->addr), tlut->count * 2) * 31;
     }
     g_perf.hashes++;
-    if (entry.texture != nullptr && entry.checked == g_copyCount) {  // FRONTLINE_GX_TEXCHECK
+    if (entry.texture != nullptr && (settled || entry.checked == g_copyCount)) {  // FRONTLINE_GX_TEXCHECK
         if (contents != entry.contents) {
-            std::fprintf(stderr, "frontline: texture %#x (%ux%u, format %u) changed within frame copy %u\n", t.image,
-                         t.width, t.height, t.format, g_copyCount);
+            std::fprintf(stderr, "[texcheck] texture %#x (%ux%u, format %u) changed %s, at frame copy %u\n", t.image,
+                         t.width, t.height, t.format, settled ? "after it was made" : "within a frame copy",
+                         g_copyCount);
         }
         return (__bridge id<MTLTexture>)entry.texture;
     }
     entry.checked = g_copyCount;
+    entry.made = g_texturesMade;
     if (entry.texture != nullptr && entry.contents == contents) {
         return (__bridge id<MTLTexture>)entry.texture;
     }
@@ -1361,6 +1427,12 @@ void PackStage(const TevStage& t, uint32_t* out) {
     out[7] = 0;
 }
 
+// Whether a texture is filtered bicubically where it's magnified: colors the
+// sampler would filter, not the movies' planes (yet).
+bool Bicubic(const TexObj& t) {
+    return g_bicubic && !g_bicubicSkipped && !g_plainTextures && t.magFilter != 0 && !t.linear;
+}
+
 // The TEV shader's uniforms for the TEV setup now, with the textures and
 // samplers its stages read (index m when u.texValid has bit m).
 void FillFragUniforms(FragUniforms& u, id<MTLTexture> __strong* textures, id<MTLSamplerState> __strong* samplers) {
@@ -1415,7 +1487,7 @@ void FillFragUniforms(FragUniforms& u, id<MTLTexture> __strong* textures, id<MTL
             continue;
         }
         uint32_t levels = 1;
-        id<MTLTexture> texture = Texture(s.texMap[m], &levels);
+        id<MTLTexture> texture = Texture(s.texMap[m], s.texMap[m].isCI ? &s.tluts[s.texMap[m].tlut % 20] : nullptr, &levels);
         if (texture == nil) {
             continue;
         }
@@ -1424,8 +1496,7 @@ void FillFragUniforms(FragUniforms& u, id<MTLTexture> __strong* textures, id<MTL
         u.texSize[m][1] = s.texMap[m].height;
         textures[m] = texture;
         samplers[m] = Sampler(s.texMap[m], levels > 1);
-        // Colors the sampler would filter, not the movies' planes (yet).
-        if (g_bicubic && !g_bicubicSkipped && !g_plainTextures && s.texMap[m].magFilter != 0 && !s.texMap[m].linear) {
+        if (Bicubic(s.texMap[m])) {
             u.texBicubic |= 1u << m;
         }
     }
@@ -1617,9 +1688,9 @@ void ParticleCounting(uint32_t scale) {
 // the whole screen over many times. At the console's 640 x 448 that was
 // affordable; at 4K with MSAA each layer is some hundred times the samples.
 //
-// So in Rewritten the scope's draws are collected (ParticleAppend), merged
-// while the GX state stays the same, and held until whatever comes next
-// (ParticleResolve):
+// So in Rewritten the scope's draws are collected, merged while the GX state
+// stays the same (ParticleAppend), or handed over whole by the scene renderer
+// (EfbHoldParticles), and held until whatever comes next (ParticleResolve):
 // - Into the EFB, as GX would have drawn them, while they cover little.
 // - Into the particle buffer when they cover a lot: 1/g_particleDivisor the
 //   EFB's size each way (MakeEfb) and one sample a pixel, with
@@ -1650,6 +1721,7 @@ struct ParticleBatch {
 std::vector<ParticleBatch> g_particleBatches;
 std::vector<float> g_particleVertices;
 std::vector<uint16_t> g_particleIndices;
+EfbParticles g_sceneParticles;  // the scene renderer's, instead (render/particles.mm)
 // What the collected draws cover: the EFB's pixels summed over the quads
 // (before the depth test), and the rectangle they all lie in.
 double g_particlePixels;
@@ -1688,51 +1760,16 @@ bool ParticleBlend(uint32_t key) {
 // Adds a triangle's share to what the collected draws cover: its area on the
 // screen once clipped to the near plane, less what the scissor cuts off.
 void ParticleMeasure(const float* a, const float* b, const float* c, const MTLViewport& vp, const MTLScissorRect& sc) {
-    // Clip space, in front of the near plane (z >= 0): up to four corners.
-    const float* in[3] = {a, b, c};
-    double poly[4][2];
-    int n = 0;
-    auto add = [&](double x, double y, double w) {
-        if (w > 1e-6 && n < 4) {
-            poly[n][0] = vp.originX + (x / w * 0.5 + 0.5) * vp.width;
-            poly[n][1] = vp.originY + (0.5 - y / w * 0.5) * vp.height;
-            n++;
-        }
-    };
-    for (int i = 0; i < 3; i++) {
-        const float* p = in[i];
-        const float* q = in[(i + 1) % 3];
-        if (p[2] >= 0) {
-            add(p[0], p[1], p[3]);
-        }
-        if ((p[2] >= 0) != (q[2] >= 0)) {
-            const double t = p[2] / ((double)p[2] - q[2]);
-            add(p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1]), p[3] + t * (q[3] - p[3]));
-        }
+    const double viewport[4] = {vp.originX, vp.originY, vp.width, vp.height};
+    const double scissor[4] = {(double)sc.x, (double)sc.y, (double)sc.width, (double)sc.height};
+    double box[4] = {1, 1, 0, 0};
+    g_particlePixels += render::CoveredPixels(a, b, c, viewport, scissor, box);
+    if (box[2] > box[0]) {
+        g_particleRect[0] = std::min(g_particleRect[0], (int32_t)std::floor(box[0]));
+        g_particleRect[1] = std::min(g_particleRect[1], (int32_t)std::floor(box[1]));
+        g_particleRect[2] = std::max(g_particleRect[2], (int32_t)std::ceil(box[2]));
+        g_particleRect[3] = std::max(g_particleRect[3], (int32_t)std::ceil(box[3]));
     }
-    if (n < 3) {
-        return;
-    }
-    double twice = 0, bx0 = poly[0][0], by0 = poly[0][1], bx1 = bx0, by1 = by0;
-    for (int i = 0; i < n; i++) {
-        const double* p = poly[i];
-        const double* q = poly[(i + 1) % n];
-        twice += p[0] * q[1] - q[0] * p[1];
-        bx0 = std::min(bx0, p[0]), by0 = std::min(by0, p[1]);
-        bx1 = std::max(bx1, p[0]), by1 = std::max(by1, p[1]);
-    }
-    const double sx0 = sc.x, sy0 = sc.y, sx1 = sc.x + sc.width, sy1 = sc.y + sc.height;
-    const double x0 = std::max(bx0, sx0), y0 = std::max(by0, sy0), x1 = std::min(bx1, sx1), y1 = std::min(by1, sy1);
-    if (!(x1 > x0 && y1 > y0)) {
-        return;
-    }
-    // The share of it inside the scissor, by its bounding box's.
-    const double box = (bx1 - bx0) * (by1 - by0);
-    g_particlePixels += box > 0 ? 0.5 * std::fabs(twice) * ((x1 - x0) * (y1 - y0) / box) : 0;
-    g_particleRect[0] = std::min(g_particleRect[0], (int32_t)std::floor(x0));
-    g_particleRect[1] = std::min(g_particleRect[1], (int32_t)std::floor(y0));
-    g_particleRect[2] = std::max(g_particleRect[2], (int32_t)std::ceil(x1));
-    g_particleRect[3] = std::max(g_particleRect[3], (int32_t)std::ceil(y1));
 }
 
 // Collects a draw of the particles' scope, in the vertex stage's output as
@@ -1900,7 +1937,9 @@ void ParticleDraw(bool buffer) {
 // stopped).
 void ParticleResolve(bool passStops) {
     g_particlesHeld = false;
-    if (g_particleBatches.empty()) {
+    const EfbParticles scene = g_sceneParticles;
+    g_sceneParticles = {};
+    if (g_particleBatches.empty() && scene.draw == nil) {
         return;
     }
     const double screens = g_particlePixels * ParticleRepeat() / ((double)g_efbPixels[0] * g_efbPixels[1]);
@@ -1922,7 +1961,7 @@ void ParticleResolve(bool passStops) {
                  screens >= kParticleBufferFrom[passStops] * (g_particleBuffered ? kParticleBufferUntil : 1.0);
     }
     g_particleBuffered = buffer;
-    g_perf.particleBatches += g_particleBatches.size();
+    g_perf.particleBatches += g_particleBatches.size() + scene.draws;
     g_perf.particleScreens += screens;
     g_perf.particleBuffered += buffer ? 1 : 0;
     g_perf.particleStops += passStops ? 1 : 0;
@@ -1931,6 +1970,11 @@ void ParticleResolve(bool passStops) {
     if (!buffer) {
         ParticleCounting(1);
         ParticleDraw(false);
+        if (scene.draw != nil) {
+            scene.draw(g_encoder, 0, ParticleRepeat());
+            ResetBound();
+            g_bindStamp++;
+        }
         if (g_visibilityOn) {
             [g_encoder setVisibilityResultMode:MTLVisibilityResultModeDisabled offset:0];
             g_visibilityOn = false;
@@ -1966,6 +2010,9 @@ void ParticleResolve(bool passStops) {
         [g_encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
         ParticleCounting(g_particleDivisor * g_particleDivisor * g_samples);
         ParticleDraw(true);
+        if (scene.draw != nil) {
+            scene.draw(g_encoder, g_particleDivisor, ParticleRepeat());
+        }
         g_visibilityOn = false;
         [g_encoder endEncoding];
         g_encoder = nil;
@@ -1976,7 +2023,7 @@ void ParticleResolve(bool passStops) {
         const int32_t x1 = std::min(g_particleRect[2] + pad, (int32_t)g_efbPixels[0]);
         const int32_t y1 = std::min(g_particleRect[3] + pad, (int32_t)g_efbPixels[1]);
         g_particleCompositeRect = {(NSUInteger)x0, (NSUInteger)y0, (NSUInteger)(x1 - x0), (NSUInteger)(y1 - y0)};
-        g_particleCompositeSubtracts = false;
+        g_particleCompositeSubtracts = scene.subtracts;
         for (const ParticleBatch& b : g_particleBatches) {
             g_particleCompositeSubtracts = g_particleCompositeSubtracts || (b.shape.blend & 3) == 3;
         }
@@ -2247,6 +2294,9 @@ traced:
     if (s.cullMode == 3) {
         return;
     }
+    if (g_traceBins) {
+        TraceDraw();
+    }
     const bool screen = s.projection[0] != 0.0f;  // orthographic: 2D
     g_weaponCopyNext = false;
     if (!screen) {
@@ -2313,7 +2363,7 @@ traced:
     if (g_shadowEncoder != nil && !g_mainOnly) {
         // FRONTLINE_GX_VERIFY: the same draw with the ubershader. FRONTLINE_NATIVE_VERIFY: the same draw.
         id<MTLRenderCommandEncoder> e = g_shadowEncoder;
-        [e setRenderPipelineState:g_nativeVerify ? pipeline : Pipeline()];
+        [e setRenderPipelineState:g_verify ? Pipeline() : pipeline];
         [e setDepthStencilState:depth];
         [e setCullMode:cull];
         [e setViewport:vp];
@@ -2350,36 +2400,44 @@ void WritePpm(const char* path, const uint8_t* rgba, uint32_t width, uint32_t he
 // FRONTLINE_GX_VERIFY: compares a frame copy drawn with specialized
 // pipelines (`mine`) with the ubershader's (`theirs`), RGB of RGBA pixels.
 // FRONTLINE_NATIVE_VERIFY: GX's (`mine`) with the Modern renderer's.
+// FRONTLINE_RENDER=verify: today's picture (`mine`) with the scene renderer's;
+// only copies with clusters (render/compare.h) are reported, the rest in the sums.
 void VerifyCompare(const uint8_t* mine, const uint8_t* theirs, uint32_t width, uint32_t height) {
+    static render::Comparer comparer;
+    static uint32_t clusteredCopies, largest;
+    static uint64_t offPixels;
     const uint32_t pixels = width * height;
-    uint32_t differ = 0, over2 = 0, over8 = 0, most = 0, first = 0;
-    for (uint32_t i = 0; i < pixels; i++) {
-        uint32_t d = 0;
-        for (int c = 0; c < 3; c++) {
-            d = std::max(d, (uint32_t)std::abs(mine[i * 4 + c] - theirs[i * 4 + c]));
-        }
-        if (d != 0 && differ++ == 0) {
-            first = i;
-        }
-        over2 += d > 2;
-        over8 += d > 8;
-        most = std::max(most, d);
-    }
-    const char* name = g_nativeVerify ? "nativeverify" : "gxverify";
+    const render::Difference d = comparer.Compare(mine, theirs, width, height);
+    const uint32_t differ = d.differ, over2 = d.over2, over8 = d.off, most = d.most, first = d.first;
+    const char* name = g_sceneVerify ? "scene" : g_nativeVerify ? "nativeverify" : "gxverify";
     g_verifyCopies++;
+    offPixels += d.off;
+    largest = std::max(largest, d.largest);
+    clusteredCopies += d.clusters != 0;
+    if (g_sceneVerify && d.clusters != 0) {
+        std::fprintf(stderr,
+                     "[scene] copy %u: %u clusters, %u pixels in them; the largest %u, from %u,%u to %u,%u of %ux%u "
+                     "(%u pixels differ, by up to %u)\n",
+                     g_copyCount, d.clusters, d.clustered, d.largest, d.left, d.top, d.right, d.bottom, width, height,
+                     differ, most);
+    }
     if (differ != 0) {
         g_verifyDiffering++;
         const uint8_t *m = mine + first * 4, *t = theirs + first * 4;
-        std::fprintf(stderr,
-                     "[%s] copy %u: %u of %u pixels differ (%u by more than 2, %u by more than 8), by up to %u "
-                     "(first: pixel %u, %u %u %u, not %u %u %u)\n",
-                     name, g_copyCount, differ, pixels, over2, over8, most, first, m[0], m[1], m[2], t[0], t[1], t[2]);
+        if (!g_sceneVerify) {
+            std::fprintf(stderr,
+                         "[%s] copy %u: %u of %u pixels differ (%u by more than 2, %u by more than 8), by up to %u "
+                         "(first: pixel %u, %u %u %u, not %u %u %u)\n",
+                         name, g_copyCount, differ, pixels, over2, over8, most, first, m[0], m[1], m[2], t[0], t[1],
+                         t[2]);
+        }
         static const char* dump = std::getenv("FRONTLINE_NATIVE_VERIFY_DUMP");
         static const uint32_t from = std::getenv("FRONTLINE_NATIVE_VERIFY_DUMP_FROM") != nullptr
                                          ? (uint32_t)std::atoi(std::getenv("FRONTLINE_NATIVE_VERIFY_DUMP_FROM"))
                                          : 0;
         static uint32_t dumped;
-        if (g_nativeVerify && dump != nullptr && over8 != 0 && g_copyCount >= from && dumped < 12) {
+        const bool dumpThis = g_sceneVerify ? d.clusters != 0 : g_nativeVerify && over8 != 0;
+        if (dumpThis && dump != nullptr && g_copyCount >= from && dumped < 12) {
             dumped++;
             char path[1024];
             std::snprintf(path, sizeof(path), "%s/copy%u-gx.ppm", dump, g_copyCount);
@@ -2396,7 +2454,13 @@ void VerifyCompare(const uint8_t* mine, const uint8_t* theirs, uint32_t width, u
             WritePpm(path, diff.data(), width, height);
         }
     }
-    if (g_verifyCopies % 300 == 0) {
+    if (g_sceneVerify && g_verifyCopies % 60 == 0) {
+        std::fprintf(stderr,
+                     "[scene] %u frame copies compared: %u differ, %.1f pixels a copy off by more than %u; %u with "
+                     "clusters, the largest %u pixels\n",
+                     g_verifyCopies, g_verifyDiffering, (double)offPixels / g_verifyCopies, render::kOff,
+                     clusteredCopies, largest);
+    } else if (!g_sceneVerify && g_verifyCopies % 300 == 0) {
         std::fprintf(stderr, "[%s] %u frame copies compared, %u differed\n", name, g_verifyCopies, g_verifyDiffering);
     }
 }
@@ -2522,7 +2586,7 @@ void CopyDisp(void* dest, bool clear) {
     // FRONTLINE_NATIVE_VERIFY: only if the Modern renderer drew (menus and
     // movies then go at their pace, as without the check).
     id<MTLCommandBuffer> shadow = g_shadowCommands;
-    const bool compare = shadow != nil && (!g_nativeVerify || g_nativeDrew);
+    const bool compare = shadow != nil && (g_verify || g_nativeDrew);
     g_nativeDrew = false;
     if (compare) {
         if (g_verifyMine.length < (NSUInteger)w * h * 4) {  // (each copy waits for the last)
@@ -2600,6 +2664,10 @@ void DrawDone() {
     }
     pool = objc_autoreleasePoolPush();
     g_frames++;
+    render::FrameStarts(g_frames);
+    if (g_traceBins) {
+        TraceFrame();
+    }
     Commit();
     if (g_copiedSinceDraw) {  // the frame's end: the next is graded afresh
         g_perf.gradeMissed += g_gradePending && !g_gradeDone ? 1 : 0;
@@ -2625,8 +2693,37 @@ EfbPass EfbOpen() {
     g_gradePending = true;  // (the Modern renderer's draws are all 3D)
     g_weaponCopyNext = false;
     g_perf.gradeLate += g_gradeDone ? 1 : 0;
-    return {g_encoder, g_shadowEncoder, g_bindStamp};
+    return {g_encoder, g_mainOnly ? nil : g_shadowEncoder, g_bindStamp};
 }
+
+void EfbHoldParticles(const EfbParticles& particles) {
+    g_perf.particleDraws += particles.draws;
+    g_perf.particleQuads += particles.quads;
+    if (g_particlesSkipped) {
+        return;
+    }
+    if (!g_particleBatching) {
+        const EfbPass pass = EfbOpen();
+        id<MTLRenderCommandEncoder> e = render::Verifying() ? pass.verify : pass.encoder;
+        if (e != nil) {
+            ParticleCounting(1);
+            particles.draw(e, 0, 1);
+        }
+        EfbBoundOther();
+        g_nativeDrew = true;
+        return;
+    }
+    g_weaponCopyNext = false;
+    g_gradePending = true;
+    g_perf.gradeLate += g_gradeDone ? 1 : 0;
+    g_sceneParticles = particles;
+    g_particlePixels = particles.pixels;
+    const MTLScissorRect& s = particles.scissor;
+    g_particleRect[0] = (int32_t)s.x, g_particleRect[1] = (int32_t)s.y;
+    g_particleRect[2] = (int32_t)(s.x + s.width), g_particleRect[3] = (int32_t)(s.y + s.height);
+}
+
+bool EfbFastSmoke() { return g_particleBatching && g_particleDivisor > 1; }
 
 bool EfbNativeVerify() { return g_nativeVerify; }
 
@@ -2651,6 +2748,32 @@ id<MTLRenderPipelineState> EfbPipeline(const FragUniforms& u, uint32_t numTexGen
 
 void EfbForeign() { g_boundForeign = true; }
 
+void EfbBoundOther() {
+    g_boundForeign = true;
+    g_bindStamp++;
+}
+
+bool EfbTexture(const void* texObj, const void* tlutObj, id<MTLTexture> __strong* texture,
+                id<MTLSamplerState> __strong* sampler, bool* bicubic) {
+    Init();
+    MakeEfb();
+    const TexObj& t = *static_cast<const TexObj*>(texObj);
+    const uint32_t* lut = static_cast<const uint32_t*>(tlutObj);  // (GXInitTlutObj)
+    const Tlut tlut = lut != nullptr ? Tlut{lut[0], lut[1], lut[2]} : Tlut{};
+    uint32_t levels = 1;
+    *texture = Texture(t, t.isCI ? &tlut : nullptr, &levels);
+    *sampler = Sampler(t, levels > 1);
+    *bicubic = Bicubic(t);
+    return *texture != nil;
+}
+
+bool EfbBoundTexture(id<MTLTexture> __strong* texture, id<MTLSamplerState> __strong* sampler, bool* bicubic) {
+    const TexObj& t = g_state.texMap[0];
+    const Tlut& tlut = g_state.tluts[t.tlut % 20];
+    const uint32_t words[3] = {tlut.addr, tlut.format, tlut.count};
+    return EfbTexture(&t, words, texture, sampler, bicubic);
+}
+
 id<MTLBuffer> EfbUpload(const void* data, uint32_t size, uint32_t* offset) {
     NSUInteger at = 0;
     id<MTLBuffer> buffer = Upload(data, size, &at);
@@ -2665,6 +2788,10 @@ bool EfbRect(MTLViewport* viewport, MTLScissorRect* scissor) { return ViewportSc
 id<MTLDepthStencilState> EfbDepthState() { return DepthState(); }
 
 uint32_t EfbBlendKey() { return BlendKey(); }
+
+uint32_t EfbBlendKeyFor(uint32_t type, uint32_t src, uint32_t dst, bool particleBuffer) {
+    return (type & 3) | (src & 7) << 2 | (dst & 7) << 5 | 1u << 8 | (particleBuffer ? kBufferBlend : 0);
+}
 
 MTLRenderPipelineDescriptor* EfbPipelineDescriptor(uint32_t key) { return Descriptor(key); }
 
@@ -2723,6 +2850,7 @@ void frontline::os::ResetGx() {
     g_previousFrame = nil;
     g_particles = false;
     g_particlesHeld = false;
+    g_sceneParticles = {};
     g_particleBatches.clear();
     g_particleVertices.clear();
     g_particleIndices.clear();
@@ -2827,6 +2955,10 @@ extern "C" void NativeParticles(int on) {
     }
     g_visibilityOn = false;
 }
+
+extern "C" int NativeWork(int work) { return frontline::gx::g_perf.on ? frontline::gx::PerfWork(work) : 0; }
+
+extern "C" void NativeOldOnly(int on) { frontline::gx::EfbMainOnly(on != 0 && frontline::render::Verifying()); }
 
 extern "C" void NativePlainTextures(int on) { frontline::gx::g_plainTextures = on != 0; }
 

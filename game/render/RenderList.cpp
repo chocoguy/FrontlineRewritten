@@ -5,6 +5,7 @@
 #include "ea/real.h"
 #include "dolphin/gx.h"
 #include "frontline/hooks.h"
+#include "frontline/scene.h"
 
 bool g_bEmptyList = true;
 bool g_bClearRenderList = true;
@@ -26,10 +27,13 @@ static inline void Rewind(CRenderList* list) {
 }
 
 bool CRenderList::Finish() {
+    const int work = NativeWork(NATIVE_WORK_LINK);
     NativeDrawClass(NATIVE_DRAW_WORLD);
     for (CRenderBin* bin = m_bins; bin != NULL; bin = bin->m_pNext) {
         FinishBin(bin);
     }
+    NativeLinkBin(NULL);
+    NativeWork(work);
     u32 used = m_ptr - m_begin;
     if (m_maxUsed < used) {
         m_maxUsed = used;
@@ -40,6 +44,7 @@ bool CRenderList::Finish() {
 // Links the chunks each used bin wrote (its first tag is in m_count).
 void CRenderList::FinishBin(CRenderBin* bin) {
     if (bin->IsUsed()) {
+        NativeLinkBin(bin);
         bin->Link(ADDR_TO_PTR(CDmaTag, bin->m_count), *this);
     }
     for (CRenderBin* child = bin->m_pChildren; child != NULL; child = child->m_pNext) {
@@ -96,6 +101,12 @@ void CRenderList::Render(CRenderBin& bin, void* context) {
         bin.m_count = (u32)PTR_TO_ADDR(m_tag);
     }
     m_tag = NULL;
+}
+
+void* CRenderList::Allocate(u32 size) {
+    void* memory = m_ptr;
+    m_ptr += size;
+    return memory;
 }
 
 void CRenderList::UnRegister(CRenderBin& bin) {

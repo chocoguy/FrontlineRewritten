@@ -106,8 +106,8 @@ public:
         m_pMaxX = NULL;
         m_pMinY = NULL;
         m_pMaxY = NULL;
-        m_sceneData[0] = 0;
-        m_sceneData[1] = 0;
+        m_drawId = 0;
+        unk_0x20 = 0;
     }
 
     // Moves the node's extent entries to a new bounding rectangle.
@@ -123,7 +123,8 @@ public:
     /* 0x10 */ SExtentLink* m_pMaxX;
     /* 0x14 */ SExtentLink* m_pMinY;
     /* 0x18 */ SExtentLink* m_pMaxY;
-    /* 0x1C */ u32 m_sceneData[2];
+    /* 0x1C */ u32 m_drawId;  // its number for the renderer (CDrawContext::m_objectId), from CScene
+    /* 0x20 */ u32 unk_0x20;
 };
 
 #endif

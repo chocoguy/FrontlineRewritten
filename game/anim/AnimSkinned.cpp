@@ -10,12 +10,6 @@
 #include "math/MatrixStack.h"
 #include "anim/SkeletonBlend.h"
 
-// The GPU reads a slot's matrices when the frame's render list is drawn, so
-// more characters drawn in a frame than slots draw with others' bones.
-// Natively there is a slot for every animated object the factory can hold,
-// with the bodies Rewritten keeps (world/Corpses.h).
-static CAnimMatrixCache g_animSkinnedCache(0x80, 0x180, 0xC0);
-
 CAnimSkinned::CAnimSkinned() {
     m_frame.numJoints = 0x50;
     m_frame.jointData = &m_jointData[0][0];
@@ -27,14 +21,6 @@ CAnimSkinned::~CAnimSkinned() {}
 void CAnimSkinned::InitClass() {}
 
 void CAnimSkinned::Draw(CDrawContext& ctx) {
-    g_animSkinnedCache.Update();
-    bool isNew;
-    CAnimMatrixCacheEntry entry = g_animSkinnedCache.GetEntry(this, isNew);
-    m_clusterMatrices = entry.matrices;
-    m_numClusterMatrices = 0xC0;
-    if (isNew) {
-        DMRenderSetFlags((DMRenderObject_T*)m_render, 1);
-    }
     CAnimated::Draw(ctx);
 }
 
@@ -42,8 +28,6 @@ void CAnimSkinned::Init(CAnimObject* owner, unsigned short arg, CharFrame_t* bas
     AnimInitHeader((u16*)&m_hdr, 0, arg, 0x10);
     CAnimated::Init(owner, arg);
     DMRenderInitObject((DMRenderObject_T*)m_render, NULL, NULL, 0);
-    DMClusterInitObject((DMClusterObject_T*)&m_numClusterMatrices, NULL, NULL, 0);
-    DMRenderBindClusterObj((DMRenderObject_T*)m_render, (DMClusterObject_T*)&m_numClusterMatrices);
     DMGeomSetNodeState((DMGeometryState_T*)m_geomState, 0, 0);
     if (baseFrame != NULL) {
         m_pBaseFrame = baseFrame;
@@ -101,7 +85,6 @@ void CAnimSkinned::BindSkeleton(CharSkel_t* skel) {
         m_frame.jointData[i * 3 + 1] = skel->jointOffsets[i][1] << 4;
         m_frame.jointData[i * 3 + 2] = skel->jointOffsets[i][2] << 4;
     }
-    DMClusterBindSkeleton((DMClusterObject_T*)&m_numClusterMatrices, skel);
     m_pSkel = skel;
 }
 

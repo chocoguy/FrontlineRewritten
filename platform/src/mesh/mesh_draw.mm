@@ -18,6 +18,7 @@
 #include "gx/gx_metal.h"
 #include "gx/gx_state.h"
 #include "gx/gx_tint.h"
+#include "gx/gx_trace.h"
 #include "gx/gx_vertex.h"
 #include "mesh.h"
 #include "mesh_cache.h"
@@ -25,6 +26,7 @@
 #include "frontline/hooks.h"
 #include "frontline/render.h"
 #include "os/os_internal.h"
+#include "render/mode.h"
 #undef BOOL
 
 namespace frontline::mesh {
@@ -288,12 +290,7 @@ void TakeVertex(VertexTaken& vx, uint32_t flags, const MatrixRows& rows, bool li
         // already, and stay GX's.
         if (g_corrected && g_bin != NATIVE_BIN_WORLD) {
             litUniforms.mode = 1;
-            litUniforms.numPoints = g_numPoints;
-            std::memcpy(litUniforms.points, g_points, sizeof(g_points[0]) * g_numPoints);
-            if (g_testLight && litUniforms.numPoints < NATIVE_MAX_POINT_LIGHTS) {
-                static const float kTest[2][4] = {{0.0f, 0.0f, 0.0f, 1000.0f}, {1.0f, 0.0f, 0.0f, 0.0f}};
-                std::memcpy(litUniforms.points[litUniforms.numPoints++], kTest, sizeof(kTest));
-            }
+            litUniforms.numPoints = ScenePoints(litUniforms.points);
             if (g_bin == NATIVE_BIN_PROP) {
                 const float* m = &s.xfMtx[(rows.lo & 63) * 4];
                 for (int l = 0; l < 8; l++) {
@@ -342,7 +339,48 @@ struct Bound {
     float matrices[256 + 96];
 } g_bound;
 
+// FRONTLINE_VERIFY_NUDGE (render/mode.h): the matrices with their positions
+// moved a few float steps, each draw its own way. The level's own stay (false):
+// its view also says how big the world's coordinates are.
+bool Nudge(const VertexTaken& vx, const MatrixRows& rows, float* out) {
+    static float world;
+    static uint32_t draws;
+    const uint32_t numRows = rows.hi + 3 - rows.lo;
+    float largest = 0.0f;
+    for (uint32_t r = 0; r < numRows; r++) {
+        largest = std::max(largest, std::fabs(vx.matrices[r * 4 + 3]));
+    }
+    if (vx.bin == NATIVE_BIN_WORLD) {
+        world = largest;
+        return false;
+    }
+    if (render::VerifyNudgeInWorld()) {
+        largest = world;
+    }
+    const float step = (std::nextafter(largest, INFINITY) - largest) * render::VerifyNudge();
+    std::memcpy(out, vx.matrices, vx.matrixBytes);
+    uint32_t bits = ++draws * 0x9E3779B1u;
+    for (uint32_t r = 0; r < numRows; r++) {
+        out[r * 4 + 3] += (bits >> (31 - r % 3)) & 1 ? step : -step;
+    }
+    gx::EfbNativeDrew();
+    return true;
+}
+
 }  // namespace
+
+uint32_t ScenePoints(float (*out)[2][4]) {
+    if (!g_configured) {
+        Configure();
+    }
+    std::memcpy(out, g_points, sizeof(g_points[0]) * g_numPoints);
+    uint32_t count = g_numPoints;
+    if (g_testLight && count < NATIVE_MAX_POINT_LIGHTS) {
+        static const float kTest[2][4] = {{0.0f, 0.0f, 0.0f, 1000.0f}, {1.0f, 0.0f, 0.0f, 0.0f}};
+        std::memcpy(out[count++], kTest, sizeof(kTest));
+    }
+    return count;
+}
 
 bool Call(const uint8_t* list, uint32_t size) {
     if (!g_configured) {
@@ -470,6 +508,10 @@ bool Call(const uint8_t* list, uint32_t size) {
     id<MTLRenderPipelineState> pipeline = px.pipeline;
     const MeshUniforms& u = vx.u;
 
+    if (gx::g_traceBins) {
+        gx::TraceDraw();
+    }
+
     // Into the EFB, or for FRONTLINE_NATIVE_VERIFY the second EFB (GX draws the EFB's).
     id<MTLRenderCommandEncoder> e = verify ? pass.verify : pass.encoder;
     if (e == nil) {
@@ -567,7 +609,7 @@ bool Call(const uint8_t* list, uint32_t size) {
         counts->triangles += mesh->numIndices / 3;
     }
     if (!verify && pass.verify != nil) {
-        // FRONTLINE_GX_VERIFY: the second EFB gets every draw, this one alike.
+        // FRONTLINE_GX_VERIFY, FRONTLINE_RENDER=verify: the second EFB gets every draw, this one alike.
         id<MTLRenderCommandEncoder> v = pass.verify;
         [v setRenderPipelineState:pipeline];
         [v setDepthStencilState:px.depth];
@@ -582,7 +624,9 @@ bool Call(const uint8_t* list, uint32_t size) {
         }
         [v setFragmentBytes:&frag length:sizeof(frag) atIndex:0];
         [v setVertexBytes:&u length:sizeof(u) atIndex:kBufferUniforms];
-        [v setVertexBytes:vx.matrices length:vx.matrixBytes atIndex:kBufferMatrices];
+        float nudged[256 + 96];
+        const bool nudge = render::VerifyNudge() > 0.0f && Nudge(vx, rows, nudged);
+        [v setVertexBytes:nudge ? nudged : vx.matrices length:vx.matrixBytes atIndex:kBufferMatrices];
         [v setVertexBytes:vx.lights length:sizeof(vx.lights) atIndex:kBufferLights];
         if (perPixel) {
             [v setFragmentBytes:&vx.litUniforms length:sizeof(vx.litUniforms) atIndex:1];

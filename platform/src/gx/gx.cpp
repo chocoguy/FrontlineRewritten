@@ -20,6 +20,7 @@ namespace frontline::gx {
 State g_state;
 uint32_t g_formatGeneration;
 uint32_t g_pixelGeneration;
+uint32_t g_texturesMade;
 uint32_t g_vertexGeneration;
 
 namespace {
@@ -316,6 +317,7 @@ extern "C" void NativeLinearTexture(void* obj) {
     t->linear = 1;
     t->minFilter = t->magFilter = 1;
 }
+extern "C" void NativeTextureMade(void* obj) { static_cast<TexObj*>(obj)->made = ++g_texturesMade; }
 u16 GXGetTexObjWidth(GXTexObj* obj) { return reinterpret_cast<TexObj*>(obj)->width; }
 u16 GXGetTexObjHeight(GXTexObj* obj) { return reinterpret_cast<TexObj*>(obj)->height; }
 u32 GXGetTexObjFmt(GXTexObj* obj) { return reinterpret_cast<TexObj*>(obj)->format; }

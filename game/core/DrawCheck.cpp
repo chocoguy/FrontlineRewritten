@@ -47,7 +47,6 @@ const Field kSceneFields[] = {
 };
 const Field kAnimFields[] = {
     RENDERER(CAnimObject, m_anim.m_render),
-    RENDERER(CAnimObject, m_anim.m_clusterObject),
     FIELD(CAnimObject, m_anim.m_animFlags), FIELD(CAnimObject, m_anim.field_0xA3C),
     FIELD(CAnimObject, m_anim.m_frame), FIELD(CAnimObject, m_anim.m_jointData), FIELD(CAnimObject, m_anim),
     FIELD(CAnimObject, m_bones), FIELD(CAnimObject, m_tm), FIELD(CAnimObject, m_velocity),
@@ -55,7 +54,6 @@ const Field kAnimFields[] = {
 };
 const Field kSoldierFields[] = {
     RENDERER(CSoldierObject, m_face.m_render),
-    RENDERER(CSoldierObject, m_face.m_clusterObject),
     RENDERER(CSoldierObject, m_shadow.m_box),
     RENDERER(CSoldierObject, m_shadow.m_alpha),
     FIELD(CSoldierObject, m_shadow.m_alphaScale), FIELD(CSoldierObject, m_face.m_animFlags),

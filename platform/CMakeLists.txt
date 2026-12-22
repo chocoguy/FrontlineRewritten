@@ -24,6 +24,7 @@ add_library(frontline_platform STATIC
     src/gx/gx_shader.cpp
     src/gx/gx_texture.cpp
     src/gx/gx_tint.cpp
+    src/gx/gx_trace.cpp
     src/gx/gx_vertex.cpp
     src/key_icons.mm
     src/mesh/mesh.cpp
@@ -42,6 +43,15 @@ add_library(frontline_platform STATIC
     src/pad.cpp
     src/prompts.cpp
     src/ranks.mm
+    src/render/compare.cpp
+    src/render/geometry.cpp
+    src/render/mode.cpp
+    src/render/objects.mm
+    src/render/particles.cpp
+    src/render/particles.mm
+    src/render/scene_gpu.mm
+    src/render/scene_shader.cpp
+    src/render/world.mm
     src/speech.mm
     src/settings.cpp
     src/text.mm
@@ -65,7 +75,7 @@ target_include_directories(frontline_platform PRIVATE src)
 
 # The GX backend is Objective-C++ on Metal.
 set_source_files_properties(src/gx/display.mm src/gx/gx_metal.mm src/gx/gx_replace.mm src/mesh/mesh_cache.mm
-    src/mesh/mesh_draw.mm src/editor/editor.mm src/editor/editor_catalog.mm src/editor/editor_doc.mm src/editor/editor_imports.mm src/editor/editor_speech.mm src/editor/editor_ui.mm src/overlay.mm src/ranks.mm src/speech.mm src/text.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    src/mesh/mesh_draw.mm src/render/objects.mm src/render/particles.mm src/render/scene_gpu.mm src/render/world.mm src/editor/editor.mm src/editor/editor_catalog.mm src/editor/editor_doc.mm src/editor/editor_imports.mm src/editor/editor_speech.mm src/editor/editor_ui.mm src/overlay.mm src/ranks.mm src/speech.mm src/text.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 
 # The level editor's overlay (FRONTLINE_EDITOR, macOS dev builds): Dear ImGui
 # and ImGuizmo from third_party/, drawn by src/editor/editor.mm. Without it,

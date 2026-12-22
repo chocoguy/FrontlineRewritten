@@ -102,7 +102,6 @@ struct CharJointHierarchy_t;
 struct CharOrient3_t;
 struct CharSkel_t;
 enum ClsnInvolvesThisBullet {};  // passed by value: enum (values unknown)
-struct DMClusterObject_T;
 struct DMGeomPartData_T;
 struct DMGeometryState_T;
 struct DMLighting_T;

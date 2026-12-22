@@ -15,6 +15,9 @@
 #include "render/Texture.h"
 #include "math/Vector.h"
 #include "stdlib.h"
+#include "frontline/scene.h"
+
+#include <vector>
 
 struct CColor;
 struct CDmaPacket;
@@ -156,6 +159,13 @@ public:
     /* 0x88 */ u32 m_bboxValid : 1;
     /* 0x88 */ u32 m_moving : 1;
     /* 0x88 */ u32 m_hasRotation : 1;
+
+    // What the renderer needs to draw it. `place` and `emissions` hold what
+    // `emitter` points at.
+    struct NativeMatrix {
+        f32 m[4][4];
+    };
+    bool Describe(NativeEmitter& emitter, NativeMatrix& place, std::vector<NativeEmission>& emissions);
 
     static CParticleSystem* Create(void*);  // 0x80080B30
     // u32 ids, as CLight::Create(u32).

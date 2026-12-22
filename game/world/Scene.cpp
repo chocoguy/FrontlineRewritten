@@ -50,7 +50,9 @@ struct SSceneNodeView {
     /* 0x10 */ ISceneNode::SExtent* m_maxX;
     /* 0x14 */ ISceneNode::SExtent* m_minY;
     /* 0x18 */ ISceneNode::SExtent* m_maxY;
+    /* 0x1C */ u32 m_drawId;
 };
+static_assert(offsetof(SSceneNodeView, m_drawId) == offsetof(CAnimObject, m_drawId), "draw ids");
 
 static inline SSceneNodeView* View(const ISceneNode* node) {
     return (SSceneNodeView*)node;
@@ -546,6 +548,8 @@ void CScene::Draw(CViewport& viewport, CScreen& screen, CRenderList&, CFog& fog)
     m_deferMods = true;
     for (ISceneNode* node = m_pFirst; node != NULL; node = View(node)->m_next) {
         if (node->IsDrawEnabled() && node->IsVisible(ctx)) {
+            ctx.m_objectId = View(node)->m_drawId;
+            ctx.m_objectSlot = DRAW_SLOT_BODY;
             node->Draw(ctx);
         }
     }
@@ -852,6 +856,8 @@ static inline void UnlinkNode(CScene* scene, ISceneNode* node) {
 }
 
 static inline void LinkNode(CScene* scene, ISceneNode* node) {
+    static u32 lastId = 0;
+    View(node)->m_drawId = ++lastId;
     if (scene->m_pLast != NULL) {
         View(scene->m_pLast)->m_next = node;
     }

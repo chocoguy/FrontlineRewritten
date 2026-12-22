@@ -6,6 +6,7 @@
 // compartment whose materials others reuse.
 #include "world/Compartment.h"
 #include "frontline/render.h"
+#include "frontline/scene.h"
 #include "render/BlobShadows.h"
 
 #include "core/Memory.h"
@@ -32,6 +33,8 @@
 #include "core/ScratchPadStack.h"
 #include "dolphin/gx.h"
 #include "dolphin/os.h"
+
+#include <vector>
 
 // The free list of light links handed to nodes each frame.
 struct CLightPool {
@@ -117,7 +120,128 @@ static f32 g_FarPlane;
 
 static u32 s_endOfChunks = 0;
 
+// The GX state the level's chunks draw with. Later bins take some of it too
+// (its fog, for one), whoever draws the level.
+static void SetState(bool blended) {
+    GXLoadPosMtxImm(g_WorldToCameraGCMatrix, 0);
+    GXClearVtxDesc();
+    GXSetVtxDesc(9, 2);   // GX_VA_POS, GX_INDEX8
+    GXSetVtxDesc(10, 2);  // GX_VA_NRM
+    GXSetVtxDesc(11, 2);  // GX_VA_CLR0
+    GXSetVtxDesc(13, 2);  // GX_VA_TEX0
+    GXSetVtxAttrFmt(0, 9, 1, 4, 0);   // xyz f32
+    GXSetVtxAttrFmt(0, 10, 0, 1, 0);  // normal s8
+    GXSetVtxAttrFmt(0, 11, 1, 5, 0);  // rgba8
+    GXSetVtxAttrFmt(0, 13, 1, 4, 0);  // st f32
+    GXSetNumChans(1);
+    GXSetNumTexGens(1);
+    GXSetTexCoordGen2(0, 0, 4, 60, 0, 125);
+    GXSetColorUpdate(1);
+    GXSetNumTevStages(1);
+    GXSetTevOp(0, 0);
+    GXSetTevOrder(0, 0, 0, 4);
+    GXColor fogColor;
+    fogColor.r = g_pFog->m_color.r;
+    fogColor.g = g_pFog->m_color.g;
+    fogColor.b = g_pFog->m_color.b;
+    fogColor.a = 0xFF;
+    GXSetFog(g_GCFogType[g_pFog->m_enabled], g_pFog->m_start, g_pFog->m_range, g_NearPlane, g_FarPlane,
+             fogColor);
+    if (!blended) {
+        GXSetBlendMode(1, 1, 0, 5);
+        GXSetZCompLoc(0);
+        GXSetAlphaCompare(4, 0xA0, 0, 7, 0);
+        GXSetZMode(1, 3, 1);
+    } else {
+        GXSetBlendMode(1, 4, 5, 5);
+        GXSetZCompLoc(1);
+        GXSetAlphaCompare(7, 0, 0, 7, 0);
+        GXSetZMode(1, 3, 0);
+    }
+}
+
+// The light as a chunk is lit by it: in camera space.
+static GXLightObj* PlaceLight(CLight* light) {
+    GXColor color;
+    color.r = (u8)(int)light->m_color[0];
+    color.g = (u8)(int)light->m_color[1];
+    color.b = (u8)(int)light->m_color[2];
+    color.a = (u8)(int)light->m_color[3];
+    GXInitLightColor(&light->m_lightObj, color);
+    CVector3 pos;
+    light->GetPosition(pos);
+    f32 camPos[3];
+    PSMTXMultVec(g_WorldToCameraGCMatrix, &pos.x, camPos);
+    GXInitLightPos(&light->m_lightObj, camPos[0], camPos[1], camPos[2]);
+    GXInitLightDistAttn(&light->m_lightObj, 0.5f * light->m_radius, 0.4f, 3);  // GX_DA_MEDIUM
+    return &light->m_lightObj;
+}
+
+// Whether the bins now linking draw their chunks themselves (CCptSimpleBin::Link).
+static bool s_oldDraws = true;
+static bool s_sceneDraws;  // and the scene has drawn them too, to be compared
+
+// The scene renderer draws every chunk queued on `parent`'s materials, in the
+// order they would link. False if it can't yet.
+static bool DrawInScene(const CCptSimpleBin& parent, bool blended) {
+    SetState(blended);
+    if (NativeWorldBegin(g_WorldToCameraGCMatrix, blended) == 0) {
+        return false;
+    }
+    CCPTMatBin* last = NULL;       // the last with a texture
+    CCPTMatBin* material = NULL;
+    CPTNode* node = NULL;
+    for (CRenderBin* bin = parent.m_pChildren; bin != NULL; bin = bin->m_pNext) {
+        for (CDmaTag* tag = ADDR_TO_PTR(CDmaTag, bin->m_count); tag != NULL; tag = tag->m_next) {
+            for (PTR32(CPTChunk)* data = (PTR32(CPTChunk)*)tag->m_data; *data != NULL; data++) {
+                CPTChunk* chunk = *data;
+                if ((u32)PTR_TO_ADDR(chunk) <= 2) {
+                    continue;  // a state marker
+                }
+                if (chunk->m_material != material) {
+                    material = chunk->m_material;
+                    const bool textured = material->m_shape != NULL;
+                    // (An untextured material leaves the culling as it was.)
+                    last = textured ? material : last;
+                    const u32 cull = last != NULL ? (last->m_flags & CPTMAT_TWO_SIDED) ^ 1 : 0;
+                    NativeWorldMaterial(textured ? &material->m_texObj : NULL,
+                                        textured && material->m_hasTlut != 0 ? &material->m_tlut : NULL, cull);
+                }
+                if (chunk->m_node != node) {
+                    node = chunk->m_node;
+                    const void* lights[3];
+                    int count = 0;
+                    for (CLightLink* link = node->m_lights; link != NULL && count < 3; link = link->m_next) {
+                        lights[count++] = PlaceLight(link->m_light);
+                    }
+                    NativeWorldLights(lights, count);
+                }
+                NativeWorldChunk(chunk->m_native);
+            }
+        }
+    }
+    NativeWorldEnd();
+    if (last != NULL) {
+        // An untextured prop draws with these (CMSHMatBin::Link).
+        GXSetCullMode((last->m_flags & CPTMAT_TWO_SIDED) ^ 1);
+        if (last->m_hasTlut != 0) {
+            GXLoadTlut(&last->m_tlut, 0);
+        }
+        GXLoadTexObj(&last->m_texObj, 0);
+    }
+    GXColor amb = {0x80, 0x80, 0x80, 0xFF};
+    GXSetChanAmbColor(4, amb);
+    GXColor white = {0xFF, 0xFF, 0xFF, 0xFF};
+    GXSetChanMatColor(4, white);
+    GXSetChanCtrl(4, 0, 0, 1, 0, 0, 2);
+    return true;
+}
+
 void CCPTMatBin::Link(CDmaTag* tag, CDmaPacket&) {
+    if (!s_oldDraws) {
+        return;
+    }
+    NativeOldOnly(s_sceneDraws);
     NativeMeshBin(NATIVE_BIN_WORLD);
     for (; tag != NULL; tag = tag->m_next) {
         PTR32(CPTChunk)* data = (PTR32(CPTChunk)*)tag->m_data;
@@ -126,41 +250,7 @@ void CCPTMatBin::Link(CDmaTag* tag, CDmaPacket&) {
         while (chunk != NULL) {
             if ((u32)PTR_TO_ADDR(chunk) == 1 || (u32)PTR_TO_ADDR(chunk) == 2) {
                 // Opaque (1) or alpha (2) state for the chunks that follow.
-                GXLoadPosMtxImm(g_WorldToCameraGCMatrix, 0);
-                GXClearVtxDesc();
-                GXSetVtxDesc(9, 2);   // GX_VA_POS, GX_INDEX8
-                GXSetVtxDesc(10, 2);  // GX_VA_NRM
-                GXSetVtxDesc(11, 2);  // GX_VA_CLR0
-                GXSetVtxDesc(13, 2);  // GX_VA_TEX0
-                GXSetVtxAttrFmt(0, 9, 1, 4, 0);   // xyz f32
-                GXSetVtxAttrFmt(0, 10, 0, 1, 0);  // normal s8
-                GXSetVtxAttrFmt(0, 11, 1, 5, 0);  // rgba8
-                GXSetVtxAttrFmt(0, 13, 1, 4, 0);  // st f32
-                GXSetNumChans(1);
-                GXSetNumTexGens(1);
-                GXSetTexCoordGen2(0, 0, 4, 60, 0, 125);
-                GXSetColorUpdate(1);
-                GXSetNumTevStages(1);
-                GXSetTevOp(0, 0);
-                GXSetTevOrder(0, 0, 0, 4);
-                GXColor fogColor;
-                fogColor.r = g_pFog->m_color.r;
-                fogColor.g = g_pFog->m_color.g;
-                fogColor.b = g_pFog->m_color.b;
-                fogColor.a = 0xFF;
-                GXSetFog(g_GCFogType[g_pFog->m_enabled], g_pFog->m_start, g_pFog->m_range, g_NearPlane, g_FarPlane,
-                         fogColor);
-                if ((u32)PTR_TO_ADDR(chunk) == 1) {
-                    GXSetBlendMode(1, 1, 0, 5);
-                    GXSetZCompLoc(0);
-                    GXSetAlphaCompare(4, 0xA0, 0, 7, 0);
-                    GXSetZMode(1, 3, 1);
-                } else {
-                    GXSetBlendMode(1, 4, 5, 5);
-                    GXSetZCompLoc(1);
-                    GXSetAlphaCompare(7, 0, 0, 7, 0);
-                    GXSetZMode(1, 3, 0);
-                }
+                SetState((u32)PTR_TO_ADDR(chunk) == 2);
                 g_CurrMaterial = NULL;
                 chunk = data[i++];
             }
@@ -170,22 +260,9 @@ void CCPTMatBin::Link(CDmaTag* tag, CDmaPacket&) {
             u32 lightMask = 0;
             int nrmId = 0;
             for (CLightLink* link = chunk->m_node->m_lights; link != NULL; link = link->m_next) {
-                CLight* light = link->m_light;
-                GXColor color;
-                color.r = (u8)(int)light->m_color[0];
-                color.g = (u8)(int)light->m_color[1];
-                color.b = (u8)(int)light->m_color[2];
-                color.a = (u8)(int)light->m_color[3];
-                GXInitLightColor(&light->m_lightObj, color);
-                CVector3 pos;
-                light->GetPosition(pos);
-                f32 camPos[3];
-                PSMTXMultVec(g_WorldToCameraGCMatrix, &pos.x, camPos);
                 GXLoadNrmMtxImm(g_WorldToCameraGCMatrix, nrmId);
-                GXInitLightPos(&light->m_lightObj, camPos[0], camPos[1], camPos[2]);
-                GXInitLightDistAttn(&light->m_lightObj, 0.5f * light->m_radius, 0.4f, 3);  // GX_DA_MEDIUM
                 u32 id = 1 << numLights;
-                GXLoadLightObjImm(&light->m_lightObj, id);
+                GXLoadLightObjImm(PlaceLight(link->m_light), id);
                 lightMask |= id;
                 nrmId += 3;
                 numLights++;
@@ -250,6 +327,7 @@ void CCPTMatBin::Link(CDmaTag* tag, CDmaPacket&) {
         }
     }
     NativeMeshBin(NATIVE_BIN_NONE);
+    NativeOldOnly(0);
 }
 
 // Queues this frame's chunks into the packet (the state marker first).
@@ -300,7 +378,12 @@ bool CCptSimpleBin::IsUsed() {
     return m_used;
 }
 
-void CCptSimpleBin::Link(CDmaTag*, CDmaPacket&) {}
+// Its materials link right after.
+void CCptSimpleBin::Link(CDmaTag*, CDmaPacket&) {
+    const int by = NativePartBy(NATIVE_PART_WORLD);
+    s_sceneDraws = (by & NATIVE_BY_SCENE) != 0 && DrawInScene(*this, m_type == 4);
+    s_oldDraws = (by & NATIVE_BY_OLD) != 0 || !s_sceneDraws;
+}
 
 static inline void SetNodeBox(CVolBox& box, const CPTNode& node) {
     box.SetBasis(node.m_axisX, node.m_axisY, node.m_axisZ);
@@ -692,6 +775,7 @@ static inline void UnlinkMaterials(CCPTMatBin* first, int count, CCptSimpleBin& 
 
 CCompartment::~CCompartment() {
     if (m_header != NULL) {
+        NativeWorldFree(m_header);
         UnlinkMaterials(m_header->m_opaque, m_header->m_numOpaque, g_CptSimpleBin);
         UnlinkMaterials(m_header->m_alpha, m_header->m_numAlpha, g_CptSimpleAlphaBin);
         g_TextureSwapCache.m_saved[m_index] = 1;
@@ -765,6 +849,7 @@ static inline void InitMaterial(CCPTMatBin* material, int base) {
                 OSReport("Unknown shape type\n");
                 break;
             }
+            NativeTextureMade(&material->m_texObj);
         }
     }
 }
@@ -882,6 +967,41 @@ static inline void InitChunk(CPTChunk* chunk, int base) {
     }
 }
 
+static inline void AddStrip(CPTChunk* chunk, std::vector<CPTChunk*>& chunks, std::vector<NativeStrip>& strips) {
+    CPTDisplayList* list = chunk->m_list;
+    NativeStrip strip = {};
+    if (list != NULL) {
+        strip.list = list->m_list;
+        strip.positions = list->m_positions;
+        strip.normals = list->m_normals;
+        strip.colors = list->m_colors;
+        strip.texCoords = list->m_texCoords;
+        strip.wide = list->m_flags & 1;
+    }
+    chunks.push_back(chunk);
+    strips.push_back(strip);
+}
+
+// Makes the scene renderer's mesh of the compartment, with the chunks that
+// swap textures.
+static void LoadMesh(CPTHeader* header) {
+    std::vector<CPTChunk*> chunks;
+    std::vector<NativeStrip> strips;
+    for (int i = 0; i < header->m_numChunks; i++) {
+        AddStrip(&header->m_chunks[i], chunks, strips);
+    }
+    for (int i = 0; i < header->m_numNodes; i++) {
+        for (int j = 0; j < header->m_nodes[i].m_numSwaps; j++) {
+            AddStrip(&header->m_nodes[i].m_swaps[j], chunks, strips);
+        }
+    }
+    std::vector<unsigned> numbers(chunks.size());
+    NativeWorldLoad(header, strips.data(), (int)strips.size(), numbers.data());
+    for (size_t i = 0; i < chunks.size(); i++) {
+        chunks[i]->m_native = numbers[i];
+    }
+}
+
 // Relocates the compartment file, builds its materials and links them
 // into the ucode bins.
 void CCompartment::Init() {
@@ -930,6 +1050,10 @@ void CCompartment::Init() {
             swap++;
         }
         node++;
+    }
+
+    if (m_index >= 0) {  // (the shared compartment only has materials)
+        LoadMesh(m_header);
     }
 
     // The materials join the front of the ucode bins' children.

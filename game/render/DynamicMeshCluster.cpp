@@ -54,17 +54,6 @@ static void _matrix_rot_yzx(CMatrix& m, long rx, long ry, long rz) {
     m.SetUp(u2);
 }
 
-void DMClusterBindSkeleton(DMClusterObject_T* cluster, CharSkel_t* skel) {
-    cluster->m_skel = skel;
-}
-
-void DMClusterInitObject(DMClusterObject_T* cluster, float (*matrices0)[3][4], float (*matrices1)[3][4],
-                         unsigned long count) {
-    cluster->m_numMatrices = count;
-    cluster->m_matrices[0] = matrices0;
-    cluster->m_matrices[1] = matrices1;
-}
-
 // The frame's root transform, then the joints.
 void DMClusterSkelTraverse(CharFrame_t* frame, CharSkel_t* skel, CMatrix* matrices, CVector3* min, CVector3* max) {
     _dmeshStack->SetCurrent();
@@ -144,28 +133,27 @@ void DMClusterSkelTraverseHeirarchy(CharOrient3_t* orients, CharSkel_t* skel, CM
     }
 }
 
-// Writes buffer `buffer`'s cluster matrices (times the current matrix):
-// each cluster's joint rotation is blended between the base pose and
-// `orients` by its weight. `bones` are the character's joint matrices for the
-// same pose (the original took those of whichever skeleton was traversed last).
-void DMClusterSynthesizeMatrices(unsigned long buffer, DMClusterObject_T* cluster, CDMesh* mesh,
-                                 CharOrient3_t* orients, const CMatrix* bones) {
-    float (*out)[3][4] = cluster->m_matrices[buffer];
-    CharOrient3_t* base;
+// Writes the mesh's cluster matrices to `out`, relative to the object: each
+// cluster's joint rotation is blended between the base pose and `orients` by
+// its weight. `bones` are the character's joint matrices for the same pose
+// (the original took those of whichever skeleton was traversed last).
+void DMClusterSynthesizeMatrices(float (*out)[3][4], const CDMesh* mesh, const CharSkel_t* skel,
+                                 const CharOrient3_t* orients, const CMatrix* bones) {
+    const CharOrient3_t* base;
     if (mesh->field_0x5 == 1) {
         base = mesh->m_basePose;
     } else {
-        base = (CharOrient3_t*)cluster->m_skel->jointOffsets;
+        base = (const CharOrient3_t*)skel->jointOffsets;
     }
-    CDMeshCluster* c = mesh->m_clusters;
+    const CDMeshCluster* c = mesh->m_clusters;
     for (int n = mesh->m_numClusters; n > 0;) {
         u8 joint = c->m_joint;
         n--;
         u16 weight = c->m_weight;
         u8 matrix = c->m_matrix;
         c++;
-        CharOrient3_t& b = base[joint];
-        CharOrient3_t& o = orients[joint];
+        const CharOrient3_t& b = base[joint];
+        const CharOrient3_t& o = orients[joint];
         long bx = b.x << 4;
         long by = b.y << 4;
         long bz = b.z << 4;
@@ -178,11 +166,7 @@ void DMClusterSynthesizeMatrices(unsigned long buffer, DMClusterObject_T* cluste
         _matrix_rot_yzx(m, bx + ((u32)(dx * weight) >> 12), by + ((u32)(dy * weight) >> 12),
                         bz + ((u32)(dz * weight) >> 12));
         m.SetPos(*(const CVector3*)bones[joint].m[3]);
-        CMatrix current;
-        g_matStack->Store(&current);
-        CMatrix result;
-        result.Multiply(m, current);
-        result.GetGAMECUBEMatrix34(*out);
+        m.GetGAMECUBEMatrix34(*out);
         out++;
     }
 }

@@ -77,8 +77,8 @@ public:
         m_pMaxX = NULL;
         m_pMinY = NULL;
         m_pMaxY = NULL;
-        m_sceneData[0] = 0;
-        m_sceneData[1] = 0;
+        m_drawId = 0;
+        unk_0x20 = 0;
     }
     // Moves the node's scene extent entries (see CSceneNodeData).
     void SetExtents(const CVector3& min, const CVector3& max) {
@@ -108,7 +108,8 @@ public:
     /* 0x10 */ CSceneNodeData::SExtentLink* m_pMaxX;
     /* 0x14 */ CSceneNodeData::SExtentLink* m_pMinY;
     /* 0x18 */ CSceneNodeData::SExtentLink* m_pMaxY;
-    /* 0x1C */ u32 m_sceneData[2];
+    /* 0x1C */ u32 m_drawId;  // see CSceneNodeData
+    /* 0x20 */ u32 unk_0x20;
     /* 0x24 */ CStaticObject* m_pNextFree;     // CStaticObjectFactory's pool free list
     /* 0x28 */ CStaticObject* m_pPrevStatic;   // CScene's list of static objects
     /* 0x2C */ CStaticObject* m_pNextStatic;

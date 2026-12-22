@@ -27,6 +27,9 @@ public:
     void Restart();  // 0x800F0FD4
     void Draw();  // 0x800F10FC
     void Render(CRenderBin&, void*);  // 0x800F1168
+    // Memory for what this frame's bins draw, until the list is drawn. (Not
+    // from inside a bin's Render, which writes its chunk there.)
+    void* Allocate(u32 size);
     void UnRegister(CRenderBin&);  // 0x800F1230
     void Register(CRenderBin&);  // 0x800F127C
     ~CRenderList();  // 0x800F1338

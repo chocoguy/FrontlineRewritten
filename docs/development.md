@@ -40,7 +40,7 @@ The code in `game/` and `sdk/` is ours to change directly; there's no GameCube b
 
 - **Tests:** build and run them after platform or shared changes:
   ```sh
-  ninja -C build/ninja frontline_aitest frontline_datacheck frontline_limitertest frontline_ostest frontline_sighttest frontline_textest frontline_installertest
+  ninja -C build/ninja frontline_aitest frontline_datacheck frontline_limitertest frontline_ostest frontline_scenetest frontline_sighttest frontline_textest frontline_installertest
   ```
   `frontline_datacheck` takes the disc folder; the others take nothing.
 - **Smoke test:** boots through the menus, then warps into every stage of missions 1–6 on Hard for 75 s each, headless. It catches crashes and hangs, not wrong behavior. About 7 minutes:
@@ -51,6 +51,10 @@ The code in `game/` and `sdk/` is ours to change directly; there's no GameCube b
   After touching anything that draws, or that has a `Draw`, add `--draw-check`: every stage must also draw without changing the game ([0005](architecture/0005-update-and-drawing.md)). It walks and fires a little in each stage. About 4 minutes with `--seconds 60 --jobs 7`:
   ```sh
   python3 tools/smoke.py --draw-check
+  ```
+  After touching the renderer, `--picture-check`: the scene renderer's picture must match the GX path's, frame by frame ([0006](architecture/0006-renderer.md)). About a minute with `--seconds 30 --jobs 10 --boot 0`:
+  ```sh
+  python3 tools/smoke.py --picture-check
   ```
 - **Code check, for changes meant to do nothing** (moves, renames, removing dead code): snapshot the game's compiled code before and after, and compare. Every function should come out the same.
   ```sh
@@ -71,6 +75,7 @@ The code in `game/` and `sdk/` is ours to change directly; there's no GameCube b
 | `tools/smoke.py` | The crash test above |
 | `tools/drawcheck.py` | Names what drawing changed, from logs made with `FRONTLINE_DRAW_CHECK=1` (`smoke.py --draw-check` runs it) |
 | `tools/codecheck.py` | The code comparison above |
+| `tools/render_bench.py` | What drawing costs, by stage, standing still and in a scripted fight ([renderer-plan.md](port/renderer-plan.md)) |
 | `tools/bsdis.py` | Disassembles the level scripts (`.cbs`/`.sin`) |
 | `tools/bpd.py` | Reads a level's placed objects (`.bpd`) |
 | `tools/build_report.py --sizes` | Lists runtime structs whose layout differs from the GameCube's |

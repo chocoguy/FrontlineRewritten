@@ -78,6 +78,7 @@ if(NOT FRONTLINE_UIKIT)
     add_subdirectory(tests/sighttest)
     add_subdirectory(tests/limitertest)
     add_subdirectory(tests/textest)
+    add_subdirectory(tests/scenetest)
     add_subdirectory(apps/headless)
 endif()
 

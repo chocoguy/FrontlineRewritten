@@ -14,6 +14,13 @@ A run passes if it lasts its time without crashing or hanging. With
 --draw-check it must also draw without changing the game (FRONTLINE_DRAW_CHECK,
 named by tools/drawcheck.py): the logs are checked together at the end.
 
+With --picture-check the scene renderer's picture must match the GX path's
+(FRONTLINE_RENDER=verify, platform/src/render/): both draw every frame and the
+two are compared, single edge pixels aside. --nudge <steps> also moves each draw
+but the level's by that many float steps, to see what rounding alone does to the
+picture ("1w": steps of the world's coordinates); with it, a cluster isn't a
+failure.
+
     python3 tools/smoke.py                       # boot + missions 1-6, into build/smoke/<time>
     python3 tools/smoke.py --stages 1_1 6_1 --seconds 30
 
@@ -32,6 +39,7 @@ import concurrent.futures
 import datetime
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -44,6 +52,11 @@ MULTIPLAYER = ["7_1", "7_2", "7_3", "7_4", "7_5", "7_6", "7_7", "7_8"]
 
 # --draw-check's stages: walk, look round, aim and fire, so there's more to draw.
 PLAY_INPUT = "8:SUP+12,22:@LOOKRIGHT+1,24:SUP+8,33:@AIM+3,34:@FIRE+1,37:SUP+10,48:@LOOKLEFT+2,51:SUP+10"
+
+# --picture-check fails a stage with clusters in more than one copy in this
+# many. Rounding alone makes one in some 15,000 (docs/port/renderer-plan.md);
+# the log lists every copy with one.
+PICTURE_ODDS = 1000
 
 # The no-card prompt, the EA logo and title skipped, then the main menu's
 # entries (Play, Personal Records, Credits, Options, Multiplayer) and back.
@@ -66,6 +79,18 @@ def lasted(log: Path, seconds: int) -> bool:
     return f"[headless] {seconds} s:" in log.read_text(errors="replace")
 
 
+def pictures(log: Path) -> dict:
+    """What FRONTLINE_RENDER=verify made of a run: its last summary."""
+    text = log.read_text(errors="replace")
+    sums = re.findall(r"^\[scene\] (\d+) frame copies compared: (\d+) differ, ([\d.]+) pixels a copy off by more "
+                      r"than \d+; (\d+) with clusters, the largest (\d+) pixels$", text, re.M)
+    if not sums:
+        return {"copies": 0}
+    copies, differ, off, clustered, largest = sums[-1]
+    return {"copies": int(copies), "differ": int(differ), "off": float(off), "clustered": int(clustered),
+            "largest": int(largest)}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--build", default="build/release", help="the build folder (default build/release)")
@@ -76,6 +101,9 @@ def main() -> int:
     parser.add_argument("--jobs", type=int, default=4, help="stages run at once (default 4)")
     parser.add_argument("--draw-check", action="store_true",
                         help="also check that drawing changes nothing in the game (docs/architecture/0005)")
+    parser.add_argument("--picture-check", action="store_true",
+                        help="also compare the scene renderer's picture with the GX path's, frame by frame")
+    parser.add_argument("--nudge", help="with --picture-check: move things by this many float steps, to see what rounding does")
     parser.add_argument("--out", help="where the logs go (default build/smoke/<time>)")
     args = parser.parse_args()
 
@@ -110,13 +138,27 @@ def main() -> int:
         env = {"FRONTLINE_WARP": f"{name}:hard"}
         if args.draw_check:
             env.update(FRONTLINE_DRAW_CHECK="1", FRONTLINE_INPUT=PLAY_INPUT)
+        if args.picture_check:
+            env.update(FRONTLINE_RENDER="verify", FRONTLINE_INPUT=PLAY_INPUT)
+            if args.nudge:
+                env["FRONTLINE_VERIFY_NUDGE"] = args.nudge
         code = run(headless, image, disc, args.seconds, log, env)
         return name, code, code == 0 and lasted(log, args.seconds)
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
         for name, code, ok in pool.map(stage, stages):
             results["stages"][name] = {"exit": code, "ok": ok}
-            print(f"{name}: {'ok' if ok else 'FAILED'} (exit {code})")
+            said = ""
+            if args.picture_check:
+                p = results["stages"][name]["picture"] = pictures(out / f"{name}.log")
+                if p["copies"] == 0:
+                    said = "; nothing for the scene to draw"
+                else:
+                    said = (f"; {p['copies']} copies, {p['off']:.1f} pixels off a copy, {p['clustered']} with clusters "
+                            f"(largest {p['largest']} pixels)")
+                    if p["clustered"] > p["copies"] / PICTURE_ODDS and not args.nudge:
+                        ok = results["stages"][name]["ok"] = False
+            print(f"{name}: {'ok' if ok else 'FAILED'} (exit {code}){said}")
             if not ok:
                 failed.append(name)
 

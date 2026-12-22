@@ -45,10 +45,6 @@ void DMRenderBindMorphObj(DMRenderObject_T* obj, DMMorphObject_T* morph) {
     obj->m_morph = morph;
 }
 
-void DMRenderBindClusterObj(DMRenderObject_T* obj, DMClusterObject_T* cluster) {
-    obj->m_cluster = cluster;
-}
-
 // Rebuilds the part list after the model or node states changed.
 void DMRenderUpdateParts(DMRenderObject_T* obj) {
     if (obj->m_model != NULL && obj->m_geom.m_dirty != 0) {
@@ -97,7 +93,6 @@ void DMRenderInitObject(DMRenderObject_T* obj, TUInt128*, TUInt128*, unsigned lo
     obj->m_valid = 1;
     obj->m_model = NULL;
     obj->unk_0x10 = 0;
-    obj->m_cluster = NULL;
     obj->m_morph = NULL;
     DMGeomResetState(&obj->m_geom);
     obj->m_dirty |= DMRENDER_DIRTY_INIT;

@@ -1,11 +1,13 @@
 // staticmesh: static meshes and their drawing. Each Draw culls the mesh's
 // node tree against the camera frustum, queues the visible chunks on their
-// material bins and has the render list record them (model-view matrix,
-// lights, chunk); Link later replays them as display lists. Mirrors the
-// compartment code.
+// material bins and has the render list record them, with the mesh's place and
+// lights once (DrawnMesh). The bins' parent then hands them all to the scene
+// renderer, or each bin draws them as display lists. Mirrors the compartment
+// code.
 #include "render/StaticMesh.h"
 #include "frontline/hooks.h"
 #include "frontline/render.h"
+#include "frontline/scene.h"
 
 #include "render/RenderList.h"
 #include "render/RenderBin.h"
@@ -27,11 +29,6 @@
 static int g_GCFogType[4] = {0, 2, 4, 5};  // GX_FOG_NONE, LIN, EXP, EXP2 by CFog type
 
 static CMatrix g_ActualWorldToCameraMatrix;  // the view
-static CMatrix g_WorldToCameraMatrix;  // model-view of the mesh being drawn
-static CMatrix g_ModelToScreenMatrix;
-static CMatrix g_ModelToClipMatrix;
-static CMatrix g_ClipToScreenMatrix;
-static CVector3 g_CamPos;  // in the mesh's space
 f32 g_LightParam[8][3];
 static CMshSimpleBin g_MshSimpleBin(3);
 static CMshSimpleBin g_MshSimpleAlphaBin(7);
@@ -50,14 +47,25 @@ static CMSHMatBin* g_CurrMaterial;
 static f32 g_NearPlane;
 static f32 g_FarPlane;
 
-static u32 s_endOfChunks = 0;
+enum { LIGHT_AMBIENT = 6 };
 
-enum {
-    LIGHT_AMBIENT = 6,
-    // A chunk's record: model-view matrix, light parameters, the chunk.
-    RECORD_LIGHTS = 12,
-    RECORD_CHUNK = 12 + 24,
-    RECORD_SIZE = RECORD_CHUNK + 1,
+// A mesh drawn this frame, in the render list's memory.
+struct DrawnMesh {
+    u32 id, slot;  // CDrawContext::m_objectId, m_objectSlot
+    f32 world[4][4];
+    f32 modelView[3][4];
+    f32 lights[8][3];  // UpdateLightingParams
+    int object;        // its number for the scene renderer in the pass `pass`
+    u32 pass;          // (0: it has none yet)
+};
+static DrawnMesh* g_pDrawn;  // the mesh being drawn
+
+// What a bin records for a chunk; ended by a null mesh. The first of a mesh's
+// opaque or alpha chunks has the state to draw them with before it (its value,
+// 1 opaque or 2 alpha, in `mesh`'s place).
+struct ChunkRecord {
+    PTR32(DrawnMesh) mesh;
+    PTR32(MSHChunk) chunk;
 };
 
 int CStaticAnimMesh::ticksPerFrame() const {
@@ -92,58 +100,163 @@ void CStaticAnimMesh::Draw(CDrawContext& ctx, int frame) {
 
 CStaticAnimMesh::~CStaticAnimMesh() {}
 
-// Replays the recorded chunks.
+// The GX state chunks draw with. Later bins take some of it too (the fog, for
+// one), whoever draws the chunks.
+static void SetState(bool blended) {
+    GXClearVtxDesc();
+    GXSetVtxAttrFmt(0, 9, 1, 4, 0);   // xyz f32
+    GXSetVtxAttrFmt(0, 10, 0, 1, 0);  // normal s8
+    GXSetVtxAttrFmt(0, 11, 1, 5, 0);  // rgba8
+    GXSetVtxAttrFmt(0, 13, 1, 4, 0);  // st f32
+    GXSetNumChans(1);
+    GXSetNumTexGens(1);
+    GXSetTexCoordGen2(0, 0, 4, 60, 0, 125);
+    GXSetColorUpdate(1);
+    GXSetNumTevStages(1);
+    GXSetTevOp(0, 0);
+    GXSetTevOrder(0, 0, 0, 4);
+    GXColor fogColor;
+    fogColor.r = g_pFog->m_color.r;
+    fogColor.g = g_pFog->m_color.g;
+    fogColor.b = g_pFog->m_color.b;
+    fogColor.a = 0xFF;
+    GXSetFog(g_GCFogType[g_pFog->m_enabled], g_pFog->m_start, g_pFog->m_range, g_NearPlane, g_FarPlane, fogColor);
+    if (!blended) {
+        GXSetBlendMode(1, 1, 0, 5);
+        GXSetZCompLoc(0);
+        GXSetAlphaCompare(4, 0xA0, 0, 7, 0);
+    } else {
+        GXSetBlendMode(1, 4, 5, 5);
+        GXSetZCompLoc(1);
+        GXSetAlphaCompare(7, 0, 0, 7, 0);
+    }
+    GXSetZMode(1, 3, !blended);
+}
+
+// Leaves GX as the bins after these have always had it.
+static void EndState() {
+    GXSetChanCtrl(4, 0, 0, 1, 0, 0, 2);
+    f32 view[3][4];
+    g_ActualWorldToCameraMatrix.GetGAMECUBEMatrix34(view);
+    GXLoadPosMtxImm(view, 0);
+}
+
+static void LoadMaterial(CMSHMatBin* material) {
+    GXSetCullMode((material->m_flags & MSHMAT_TWO_SIDED) ^ 1);
+    if (material->m_hasTlut != 0) {
+        GXLoadTlut(&material->m_tlut, 0);
+    }
+    GXLoadTexObj(&material->m_texObj, 0);
+}
+
+// The mesh's lights as colors and directions, and what they light.
+static int AddObject(const DrawnMesh& mesh) {
+    NativeObject object = {};
+    object.id = mesh.id;
+    object.slot = mesh.slot;
+    object.world = mesh.world;
+    const bool corrected = NativeCorrectedLighting() != 0;
+    for (int n = 0; n < 3; n++) {
+        const f32* color = mesh.lights[3 + n];
+        if (color[0] == 0.0f && color[1] == 0.0f && color[2] == 0.0f) {
+            continue;
+        }
+        const int l = object.numLights++;
+        for (int c = 0; c < 3; c++) {
+            object.lightColor[l][c] = (u8)(int)color[c];
+        }
+        object.lightColor[l][3] = 0xFF;
+        // (The original lights props in their own space, from the directions
+        // as places in the camera's.)
+        const f32* dir = mesh.lights[n];
+        for (int r = 0; r < 3; r++) {
+            const f32* m = mesh.modelView[r];
+            object.lightDir[l][r] = corrected ? m[0] * dir[0] + m[1] * dir[1] + m[2] * dir[2] : dir[r];
+        }
+    }
+    for (int c = 0; c < 3; c++) {
+        object.ambient[c] = (u8)(int)mesh.lights[LIGHT_AMBIENT][c];
+        object.material[c] = object.numLights != 0 ? 0xAC : object.ambient[c];
+    }
+    object.ambient[3] = object.material[3] = 0xFF;
+    return NativeObjectAdd(&object);
+}
+
+// Whether the bins now linking draw their chunks themselves (CMshSimpleBin::Link).
+static bool s_oldDraws = true;
+static bool s_sceneDraws;  // and the scene has drawn them too, to be compared
+
+// The scene renderer draws every chunk queued on `parent`'s materials, in the
+// order they would link. False if it can't yet.
+static bool DrawInScene(const CMshSimpleBin& parent, bool blended) {
+    f32 view[3][4];
+    g_ActualWorldToCameraMatrix.GetGAMECUBEMatrix34(view);
+    static u32 pass = 0;  // counted up; a mesh can be in both, opaque and blended
+    pass++;
+    SetState(blended);
+    if (NativeObjectsBegin(NATIVE_PART_PROPS, view, blended) == 0) {
+        return false;
+    }
+    CMSHMatBin* textured = NULL;  // the last with a texture: one without draws with it
+    for (CRenderBin* bin = parent.m_pChildren; bin != NULL; bin = bin->m_pNext) {
+        if (bin->m_count == 0) {
+            continue;
+        }
+        CMSHMatBin* material = (CMSHMatBin*)bin;
+        if (material->m_shape != NULL) {
+            textured = material;
+        }
+        NativeObjectMaterial(textured != NULL ? &textured->m_texObj : NULL,
+                             textured != NULL && textured->m_hasTlut != 0 ? &textured->m_tlut : NULL,
+                             textured != NULL ? (textured->m_flags & MSHMAT_TWO_SIDED) ^ 1 : 0,
+                             (material->m_flags & MSHMAT_UNLIT) != 0);
+        for (CDmaTag* tag = ADDR_TO_PTR(CDmaTag, bin->m_count); tag != NULL; tag = tag->m_next) {
+            for (const ChunkRecord* record = (const ChunkRecord*)tag->m_data; record->mesh != NULL; record++) {
+                if (record->mesh.addr() <= 2) {
+                    continue;  // a state marker
+                }
+                DrawnMesh& mesh = *record->mesh;
+                if (mesh.pass != pass) {
+                    mesh.pass = pass;
+                    mesh.object = AddObject(mesh);
+                }
+                NativeObjectPiece(record->chunk->m_native, mesh.object);
+            }
+        }
+    }
+    NativeObjectsEnd();
+    if (textured != NULL) {
+        LoadMaterial(textured);
+    }
+    EndState();
+    return true;
+}
+
+// Draws the recorded chunks as display lists.
 void CMSHMatBin::Link(CDmaTag* tag, CDmaPacket&) {
+    if (!s_oldDraws) {
+        return;
+    }
     static GXLightObj light[3];
     static int CurIndexType = 0;  // 1 8-bit, 2 16-bit indices
-    int i = 0;
+    NativeOldOnly(s_sceneDraws);
     NativeMeshBin(NATIVE_BIN_PROP);
-    for (; tag != NULL; tag = tag->m_next, i = 0) {
-        u32* data = (u32*)tag->m_data;
-        u32 word = data[0];
-        while (word != 0) {
-            if (word == 1 || word == 2) {
-                // Opaque (1) or alpha (2) state for the chunks that follow.
-                GXClearVtxDesc();
-                GXSetVtxAttrFmt(0, 9, 1, 4, 0);   // xyz f32
-                GXSetVtxAttrFmt(0, 10, 0, 1, 0);  // normal s8
-                GXSetVtxAttrFmt(0, 11, 1, 5, 0);  // rgba8
-                GXSetVtxAttrFmt(0, 13, 1, 4, 0);  // st f32
-                GXSetNumChans(1);
-                GXSetNumTexGens(1);
-                GXSetTexCoordGen2(0, 0, 4, 60, 0, 125);
-                GXSetColorUpdate(1);
-                GXSetNumTevStages(1);
-                GXSetTevOp(0, 0);
-                GXSetTevOrder(0, 0, 0, 4);
-                GXColor fogColor;
-                fogColor.r = g_pFog->m_color.r;
-                fogColor.g = g_pFog->m_color.g;
-                fogColor.b = g_pFog->m_color.b;
-                fogColor.a = 0xFF;
-                GXSetFog(g_GCFogType[g_pFog->m_enabled], g_pFog->m_start, g_pFog->m_range, g_NearPlane, g_FarPlane,
-                         fogColor);
-                if (word == 1) {
-                    GXSetBlendMode(1, 1, 0, 5);
-                    GXSetZCompLoc(0);
-                    GXSetAlphaCompare(4, 0xA0, 0, 7, 0);
-                } else {
-                    GXSetBlendMode(1, 4, 5, 5);
-                    GXSetZCompLoc(1);
-                    GXSetAlphaCompare(7, 0, 0, 7, 0);
-                }
-                GXSetZMode(1, 3, word == 1);
-                i++;
+    for (; tag != NULL; tag = tag->m_next) {
+        for (const ChunkRecord* record = (const ChunkRecord*)tag->m_data; record->mesh != NULL; record++) {
+            if (record->mesh.addr() <= 2) {
+                SetState(record->mesh.addr() == 2);
                 g_CurrMaterial = NULL;
                 CurIndexType = 0;
+                continue;
             }
 
-            GXLoadPosMtxImm((f32(*)[4])&data[i], 0);
-            f32(*params)[3] = (f32(*)[3])&data[i + RECORD_LIGHTS];
+            const DrawnMesh& mesh = *record->mesh;
+            GXLoadPosMtxImm(mesh.modelView, 0);
+            const f32(*params)[3] = mesh.lights;
             if (!(m_flags & MSHMAT_UNLIT)) {
                 u32 lightMask = 0;
                 for (int n = 0; n < 3; n++) {
-                    f32* color = params[3 + n];
+                    const f32* color = params[3 + n];
                     if (color[0] != 0.0f || color[1] != 0.0f || color[2] != 0.0f) {
                         GXColor c;
                         c.r = (u8)(int)color[0];
@@ -177,17 +290,13 @@ void CMSHMatBin::Link(CDmaTag* tag, CDmaPacket&) {
                 GXSetChanCtrl(4, 0, 0, 1, 0, 0, 2);
             }
 
-            MSHChunk* chunk = ADDR_TO_PTR(MSHChunk, data[i + RECORD_CHUNK]);
+            MSHChunk* chunk = record->chunk;
             MSHDisplayList* list = chunk->m_list;
             CMSHMatBin* material = chunk->m_material;
             if (list != NULL) {
                 if (material->m_shape != NULL && material != g_CurrMaterial) {
                     g_CurrMaterial = material;
-                    GXSetCullMode((material->m_flags & MSHMAT_TWO_SIDED) ^ 1);
-                    if (material->m_hasTlut != 0) {
-                        GXLoadTlut(&material->m_tlut, 0);
-                    }
-                    GXLoadTexObj(&material->m_texObj, 0);
+                    LoadMaterial(material);
                 }
                 if (list->m_flags & 1) {
                     if (CurIndexType != 1) {
@@ -206,39 +315,34 @@ void CMSHMatBin::Link(CDmaTag* tag, CDmaPacket&) {
                 }
                 GXCallDisplayList(list->m_list, list->m_size);
             }
-            // (The original steps one word past the next record, as here.)
-            word = data[i + RECORD_SIZE];
-            i += RECORD_SIZE + 1;
         }
     }
-    GXSetChanCtrl(4, 0, 0, 1, 0, 0, 2);
-    f32 view[3][4];
-    g_ActualWorldToCameraMatrix.GetGAMECUBEMatrix34(view);
-    GXLoadPosMtxImm(view, 0);
+    EndState();
     NativeMeshBin(NATIVE_BIN_NONE);
+    NativeOldOnly(0);
 }
 
 // Records this frame's chunks (the state marker first).
 int CMSHMatBin::Render(CDmaPacket& packet, void*) {
+    ChunkRecord* record = (ChunkRecord*)packet.m_ptr;
+    if (g_CurrState != 0) {
+        record->mesh = ADDR_TO_PTR(DrawnMesh, g_CurrState);
+        record->chunk = NULL;
+        record++;
+        g_CurrState = 0;
+    }
     while (m_chunks != NULL) {
-        if (g_CurrState != 0) {
-            *(u32*)packet.m_ptr = g_CurrState;
-            packet.m_ptr += 4;
-            g_CurrState = 0;
-        }
-        f32 modelView[3][4];
-        g_WorldToCameraMatrix.GetGAMECUBEMatrix34(modelView);
-        memcpy(packet.m_ptr, modelView, sizeof(modelView));
-        packet.m_ptr += sizeof(modelView);
-        UpdateLightingParams(packet);
-        *(PTR32(MSHChunk)*)packet.m_ptr = m_chunks;
-        packet.m_ptr += 4;
         MSHChunk* chunk = m_chunks;
+        record->mesh = g_pDrawn;
+        record->chunk = chunk;
+        record++;
         m_chunks = chunk->m_next;
         chunk->m_next = NULL;
     }
-    *(u32*)packet.m_ptr = s_endOfChunks;
-    packet.m_ptr += 4;
+    record->mesh = NULL;
+    record->chunk = NULL;
+    record++;
+    packet.m_ptr = (u8*)record;
     return 0;
 }
 
@@ -251,12 +355,28 @@ bool CMshSimpleBin::IsUsed() {
     return m_used;
 }
 
-void CMshSimpleBin::Link(CDmaTag*, CDmaPacket&) {}
+// Its materials link right after.
+void CMshSimpleBin::Link(CDmaTag*, CDmaPacket&) {
+    const int by = NativePartBy(NATIVE_PART_PROPS);
+    s_sceneDraws = (by & NATIVE_BY_SCENE) != 0 && DrawInScene(*this, m_type == 7);
+    s_oldDraws = (by & NATIVE_BY_OLD) != 0 || !s_sceneDraws;
+}
 
-// Queues the materials that collected chunks.
+// Queues the materials that collected chunks. The first records the mesh.
 static inline void RenderMaterials(CMSHMatBin* materials, int count, CMshSimpleBin& parent) {
     for (int i = 0; i < count; i++) {
         if (materials[i].m_chunks != NULL) {
+            if (g_pDrawn == NULL) {
+                g_pDrawn = (DrawnMesh*)g_pRenderList->Allocate(sizeof(DrawnMesh));
+                g_pDrawn->id = g_pContext->m_objectId;
+                g_pDrawn->slot = g_pContext->m_objectSlot;
+                g_pDrawn->pass = 0;
+                memcpy(g_pDrawn->world, g_pModelToWorld->m, sizeof(g_pDrawn->world));
+                CMatrix modelView;
+                modelView.Multiply(*g_pModelToWorld, *g_pContext->m_pView);
+                modelView.GetGAMECUBEMatrix34(g_pDrawn->modelView);
+                UpdateLightingParams(g_pDrawn->lights);
+            }
             parent.m_used = true;
             g_pRenderList->Render(materials[i], NULL);
         }
@@ -270,22 +390,14 @@ void CStaticMesh::Draw(CDrawContext& ctx, int) {
     g_pContext = &ctx;
     g_bCacheLightParam = false;
     g_bAllowLighting = m_lighting;
-    CCamera* camera = (CCamera*)ctx.m_pCamera;
-    camera->GetPosition(g_CamPos);
-    g_CamPos.Copy(ctx.m_pWorld->TransformToLocal(g_CamPos));
     g_NearPlane = ((CCamera*)ctx.m_pCamera)->m_near;
     g_FarPlane = ((CCamera*)ctx.m_pCamera)->m_far;
     g_pModelToWorld = ctx.m_pWorld;
-    CMatrix modelView;
-    modelView.Multiply(*g_pModelToWorld, *ctx.m_pView);
-    g_WorldToCameraMatrix = modelView;
     g_ActualWorldToCameraMatrix = *ctx.m_pView;
-    g_ModelToClipMatrix.Multiply(modelView, *ctx.m_pProj);
-    g_ClipToScreenMatrix.Multiply(*ctx.m_pClip, *ctx.m_pScreen);
-    g_ModelToScreenMatrix.Multiply(g_ModelToClipMatrix, g_ClipToScreenMatrix);
     g_pFrustum = &((CCamera*)ctx.m_pCamera)->m_frustum;
     g_pFog = (CFog*)ctx.field_0xD8;
     DrawNode(*m_pData->m_nodes, 0x3FF);
+    g_pDrawn = NULL;
     g_CurrState = 1;
     RenderMaterials(m_pData->m_opaque, m_pData->m_numOpaque, g_MshSimpleBin);
     g_CurrState = 2;
@@ -443,6 +555,7 @@ static inline void InitMaterial(CMSHMatBin* material, int base) {
                 OSReport("Unknown shape type\n");
                 break;
             }
+            NativeTextureMade(&material->m_texObj);
         }
     }
 }
@@ -557,9 +670,19 @@ void CStaticMesh::Init() {
         offsetPtr(chunk->m_material, base);
         chunk->m_material = NativeMaterialFor(chunk->m_material);
         offsetPtr(chunk->m_list, base);
+        chunk->m_native = 0;
         if (chunk->m_list != NULL) {
-            InitDisplayList(chunk->m_list, base);
-            NativeMeshForget(chunk->m_list->m_list);
+            MSHDisplayList* list = chunk->m_list;
+            InitDisplayList(list, base);
+            NativeMeshForget(list->m_list);
+            NativeStrip piece;
+            piece.list = list->m_list;
+            piece.positions = list->m_positions;
+            piece.normals = list->m_normals;
+            piece.colors = list->m_colors;
+            piece.texCoords = list->m_texCoords;
+            piece.wide = !(list->m_flags & 1);
+            chunk->m_native = NativePropLoad(&piece);
         }
         chunk++;
     }
@@ -590,10 +713,10 @@ void CStaticMesh::Init(void* data, bool relocate) {
     }
 }
 
-// Writes the chunk's light parameters (computed once per mesh draw): the
+// Writes the mesh's light parameters (computed once per mesh draw): the
 // light volume's directional lights (into the mesh's space) and ambient,
 // plus the strongest nearby dynamic light in place of the third.
-void UpdateLightingParams(CDmaPacket& packet) {
+void UpdateLightingParams(f32 (*out)[3]) {
     if (g_pLightVolume != NULL && g_bAllowLighting) {
         if (!g_bCacheLightParam) {
             g_bCacheLightParam = true;
@@ -677,9 +800,8 @@ void UpdateLightingParams(CDmaPacket& packet) {
                 }
             }
         }
-        memcpy(packet.m_ptr, g_LightParam, sizeof(g_LightParam));
+        memcpy(out, g_LightParam, sizeof(g_LightParam));
     } else {
-        memset(packet.m_ptr, 0, sizeof(g_LightParam));
+        memset(out, 0, sizeof(g_LightParam));
     }
-    packet.m_ptr += sizeof(g_LightParam);
 }

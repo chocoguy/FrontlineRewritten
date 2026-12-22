@@ -1,0 +1,167 @@
+// The scene renderer's shaders (scene_shader.cpp) and what they read, laid out
+// as the shaders declare it.
+#pragma once
+
+#include <cstdint>
+
+namespace frontline::render {
+
+extern const char kSceneShaderSource[];
+
+// A row of a pass's material table.
+struct SceneMaterial {
+    uint64_t texture, sampler;  // GPU resource ids
+    uint32_t textured, pad;
+};
+
+// The level: positions in one buffer (3 floats a vertex), the rest in another.
+struct WorldVertex {
+    int8_t nrm[3];  // 64ths
+    uint8_t pad;
+    uint8_t color[4];
+    float st[2];
+    uint32_t chunk;  // its number (WorldUniforms' records)
+};
+static_assert(sizeof(WorldVertex) == 20);
+
+struct WorldLight {
+    float color[4];
+    float pos[4];  // eye space
+    float dir[4];
+    float a[4];
+    float k[4];
+};
+
+// Up to three lights a chunk.
+struct WorldLights {
+    WorldLight lights[3];
+    uint32_t count, pad[3];
+};
+
+struct WorldUniforms {
+    float view[3][4];
+    float proj[8];  // type, then the 6 terms (GXGetProjectionv)
+    float fog[4];   // a, B mantissa, c, B shift (GXSetFog)
+    float fogColor[4];
+    uint32_t tint;  // RGBA8, 128 = 1.0; 0 for none (gx_tint.h)
+    uint32_t pad[3];
+};
+
+// Buffers. A record says what a chunk is drawn with this frame: its material
+// in the low half, its lights in the high half.
+enum : uint32_t {
+    kWorldPositions,
+    kWorldVertices,
+    kWorldUniforms,
+    kWorldRecords,
+    kWorldMaterials,
+    kWorldLights,
+};
+
+// Props, characters and the weapon in hand (objects.mm). A prop's vertices:
+// positions in one buffer (3 floats a vertex), these in another.
+struct RigidVertex {
+    int8_t nrm[3];  // 64ths
+    uint8_t pad;
+    uint8_t color[4];
+    float st[2];
+};
+static_assert(sizeof(RigidVertex) == 16);
+
+// A character's, all in one buffer: 16384ths, each vertex moved by one bone.
+struct SkinVertex {
+    int16_t pos[3];
+    int16_t nrm[3];
+    int16_t st[2];
+    uint8_t bone;
+    uint8_t pad[3];
+};
+static_assert(sizeof(SkinVertex) == 20);
+
+// A face's vertex as blended this frame, instead of its mesh's.
+struct BlendedVertex {
+    int16_t pos[3];
+    int16_t nrm[3];
+};
+static_assert(sizeof(BlendedVertex) == 12);
+
+// A thing in the scene as this view draws it.
+struct SceneObject {
+    float proj[8];           // type, then the 6 terms (GXGetProjectionv)
+    float lightDir[3][4];    // toward the light (NativeObject says in which space)
+    float lightColor[3][4];
+    float ambient[4], material[4];
+    uint32_t numLights;
+    uint32_t transform;      // its first bone's matrix (a prop has one)
+    uint32_t pad[2];
+};
+static_assert(sizeof(SceneObject) == 176);
+
+// A piece of one, drawn as one instance: `instance_id` is its record's number.
+struct SceneRecord {
+    uint32_t object;
+    uint32_t material;   // its row in the low half, kRecord* above
+    uint32_t blended;    // added to a vertex's number: its BlendedVertex
+};
+enum : uint32_t {
+    kRecordVertexColors = 1u << 16,  // unlit: the vertices' colors, not the material's
+    kRecordBlended = 1u << 17,       // positions and normals from the blended vertices
+};
+
+struct ObjectUniforms {
+    float fog[4], fogColor[4];
+    uint32_t numPoints, pad[3];
+    float points[16][2][4];  // the scene's point lights: eye-space position and radius; color
+};
+
+// Buffers.
+enum : uint32_t {
+    kObjectPositions,
+    kObjectVertices,
+    kObjectUniforms,
+    kObjectRecords,
+    kObjectMaterials,
+    kObjectObjects,
+    kObjectTransforms,
+    kObjectBlended,
+};
+
+// A particle system as this view draws it (NativeEmitter says what the terms
+// are). Its draw's instance number is its place in the buffer.
+struct SceneEmitter {
+    float place[3][4];
+    float right[4], up[4], forward[4];
+    float pos[4], posRange[4], vel[4], velRange[4], accel[4], emitterVel[4], emitterAccel[4];
+    float start[4], startRange[4], end[4], endRange[4];
+    float size[4];  // width and its range, height and its range
+    float growth, angle, angleRange;
+    uint32_t turning, rate, emission;  // (the first of its emissions)
+    uint32_t material, pad;
+};
+static_assert(sizeof(SceneEmitter) == 320);
+
+struct ParticleUniforms {
+    float proj[8];
+    float fog[4], fogColor[4];
+};
+
+// Buffers.
+enum : uint32_t {
+    kParticleEmitters,
+    kParticleEmissions,  // NativeEmission
+    kParticleUniforms,
+    kParticleMaterials,
+};
+
+// Function constants.
+enum : uint32_t {
+    kConstantBlended,
+    kConstantCoverage,
+    kConstantLit,
+    kConstantBicubic,
+    kConstantFog,
+    kConstantCorrected,
+    kConstantSkinned,
+};
+
+}  // namespace frontline::render

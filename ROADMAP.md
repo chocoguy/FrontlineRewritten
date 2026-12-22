@@ -65,7 +65,7 @@ The idea is push the game to levels where it would have been impossible in origi
 ### Engine
 
 - ✅ E1: Game logic out of drawing (Done: enemies you can't see now shoot as straight as the ones you can; see docs/port/draw-split-plan.md)
-- E2: Renderer from GX
+- E2: Renderer from GX (In progress; see docs/port/renderer-plan.md)
 - E3: New game save system
 - E4: Load entire levels
 - E5: Native audio

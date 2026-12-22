@@ -7,6 +7,7 @@
 #include "core/GameTypes.h"
 
 class CDMesh;
+struct DMBlendedVertex;
 #define DMGEOM_MAX_NODES 32
 
 // Which variant each switchable node shows (0xFF: none). size 0x24
@@ -15,12 +16,12 @@ struct DMGeometryState_T {
     /* 0x4 */ u8 m_variant[DMGEOM_MAX_NODES];
 };
 
-// A part to draw, optionally with its own display list (the morph blend
-// puts the blended list in the first part). size 0x8
+// A part to draw, optionally with its own vertices (the morph blend puts the
+// blended ones in the first part). size 0x8
 struct DMGeomPartData_T {
     /* 0x0 */ u16 m_part;
-    /* 0x2 */ s16 m_listSize;
-    /* 0x4 */ u8* m_list;  // NULL: the part's own
+    /* 0x2 */ u16 m_numBlended;
+    /* 0x4 */ const DMBlendedVertex* m_blended;  // NULL: the part's own
 };
 
 // Free functions

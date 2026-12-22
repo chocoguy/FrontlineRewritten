@@ -13,7 +13,6 @@
 #include "render/DynamicMeshCluster.h"
 #include "render/DynamicMeshRender.h"
 
-class CAnimMatrixCache;
 class CAnimObject;
 class CDMesh;
 class CDrawContext;
@@ -58,14 +57,6 @@ public:
             u32 field_0xB90;  // m_numParts
         };
     };
-    union {
-        u8 m_clusterObject[sizeof(DMClusterObject_T)];  // DMClusterObject_T
-        struct {
-            u32 m_numClusterMatrices;
-            u8 pad_matrices_[offsetof(DMClusterObject_T, m_matrices) - 4];
-            void* m_clusterMatrices;  // m_matrices[0]
-        };
-    };
     /* 0xCB0 */ CDMesh* m_pMesh;
     /* 0xCB4 */ CharSkel_t* m_pSkel;
     /* 0xCB8 */ CAnimObject* m_pOwner;
@@ -84,37 +75,6 @@ public:
     bool ValidState(unsigned short);  // 0x800614C8
     void Init(CAnimObject*, unsigned short);  // 0x80061530
     static void InitClass();  // 0x800615A0
-};
-
-// Returned through a hidden pointer like the original's (it has a
-// constructor); a plain 8-byte struct would come back in r3/r4 instead.
-struct CAnimMatrixCacheEntry {
-    void* vectors;   // m_vectorsPerSlot x 0x10 bytes
-    void* matrices;  // m_matricesPerSlot 3x4 matrices
-    CAnimMatrixCacheEntry() {}
-};
-
-// size 0x24
-class CAnimMatrixCache {
-public:
-    // A cache slot: its owner and how many updates it has gone unused.
-    struct Slot {
-        void* key;
-        s32 age;
-    };
-
-    /* 0x0 */ s32 m_numSlots;
-    /* 0x4 */ s32 m_vectorsPerSlot;
-    /* 0x8 */ s32 m_matricesPerSlot;
-    /* 0xC */ s32 m_buffer;  // always 0; only one buffer set is allocated
-    /* 0x10 */ Slot* m_slots;
-    /* 0x14 */ u8* m_vectorBuffers[2];
-    /* 0x1C */ u8* m_matrixBuffers[2];
-    // Matrices for `key`, taking the free or least recently used slot for a
-    // new key (isNew = true).
-    CAnimMatrixCacheEntry GetEntry(void* key, bool& isNew);  // 0x80060A04
-    void Update();  // 0x80060B38
-    CAnimMatrixCache(int, int, int);  // 0x80060B80
 };
 
 #endif

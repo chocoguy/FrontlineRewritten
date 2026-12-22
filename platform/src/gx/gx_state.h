@@ -94,6 +94,9 @@ struct TexObj {
     uint8_t maxLod;
     uint8_t linear;  // rows of texels, not blocks (NativeLinearTexture)
     uint32_t tlut;   // TLUT name
+    // When its texels were said to be there to stay (NativeTextureMade), as a
+    // count of such calls; 0: they may change at any time.
+    uint32_t made;
 };
 static_assert(sizeof(TexObj) <= sizeof(GXTexObj));
 
@@ -167,6 +170,9 @@ struct State {
 };
 
 extern State g_state;
+
+// NativeTextureMade calls so far.
+extern uint32_t g_texturesMade;
 
 // Counts changes to the vertex format (descriptors and attribute formats),
 // so the mesh cache (platform/src/mesh/) can tell when it may have changed.

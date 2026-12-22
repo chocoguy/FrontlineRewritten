@@ -30,8 +30,14 @@ public:
     /* 0xC */ bool m_owned;
 };
 
-// Blended display lists, cached per object (the least recently used entry
-// is reused); each entry has two buffers. size 0x10
+// A vertex of a blended mesh, in its lists' order.
+struct DMBlendedVertex {
+    /* 0x0 */ s16 m_pos[3];
+    /* 0x6 */ s16 m_nrm[3];
+};
+
+// Blended vertices, cached per object (the least recently used entry is
+// reused). size 0x10
 class CBlendBufferCache {
 public:
     // size 0x28
@@ -41,19 +47,22 @@ public:
         ~BufferCacheData();  // 0x800F7070
         /* 0x0 */ DMRenderObject_T* m_owner;
         /* 0x4 */ int m_age;
-        /* 0x8 */ CMemBuffer m_buffers[2];
+        /* 0x8 */ CMemBuffer m_vertices;  // DMBlendedVertex each
+        /* 0x18 */ CMemBuffer m_list;     // for DMMorphWriteList
     };
 
     CBlendBufferCache(int count, int bufferSize);
     ~CBlendBufferCache();  // 0x800F7014
     /* 0x0 */ int m_count;
     /* 0x4 */ int m_bufferSize;
-    /* 0x8 */ int m_current;  // buffer in use this frame
     /* 0xC */ BufferCacheData* m_entries;
 };
 
 // Free functions
-void DMMorphBlendDisplayLists(DMRenderObject_T*);  // 0x800F712C
+void DMMorphBlend(DMRenderObject_T*);  // 0x800F712C
+// The object's blended mesh as a GX list with the positions and normals in it
+// (what the original's blend made); returns its bytes.
+u32 DMMorphWriteList(const DMRenderObject_T*, u8** list);
 void DMMorphSetMaxActiveTargets(DMMorphObject_T*, unsigned long);  // 0x800F7618
 void DMMorphInitObject(DMMorphObject_T*, unsigned long);  // 0x800F7620
 

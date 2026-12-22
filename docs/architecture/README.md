@@ -9,6 +9,7 @@ Phase 0 made these calls before any porting started. Each one records the proble
 | [0003](0003-byte-order.md) | Byte order | CPU-read files are little-endian (the swaps turn off). GPU memory stays big-endian, as on hardware, and the Metal layer decodes it. |
 | [0004](0004-compiler-rules.md) | Compiler, types and code conventions | Where the code lives (`game/`, `sdk/`), how it's edited and checked, the types and the compiler flags. |
 | [0005](0005-update-and-drawing.md) | Update and drawing | The update produces everything a frame shows, for what's out of view too. Drawing only reads it, and a checker proves it. |
+| [0006](0006-renderer.md) | Renderer | The game describes a scene and one native renderer draws it. It replaces GX part by part, each checked against the picture before. |
 
 ## Repo shape
 
