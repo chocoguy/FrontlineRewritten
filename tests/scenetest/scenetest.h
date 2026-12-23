@@ -17,3 +17,4 @@ extern int g_failures;
 
 void TestParticles();  // particles.mm
 void TestCover();
+void TestWater();  // water.mm

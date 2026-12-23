@@ -42,7 +42,8 @@ uint64_t g_instructions[NATIVE_WORK_COUNT];  // as many, which the core's clock 
 int g_doing;
 
 constexpr const char* kParts[NATIVE_PART_COUNT] = {"sky",    "world",     "props",   "characters", "weapon", "shadows",
-                                                   "decals", "particles", "tracers", "flash",      "2d",     "movies"};
+                                                   "decals", "particles", "tracers", "flash",      "2d",     "movies",
+                                                   "water"};
 
 // Instructions the calling thread has run, or 0 if the system doesn't say.
 uint64_t ThreadInstructions() {

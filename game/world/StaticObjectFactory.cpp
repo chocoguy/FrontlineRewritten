@@ -19,6 +19,7 @@
 #include "core/Memory.h"
 #include "stdlib.h"
 #include "frontline/limits.h"
+#include "frontline/scene.h"
 
 // Template kind flags (StaticObjectTemplate::m_flags).
 #define TEMPLATE_ATTACHABLE 1
@@ -76,6 +77,7 @@ struct StaticObjectTemplate {
             CStaticMesh* mesh = new (m_mesh) CStaticMesh;
             mesh->Init(data, !loaded);
         }
+        GetMesh()->m_water = NativeWaterMesh(file);
     }
 
     void LoadMotion(const char* file) {

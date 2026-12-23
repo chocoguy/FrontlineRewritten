@@ -51,6 +51,9 @@ add_library(frontline_platform STATIC
     src/render/texture_decode.cpp
     src/render/textures.mm
     src/render/tint.cpp
+    src/render/water.mm
+    src/render/water_map.cpp
+    src/render/water_shader.cpp
     src/render/world.mm
     src/save.mm
     src/sound/clock.cpp
@@ -68,7 +71,9 @@ add_library(frontline_platform STATIC
     src/settings.cpp
     src/text.mm
     src/vi.cpp
-    src/warp.cpp)
+    src/warp.cpp
+    src/water_file.mm
+    src/water_format.mm)
 
 target_include_directories(frontline_platform PUBLIC include)
 
@@ -109,11 +114,14 @@ set_source_files_properties(
     src/render/scene_gpu.mm
     src/render/sky.mm
     src/render/textures.mm
+    src/render/water.mm
     src/render/world.mm
     src/save.mm
     src/sky_file.mm
     src/speech.mm
     src/text.mm
+    src/water_file.mm
+    src/water_format.mm
     PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 
 # The level editor's overlay (FRONTLINE_EDITOR, macOS dev builds): Dear ImGui

@@ -168,6 +168,7 @@ int main() {
     TestBetween();
     TestParticles();
     TestCover();
+    TestWater();
     std::printf(g_failures == 0 ? "all passed\n" : "%d failed\n", g_failures);
     return g_failures == 0 ? 0 : 1;
 }

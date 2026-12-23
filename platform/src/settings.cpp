@@ -28,6 +28,7 @@ bool g_fastSmoke = true;
 bool g_bicubicTextures = true;
 bool g_ambientOcclusion;
 bool g_realisticSky = true;
+bool g_realisticWater = true;
 bool g_flashLights;
 bool g_unfairAI;
 // Degrees across at 4:3; the app's Settings change it while the game runs.
@@ -83,6 +84,7 @@ int CompassOverride() {
 // FRONTLINE_DRAW_DISTANCE, FRONTLINE_LIGHTING=original|corrected, FRONTLINE_SHADOWS=off|blob,
 // FRONTLINE_TEXTURE_FILTER=bilinear|bicubic, FRONTLINE_AO=0|1,
 // FRONTLINE_FLASH_LIGHTS=0|1, FRONTLINE_SKY=original|realistic,
+// FRONTLINE_WATER=original|realistic,
 // FRONTLINE_UNFAIR_AI=0|1, FRONTLINE_TIME_OF_DAY=original|night, once,
 // over whatever the app set.
 void ApplyOverrides() {
@@ -120,6 +122,9 @@ void ApplyOverrides() {
     }
     if (const char* sky = std::getenv("FRONTLINE_SKY")) {
         g_realisticSky = std::strcmp(sky, "original") != 0;
+    }
+    if (const char* water = std::getenv("FRONTLINE_WATER")) {
+        g_realisticWater = std::strcmp(water, "original") != 0;
     }
     if (const char* filter = std::getenv("FRONTLINE_TEXTURE_FILTER")) {
         g_bicubicTextures = std::strcmp(filter, "bilinear") != 0;
@@ -162,6 +167,7 @@ void frontline::SetFastSmoke(bool on) { g_fastSmoke = on; }
 void frontline::SetBicubicTextures(bool on) { g_bicubicTextures = on; }
 void frontline::SetAmbientOcclusion(bool on) { g_ambientOcclusion = on; }
 void frontline::SetRealisticSky(bool on) { g_realisticSky = on; }
+void frontline::SetRealisticWater(bool on) { g_realisticWater = on; }
 void frontline::SetFlashLights(bool on) { g_flashLights = on; }
 void frontline::SetUnfairAI(bool on) { g_unfairAI = on; }
 
@@ -177,6 +183,8 @@ bool frontline::BicubicTextures() { return Settled() && g_bicubicTextures; }
 bool frontline::AmbientOcclusion() { return Settled() && g_ambientOcclusion; }
 
 bool frontline::RealisticSky() { return Settled() && g_realisticSky; }
+
+bool frontline::RealisticWater() { return Settled() && g_realisticWater; }
 
 int frontline::MsaaSamples() { return Settled() && g_msaa >= 4 ? 4 : 1; }
 

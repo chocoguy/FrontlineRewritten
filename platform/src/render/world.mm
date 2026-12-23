@@ -21,6 +21,8 @@
 #include "scene_gpu.h"
 #include "scene_shader.h"
 #include "types.h"
+#include "os/os_internal.h"
+#include "water.h"
 #undef BOOL
 
 namespace frontline::render {
@@ -32,11 +34,14 @@ struct Mesh {
     uint32_t firstVertex, numVertices;  // in the shared buffers, once packed
     std::vector<float> positions;       // until then
     std::vector<WorldVertex> vertices;
+    std::vector<uint32_t> materials;  // by chunk (NATIVE_WATER_MATERIAL)
+    bool water;                       // some of it is the water the GPU draws
 };
 
 struct Chunk {
     const Mesh* mesh;  // null: a number not in use
     uint32_t firstVertex, numVertices;  // a strip of the mesh's
+    uint32_t left;  // where in g_leftOut its triangles start, if some are the disc's water; else 0
 };
 
 std::vector<std::unique_ptr<Mesh>> g_meshes;  // by their first chunk
@@ -46,6 +51,10 @@ std::vector<Chunk> g_chunks;                  // by number
 // frame from the old ones.
 id<MTLBuffer> g_positions, g_vertices;
 bool g_packed;
+// The triangles of the disc's water, which the GPU's replaces (water.h): for
+// each chunk that has some, whether each of its triangles is one.
+std::vector<bool> g_leftOut;
+bool g_waterFound;  // they've been looked for, with the settings there are
 
 // The pass being put together (NativeWorldBegin to End). Kept between passes
 // for their memory.
@@ -137,12 +146,82 @@ void Pack() {
     }
 }
 
-// How many indices a chunk's strip takes as triangles.
+// Finds the disc's water among the packed meshes, and has the water's map made.
+void FindWater() {
+    g_waterFound = true;
+    g_leftOut.assign(1, false);
+    for (Chunk& c : g_chunks) {
+        c.left = 0;
+    }
+    for (const auto& m : g_meshes) {
+        m->water = false;
+    }
+    const Water* water = WaterSettings();
+    if (water == nullptr) {
+        return;
+    }
+    os::RunAside(^{
+        std::vector<WaterTriangle> level, wet;
+        const float* const positions = static_cast<const float*>(g_positions.contents);
+        for (const auto& m : g_meshes) {
+            for (uint32_t i = 0; i < m->numChunks; i++) {
+                Chunk& c = g_chunks[m->firstChunk + i];
+                if (c.numVertices < 3) {
+                    continue;
+                }
+                const bool may = std::find(water->materials.begin(), water->materials.end(), m->materials[i]) !=
+                                 water->materials.end();
+                const size_t left = g_leftOut.size();
+                bool any = false;
+                const float* p = positions + (m->firstVertex + c.firstVertex) * 3;
+                for (uint32_t v = 0; v + 2 < c.numVertices; v++, p += 3) {
+                    const bool out = may && FlatAt(p, p + 3, p + 6, water->level, water->tolerance);
+                    WaterTriangle t;
+                    std::memcpy(t.p, p, sizeof(t.p));
+                    (out ? wet : level).push_back(t);
+                    any |= out;
+                    if (may) {
+                        g_leftOut.push_back(out);
+                    }
+                }
+                if (any) {
+                    c.left = (uint32_t)left;
+                    m->water = true;
+                } else {
+                    g_leftOut.resize(left);
+                }
+            }
+        }
+        MakeWater(level, wet);
+    });
+}
+
+void Prepare() {
+    if (!g_packed) {
+        Pack();
+        g_waterFound = false;
+    }
+    if (!g_waterFound) {
+        FindWater();
+    }
+}
+
+// How many indices a chunk's strip takes as triangles, at the most.
 uint32_t NumIndices(const Chunk& c) { return (c.numVertices - 2) * 3; }
 
 // Writes them. (Strips are a third as many, and were no faster on either side.)
 uint32_t* WriteIndices(const Chunk& c, uint32_t* to) {
     const uint32_t first = c.mesh->firstVertex + c.firstVertex, count = c.numVertices - 2;
+    if (c.left != 0 && WaterOn()) {
+        for (uint32_t v = 0; v < count; v++) {
+            if (!g_leftOut[c.left + v]) {
+                *to++ = first + v + (v & 1);
+                *to++ = first + v + 1 - (v & 1);
+                *to++ = first + v + 2;
+            }
+        }
+        return to;
+    }
     for (uint32_t v = 0; v < count; v++) {
         to[v * 3] = first + v + (v & 1);
         to[v * 3 + 1] = first + v + 1 - (v & 1);
@@ -154,6 +233,9 @@ uint32_t* WriteIndices(const Chunk& c, uint32_t* to) {
 // The triangles from `from` to `to` of the indices at `offset`.
 void DrawRun(id<MTLRenderCommandEncoder> e, id<MTLBuffer> indices, uint32_t offset, uint32_t from, uint32_t to,
              uint32_t instance) {
+    if (from == to) {
+        return;  // (all of it was the disc's water)
+    }
     [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle
                   indexCount:to - from
                    indexType:MTLIndexTypeUInt32
@@ -275,7 +357,11 @@ void ResetWorld() {
     g_chunks.clear();
     g_queue.clear();
     g_darkened.clear();
+    g_leftOut.clear();
+    g_waterFound = false;
 }
+
+void WaterChanged() { g_waterFound = false; }
 
 }  // namespace frontline::render
 
@@ -299,6 +385,7 @@ extern "C" void NativeWorldLoad(const void* owner, const NativeStrip* strips, in
     mesh->numVertices = vertices;
     mesh->positions.resize(vertices * 3);
     mesh->vertices.resize(vertices);
+    mesh->materials.resize((size_t)count);
     float* pos = mesh->positions.data();
     WorldVertex* out = mesh->vertices.data();
     uint32_t base = 0;
@@ -306,6 +393,7 @@ extern "C" void NativeWorldLoad(const void* owner, const NativeStrip* strips, in
         const NativeStrip& s = strips[i];
         const uint32_t number = mesh->firstChunk + (uint32_t)i, first = base;
         chunks[i] = number;
+        mesh->materials[(size_t)i] = s.material;
         if (s.indices != nullptr) {
             const uint8_t* p = static_cast<const uint8_t*>(s.indices);
             const uint32_t n = (uint32_t)s.count;
@@ -352,10 +440,17 @@ extern "C" void NativeWorldFree(const void* owner) {
     }
 }
 
-extern "C" void NativeWorldBegin(const float view[3][4], int blended) {
-    if (!g_packed) {
-        Pack();
+extern "C" int NativeWaterIn(const void* owner) {
+    Prepare();
+    if (!WaterOn()) {
+        return 0;
     }
+    const auto at = std::find_if(g_meshes.begin(), g_meshes.end(), [&](const auto& m) { return m->owner == owner; });
+    return at != g_meshes.end() && (*at)->water;
+}
+
+extern "C" void NativeWorldBegin(const float view[3][4], int blended) {
+    Prepare();
     g_started = PartStart();
     g_blended = blended != 0;
     g_queue.clear();
@@ -422,9 +517,7 @@ extern "C" void NativeWorldEnd(void) {
 }
 
 extern "C" void NativeShadowsBegin(const float view[3][4], const NativeTexture* blob) {
-    if (!g_packed) {
-        Pack();
-    }
+    Prepare();
     g_started = PartStart();
     g_darkened.clear();
     g_shadows.clear();

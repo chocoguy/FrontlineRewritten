@@ -106,6 +106,9 @@ void SetSaveChangeCallback(SaveChangeCallback callback);
 //   realistic sky: the stage's sky is drawn by the GPU as it loads
 //     (platform/src/render/sky.h), for the stages content/levels/sky.json has;
 //     on unless turned off. FRONTLINE_SKY=original|realistic overrides it.
+//   realistic water: the stage's sea or river is drawn by the GPU
+//     (platform/src/render/water.h), for the stages content/levels/water.json
+//     has; on unless turned off. FRONTLINE_WATER=original|realistic overrides it.
 //   Unfair AI: Hard's enemies aim perfectly, sense everything, press the
 //     attack and take a third of the damage (game/native/ai/)
 //   time of day: which version of each stage plays, where a stage has one
@@ -126,6 +129,7 @@ void SetBicubicTextures(bool on);
 void SetAmbientOcclusion(bool on);
 void SetFlashLights(bool on);
 void SetRealisticSky(bool on);
+void SetRealisticWater(bool on);
 void SetUnfairAI(bool on);
 enum { kTimeOfDayOriginal = 0, kTimeOfDayNight = 1 };
 void SetTimeOfDay(int time);
@@ -174,6 +178,9 @@ bool AmbientOcclusion();
 
 // Whether stages get the sky the GPU draws.
 bool RealisticSky();
+
+// Whether stages get the water the GPU draws.
+bool RealisticWater();
 
 // Samples a pixel the renderer draws with.
 int MsaaSamples();

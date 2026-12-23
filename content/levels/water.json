@@ -1,0 +1,12 @@
+{
+  "format": "frontline-water",
+  "version": 1,
+  "default": {},
+  "stages": {
+    "6_1": {
+      "materials": ["opaque 167", "alpha 4"],
+      "hide": ["wavesurf", "wavefoam", "wavefoam02", "wavefoam03"], "area": [[-38.4, -142, 150.4, -112]],
+      "level": -22.7
+    }
+  }
+}

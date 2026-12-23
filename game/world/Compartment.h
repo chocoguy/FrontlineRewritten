@@ -122,6 +122,21 @@ public:
     /* 0x20 */ bool m_used;
 };
 
+// The water the GPU draws (frontline/scene.h NativeWaterDraw): after everything
+// solid, before what's blended.
+class CWaterBin : public CRenderBin {
+public:
+    CWaterBin() {
+        m_used = false;
+        m_type = 4;
+    }
+    virtual void Init();
+    virtual bool IsUsed() { return m_used; }
+    virtual void Link(CDmaTag*, CDmaPacket&);
+    virtual ~CWaterBin() {}
+    bool m_used;  // a compartment that's drawn has some
+};
+
 // A compartment display list (relocated in place).
 struct CPTDisplayList {
     /* 0x00 */ u16 m_flags;  // bit 0: 16-bit vertex indices

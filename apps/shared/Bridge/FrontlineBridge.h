@@ -42,6 +42,9 @@ void FrontlineSetFlashLights(bool on);
 // Realistic sky: the GPU draws each stage's sky as it loads, instead of the
 // disc's painted one. On unless turned off.
 void FrontlineSetRealisticSky(bool on);
+// Realistic water: the GPU draws the sea and rivers, with waves, instead of
+// the disc's still, tiled ones. On unless turned off.
+void FrontlineSetRealisticWater(bool on);
 // Unfair AI: on Hard, enemies with perfect aim, full awareness, extreme
 // aggression, rapid punches up close and three times the health.
 void FrontlineSetUnfairAI(bool on);

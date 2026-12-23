@@ -90,6 +90,7 @@ static CCptSimpleBin g_CptSimpleBin(2);
 static CCptSimpleBin g_CptSimpleAlphaBin(4);
 static CCptShadowCleanUpBin g_CptShadowCleanUpBin;
 static CCptShadowBin g_CptShadowBin(&g_CptShadowCleanUpBin);
+static CWaterBin g_WaterBin;
 static CTextureSwapCache g_TextureSwapCache;
 static STextureCache g_TextureCache;
 static CLightPool g_LightPool;
@@ -205,6 +206,16 @@ bool CCptSimpleBin::IsUsed() {
     return m_used;
 }
 
+void CWaterBin::Init() {
+    m_used = false;
+    CRenderBin::Init();
+}
+
+void CWaterBin::Link(CDmaTag*, CDmaPacket&) {
+    g_pFog->Apply(g_NearPlane, g_FarPlane);
+    NativeWaterDraw(g_WorldToCameraGCMatrix);
+}
+
 static inline void SetNodeBox(CVolBox& box, const CPTNode& node) {
     box.SetBasis(node.m_axisX, node.m_axisY, node.m_axisZ);
     box.SetCenter(node.m_center);
@@ -292,6 +303,9 @@ void CCompartment::Draw(CDrawContext& ctx) {
     }
     g_TexturesCached = 0;
     if (!g_config.field_0x1) {
+        if (NativeWaterIn(m_header)) {
+            g_WaterBin.m_used = true;
+        }
         PROFILE_BEGIN(PROFBIN_CPT_DRAW);
         PROFILE_BEGIN(PROFBIN_CPT_NODES);
         DrawNode(m_header->m_nodes[0], 0x3FF, *(dwi::fast_vec<CLight*>*)ctx.m_pLights);
@@ -557,6 +571,7 @@ void CCompartment::InitClass(CRenderList* renderList, CScreen* screen) {
         g_pScreen = screen;
         g_pRenderList = renderList;
         renderList->Register(g_CptSimpleBin);
+        renderList->Register(g_WaterBin);  // (before the blended ones, which have the same type)
         renderList->Register(g_CptSimpleAlphaBin);
         renderList->Register(g_CptShadowBin);
         g_LightPool.Init();
@@ -710,6 +725,21 @@ static inline void InitChunk(CPTChunk* chunk, int base) {
     }
 }
 
+// Which of whose materials it is, for the water's (NATIVE_WATER_MATERIAL).
+static unsigned MaterialNumber(const CCPTMatBin* material, const CPTHeader* own, int index) {
+    const CPTHeader* const owners[2] = {own, g_GlobalCpt.m_header};
+    for (int o = 0; o < 2; o++) {
+        for (int alpha = 0; owners[o] != NULL && alpha < 2; alpha++) {
+            const CCPTMatBin* first = alpha ? owners[o]->m_alpha : owners[o]->m_opaque;
+            const int count = alpha ? owners[o]->m_numAlpha : owners[o]->m_numOpaque;
+            if (material >= first && material < first + count) {
+                return NATIVE_WATER_MATERIAL(o == 0 ? index : -1, alpha, material - first);
+            }
+        }
+    }
+    return ~0u;
+}
+
 static inline void AddStrip(CPTChunk* chunk, std::vector<CPTChunk*>& chunks, std::vector<NativeStrip>& strips) {
     CPTDisplayList* list = chunk->m_list;
     NativeStrip strip = {};
@@ -728,7 +758,7 @@ static inline void AddStrip(CPTChunk* chunk, std::vector<CPTChunk*>& chunks, std
 
 // Makes the scene renderer's mesh of the compartment, with the chunks that
 // swap textures.
-static void LoadMesh(CPTHeader* header) {
+static void LoadMesh(CPTHeader* header, int index) {
     std::vector<CPTChunk*> chunks;
     std::vector<NativeStrip> strips;
     for (int i = 0; i < header->m_numChunks; i++) {
@@ -738,6 +768,9 @@ static void LoadMesh(CPTHeader* header) {
         for (int j = 0; j < header->m_nodes[i].m_numSwaps; j++) {
             AddStrip(&header->m_nodes[i].m_swaps[j], chunks, strips);
         }
+    }
+    for (size_t i = 0; i < chunks.size(); i++) {
+        strips[i].material = MaterialNumber(chunks[i]->m_material, header, index);
     }
     std::vector<unsigned> numbers(chunks.size());
     NativeWorldLoad(header, strips.data(), (int)strips.size(), numbers.data());
@@ -796,7 +829,7 @@ void CCompartment::Init() {
     }
 
     if (m_index >= 0) {  // (the shared compartment only has materials)
-        LoadMesh(m_header);
+        LoadMesh(m_header, m_index);
     }
 
     // The materials join the front of the ucode bins' children.

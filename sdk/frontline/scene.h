@@ -22,6 +22,7 @@ enum {
     NATIVE_PART_FLASH,       // 2D drawn before the weapon in hand (its muzzle flash)
     NATIVE_PART_2D,          // the HUD, text, fades and menus
     NATIVE_PART_MOVIES,
+    NATIVE_PART_WATER,
     NATIVE_PART_COUNT,
 };
 
@@ -103,7 +104,12 @@ typedef struct {
     int wide;       // 16-bit indices, not 8-bit
     int triangles;  // (a prop's) three vertices each, not a strip
     const void *positions, *normals, *colors, *texCoords;
+    unsigned material;  // (the level's) NATIVE_WATER_MATERIAL
 } NativeStrip;
+// Which of the level's materials a strip has, to tell the water's by:
+// `compartment` -1 for the shared one's.
+#define NATIVE_WATER_MATERIAL(compartment, alpha, number) \
+    ((unsigned)((compartment) + 1) << 20 | (unsigned)((alpha) != 0) << 16 | (unsigned)(number))
 void NativeWorldLoad(const void* owner, const NativeStrip* strips, int count, unsigned* chunks);
 void NativeWorldFree(const void* owner);
 // A light on the level, in eye space. Its brightness falls off by the angle
@@ -274,6 +280,16 @@ void NativeSkyFaces(const NativeTexture* const faces[6]);
 // game draws its own.
 int NativeSkyReady(void);
 void NativeSkyDraw(const float view[3][4]);
+
+// The water the GPU draws instead of the disc's (platform/src/render/water.h).
+// The level's own is left out of NativeWorld* by itself. Whether the
+// compartment loaded as `owner` had some, so that it's to be drawn:
+int NativeWaterIn(const void* owner);
+void NativeWaterDraw(const float view[3][4]);
+// The meshes of the disc's surf: a number for the mesh from `file`, and whether
+// that's to be left out.
+unsigned NativeWaterMesh(const char* file);
+int NativeWaterHides(unsigned mesh);
 
 // A movie's picture: a plane of 8-bit brightnesses, and two of half its size
 // each way for the blue and the red.

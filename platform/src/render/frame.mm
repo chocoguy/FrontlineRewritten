@@ -38,6 +38,7 @@
 #include "sky.h"
 #include "textures.h"
 #include "types.h"
+#include "water.h"
 #include "world.h"
 
 // What @autoreleasepool compiles to: the game's threads have no run loop to
@@ -605,6 +606,7 @@ void frontline::os::ResetRenderer() {
     ResetEffects();
     ResetOutputs();
     ResetSky();
+    ResetWater();
     ResetTextures();
     ResetWorld();
     ResetObjects();

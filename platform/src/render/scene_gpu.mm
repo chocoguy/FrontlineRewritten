@@ -12,6 +12,7 @@
 #include "os/os_internal.h"
 #include "outputs.h"
 #include "textures.h"
+#include "water.h"
 #undef BOOL
 
 namespace frontline::render {
@@ -44,7 +45,7 @@ void CompileScene(id<MTLDevice> device, id<MTLCommandQueue> queue) {
             MTLCompileOptions* options = [MTLCompileOptions new];
             options.mathMode = math;
             NSError* error = nil;
-            *to = [device newLibraryWithSource:[NSString stringWithUTF8String:kSceneShaderSource]
+            *to = [device newLibraryWithSource:[NSString stringWithFormat:@"%s%s", kSceneShaderSource, kWaterShaderSource]
                                        options:options
                                          error:&error];
             if (*to == nil) {

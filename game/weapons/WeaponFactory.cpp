@@ -26,6 +26,7 @@ CStaticMesh::CStaticMesh() {
     m_pData = NULL;
     m_lighting = true;
     m_fogging = true;
+    m_water = 0;
 }
 
 // Converts a little-endian value (the weapon files are) to the CPU's order.

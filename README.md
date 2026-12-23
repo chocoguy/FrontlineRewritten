@@ -1,7 +1,7 @@
 # Frontline: Rewritten
 ## Medal of Honor: Frontline Remastered for macOS, iOS, and tvOS (Unofficial)
 
-![alt text](https://mangogravy.com/friconsmall.jpg)
+![alt text](https://mangogravy.com/FRLogoSmall.png)
 
 [![Listed on PlayPorted](https://playported.com/badge.svg)](https://playported.com/ports/2366-medal-of-honor-frontline/)
 

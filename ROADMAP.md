@@ -84,7 +84,7 @@ Work will commence once the base game is at a satisfactory level
 
 ### Misc
 
-- FRM1: New logo
+- FRM1: New logo ✅
 - FRM2: New box art for promo
 - FRM3: Hype video for promo
 - FRM4: HD Asset upscaling will be done at the user level, otherwise normal assets apply. A "Fun" pack download will be provided that will override some assets with original ones I created.

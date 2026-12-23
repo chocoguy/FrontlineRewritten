@@ -206,7 +206,7 @@ static inline void RenderMaterials(CMSHMatBin* materials, int count, CMshSimpleB
 }
 
 void CStaticMesh::Draw(CDrawContext& ctx, int) {
-    if (g_config.noStaticMeshes) {
+    if (g_config.noStaticMeshes || NativeWaterHides(m_water)) {
         return;
     }
     g_pContext = &ctx;
@@ -323,6 +323,7 @@ CStaticMesh::CStaticMesh(StaticMesh* data, bool relocate) {
     m_pData = data;
     m_lighting = 1;
     m_fogging = 1;
+    m_water = 0;
     if (relocate) {
         Init();
     }

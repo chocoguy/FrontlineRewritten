@@ -37,6 +37,7 @@ void FrontlineSetBicubicTextures(bool on) { frontline::SetBicubicTextures(on); }
 void FrontlineSetAmbientOcclusion(bool on) { frontline::SetAmbientOcclusion(on); }
 void FrontlineSetFlashLights(bool on) { frontline::SetFlashLights(on); }
 void FrontlineSetRealisticSky(bool on) { frontline::SetRealisticSky(on); }
+void FrontlineSetRealisticWater(bool on) { frontline::SetRealisticWater(on); }
 void FrontlineSetUnfairAI(bool on) { frontline::SetUnfairAI(on); }
 void FrontlineSetTimeOfDay(int time) { frontline::SetTimeOfDay(time); }
 void FrontlineSetFieldOfView(float degrees) { frontline::SetFieldOfView(degrees); }

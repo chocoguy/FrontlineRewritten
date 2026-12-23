@@ -169,7 +169,8 @@ public:
     /* 0x8 */ u8 m_lighting : 1;
     u8 m_fogging : 1;
     u8 m_flags8 : 6;
-    /* 0x9 */ u8 unk_0x9[0x3];
+    /* 0x9 */ u8 unk_0x9;
+    /* 0xA */ u16 m_water;  // its number for NativeWaterHides, or 0
     CStaticMesh();  // 0x800D67C8 (weak)
     void DrawNode(MSHNode&, unsigned long);  // 0x800F2090
     static void SetLightVolume(BPDLightVolume*);  // 0x800F2434

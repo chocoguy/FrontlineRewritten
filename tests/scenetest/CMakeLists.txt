@@ -2,11 +2,14 @@
 # game or a GPU:
 #   cmake --build --preset ninja --target frontline_scenetest
 #   build/ninja/tests/scenetest/frontline_scenetest
-add_executable(frontline_scenetest EXCLUDE_FROM_ALL main.cpp particles.mm
+add_executable(frontline_scenetest EXCLUDE_FROM_ALL main.cpp particles.mm water.mm
     "${PROJECT_SOURCE_DIR}/platform/src/render/geometry.cpp"
     "${PROJECT_SOURCE_DIR}/platform/src/render/particles.cpp"
-    "${PROJECT_SOURCE_DIR}/platform/src/render/scene_shader.cpp")
+    "${PROJECT_SOURCE_DIR}/platform/src/render/scene_shader.cpp"
+    "${PROJECT_SOURCE_DIR}/platform/src/render/water_map.cpp"
+    "${PROJECT_SOURCE_DIR}/platform/src/render/water_shader.cpp"
+    "${PROJECT_SOURCE_DIR}/platform/src/water_format.mm")
 target_include_directories(frontline_scenetest PRIVATE "${PROJECT_SOURCE_DIR}/platform/src" "${PROJECT_SOURCE_DIR}/sdk")
-set_source_files_properties(particles.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+set_source_files_properties(particles.mm water.mm "${PROJECT_SOURCE_DIR}/platform/src/water_format.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 target_link_libraries(frontline_scenetest PRIVATE "-framework Metal" "-framework Foundation")
 set_target_properties(frontline_scenetest PROPERTIES CXX_STANDARD 20)
