@@ -9,6 +9,8 @@ namespace frontline::sound {
 
 namespace {
 
+constexpr int kPauseRamp = 160;  // 5 ms
+
 int64_t Nanoseconds() {
     return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
@@ -17,6 +19,7 @@ int64_t Nanoseconds() {
 
 Mixer::Mixer(double rate, Resampling resampling) : m_rate(rate), m_resampling(resampling) {
     BuildResampler();
+    m_reverb.SetRate(rate);
     Reset();
 }
 
@@ -32,6 +35,7 @@ void Mixer::Reset() {
     m_written.store(0, std::memory_order_release);
     m_lost = 0;
     m_waits = {};
+    m_reverb.Reset();
 }
 
 // The game's side ---------------------------------------------------------------
@@ -97,6 +101,22 @@ void Mixer::Tone(int voice, float cutoff, int ramp) {
     c.voice = (uint8_t)voice;
     c.ramp = ramp;
     c.cutoff = cutoff;
+    Push(c);
+}
+
+void Mixer::Send(int voice, float send, int ramp) {
+    Command c = {};
+    c.kind = Command::kSend;
+    c.voice = (uint8_t)voice;
+    c.ramp = ramp;
+    c.send = send;
+    Push(c);
+}
+
+void Mixer::Room(const NativeRoom& room) {
+    Command c = {};
+    c.kind = Command::kRoom;
+    c.room = room;
     Push(c);
 }
 
@@ -214,6 +234,8 @@ void Mixer::Do(const Command& c) {
         std::memset(v.buffer, 0, sizeof(float) * kBefore);
         v.have = kBefore;
         v.volume.Set(0.0f, 0);
+        v.send.Set(0.0f, 0);
+        v.moving.Set(s.rate > 0.0 ? 1.0f : 0.0f, 0);
         for (Ramp& r : v.pan) {
             r.Set(0.0f, 0);
         }
@@ -244,6 +266,7 @@ void Mixer::Do(const Command& c) {
             for (int s = 0; s < kSpeakers; s++) {
                 v.tail[s] = v.tail[s] * left + v.last * v.volume.now * v.pan[s].now;
             }
+            v.tailSend = v.tailSend * left + v.last * v.volume.now * v.send.now;
             v.tailLeft = v.tailLength = fade;
             v.on = false;
             Publish(v, c.voice, true);
@@ -258,6 +281,9 @@ void Mixer::Do(const Command& c) {
         }
         break;
     case Command::kRate:
+        if ((c.rate > 0.0) != (v.rate > 0.0)) {
+            v.moving.Set(c.rate > 0.0 ? 1.0f : 0.0f, Frames(kPauseRamp));
+        }
         v.rate = c.rate;
         v.step = Step(c.rate);
         break;
@@ -267,11 +293,18 @@ void Mixer::Do(const Command& c) {
         v.retune = true;
         break;
     }
+    case Command::kSend:
+        v.send.Set(c.send, Frames(c.ramp));
+        break;
+    case Command::kRoom:
+        m_reverb.Set(c.room);
+        break;
     }
 }
 
 void Mixer::SetRate(double rate) {
     m_rate = rate;
+    m_reverb.SetRate(rate);
     for (Voice& v : m_voices) {
         v.step = Step(v.rate);
         v.retune = true;
@@ -341,6 +374,16 @@ void Mixer::Fill(Voice& v, int index, int need) {
 }
 
 void Mixer::Mix(Voice& v, int index, float* const* speakers, int offset, int frames) {
+    if (v.step == 0 && v.moving.left == 0 && v.moving.now == 0.0f) {  // paused
+        v.last = 0.0f;
+        v.tone.down.Skip(frames);
+        v.volume.Skip(frames);
+        v.send.Skip(frames);
+        for (Ramp& r : v.pan) {
+            r.Skip(frames);
+        }
+        return;
+    }
     // A stream with nothing left to hear waits, and begins with its next sample
     // rather than after the silence read ahead.
     if (v.format == NATIVE_SOUND_STREAM && v.silent >= v.have &&
@@ -352,6 +395,7 @@ void Mixer::Mix(Voice& v, int index, float* const* speakers, int offset, int fra
         v.tone.on = false;
         v.tone.down.Skip(frames);
         v.volume.Skip(frames);
+        v.send.Skip(frames);
         for (Ramp& r : v.pan) {
             r.Skip(frames);
         }
@@ -371,6 +415,12 @@ void Mixer::Mix(Voice& v, int index, float* const* speakers, int offset, int fra
         v.tone.Process(mono, frames, m_rate, v.retune);
         v.retune = false;
     }
+    if (v.moving.left > 0) {
+        for (int i = 0; i < frames; i++) {
+            v.moving.Skip(1);
+            mono[i] *= v.moving.now;
+        }
+    }
     v.last = mono[frames - 1];
     v.phase = end & 0xFFFFFFFFu;
     v.have -= moved;
@@ -384,6 +434,12 @@ void Mixer::Mix(Voice& v, int index, float* const* speakers, int offset, int fra
     } else {
         for (int i = 0; i < frames; i++) {
             mono[i] *= v.volume.now;
+        }
+    }
+    if (v.send.left > 0 || v.send.now != 0.0f) {
+        for (int i = 0; i < frames; i++) {
+            v.send.Skip(1);
+            m_send[offset + i] += mono[i] * v.send.now;
         }
     }
     for (int s = 0; s < kSpeakers; s++) {
@@ -423,29 +479,50 @@ void Mixer::MixTail(Voice& v, float* const* speakers, int offset, int frames) {
             }
         }
     }
+    if (v.tailSend != 0.0f) {
+        const float unit = v.tailSend / (float)v.tailLength;
+        for (int i = 0; i < n; i++) {
+            m_send[offset + i] += unit * (float)(v.tailLeft - 1 - i);
+        }
+    }
     v.tailLeft -= n;
     if (v.tailLeft == 0) {
         std::memset(v.tail, 0, sizeof(v.tail));
+        v.tailSend = 0.0f;
     }
 }
 
-void Mixer::Render(float* const speakers[kSpeakers], int frames, int first, int end) {
+void Mixer::Render(float* const speakers[kSpeakers], int frames) {
     Commands();
-    for (int i = first; i < end; i++) {
-        Voice& v = m_voices[i];
-        const bool was = v.on;
-        for (int at = 0; at < frames && (v.on || v.tailLeft > 0); at += kBlock) {
-            const int n = std::min(kBlock, frames - at);
-            if (v.tailLeft > 0) {
-                MixTail(v, speakers, at, n);
+    for (int from = 0; from < frames; from += kPiece) {
+        const int piece = std::min(kPiece, frames - from);
+        float* out[kSpeakers];
+        for (int s = 0; s < kSpeakers; s++) {
+            out[s] = speakers[s] + from;
+        }
+        std::memset(m_send, 0, piece * sizeof(float));
+        for (int i = 0; i < kVoices; i++) {
+            Voice& v = m_voices[i];
+            const bool was = v.on;
+            for (int at = 0; at < piece && (v.on || v.tailLeft > 0); at += kBlock) {
+                const int n = std::min(kBlock, piece - at);
+                if (v.tailLeft > 0) {
+                    MixTail(v, out, at, n);
+                }
+                if (v.on) {
+                    Mix(v, i, out, at, n);
+                }
             }
-            if (v.on) {
-                Mix(v, i, speakers, at, n);
+            if (was) {
+                Publish(v, i, !v.on);
             }
         }
-        if (was) {
-            Publish(v, i, !v.on);
+        if (m_onlyRoom) {
+            for (int s = 0; s < kSpeakers; s++) {
+                std::memset(out[s], 0, piece * sizeof(float));
+            }
         }
+        m_reverb.Process(m_send, out, piece);
     }
 }
 

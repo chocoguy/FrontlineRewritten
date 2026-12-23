@@ -76,7 +76,7 @@ Implemented in `platform/src/os/` as planned, with these details:
 
 ## Revisions from E5
 
-- **The mixer runs on the output device's thread (2026-12-22),** not on the game's side of the baton. The game's calls become commands in a lock-free queue, and each voice's position comes back in an atomic word. The render callback still never takes the baton. It does take one unfair lock, which the game's side holds for microseconds when it lets go of sample memory. See [native-audio-plan.md](../port/native-audio-plan.md).
+- **The mixer runs on the output device's thread (2026-12-22),** not on the game's side of the baton. The game's calls become commands in a lock-free queue, and each voice's position comes back in an atomic word. The render callback still never takes the baton. It does take one unfair lock, which the game's side holds for microseconds when it lets go of sample memory. See [0009](0009-sound.md).
 - **The sound library's tick is an interrupt 100 times a second** (`platform/src/sound/clock.cpp`). It no longer depends on how full a buffer is.
 
 ## Consequences

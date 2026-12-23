@@ -13,6 +13,9 @@
 //   layers to both sides that go where he looks.
 // Single player only: with several players each sound has its own listener.
 //
+// What the player's own gun, steps and reloads do echoes in the room too, and
+// they have no place, so their events are kept as well.
+//
 // An event's place is also where walls and distance reach it from
 // (audio/Surroundings.h): all its voices, wherever they're panned.
 #ifndef _GAME_PLACEMENT_H_
@@ -34,8 +37,9 @@ struct How {
     float range;             // how fast it fades with distance: 1 as most, 0 not at all
     bool loud;               // a shot or a blast: heard late from far off
     const ISceneNode* from;  // the object that makes it, which doesn't block it
+    float clear;             // nor does what's this near it (m)
     How(float height = 0.0f, const ISceneNode* from = 0, bool loud = false, float range = 1.0f)
-        : height(height), range(range), loud(loud), from(from) {}
+        : height(height), range(range), loud(loud), from(from), clear(0.3f) {}
 };
 
 // How high above its position an object sounds: a soldier's mouth, or the
@@ -67,11 +71,20 @@ extern int g_running;
 // given).
 bool Azimuth(int handle, int given, s8* place, u16* azimuth);
 // What the walls and the distance do to an event's sounds now (untouched if it
-// has no place), and how late one that starts now is (s).
+// has no place), how much of them the room echoes, and how late one that starts
+// now is (s).
 surroundings::Air Through(int handle);
+float Echo(int handle);
+// How much louder than the disc has it an event is: guns and blasts, by the
+// stage (content/levels/sound.json). With several players too.
+float Boost(int handle);
 float Delay(int handle);
-// Forgets everything (a level's start).
+// Forgets everything (a level's start), the stage's loudness too.
 void Reset();
+// The stage's loudness, as it loads.
+void SetLoudness(int mission, int stage);
+// How far off an enemy's gun sounds, for one that's `distance` away.
+float GunDistance(float distance);
 // FRONTLINE_SOUND_TRACE=1: a line for each sound that starts and each time it's
 // panned again: its event, the azimuth it was given, where it is (its place, or
 // "turns" with the world, or "nowhere"), and in degrees the azimuth it has now

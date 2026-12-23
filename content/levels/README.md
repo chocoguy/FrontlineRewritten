@@ -23,6 +23,13 @@ Color palette setting on Vivid, each stage's changes to it, and `"original"` for
 the original picture (D-Day). Its format is in `platform/src/grade.h`; the level editor's Level
 window tunes and saves it.
 
+`sound.json` is how loud each stage is, in dB against the disc: everything (`all`), gunshots on top
+(`guns`), explosions and the scripts' distant guns (`blasts`), how much of the loudest tops is
+rounded off before the limiter turns everything down (`squeeze`: more is louder and rougher, up to
+12), and how much farther off enemy guns are heard (`reach`, a factor). `"default"` is for every
+stage; D-Day (6_1, 6_2) has its own, much louder. It's read as a stage loads, so a restart hears a
+change. The code is `platform/src/loudness.mm`.
+
 `ranks.json` gives enemies ranks (contractor, grunt, guard, NCO, officer) with looks and guns to
 match: each stage's branches, the dress of every body and uniform, the looks and gun rule of each
 rank, and how ranks are handed out. `tools/ranks.py survey` shows what it gives each stage's

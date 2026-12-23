@@ -11,6 +11,7 @@
 //   of 5.1's channels.
 // - FRONTLINE_SPEAKERS=6 without a device (headless): the output has 5.1, so
 //   the Surround setting uses it.
+// - FRONTLINE_REVERB=only plays the room's echoes without the sounds themselves.
 // - FRONTLINE_LIMITER=off clips instead, for comparison.
 
 #include "engine.h"
@@ -26,7 +27,7 @@
 #include <cstring>
 #include <new>
 
-#include "limiter.h"
+#include "master.h"
 #include "mixer.h"
 
 namespace frontline::sound {
@@ -49,7 +50,7 @@ bool g_device;
 
 // Under the lock.
 Output g_output;
-Limiter g_limiter;
+Master g_master;
 float g_speakers[kSpeakers][kBlock];
 
 std::atomic<uint32_t> g_buffers;  // the device has asked for
@@ -205,13 +206,11 @@ void RenderLocked(float* const* output, int frames) {
             h.behind = std::max({h.behind, Peak(g_speakers[NATIVE_SPEAKER_BACK_LEFT], n),
                                  Peak(g_speakers[NATIVE_SPEAKER_BACK_RIGHT], n)});
         }
-        if (g_limit) {
-            g_limiter.Process(out, numSpeakers, n);
-            if (g_log) {
-                g_health.gain = std::min(g_health.gain, g_limiter.Gain());
-                g_health.limited += g_limiter.Gain() < 1.0f;
-                g_health.blocks++;
-            }
+        g_master.Process(out, numSpeakers, n, g_limit);
+        if (g_log && g_limit) {
+            g_health.gain = std::min(g_health.gain, g_master.Gain());
+            g_health.limited += g_master.Gain() < 1.0f;
+            g_health.blocks++;
         }
         for (int s = 0; s < numSpeakers; s++) {
             for (int i = 0; i < n; i++) {
@@ -271,17 +270,19 @@ void StartEngine(bool device) {
         }
     }
     g_device = device;
-    g_limiter.SetRate(g_output.rate);
+    g_master.SetRate(g_output.rate);
     g_mixer = new (g_storage) Mixer(g_output.rate, Resampling::kSinc);
+    const char* reverb = std::getenv("FRONTLINE_REVERB");
+    g_mixer->OnlyRoom(reverb != nullptr && std::strcmp(reverb, "only") == 0);
 }
 
 void SetOutput(const Output& output) {
     Locked lock;
     if (output.rate != g_output.rate) {
         g_mixer->SetRate(output.rate);
-        g_limiter.SetRate(output.rate);
+        g_master.SetRate(output.rate);
     } else if (output.surround != g_output.surround) {
-        g_limiter.Reset();
+        g_master.SetRate(output.rate);
     }
     g_output = output;
     g_numSpeakers.store(output.surround ? kSpeakers : 2);
@@ -336,7 +337,7 @@ void ResetEngine() {
     if (g_mixer != nullptr) {
         Locked lock;
         g_mixer->Reset();
-        g_limiter.Reset();
+        g_master.Reset();
     }
 }
 
@@ -368,6 +369,16 @@ void NativeSoundVolume(int voice, float volume, int ramp) { g_mixer->Volume(voic
 void NativeSoundPan(int voice, const float pan[NATIVE_SPEAKERS], int ramp) { g_mixer->Pan(voice, pan, ramp); }
 void NativeSoundRate(int voice, double rate) { g_mixer->Rate(voice, rate); }
 void NativeSoundTone(int voice, float cutoff, int ramp) { g_mixer->Tone(voice, cutoff, ramp); }
+void NativeSoundSend(int voice, float send, int ramp) { g_mixer->Send(voice, send, ramp); }
+void NativeSoundRoom(const NativeRoom* room) {
+    if (g_mixer != nullptr) {
+        g_mixer->Room(*room);
+    }
+}
+void NativeSoundMaster(float gain, float squeeze) {
+    Locked lock;
+    g_master.Set(gain, squeeze);
+}
 int NativeSoundSpace(int voice) { return g_mixer->Space(voice); }
 int NativeSoundEnded(int voice) { return g_mixer->Ended(voice); }
 int NativeSoundPosition(int voice) { return g_mixer->Position(voice); }

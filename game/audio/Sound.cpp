@@ -1137,6 +1137,7 @@ void LoadLevelSoundModules(int mission, int stage) {
     }
     g_soundMapSingleton.Init(mission, stage);
     frontline::imports::LoadSoundBanks();  // Rewritten: the speech banks, and any borrowed from other stages
+    frontline::placement::SetLoudness(mission, stage);
     s_speechBank = 0;
     s_speechDonor = -1;
 }

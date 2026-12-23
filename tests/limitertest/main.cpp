@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "limiter.h"
+#include "master.h"
 
 namespace {
 
@@ -130,6 +131,53 @@ void AttackAndRelease(double rate) {
     EXPECT(out[0][2 * n - 1] == 1000.0f, "sample %f long after", out[0][2 * n - 1]);
 }
 
+// The master: as it comes with nothing asked, louder with a gain, never past the
+// ceiling, and with the squeeze less of the rest turned down.
+void Loudness() {
+    std::printf("loudness\n");
+    using frontline::sound::Master;
+    const double rate = 48000;
+    const auto run = [&](Signal x, float gain, float squeeze, float* least = nullptr) {
+        Master m;
+        m.SetRate(rate);
+        m.Set(gain, squeeze);
+        for (size_t at = 0; at < x[0].size(); at += 480) {
+            float* p[2] = {&x[0][at], &x[1][at]};
+            m.Process(p, 2, (int)std::min<size_t>(480, x[0].size() - at));
+            if (least != nullptr && at > rate / 2) {
+                *least = std::min(*least, m.Gain());
+            }
+        }
+        return x;
+    };
+    const auto peak = [&](const Signal& x) {
+        float most = 0;
+        for (size_t i = (size_t)rate / 2; i < x[0].size(); i++) {
+            most = std::max(most, std::fabs(x[0][i]));
+        }
+        return most;
+    };
+    const Signal quiet = Sine(48000, rate, 5000, 440, {1.0, -0.5}), loud = Sine(48000, rate, 55000, 440, {1.0, 1.0});
+    EXPECT(run(quiet, 1, 1) == Run(quiet, rate), "a master that's asked nothing does something");
+    const float twice = peak(run(quiet, 2, 1));
+    EXPECT(std::fabs(twice - 10000) < 20, "twice as loud is %f of 5000", twice);
+    const float rounded = peak(run(quiet, 2, 2));
+    EXPECT(std::fabs(rounded - 10000) < 20, "a quiet sound is squeezed to %f", rounded);
+    float plain = 1, squeezed = 1;
+    const float a = peak(run(loud, 1, 1, &plain)), b = peak(run(loud, 1, 2, &squeezed));
+    EXPECT(a <= Limiter::kCeiling * 1.0001f && b <= Limiter::kCeiling * 1.0001f && b > Limiter::kCeiling * 0.9f, "peaks %f %f", a, b);
+    EXPECT(plain < 0.57f && squeezed > 0.99f, "limited to %f, squeezed to %f", plain, squeezed);
+    // The rounding only ever goes up, and without a corner.
+    float before = 0, step = 1;
+    for (float x = 0; x < 70000; x += 10) {
+        const float y = Master::Round(x, 2), now = (y - before) / 10;
+        EXPECT(x == 0 || (now >= -1e-3f && now < step + 0.01f), "at %.0f it rises by %f after %f", x, now, step);
+        EXPECT(Master::Round(-x, 2) == -y, "not the same below 0");
+        step = x == 0 ? 1 : now;
+        before = y;
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -142,6 +190,7 @@ int main() {
     }
     LoudStaysUnderCeiling(24000, 2);
     Linked();
+    Loudness();
     if (g_failures != 0) {
         std::printf("%d failures\n", g_failures);
         return 1;

@@ -12,6 +12,7 @@ Phase 0 made these calls before any porting started. Each one records the proble
 | [0006](0006-renderer.md) | Renderer | The game describes a scene and one native renderer draws it. It has replaced GX. |
 | [0007](0007-saves.md) | Saves | Readable files with named, checked values, described once for writing and reading. The platform keeps them, never half written. |
 | [0008](0008-whole-levels.md) | Whole levels | Every piece of a level is loaded before play, drawn and solid. A short table names the few that can't be shown together. |
+| [0009](0009-sound.md) | Sound | EA's event system picks the sounds and one mixer of ours plays them, on the device's thread. The level around the player shapes them: walls, distance, echoes. |
 
 ## Repo shape
 
@@ -23,7 +24,7 @@ FrontlineRewritten/
 │                  frontline/ (the hooks between them)
 ├── platform/      the GameCube system libraries' replacements (OS, audio, pads), the saves, and the renderer, on Metal
 ├── apps/          the Mac, iPhone/iPad and Apple TV apps, the headless runner, the installer
-├── content/       Rewritten's own data (level overlays, the color grade)
+├── content/       Rewritten's own data (level overlays, the color grade, how loud each stage is)
 ├── tests/         native tests and the disc data check
 ├── tools/         extract_dol.py, smoke.py, codecheck.py, bsdis.py, bpd.py, extract_textures.py, ...
 ├── orig/          your disc (gitignored)

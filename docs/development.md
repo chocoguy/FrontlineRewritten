@@ -72,6 +72,7 @@ The code in `game/` and `sdk/` is ours to change directly; there's no GameCube b
   ```sh
   python3 tools/codecheck.py compare build/codecheck/before.json build/codecheck/after.json
   ```
+- **Sound:** record a run with `FRONTLINE_AUDIO_DUMP=<file.wav>`, headless too. `FRONTLINE_SOUND_TRACE=1` says where each sound is and what the walls, the distance and the room do to it. What to compare with and how is in [0009](architecture/0009-sound.md). How loud each stage is: `content/levels/sound.json`.
 - **Behavior:** play it in the app. Headless traces help find out why (`FRONTLINE_AI_TRACE`, `FRONTLINE_WEAPON_TRACE`, `FRONTLINE_REGEN_TRACE`, `FRONTLINE_GRENADE_TRACE`, `FRONTLINE_HIT_TRACE`, and `FRONTLINE_SHOT_TRACE` for how well enemies shoot, in view and out of it).
 
 ## Tools

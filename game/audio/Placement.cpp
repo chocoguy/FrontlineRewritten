@@ -22,7 +22,7 @@ int g_running = -1;
 
 namespace {
 
-enum { kPlaces = 2, kEvents = 128, kFresh = 12 };  // kFresh: frames a test of the walls is good for
+enum { kPlaces = 2, kEvents = 192, kFresh = 12 };  // kFresh: frames a test of the walls is good for
 
 struct Place {
     u16 azimuth;  // what the event was given for it
@@ -41,6 +41,8 @@ struct Event {
     How how;  // the first place's, as the rest
     surroundings::Walls walls;
     bool speech;
+    float echo;   // how much of it the room echoes
+    float boost;  // and how much louder it is
     float delay;
     int heard;  // the last frame a voice of its played
 };
@@ -48,6 +50,9 @@ Event s_events[kEvents];
 unsigned s_clock;
 
 Event s_next;  // for the next event
+
+const NativeLoudness kAsItComes = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+NativeLoudness s_loudness = kAsItComes;
 
 // The player as last heard of: where, and which way is right and ahead.
 struct {
@@ -105,7 +110,7 @@ void FirstWalls(Event& e) {
             return;
         }
     }
-    surroundings::Test(e.walls, at, e.how.from, true);
+    surroundings::Test(e.walls, at, e.how.from, e.how.clear, true);
 }
 
 void TraceAir(const char* what, const Event& e) {
@@ -121,7 +126,7 @@ void TraceAir(const char* what, const Event& e) {
 }
 
 // The one longest untouched makes room. (A tracked sound is touched every
-// frame, and the rest are over long before 128 others have begun.)
+// frame, and the rest are over long before so many others have begun.)
 Event* Add(int handle) {
     Event* oldest = &s_events[0];
     for (int i = 1; i < kEvents; i++) {
@@ -134,6 +139,28 @@ Event* Add(int handle) {
     return oldest;
 }
 
+// How much of an event the room echoes (E5.7), to be tuned by ear: its number and
+// category say what it is. Music, menus, pickups and the lines in the player's
+// ear have none; the disc has the same for everything.
+float EchoOf(const Event& e, const int* event) {
+    switch (event[0]) {
+    case 1: return 1.0f;   // a gun, the player's too
+    case 3: return 0.8f;   // an impact
+    case 4: return 0.5f;   // steps, the player's too
+    case 5: return 0.3f;   // a bullet passing
+    case 6: return 0.5f;   // a reload, the player's too
+    case 7:
+    case 14:
+    case 15: return !e.turns ? 0.0f : e.speech ? 0.5f : e.how.loud ? 1.0f : 0.6f;
+    default: return 0.0f;
+    }
+}
+
+float BoostOf(const Event& e, const int* event) {
+    // (Event 1's sound 0x18 is a grenade's pin.)
+    return event[0] == 1 && event[1] != 0x18 ? s_loudness.guns : e.how.loud ? s_loudness.blasts : 1.0f;
+}
+
 }  // namespace
 
 float HeightOf(ISceneNode* node) {
@@ -142,6 +169,9 @@ float HeightOf(ISceneNode* node) {
 
 u16 PlaceNext(const CVector3& pos, const CPlayerObject* player, const How& how) {
     const u16 azimuth = GetAzimuth(pos, player);
+    if (s_next.numPlaces == 0) {
+        s_next.how = how;
+    }
     if (!g_bInMultiplayerMode && s_next.numPlaces < kPlaces) {
         Place& p = s_next.places[s_next.numPlaces++];
         p.azimuth = azimuth;
@@ -151,7 +181,6 @@ u16 PlaceNext(const CVector3& pos, const CPlayerObject* player, const How& how) 
         s_next.turns = true;
         s_next.heading = Heading(player);
         if (s_next.numPlaces == 1 && s_listener.set) {
-            s_next.how = how;
             FirstWalls(s_next);
         }
     }
@@ -166,15 +195,19 @@ void TurnNext() {
 }
 
 void Begin(int handle, const int* event) {
-    if (s_next.turns && s_listener.set) {
+    const bool speech = (event[0] == 7 || event[0] == 14) && event[1] == 1;  // category 1: dialogue
+    s_next.speech = speech;
+    const float echo = s_listener.set ? EchoOf(s_next, event) : 0.0f;
+    const float boost = BoostOf(s_next, event);
+    if ((s_listener.set && (s_next.turns || echo > 0.0f)) || boost != 1.0f) {
         Event* e = Add(handle);
         *e = s_next;
         e->handle = handle;
         e->used = ++s_clock;
         e->heard = surroundings::Now();
-        // Events 7 and 14's category 1: dialogue.
         e->number = event[0];
-        e->speech = (event[0] == 7 || event[0] == 14) && event[1] == 1;
+        e->echo = echo;
+        e->boost = boost;
         if (e->numPlaces > 0) {
             if (e->how.loud) {
                 e->delay = surroundings::Delay(surroundings::DistanceTo(Source(*e)));
@@ -194,7 +227,10 @@ void Move(int handle, const CVector3& pos, int azimuth, const How& how) {
     Event* e = Find(handle);
     if (e == NULL) {
         e = Add(handle);
+        e->echo = 0.5f;
+        e->boost = 1.0f;
     }
+    e->turns = true;
     e->numPlaces = 1;
     e->places[0].azimuth = (u16)azimuth;
     e->places[0].x = pos.x;
@@ -229,7 +265,7 @@ static void KeepWalls() {
         }
         const float before = next->walls.target;
         const bool first = !next->walls.tested;
-        if (!surroundings::Test(next->walls, Source(*next), next->how.from, false)) {
+        if (!surroundings::Test(next->walls, Source(*next), next->how.from, next->how.clear, false)) {
             break;
         }
         if (first || next->walls.target != before) {
@@ -280,6 +316,34 @@ surroundings::Air Through(int handle) {
     return surroundings::Through(e->walls, surroundings::DistanceTo(Source(*e)), e->how.range, e->speech);
 }
 
+float Echo(int handle) {
+    const Event* e = s_listener.set ? Find(handle) : NULL;
+    if (e == NULL) {
+        return 0.0f;
+    }
+    // From farther off, more of what's heard is the room.
+    const float distance = e->numPlaces > 0 ? surroundings::DistanceTo(Source(*e)) : 0.0f;
+    return e->echo * (1.0f + 0.5f * (distance < 20.0f ? distance / 20.0f : 1.0f));
+}
+
+float Boost(int handle) {
+    const Event* e = Find(handle);
+    return e != NULL ? e->boost : 1.0f;
+}
+
+float GunDistance(float distance) {
+    // The disc's curve for them falls from full to nothing between 1 and 70 m,
+    // half of it by 25; from 30 m on it's stretched, so guns up to 130 m away are
+    // still heard.
+    distance /= s_loudness.reach;
+    return distance > 30.0f ? 30.0f + (distance - 30.0f) * 0.4f : distance;
+}
+
+void SetLoudness(int mission, int stage) {
+    NativeLoudnessFor(mission, stage, &s_loudness);
+    NativeSoundMaster(s_loudness.all, s_loudness.squeeze);
+}
+
 float Delay(int handle) {
     const Event* e = s_listener.set ? Find(handle) : NULL;
     return e != NULL ? e->delay : 0.0f;
@@ -291,7 +355,7 @@ bool Azimuth(int handle, int given, s8* place, u16* azimuth) {
         return given != 0;  // as given: each sound was placed for the player nearest it
     }
     const Event* e = s_listener.set ? Find(handle) : NULL;
-    if (e == NULL) {
+    if (e == NULL || !e->turns) {
         return false;
     }
     if (*place < 0) {
@@ -328,6 +392,9 @@ void Trace(const char* what, int voice, int handle, int given, int place, bool p
 void Reset() {
     memset((void*)s_events, 0, sizeof(s_events));
     s_listener.set = false;
+    surroundings::Reset();
+    s_loudness = kAsItComes;
+    NativeSoundMaster(1.0f, 1.0f);
     s_clock = 0;
     Drop();
 }

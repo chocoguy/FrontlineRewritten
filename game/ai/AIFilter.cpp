@@ -29,6 +29,9 @@
 #include "script/ScriptObject.h"
 #include "script/ScriptTypes.h"
 #include "collision/Collision.h"
+#include "collision/CollisionContact.h"
+#include "collision/CollisionDatabase.h"
+#include "collision/SurfaceType.h"
 #include "collision/VolFiber.h"
 #include "math/Line.h"
 #include "math/Matrix.h"
@@ -709,6 +712,49 @@ int CAIFilterGlobal::CheckVisionLinePast(const CAIFilterRealPosition& from, cons
         blocked = g_scene.VisitAllStaticObjects(checker);
     }
     return blocked;
+}
+
+float CAIFilterGlobal::FindVisionBlock(const CAIFilterRealPosition& from, const CAIFilterRealPosition& to,
+                                       int* surface) {
+    ISceneNode* world = (ISceneNode*)g_scene.m_world;
+    const IVolume* volume = world != NULL ? world->GetWorldBoundingVolume((ISceneNode::EVolumeType)0) : NULL;
+    if (volume == NULL) {
+        return -1.0f;
+    }
+    float found = -1.0f;
+    float start = 0.0f;
+    // A fiber finds the nearest polygon, those that don't block sight too: on
+    // from those.
+    for (int past = 0; past < 6 && found < 0.0f; past++) {
+        AILine line(CAIFilterRealPosition(from.field_0x0 + start * (to.field_0x0 - from.field_0x0),
+                                          from.field_0x4 + start * (to.field_0x4 - from.field_0x4),
+                                          from.field_0x8 + start * (to.field_0x8 - from.field_0x8)), to);
+        CVolFiber fiber(line.Line());
+        CCollision collision;
+        if (volume->TestCollision(fiber, collision, true) == 1 || collision.m_pContacts == NULL) {
+            break;
+        }
+        const CDBTri* tri = (const CDBTri*)collision.m_pContacts->m_pPoly;
+        const float at = start + collision.m_fraction * (1.0f - start);
+        if (tri == NULL || !tri->m_lineSkip) {
+            found = at;
+            *surface = tri != NULL && tri->m_surfaceType >= 0 ? CSurfaceType::GetSoundIndex(tri->m_surfaceType)
+                                                              : (int)kNoSurface;
+        }
+        start = at + 0.0005f;
+        if (start >= 1.0f) {
+            break;
+        }
+    }
+    AILine line(from, to);
+    CVolFiber fiber(line.Line());
+    MechanicCollisionChecker checker(fiber, false, true, 1.0f, NULL);
+    g_scene.VisitAllStaticObjects(checker);
+    if (checker.m_closest < (found < 0.0f ? 1.0f : found)) {
+        found = checker.m_closest;
+        *surface = kMechanic;
+    }
+    return found;
 }
 
 bool CAIFilterGlobal::CheckVisionLineToWorld(const CAIFilterRealPosition& from, const CAIFilterRealPosition& to) {

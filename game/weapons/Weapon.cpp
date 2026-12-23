@@ -103,15 +103,9 @@ static bool PlaceGuns() {
     return s_on && !g_bInMultiplayerMode;
 }
 
-// Such a gun's distance for its sound (1/256 m). The disc's curve for them falls
-// from full to nothing between 1 and 70 m, half of it by 25; from 30 m on it's
-// stretched, so guns up to 130 m away are still heard.
+// Such a gun's distance for its sound (1/256 m).
 static int GunDistance(const CVector3& d) {
-    float distance = d.Length();
-    if (distance > 30.0f) {
-        distance = 30.0f + (distance - 30.0f) * 0.4f;
-    }
-    const int units = (int)(distance * 256.0f);
+    const int units = (int)(frontline::placement::GunDistance(d.Length()) * 256.0f);
     return units < 0x7FFD ? units : 0x7FFD;
 }
 
@@ -207,7 +201,12 @@ void CWeapon::FireBullet() {
             // Heard from the shooter and from the round.
             CPlayerObject* listener = g_scene.GetPlayer(0);
             CVector3 pos;
-            m_pHolder->GetPosition(pos);
+            const bool gun = m_pProperties->m_isProjectile != 0 && !tankGun;
+            if (gun) {
+                pos = m_aimOrigin;  // the muzzle
+            } else {
+                m_pHolder->GetPosition(pos);
+            }
             sound[3] = GetAzimuth(pos, listener);
             shooter = pos;
             CVector3 ear;
@@ -215,7 +214,6 @@ void CWeapon::FireBullet() {
             pos.x -= ear.x;
             pos.y -= ear.y;
             pos.z -= ear.z;
-            const bool gun = m_pProperties->m_isProjectile != 0 && !tankGun;
             sound[5] = gun ? GunDistance(pos) : SoundDistance(pos);
             bullet->GetPosition(pos);
             sound[4] = GetAzimuth(pos, listener);
@@ -237,8 +235,11 @@ void CWeapon::FireBullet() {
         AEMS_SendEvent(&stop);
         frontline::imports::RouteNextSound(route);
         if (placed) {
-            frontline::placement::PlaceNext(shooter, g_scene.GetPlayer(0),
-                                            frontline::placement::How(1.4f, m_pHolder, true));
+            // (A mounted gun, or its slit, stands right in front of the muzzle.)
+            const bool gun = m_pProperties->m_isProjectile != 0 && !tankGun;
+            frontline::placement::How how(gun ? 0.0f : 1.4f, m_pHolder, true);
+            how.clear = gun ? 1.0f : how.clear;
+            frontline::placement::PlaceNext(shooter, g_scene.GetPlayer(0), how);
             frontline::placement::PlaceNext(round, g_scene.GetPlayer(0));
         }
         AEMS_SendEvent(sound);

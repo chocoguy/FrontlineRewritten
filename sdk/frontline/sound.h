@@ -60,6 +60,31 @@ void NativeSoundRate(int voice, double rate);
 // nothing does, as when a voice starts.
 #define NATIVE_SOUND_OPEN 20000.0f
 void NativeSoundTone(int voice, float cutoff, int ramp);
+// How much of the voice, after its volume, the room below echoes; 0 as it starts.
+void NativeSoundSend(int voice, float send, int ramp);
+
+// The room the sounds are in. A change is smooth, and what rings from the last
+// one rings on.
+typedef struct {
+    float level;   // the echoes' power as an amplitude: 1 is as loud as the sound itself; 0 for none
+    float decay;   // seconds till they're 60 dB down
+    float bright;  // at 5 kHz, that much of it (0 to 1)
+    float size;    // m between its walls
+    int mono;
+} NativeRoom;
+void NativeSoundRoom(const NativeRoom* room);
+
+// How loud a stage is (content/levels/sound.json; platform/src/loudness.mm).
+typedef struct {
+    float all;      // gain for everything
+    float guns;     // for shots, on top; and for explosions
+    float blasts;
+    float squeeze;  // how far past full scale tops are rounded off, before the limiter turns all down
+    float reach;    // enemy guns are heard from that much farther off
+} NativeLoudness;
+void NativeLoudnessFor(int mission, int stage, NativeLoudness* out);
+// The mixer's part of it: the first and the fourth (1 and 1: as it comes).
+void NativeSoundMaster(float gain, float squeeze);
 
 // Asks for 5.1 when the output has the speakers for it, or for stereo. How many
 // speakers there are now: 2, or NATIVE_SPEAKERS. That changes on its own, with

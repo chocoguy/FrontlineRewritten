@@ -194,6 +194,11 @@ public:
     static int CheckVisionLineToEnvironment(const CAIFilterRealPosition&, const CAIFilterRealPosition&, CAIFilterObject*);  // 0x8005C370
     // Rewritten: the same, past one object (a sound's own: audio/Surroundings.cpp).
     static int CheckVisionLinePast(const CAIFilterRealPosition&, const CAIFilterRealPosition&, const ISceneNode* past);
+    // Rewritten: how far along the line (0 to 1) what blocks sight is, -1 if
+    // nothing does, and what it's made of: CSurfaceType's sound, kNoSurface for
+    // what has none, kMechanic for a door or a prop.
+    enum { kNoSurface = -1, kMechanic = -2 };
+    static float FindVisionBlock(const CAIFilterRealPosition&, const CAIFilterRealPosition&, int* surface);
     // Rewritten's squad AI (game/ai/enhanced/NavGraph.cpp): the vision test
     // against the level's static world only, without mechanics (doors,
     // props). True when blocked. Game thread only: the collision tree's

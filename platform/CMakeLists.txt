@@ -13,6 +13,7 @@ add_library(frontline_platform STATIC
     src/editor/editor_ui.mm
     src/game_hooks.cpp
     src/grade.mm
+    src/loudness.mm
     src/key_icons.mm
     src/mods.cpp
     src/mtx.cpp
@@ -53,9 +54,11 @@ add_library(frontline_platform STATIC
     src/sound/decode.cpp
     src/sound/engine.cpp
     src/sound/limiter.cpp
+    src/sound/master.cpp
     src/sound/mixer.cpp
     src/sound/output.cpp
     src/sound/resample.cpp
+    src/sound/reverb.cpp
     src/sound/speakers.cpp
     src/speech.mm
     src/settings.cpp

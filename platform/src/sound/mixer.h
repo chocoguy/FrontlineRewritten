@@ -5,7 +5,7 @@
 // Two threads at most: the game's and the one that mixes (or two that take
 // turns at it, under a lock: engine.h). Commands and streams' samples go one way through queues with
 // one writer and one reader; how far each voice has played comes back in an
-// atomic word. Neither side waits or allocates. The object is big (about 4 MB):
+// atomic word. Neither side waits or allocates. The object is big (about 6 MB):
 // keep it in static memory.
 #pragma once
 
@@ -15,6 +15,7 @@
 #include "decode.h"
 #include "frontline/sound.h"
 #include "resample.h"
+#include "reverb.h"
 
 namespace frontline::sound {
 
@@ -33,6 +34,8 @@ public:
     void Pan(int voice, const float* pan, int ramp);
     void Rate(int voice, double rate);
     void Tone(int voice, float cutoff, int ramp);
+    void Send(int voice, float send, int ramp);
+    void Room(const NativeRoom& room);
     int Space(int voice) const;
     int Feed(int voice, const float* samples, int count);
     bool Ended(int voice) const;
@@ -40,14 +43,17 @@ public:
     // Commands lost to a full queue: the mixing thread stood still for seconds.
     uint32_t Lost() const { return m_lost; }
 
-    // The mixing side: adds `frames` frames of voices first..end-1 to the
-    // speakers' buffers. Every waiting command is carried out first.
-    void Render(float* const speakers[kSpeakers], int frames, int first = 0, int end = kVoices);
+    // The mixing side: adds `frames` frames to the speakers' buffers. Every
+    // waiting command is carried out first.
+    void Render(float* const speakers[kSpeakers], int frames);
     // Carries out the waiting commands without mixing.
     void Commands();
 
     // Another output rate; what plays goes on. On the mixing side.
     void SetRate(double rate);
+
+    // Only the room's echoes are heard, not the sounds themselves (to judge them by).
+    void OnlyRoom(bool only) { m_onlyRoom = only; }
 
     // Silence, with empty queues. Neither side may be running.
     void Reset();
@@ -63,6 +69,7 @@ public:
 
 private:
     static constexpr int kBlock = 64;  // frames mixed at a time
+    static constexpr int kPiece = 512;  // and all the voices' into the room
     static constexpr int kMaxStep = 8;
     static constexpr int kBuffer = kBlock * kMaxStep + kTaps + 8;
     static constexpr uint32_t kRing = 1u << 13;  // a stream's samples
@@ -76,7 +83,7 @@ private:
     };
 
     struct Command {
-        enum Kind : uint8_t { kStart, kStop, kVolume, kPan, kRate, kTone } kind;
+        enum Kind : uint8_t { kStart, kStop, kVolume, kPan, kRate, kTone, kSend, kRoom } kind;
         uint8_t voice;
         int ramp;
         uint32_t serial;    // kStart
@@ -90,6 +97,8 @@ private:
             float pan[kSpeakers];
             double rate;
             float cutoff;
+            float send;
+            NativeRoom room;
         };
     };
 
@@ -118,11 +127,12 @@ private:
         int silent;            // a stream's: how many of the buffer's last samples are no data
         int have;              // samples in the buffer; the one at the position is kBefore in
         float last;            // the last output, before its gains
-        Ramp volume, pan[kSpeakers];
+        Ramp volume, send, pan[kSpeakers];
+        Ramp moving;  // 0 while its rate is (the game pauses sounds so), or its last sample would hum on and click
         ToneFilter tone;
         bool retune;  // the output's rate has changed
         // What a stopped sound leaves: its last level, fading.
-        float tail[kSpeakers];
+        float tail[kSpeakers], tailSend;
         int tailLeft, tailLength;
         float buffer[kBuffer];
     };
@@ -145,6 +155,9 @@ private:
     const Resampling m_resampling;
 
     Voice m_voices[kVoices];
+    Reverb m_reverb;
+    float m_send[kPiece];  // to it
+    bool m_onlyRoom = false;
 
     alignas(64) std::atomic<uint32_t> m_written{0};
     alignas(64) std::atomic<uint32_t> m_read{0};

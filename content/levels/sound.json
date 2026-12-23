@@ -1,0 +1,9 @@
+{
+  "format": "frontline-sound",
+  "version": 1,
+  "default": { "all": 0, "guns": 3, "blasts": 3, "squeeze": 3, "reach": 1 },
+  "stages": {
+    "6_1": { "all": 6, "guns": 6, "blasts": 6, "squeeze": 6, "reach": 1.5 },
+    "6_2": { "all": 6, "guns": 6, "blasts": 6, "squeeze": 6, "reach": 1.5 }
+  }
+}

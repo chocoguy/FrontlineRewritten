@@ -17,8 +17,9 @@ struct SNDDRVVOICE {
     int event;    // the AEMS event that started its sound, -1 none (audio/Placement.h)
     s8 place;     // which of the event's places it's at, -1 none
     u16 azimuth;  // as last panned
-    float gain;   // what the walls and the distance leave of it (audio/Surroundings.h)
+    float gain;   // what the walls and the distance leave of it, and how much louder it is made
     float cutoff;
+    float echo;   // how much of it the room echoes
     int late;     // ticks its sound started late by; it stops as late
     u32 stopAt;   // sndgs.serverTicks to stop at, once asked; 0 not yet
 };

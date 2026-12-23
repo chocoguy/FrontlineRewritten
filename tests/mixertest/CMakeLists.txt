@@ -7,8 +7,10 @@ set(_sources main.cpp engine.cpp
     "${PROJECT_SOURCE_DIR}/platform/src/sound/decode.cpp"
     "${PROJECT_SOURCE_DIR}/platform/src/sound/engine.cpp"
     "${PROJECT_SOURCE_DIR}/platform/src/sound/limiter.cpp"
+    "${PROJECT_SOURCE_DIR}/platform/src/sound/master.cpp"
     "${PROJECT_SOURCE_DIR}/platform/src/sound/mixer.cpp"
     "${PROJECT_SOURCE_DIR}/platform/src/sound/resample.cpp"
+    "${PROJECT_SOURCE_DIR}/platform/src/sound/reverb.cpp"
     "${PROJECT_SOURCE_DIR}/platform/src/sound/speakers.cpp")
 foreach(_test frontline_mixertest frontline_mixertest_tsan)
     add_executable(${_test} EXCLUDE_FROM_ALL ${_sources})

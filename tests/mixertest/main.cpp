@@ -4,6 +4,7 @@
 //   build/ninja/tests/mixertest/frontline_mixertest
 
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -312,6 +313,239 @@ void Tones() {
     EXPECT(wrong == 0, "%d samples of a late sound wrong", wrong);
 }
 
+// Paused (its rate 0), a sound fades out rather than hold its last sample, and
+// goes on where it was.
+void Pauses() {
+    std::printf("pauses\n");
+    auto m = Make(48000, Resampling::kSinc);
+    NativeSound s = {};
+    s.format = NATIVE_SOUND_STREAM;
+    s.rate = 48000;
+    std::vector<float> sine(8000);
+    for (int i = 0; i < 8000; i++) {
+        sine[i] = 10000.0f * (float)std::cos(2 * M_PI * 100 * i / 48000);
+    }
+    m->Start(4, s);
+    m->Volume(4, 1.0f, 0);
+    m->Pan(4, kLeft, 0);
+    m->Feed(4, sine.data(), 8000);
+    Out out;
+    out.Render(*m, 960);  // two whole turns: at the top
+    m->Rate(4, 0.0);
+    out.Render(*m, 4800);
+    const int at = m->Position(4);
+    m->Rate(4, 48000.0);
+    out.Render(*m, 2400);
+    const auto& x = out.Left();
+    float step = 0;
+    for (size_t i = 100; i < x.size(); i++) {
+        step = std::max(step, std::fabs(x[i] - x[i - 1]));
+    }
+    EXPECT(step < 200.0f, "it clicks: a step of %.0f", step);
+    EXPECT(std::fabs(x[1100]) > 1.0f && x[960 + 300] == 0.0f && x[5700] == 0.0f, "paused, it's at %f", x[5700]);
+    EXPECT(m->Position(4) > at, "it doesn't go on");
+    float off = 0;
+    for (size_t i = 5760 + 300; i < x.size(); i++) {
+        off = std::max(off, std::fabs(x[i] - sine[i - 4800]));
+    }
+    EXPECT(off < 20.0f, "afterwards it's off by %f", off);
+}
+
+// The room's echoes of a sound: noise (or a tone at `hz`) for `burst` seconds,
+// then what rings, as two speakers hear it.
+struct Echoes {
+    std::vector<float> side[2];
+    std::vector<float> back;
+    double power;  // of all the echoes, over the sound's own
+    double rate;
+
+    // What's left after `at` seconds (Schroeder's backward sum), in dB.
+    double Left(double at) const {
+        double all = 0, after = 0;
+        for (const auto& x : side) {
+            for (size_t i = 0; i < x.size(); i++) {
+                const double e = (double)x[i] * x[i];
+                all += e;
+                after += i >= at * rate ? e : 0;
+            }
+        }
+        return 10 * std::log10(after / all);
+    }
+};
+
+Echoes Echo(const NativeRoom& room, double rate, double hz = 0, double burst = 0.02) {
+    auto m = Make(rate, Resampling::kSinc);
+    m->OnlyRoom(true);
+    m->Room(room);
+    NativeSound s = {};
+    s.format = NATIVE_SOUND_STREAM;
+    s.rate = rate;
+    const int n = (int)(burst * rate);
+    std::vector<float> x(n);
+    uint32_t r = 7;
+    double own = 0;
+    for (int i = 0; i < n; i++) {
+        if (i % (int)(rate / 44100) == 0) {  // (as much below 22 kHz at any rate)
+            r = r * 1664525 + 1013904223;
+        }
+        x[i] = hz > 0 ? 8000.0f * (float)(std::sin(2 * M_PI * hz * i / rate) * std::sin(M_PI * i / n)) : (float)(int32_t)r * (8000.0f / 0x1p31f);
+        own += (double)x[i] * x[i];
+    }
+    m->Start(2, s);
+    m->Volume(2, 1.0f, 0);
+    m->Send(2, 1.0f, 0);
+    m->Pan(2, kLeft, 0);
+    m->Feed(2, x.data(), n);
+    Out out;
+    out.Render(*m, (int)(rate * (room.decay * 1.3 + 0.3)), 480);
+    Echoes e;
+    e.rate = rate;
+    double sum = 0;
+    for (int side = 0; side < 2; side++) {
+        const auto &front = out.data[side], &back = out.data[NATIVE_SPEAKER_BACK_LEFT + side];
+        for (size_t i = 0; i < front.size(); i++) {
+            e.side[side].push_back(front[i] + back[i] * (float)M_SQRT1_2);
+            sum += (double)e.side[side][i] * e.side[side][i];
+        }
+    }
+    e.back = out.data[NATIVE_SPEAKER_BACK_LEFT];
+    e.power = sum / own;
+    return e;
+}
+
+void Room() {
+    std::printf("the room\n");
+    // As long and as strong as asked, in a small room, a hall and a street, at
+    // any output's rate.
+    for (double rate : {44100.0, 48000.0, 96000.0}) {
+        for (const NativeRoom& room : {NativeRoom{0.5f, 0.4f, 0.99f, 3.0f, 0}, NativeRoom{0.5f, 1.2f, 0.99f, 4.0f, 0},
+                                       NativeRoom{0.5f, 3.0f, 0.99f, 12.0f, 0}, NativeRoom{0.5f, 1.0f, 0.99f, 25.0f, 0}}) {
+            const Echoes e = Echo(room, rate);
+            // (From 5 dB down to 35, as rooms are measured.)
+            double t5 = 0, t35 = 0;
+            for (double at = 0.0; at < room.decay * 1.2; at += 0.005) {
+                const double left = e.Left(at);
+                t5 = left > -5 ? at : t5;
+                t35 = left > -35 ? at : t35;
+            }
+            const double decay = (t35 - t5) * 2, power = 10 * std::log10(e.power / 0.25);
+            EXPECT(std::fabs(decay / room.decay - 1) < 0.15, "%.0f Hz, %.0f m: %.2f s for %.2f", rate, room.size, decay, room.decay);
+            EXPECT(std::fabs(power) < 2.0, "%.0f Hz, %.0f m, %.1f s: %.1f dB off its strength", rate, room.size, room.decay, power);
+            // Dense: like noise, not single echoes, once each path is walked
+            // twice. (Of noise a third lies past its deviation.)
+            const int from = (int)((0.02 + 4 * std::max(room.size, 3.5f) / 343) * rate), window = (int)(0.04 * rate);
+            double square = 0;
+            int past = 0;
+            for (int i = 0; i < window; i++) {
+                square += (double)e.side[0][from + i] * e.side[0][from + i];
+            }
+            for (int i = 0; i < window; i++) {
+                past += (double)e.side[0][from + i] * e.side[0][from + i] > square / window;
+            }
+            EXPECT(past > window * 0.26, "%.0f Hz, %.0f m: density %.2f", rate, room.size, past / (window * 0.317));
+        }
+    }
+    // Treble fades sooner.
+    const NativeRoom hall = {0.5f, 2.0f, 0.5f, 8.0f, 0};
+    const double low = Echo(hall, 48000, 500, 0.05).Left(0.5), high = Echo(hall, 48000, 5000, 0.05).Left(0.5);
+    EXPECT(std::fabs(low + 14) < 3 && std::fabs(high + 28) < 5, "half a second later 500 Hz is at %.1f dB, 5 kHz at %.1f", low, high);
+
+    // Both sides hear another echo, mono the same, and none behind.
+    Echoes e = Echo(hall, 48000);
+    double both = 0, own = 0;
+    for (size_t i = 0; i < e.side[0].size(); i++) {
+        both += (double)e.side[0][i] * e.side[1][i];
+        own += (double)e.side[0][i] * e.side[0][i];
+    }
+    EXPECT(std::fabs(both / own) < 0.2, "the sides are %.2f alike", both / own);
+    NativeRoom mono = hall;
+    mono.mono = 1;
+    const double wide = e.power;
+    e = Echo(mono, 48000);
+    EXPECT(e.side[0] == e.side[1] && e.back == std::vector<float>(e.back.size(), 0.0f), "mono isn't");
+    EXPECT(std::fabs(10 * std::log10(e.power / wide)) < 1, "mono is %.1f dB off", 10 * std::log10(e.power / wide));
+
+    // What isn't sent isn't touched, bit for bit; what no room is, neither.
+    const std::vector<uint8_t> data = Plain(3000, 6);
+    Out outs[3];
+    for (int i = 0; i < 3; i++) {
+        auto m = Make(48000, Resampling::kSinc);
+        if (i == 1) {
+            m->Room(hall);
+        }
+        Play(*m, 0, Adpcm(data, 3000, 32000));
+        m->Send(0, i == 2 ? 1.0f : 0.0f, 0);
+        outs[i].Render(*m, 5000);
+    }
+    EXPECT(outs[0].data[0] == outs[1].data[0] && outs[0].data[0] == outs[2].data[0], "a dry sound has changed");
+
+    // Another room: what rings goes on as it was, but for the new sounds'. Then
+    // silence, and not a trace of a level that was held.
+    auto stays = Make(48000, Resampling::kSinc), moves = Make(48000, Resampling::kSinc);
+    Out outStays, outMoves;
+    for (auto [m, out] : {std::pair{stays.get(), &outStays}, std::pair{moves.get(), &outMoves}}) {
+        m->OnlyRoom(true);
+        m->Room(hall);
+        Play(*m, 0, Adpcm(data, 3000, 32000));
+        m->Send(0, 1.0f, 0);
+        out->Render(*m, 9600);
+    }
+    NativeRoom cell = hall;
+    cell.size = 3.0f;
+    moves->Room(cell);
+    outStays.Render(*stays, 19200);
+    outMoves.Render(*moves, 19200);
+    float off = 0;
+    for (size_t i = 0; i < outStays.Left().size(); i++) {
+        off = std::max(off, std::fabs(outStays.Left()[i] - outMoves.Left()[i]));
+    }
+    EXPECT(off < 1.0f, "another room changes what rings by %f", off);
+    Out rest;
+    rest.Render(*moves, 48000 * 6);
+    EXPECT(rest.Left().back() == 0.0f, "never silent: %g", rest.Left().back());
+
+    auto held = Make(48000, Resampling::kSinc);
+    held->OnlyRoom(true);
+    held->Room(hall);
+    NativeSound s = {};
+    s.format = NATIVE_SOUND_STREAM;
+    s.rate = 48000;
+    const std::vector<float> ones(8000, 10000.0f);
+    held->Start(1, s);
+    held->Volume(1, 1.0f, 0);
+    held->Send(1, 1.0f, 0);
+    Out steady;
+    for (int i = 0; i < 30; i++) {
+        held->Feed(1, ones.data(), 4800);
+        steady.Render(*held, 4800);
+    }
+    float left = 0;
+    for (size_t i = steady.Left().size() - 4800; i < steady.Left().size(); i++) {
+        left = std::max(left, std::fabs(steady.Left()[i]));
+    }
+    EXPECT(left < 30.0f, "a level held for three seconds rings at %f", left);
+
+    // What it costs: both rooms ringing.
+    static Reverb reverb;
+    reverb.SetRate(48000);
+    std::vector<float> noise(480), sides[kSpeakers];
+    float* p[kSpeakers];
+    for (int i = 0; i < kSpeakers; i++) {
+        sides[i].resize(480);
+        p[i] = sides[i].data();
+    }
+    for (int i = 0; i < 480; i++) {
+        noise[i] = (float)(i * 7919 % 4001 - 2000);
+    }
+    const auto began = std::chrono::steady_clock::now();
+    for (int i = 0; i < 1000; i++) {
+        reverb.Set(i / 50 % 2 ? hall : cell);
+        reverb.Process(noise.data(), p, 480);
+    }
+    const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
+    std::printf("  10 s of it took %.0f ms\n", took * 1000);
+}
+
 void Streams() {
     std::printf("streams\n");
     auto m = Make(32000, Resampling::kLinear);
@@ -477,6 +711,8 @@ void Threads() {
             break;
         case 5:
             m.Tone(v, 100.0f + random(30000), random(400));
+            m.Send(v, random(100) * 0.01f, random(400));
+            m.Room({random(100) * 0.01f, 0.1f + random(30) * 0.1f, 0.5f, 2.0f + random(20), 0});
             break;
         }
         fed += m.Feed(63, chunk.data(), std::min(1000, m.Space(63)));
@@ -634,6 +870,8 @@ int main() {
     Loops();
     Gains();
     Tones();
+    Pauses();
+    Room();
     Streams();
     Quality();
     Speakers();

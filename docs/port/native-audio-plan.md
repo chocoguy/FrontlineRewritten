@@ -19,8 +19,8 @@ Hand-maintained. Plan approved 2026-12-22. One mixer of ours replaces the emulat
 | E5.4 | Sounds stay put when the player turns | done 2026-12-22 |
 | E5.5 | A stage's speech banks load up front (left from E4) | done 2026-12-23 |
 | E5.6 | Walls and distance; enemy guns are where they are | done 2026-12-23 |
-| E5.7 | Reverb by place | |
-| E5.8 | Tuning by ear, docs (an ADR, 0009) | |
+| E5.7 | Reverb by place | done 2026-12-23 |
+| E5.8 | Tuning by ear, docs ([0009](../architecture/0009-sound.md)) | done 2026-12-23; D-Day's own tuning comes later |
 
 The user commits after each step.
 
@@ -259,7 +259,7 @@ Each `Load<n>.abk` holds one man's shouts (pain, death, combat, ...) and sometim
 
 ### Found on the way
 
-- **A paused sound holds its last sample,** so the output rests at some constant level while paused, not at 0 (up to a third of full scale). A constant can't be heard, but the steps into and out of it can click. The original mixer did the same (`build/e4-reference`). For E5.8.
+- **A paused sound holds its last sample,** so the output rests at some constant level while paused, not at 0 (up to a third of full scale). A constant can't be heard, but the steps into and out of it can click. The original mixer did the same (`build/e4-reference`). Fixed in E5.8.
 - **The speech catalog stopped at Load10,** so 4_1's and 4_2's Load11 are in neither `catalog.json` nor `addresses.json`, and the speech director doesn't know them as voices. The catalog now covers every bank; `tools/speech.py catalog --rerun`, then `addresses`, would add them. What the two hold, and which is worth adding, is in [speech-plan.md](speech-plan.md) under Open.
 
 ### Switches
@@ -316,3 +316,100 @@ Now they're placed in single player. The curve falls from 0.72 at 1 m to 0.63 at
 - `FRONTLINE_OCCLUSION=0`, `FRONTLINE_DISTANCE=0`, `FRONTLINE_ENEMY_GUNS=middle`.
 - `FRONTLINE_SOUND_TRACE=1` also prints `[air]` lines: what each placed event got, when that changes, and the lines tested each second. `[place]` lines have the volume.
 - `FRONTLINE_SOUND_AT=<right>,<ahead>,<up>[,stop|,gun]` plays an explosion (or a rifle) every four seconds, that many meters from where the player starts.
+
+## E5.7: reverb by place (2026-12-23)
+
+Single player only, like the walls. The game measures the room around the player (`Room()` in `game/audio/Surroundings.cpp`), and the mixer echoes in it (`platform/src/sound/reverb.cpp`).
+
+### Measuring the place
+
+- **34 lines around the player's eyes,** two a frame, so all of them in 0.3 s: three rings at different heights, one straight up and one down, 45 m long. They stop at what blocks sight, as the walls' lines do.
+- **What they give:** how much is open, how big it is (the middle distance, so a corridor is as wide as it is, not as long), and what it's made of.
+- **Materials come from the disc.** Each collision polygon names its surface, for footsteps and impacts. Stone swallows 8% of the sound, metal 10, wood 15, earth 45, grass 55, and an opening all of it. Which number is which was worked out from where they are and what flies off them; the unsure ones are small and get 22%.
+- **Length and strength** follow the usual formulas for rooms (Eyring's). The strength is squeezed, or a cell would drown and a street be dead.
+- **Moving:** the echoes follow over about a second. Put somewhere else at once (a level's start), they do too.
+
+| Where | Open | Size | Echoes | Last |
+|---|---|---|---|---|
+| 5_2, metal and stone rooms | 0% | 4 m | −6 dB | 1.6 s |
+| 3_3, the tunnel at the start | 7–18% | 2–7 m | −5 to −9 dB | 0.5–1.2 s |
+| 3_2, a room in a house | 28% | 4 m | −8 dB | 0.5 s |
+| 6_2, a trench | 55% | 13 m | −12 dB | 0.7 s |
+| 1_1, a street | 48% | 15 m | −14 dB | 0.5–0.9 s |
+| 2_1, open country | 91% | 41 m | −33 dB | 0.6 s |
+| 6_1, the beach | 100% | | none | |
+
+(Against the sound itself, all the echoes together.)
+
+### What echoes
+
+The disc's sends are all the same, so it goes by the kind of event (`EchoOf` in `Placement.cpp`): guns and blasts in full, the player's own gun too; impacts 0.8; other sounds with a place 0.6; steps, reloads and dialogue 0.5; a passing bullet 0.3. Up to half more from 20 m away on, where more of what's heard is the room. Music, menus, pickups, movies and voices without a place have none.
+
+### The reverb
+
+- **A feedback delay network** of 16 lines, at the output's rate, in stereo or to 5.1's four corners.
+- **Two rooms.** The lines' lengths are the room's size, and changing them would bend the pitch of what rings. So another size (a third bigger or smaller) is a second room: new sounds go there, and the first rings out.
+- **A steady level doesn't ring,** so a paused sound's held sample (E5.5) doesn't either.
+- **Cost:** 0.25% of one core with both rooms ringing.
+
+### Checked
+
+- **The mixer test:** the decay is within 15% of what's asked and the strength within 2 dB, from 3 to 25 m, at 44.1, 48 and 96 kHz; the echoes are dense; treble fades sooner; a sound that isn't sent is bit for bit as before; what rings isn't touched by a change of room; silence comes back exactly. Also under the Thread Sanitizer.
+- **All 19 stages** walked, with sensible rooms in each (the table).
+- **The player's shots** echo, in 1_1 19 dB below the shot.
+- **Mono** is the same on both sides; **5.1** has the echoes in the four corners and none in the center.
+- **Restarting** after deaths in four stages.
+- **6_2's limiter** works 2% harder than without (0.73 against 0.75 on average).
+- **Cost on the game's side:** with the walls, 170 lines and 2 to 3 ms a second; the worst second 8 ms.
+- **The ten test programs, and `smoke.py`** on the menus and all 19 stages, and 3_3 and 6_2 again in 5.1.
+- **By ear:** the user likes it (2026-12-23). `kEcho` in `Surroundings.cpp` is the overall strength.
+- **Seen once:** with 19 copies started right after a build, one crashed inside macOS's own shader cache (`MTLCompilerFSCache`), before its stage had loaded. Not in the game's code, and not again since.
+
+### Switches
+
+- `FRONTLINE_REVERB=0` turns it off; `FRONTLINE_REVERB=only` plays the echoes without the sounds.
+- `FRONTLINE_SOUND_TRACE=1` also prints `[room]` lines: what was measured, when that changes.
+
+## E5.8: tuning by ear
+
+### Louder guns, and D-Day's own mix (2026-12-23)
+
+The user liked the echoes, wanted gunshots and explosions a bit louder everywhere, and D-Day much louder: it had become quieter.
+
+**What was measured** (loudness as the ear weighs it, in LUFS; 1 is about a dB): the boat ride hadn't changed (−16). From two minutes into 6_1 the beach had lost 0.7 to 1.3, and 6_2 about 0.5, because enemy guns are at their real distance since E5.6. The limiter already held 6_2 down by 5 dB, so turning a gun up only turned everything else down.
+
+- **`content/levels/sound.json`** has each stage's loudness, read as it loads (`platform/src/loudness.mm`). `"default"` is for every stage: guns and blasts +3 dB. 6_1 and 6_2 have their own: everything +6, guns and blasts another +6, and enemy guns heard from half as far again.
+- **Guns and blasts** are told apart by event (`BoostOf` in `Placement.cpp`): event 1 but for the grenade's pin; and what's marked loud (thrown weapons' blasts, scripts' sounds 59 and 61, bank 448). With several players too.
+- **The squeeze** (`platform/src/sound/master.h`) rounds the tops off before the limiter has to turn everything down: 3 dB everywhere, 6 on D-Day. Without anything asked, the sound is bit for bit as before. The menus have none of this.
+
+| | Before | Now |
+|---|---|---|
+| 6_1, the boat ride | −15.6 LUFS | −9.6 |
+| 6_1, the beach | −8.8 | −4.2 |
+| 6_2 | −8.7 | −4.3 |
+| 1_1, its loudest three seconds | −7.3 | −5.5 |
+| 2_2 | −10.2 | −8.6 |
+| 3_3 and 5_1, hardly a shot | −18.4, −19.3 | −18.3, −19.0 |
+
+Runs differ by up to 1 on their own. Another 2 dB on D-Day gained 1 and was mostly rougher.
+
+- **Checked:** the master's test (`tests/limitertest`); restarting after a death on D-Day; the ten test programs, and `smoke.py` on the menus and all 19 stages, and 3_3 and 6_2 again in 5.1.
+- **Not checked:** by ear; multiplayer (warping into its maps crashes, as it always has).
+- `FRONTLINE_LOUDNESS=<all>,<guns>,<blasts>,<squeeze>,<reach>` instead of the file.
+
+### Muffled machine guns (2026-12-23)
+
+The user: near the bunkers on D-Day the machine guns sound too muffled. **They muffled themselves.** A mounted gun is an object of its own, half a meter in front of its muzzle, so every line from the player to the gunner ended on it. In the first minute at the bunkers that was 44 of 69 shots, in full.
+
+- **Now a shot is heard from its muzzle,** and what's within a meter of it doesn't block it (`How::clear`). It counts for every stage's mounted guns and firing slits.
+- **6_1:** none of 38 shots is blocked in full, 4 in part. 1_1's gunners, 42 m off with houses in between, still are.
+
+### Pausing (2026-12-23)
+
+A paused sound held its last sample, so the output froze somewhere, in one try at 22% of full scale, and clicked in and out. A voice whose rate goes to 0 now fades out over 5 ms, and fades in where it was. In 1_1 and 6_2 a pause is silence, exactly.
+
+### Left for later
+
+- **D-Day's own tuning** (the user, 2026-12-23): `content/levels/sound.json` has its loudness; how much walls and distance take is the same for every stage so far (the top of `Surroundings.cpp`), and would have to become a stage's own if 6_1 and 6_2 need less. To listen for: the bunkers' guns again, and voices under the guns.
+- **5.1 on real speakers, and multiplayer.**
+- **4_1's eleventh speech bank** as a voice ([speech-plan.md](speech-plan.md), Open).

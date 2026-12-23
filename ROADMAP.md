@@ -78,7 +78,7 @@ Work will commence once the base game is at a satisfactory level
 - ✅ E2: Renderer from GX (Done: GX is gone and one native renderer draws everything; see docs/port/renderer-plan.md)
 - ✅ E3: New game save system (Done: autosave, named saves with our own screens, and a level format ready for GP15 and GP1; see docs/port/save-plan.md)
 - ✅ E4: Load entire levels (Done: a level's walls, floors and collision are all there from the start; see docs/port/load-levels-plan.md)
-- E5: Native audio and Improved Atmospheric Sound
+- ✅ E5: Native audio and Improved Atmospheric Sound (Done: one native mixer with real 5.1, and sounds that stay put, echo by place and are muffled by walls and distance; see docs/port/native-audio-plan.md)
 - E6: asset conversion to modern system
 
 

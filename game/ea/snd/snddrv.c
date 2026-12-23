@@ -20,6 +20,8 @@ enum { FORMAT_XA = 10, FORMAT_ADPCM = 0x12 };
 
 void SNDDRV_dmcallback(u32 req);
 
+static NativeRoom room;  // the mixer's (audio/Surroundings.h)
+
 static inline CHANPUB* chanpub(int voice) {
     return &sndgs.voices[voice];
 }
@@ -174,6 +176,8 @@ int SNDPLATFORM_init() {
         SNDARAM_setpool(sndgs.opts.caps.aramBase, sndgs.opts.caps.aramSize);
     }
     memset(snddrv.voices, 0, sizeof(snddrv.voices));
+    memset(&room, 0, sizeof(room));
+    NativeSoundRoom(&room);
     snddrv.ticks = 0;
     OSCreateThread(&snddrv.thread, (void* (*)(void*))SNDDRV_thread, NULL, snddrv.stack + sizeof(snddrv.stack),
                    sizeof(snddrv.stack), 1, 1);
@@ -265,11 +269,30 @@ static bool muffle(int voice, int ramp) {
             NativeSoundTone(v->chanVoice[i], air.cutoff, ramp);
         }
     }
-    if (ramp == 0 || air.gain > d->gain * 1.02f || air.gain < d->gain * 0.98f) {
-        d->gain = air.gain;
+    const float echo = frontline::placement::Echo(d->event);
+    if (echo > d->echo * 1.05f || echo < d->echo * 0.95f) {
+        d->echo = echo;
+        for (int i = 0; i < v->channels; i++) {
+            NativeSoundSend(v->chanVoice[i], echo, ramp);
+        }
+    }
+    const float gain = air.gain * frontline::placement::Boost(d->event);
+    if (ramp == 0 || gain > d->gain * 1.02f || gain < d->gain * 0.98f) {
+        d->gain = gain;
         return true;
     }
     return false;
+}
+
+// The room the player is in, when it has changed.
+static void setroom() {
+    NativeRoom now = frontline::surroundings::Room();
+    now.mono = mono;
+    if (now.level > room.level * 1.02f || now.level < room.level * 0.98f || now.decay > room.decay * 1.02f ||
+        now.decay < room.decay * 0.98f || now.size != room.size || now.mono != room.mono) {
+        room = now;
+        NativeSoundRoom(&room);
+    }
 }
 
 static void muffle() {
@@ -360,6 +383,7 @@ void iSNDserve() {
     SNDPKTPLAYI_flushcallbackdata();
     turnsounds();
     muffle();
+    setroom();
 }
 
 // Any voice plays any sound.
