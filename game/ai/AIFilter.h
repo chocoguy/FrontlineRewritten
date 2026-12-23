@@ -78,6 +78,7 @@ public:
     /* 0x8 */ f32 field_0x8;
     /* 0xC */ u8 unk_0xC[0x4];
     CAIFilterRealPosition() {}  // 0x800523C8
+    CAIFilterRealPosition(float x, float y, float z) : field_0x0(x), field_0x4(y), field_0x8(z) {}
     float GetDistanceSquaredXYReal(const CAIFilterRealPosition&) const;  // 0x8005A6D0
     float GetDistanceSquaredXYZReal(const CAIFilterRealPosition&) const;  // 0x8005A6F4
     float GetDistanceXYReal(const CAIFilterRealPosition&) const;  // 0x8005A728
@@ -191,6 +192,8 @@ public:
     static float GetCollisionDistLineToEnvironment(const CAIFilterRealPosition&, const CAIFilterRealPosition&, CAIFilterObject*, float);  // 0x8005BEA4
     static bool CheckCollisionLineToEnvironment(const CAIFilterRealPosition&, const CAIFilterRealPosition&, CAIFilterObject*);  // 0x8005C17C
     static int CheckVisionLineToEnvironment(const CAIFilterRealPosition&, const CAIFilterRealPosition&, CAIFilterObject*);  // 0x8005C370
+    // Rewritten: the same, past one object (a sound's own: audio/Surroundings.cpp).
+    static int CheckVisionLinePast(const CAIFilterRealPosition&, const CAIFilterRealPosition&, const ISceneNode* past);
     // Rewritten's squad AI (game/ai/enhanced/NavGraph.cpp): the vision test
     // against the level's static world only, without mechanics (doors,
     // props). True when blocked. Game thread only: the collision tree's

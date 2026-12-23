@@ -117,6 +117,19 @@ void Complete(void* arg) {
     }
 }
 
+// FRONTLINE_DISC_TRACE=1 prints every read, with the seconds since the first.
+void TraceRead(const DVDFileInfo* info, s32 length, s32 offset) {
+    static const bool s_on = std::getenv("FRONTLINE_DISC_TRACE") != nullptr;
+    if (!s_on) {
+        return;
+    }
+    timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    static const timespec s_start = now;
+    const double at = (double)(now.tv_sec - s_start.tv_sec) + (double)(now.tv_nsec - s_start.tv_nsec) * 1e-9;
+    std::fprintf(stderr, "[disc] %.2f s: %s, %d bytes at %d\n", at, g_entries[info->startAddr].path, (int)length, (int)offset);
+}
+
 void* Worker(void*) {
     pthread_setname_np("frontline dvd");
     pthread_mutex_lock(&g_lock);
@@ -250,6 +263,7 @@ BOOL DVDClose(DVDFileInfo*) { return TRUE; }
 
 BOOL DVDReadAsyncPrio(DVDFileInfo* fileInfo, void* addr, s32 length, s32 offset, DVDCallback callback, s32 prio) {
     frontline::os::SafePoint();
+    TraceRead(fileInfo, length, offset);
     pthread_mutex_lock(&g_lock);
     Read* slot = nullptr;
     for (Read& r : g_reads) {

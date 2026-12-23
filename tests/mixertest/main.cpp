@@ -229,6 +229,89 @@ void Gains() {
     EXPECT(std::fabs(again.data[NATIVE_SPEAKER_RIGHT][20] - 0.99f) < 1e-5f, "%f", again.data[NATIVE_SPEAKER_RIGHT][20]);
 }
 
+// The tone filter: what it lets through, and that it starts, moves and opens
+// again without a step.
+void Tones() {
+    std::printf("tones\n");
+    const auto level = [](double hz, float cutoff) {
+        auto m = Make(48000, Resampling::kSinc);
+        NativeSound s = {};
+        s.format = NATIVE_SOUND_STREAM;
+        s.rate = 48000;
+        std::vector<float> sine(7000);
+        for (int i = 0; i < 7000; i++) {
+            sine[i] = (float)std::sin(2 * M_PI * hz * i / 48000);
+        }
+        m->Start(3, s);
+        m->Tone(3, cutoff, 0);
+        m->Volume(3, 1.0f, 0);
+        m->Pan(3, kLeft, 0);
+        m->Feed(3, sine.data(), 7000);
+        Out out;
+        out.Render(*m, 6400);
+        double sum = 0;
+        for (int i = 1600; i < 6400; i++) {
+            sum += out.Left()[i] * out.Left()[i];
+        }
+        return 10 * std::log10(sum / 4800 * 2);
+    };
+    EXPECT(std::fabs(level(100, 1000)) < 0.05, "100 Hz under 1000: %f dB", level(100, 1000));
+    EXPECT(std::fabs(level(1000, 1000) + 3.01) < 0.1, "at the cutoff: %f dB", level(1000, 1000));
+    EXPECT(std::fabs(level(4000, 1000) + 24.3) < 0.7, "two octaves above: %f dB", level(4000, 1000));
+    EXPECT(std::fabs(level(12000, NATIVE_SOUND_OPEN)) < 0.05, "open: %f dB", level(12000, NATIVE_SOUND_OPEN));
+
+    // Open is exactly as without: the same sound twice.
+    const std::vector<uint8_t> data = Plain(3000, 6);
+    auto a = Make(48000, Resampling::kSinc), b = Make(48000, Resampling::kSinc);
+    Play(*a, 0, Adpcm(data, 3000, 32000));
+    Play(*b, 0, Adpcm(data, 3000, 32000));
+    b->Tone(0, 50000.0f, 0);
+    Out outA, outB;
+    outA.Render(*a, 4000);
+    outB.Render(*b, 4000);
+    EXPECT(outA.Left() == outB.Left(), "open changes the sound");
+
+    // A steady level stays one through every change, of the output's rate too.
+    auto m = Make(48000, Resampling::kSinc);
+    NativeSound s = {};
+    s.format = NATIVE_SOUND_STREAM;
+    s.rate = 32000;
+    const std::vector<float> ones(8000, 1.0f);
+    m->Start(5, s);
+    m->Volume(5, 1.0f, 0);
+    m->Pan(5, kLeft, 0);
+    m->Feed(5, ones.data(), 8000);
+    Out out;
+    out.Render(*m, 640);
+    m->Tone(5, 500.0f, 320);
+    out.Render(*m, 1600);
+    m->Tone(5, NATIVE_SOUND_OPEN, 320);
+    out.Render(*m, 1600);
+    m->Tone(5, 2000.0f, 0);
+    m->SetRate(44100);
+    out.Render(*m, 640);
+    float off = 0;
+    for (size_t i = 200; i < out.Left().size(); i++) {
+        off = std::max(off, std::fabs(out.Left()[i] - 1.0f));
+    }
+    EXPECT(off < 0.002f, "a steady level moves by %f", off);
+
+    // A late start: silence first, as long as asked, then the sound whole.
+    auto late = Make(32000, Resampling::kLinear), now = Make(32000, Resampling::kLinear);
+    NativeSound sound = Adpcm(data, 3000, 32000);
+    Play(*now, 0, sound);
+    sound.start = -1000;
+    Play(*late, 0, sound);
+    Out outLate, outNow;
+    outNow.Render(*now, 3000);
+    outLate.Render(*late, 4000);
+    int wrong = 0;
+    for (int i = 0; i < 4000; i++) {
+        wrong += outLate.Left()[i] != (i < 1000 ? 0.0f : outNow.Left()[i - 1000]);
+    }
+    EXPECT(wrong == 0, "%d samples of a late sound wrong", wrong);
+}
+
 void Streams() {
     std::printf("streams\n");
     auto m = Make(32000, Resampling::kLinear);
@@ -373,7 +456,7 @@ void Threads() {
     Play(m, 63, stream);
     for (int i = 0; i < 60000; i++) {
         const int v = random(48);
-        switch (random(5)) {
+        switch (random(6)) {
         case 0:
             Play(m, v, Adpcm(data, 5000, 20000 + random(30000)));
             break;
@@ -391,6 +474,9 @@ void Threads() {
         case 4:
             m.Ended(v);
             m.Position(v);
+            break;
+        case 5:
+            m.Tone(v, 100.0f + random(30000), random(400));
             break;
         }
         fed += m.Feed(63, chunk.data(), std::min(1000, m.Space(63)));
@@ -547,6 +633,7 @@ int main() {
     Exact();
     Loops();
     Gains();
+    Tones();
     Streams();
     Quality();
     Speakers();

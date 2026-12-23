@@ -1,5 +1,6 @@
 #include "ea/snd/snddrv.h"
 #include "ea/snd/spktplay.h"
+#include "audio/Placement.h"
 #include "frontline/sound.h"
 #include <string.h>
 
@@ -203,23 +204,34 @@ static int speakers = 2;
 static void setgains(int voice, int ramp) {
     CHANPUB* v = chanpub(voice);
     float volume = (float)((s8)v->unk_0x45 * (s8)v->unk_0x53) / (127.0f * 127.0f);
+    // A mono sound's azimuth, by where it is and where the player looks now.
+    u16 azimuth = 0;
+    bool placed = false;
+    if (v->channels == 1) {
+        SNDDRVVOICE* d = &snddrv.voices[voice];
+        placed = frontline::placement::Azimuth(d->event, v->azimuth, &d->place, &azimuth);
+        d->azimuth = azimuth;
+        frontline::placement::Trace(ramp == 0 ? "starts" : "pans", voice, d->event, v->azimuth, d->place, placed, azimuth,
+                                     volume);
+    }
+    const float gain = snddrv.voices[voice].gain;
     for (int i = 0; i < v->channels; i++) {
         float pan[NATIVE_SPEAKERS] = {0.0f};
         if (mono) {
             pan[NATIVE_SPEAKER_LEFT] = pan[NATIVE_SPEAKER_RIGHT] = 0.75f;
         } else if (v->channels > 1) {
             pan[i == 0 ? NATIVE_SPEAKER_LEFT : NATIVE_SPEAKER_RIGHT] = 1.0f;
-        } else if (speakers > 2 && v->azimuth != 0) {
-            NativeSoundPanAround(v->azimuth, pan);
+        } else if (speakers > 2 && placed) {
+            NativeSoundPanAround(azimuth, pan);
         } else {
-            // Azimuth 0 is where sounds without a place are (the menus', the
-            // player's own): between left and right, not in the center speaker.
+            // Sounds without a place (the menus', the player's own) are between
+            // left and right, not in the center speaker.
             s16 vols[4];
-            SNDI_aztospkrvol(v->azimuth, vols);
+            SNDI_aztospkrvol(azimuth, vols);
             pan[NATIVE_SPEAKER_RIGHT] = vols[0] / 32767.0f;
             pan[NATIVE_SPEAKER_LEFT] = vols[1] / 32767.0f;
         }
-        NativeSoundVolume(v->chanVoice[i], volume, ramp);
+        NativeSoundVolume(v->chanVoice[i], volume * gain, ramp);
         NativeSoundPan(v->chanVoice[i], pan, ramp);
     }
 }
@@ -239,6 +251,48 @@ void SNDDRV_setoutput(bool one, bool surround) {
     NativeSoundSurround(surround);
     if (sndgs.inited) {
         repan();
+    }
+}
+
+// What the walls and the distance do to a sound; whether its volume is another.
+static bool muffle(int voice, int ramp) {
+    CHANPUB* v = chanpub(voice);
+    SNDDRVVOICE* d = &snddrv.voices[voice];
+    const frontline::surroundings::Air air = frontline::placement::Through(d->event);
+    if (ramp == 0 || air.cutoff > d->cutoff * 1.02f || air.cutoff < d->cutoff * 0.98f) {
+        d->cutoff = air.cutoff;
+        for (int i = 0; i < v->channels; i++) {
+            NativeSoundTone(v->chanVoice[i], air.cutoff, ramp);
+        }
+    }
+    if (ramp == 0 || air.gain > d->gain * 1.02f || air.gain < d->gain * 0.98f) {
+        d->gain = air.gain;
+        return true;
+    }
+    return false;
+}
+
+static void muffle() {
+    for (int i = 0; i < sndgs.numVoices; i++) {
+        SNDDRVVOICE* d = &snddrv.voices[i];
+        if (d->active && d->event >= 0 && d->channel == 0 && muffle(i, 2 * GAIN_RAMP)) {
+            setgains(i, 2 * GAIN_RAMP);
+        }
+    }
+}
+
+// Turns the sounds that stay where they are as the player turns and moves.
+static void turnsounds() {
+    for (int i = 0; i < sndgs.numVoices; i++) {
+        SNDDRVVOICE* d = &snddrv.voices[i];
+        if (d->active && d->event >= 0 && chanpub(i)->channels == 1) {
+            u16 azimuth;
+            frontline::placement::Azimuth(d->event, chanpub(i)->azimuth, &d->place, &azimuth);
+            s16 moved = (s16)(azimuth - d->azimuth);
+            if (moved > 64 || moved < -64) {  // a third of a degree
+                setgains(i, GAIN_RAMP);
+            }
+        }
     }
 }
 
@@ -299,9 +353,13 @@ void iSNDserve() {
         } else if (NativeSoundEnded(i)) {
             d->active = false;
             SNDVOICEI_free(i);
+        } else if (d->stopAt != 0 && (s32)(sndgs.serverTicks - d->stopAt) >= 0) {
+            SNDPLATFORM_stop(i);
         }
     }
     SNDPKTPLAYI_flushcallbackdata();
+    turnsounds();
+    muffle();
 }
 
 // Any voice plays any sound.
@@ -323,12 +381,17 @@ static double rateof(const CHANPUB* v) {
     return (double)v->rate * v->pitchMult2 / 4096.0;
 }
 
-static void begin(int voice, int channel, int player, const NativeSound* sound) {
+static void begin(int voice, int channel, int player, const NativeSound* sound, int late) {
     SNDDRVVOICE* d = &snddrv.voices[voice];
     memset(d, 0, sizeof(*d));
     d->active = true;
     d->player = player;
     d->channel = channel;
+    d->event = frontline::placement::g_running;
+    d->place = -1;
+    d->gain = 1.0f;
+    d->cutoff = NATIVE_SOUND_OPEN;
+    d->late = late;
     NativeSoundStart(voice, sound);
 }
 
@@ -337,12 +400,15 @@ int SNDPLATFORM_playtimbre(SNDIPATCHHEADER* header, void* bank, int voice, int, 
     v->rate = header->rate;
     v->endFrame = header->samples;
     v->channels = header->channels;
+    // From far off: silence first, at the sound's own rate.
+    const int late = (int)(frontline::placement::Delay(frontline::placement::g_running) * 100.0f + 0.5f);
     for (int i = 0; i < v->channels; i++) {
         NativeSound sound;
         memset(&sound, 0, sizeof(sound));
         sound.samples = header->samples;
         sound.loopStart = sound.loopEnd = -1;
         sound.rate = rateof(v);
+        sound.start = -(int)(late * 0.01 * sound.rate);
         if (v->unk_0x1E == FORMAT_ADPCM) {
             // In ARAM, the channels one after the other.
             sound.format = NATIVE_SOUND_ADPCM;
@@ -359,8 +425,9 @@ int SNDPLATFORM_playtimbre(SNDIPATCHHEADER* header, void* bank, int voice, int, 
         } else {
             return -9;  // no bank on the disc has another (tools/audio.py)
         }
-        begin(v->chanVoice[i], i, -1, &sound);
+        begin(v->chanVoice[i], i, -1, &sound, late);
     }
+    muffle(voice, 0);
     setgains(voice, 0);
     return 0;
 }
@@ -384,9 +451,10 @@ int SNDPLATFORM_packetplay(int player, int voice, int, int, int, int, SNDSAMPLEF
         sound.format = NATIVE_SOUND_STREAM;
         sound.loopStart = sound.loopEnd = -1;
         sound.rate = rateof(v);
-        begin(v->chanVoice[i], i, player, &sound);
+        begin(v->chanVoice[i], i, player, &sound, 0);
         snddrv.voices[v->chanVoice[i]].xa = format->unk_0x3 == FORMAT_XA;
     }
+    muffle(voice, 0);
     setgains(voice, 0);
     return 0;
 }
@@ -432,8 +500,18 @@ int SNDPLATFORM_getcurframe(int voice) {
     return d->active && d->player < 0 ? NativeSoundPosition(voice) : -1;
 }
 
+// A sound that started late stops as late, so bursts and tails keep their
+// length: the voice stays taken till then. A second stop is at once.
 int SNDPLATFORM_stop(int voice) {
     CHANPUB* v = chanpub(voice);
+    SNDDRVVOICE* first = &snddrv.voices[voice];
+    if (first->active && first->late > 0 && first->stopAt == 0) {
+        first->stopAt = sndgs.serverTicks + first->late;
+        if (first->stopAt == 0) {
+            first->stopAt = 1;
+        }
+        return 0;
+    }
     for (int i = 0; i < v->channels; i++) {
         SNDDRVVOICE* d = &snddrv.voices[v->chanVoice[i]];
         if (d->active) {
@@ -443,6 +521,11 @@ int SNDPLATFORM_stop(int voice) {
         }
     }
     return 0;
+}
+
+void SNDDRV_stopnow(int handle) {
+    SNDstop(handle);
+    SNDstop(handle);
 }
 
 void* SNDPLATFORM_memalloc(int type, int size) {

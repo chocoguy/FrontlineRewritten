@@ -14,6 +14,13 @@ struct SNDDRVVOICE {
     s8 player;    // the packet player feeding it, or -1
     u8 channel;   // which of its sound's channels it is
     int freed;    // a stream's samples given back to its player
+    int event;    // the AEMS event that started its sound, -1 none (audio/Placement.h)
+    s8 place;     // which of the event's places it's at, -1 none
+    u16 azimuth;  // as last panned
+    float gain;   // what the walls and the distance leave of it (audio/Surroundings.h)
+    float cutoff;
+    int late;     // ticks its sound started late by; it stops as late
+    u32 stopAt;   // sndgs.serverTicks to stop at, once asked; 0 not yet
 };
 
 // A queued ARAM transfer. size 0x40
@@ -43,5 +50,7 @@ extern SNDDRV snddrv;
 
 // The sound setting: mono, or stereo, or 5.1 where the output has it. At once.
 void SNDDRV_setoutput(bool mono, bool surround);
+// Stops a sound at once, a late one too: its samples are going.
+void SNDDRV_stopnow(int handle);
 
 #endif

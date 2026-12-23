@@ -32,6 +32,7 @@ public:
     void Volume(int voice, float volume, int ramp);
     void Pan(int voice, const float* pan, int ramp);
     void Rate(int voice, double rate);
+    void Tone(int voice, float cutoff, int ramp);
     int Space(int voice) const;
     int Feed(int voice, const float* samples, int count);
     bool Ended(int voice) const;
@@ -75,7 +76,7 @@ private:
     };
 
     struct Command {
-        enum Kind : uint8_t { kStart, kStop, kVolume, kPan, kRate } kind;
+        enum Kind : uint8_t { kStart, kStop, kVolume, kPan, kRate, kTone } kind;
         uint8_t voice;
         int ramp;
         uint32_t serial;    // kStart
@@ -88,7 +89,19 @@ private:
             float volume;
             float pan[kSpeakers];
             double rate;
+            float cutoff;
         };
+    };
+
+    // A low-pass filter, 12 dB an octave (a state-variable one, which can move
+    // while it runs). Its cutoff is in octaves below NATIVE_SOUND_OPEN: 0 is off.
+    struct ToneFilter {
+        Ramp down;
+        bool on = false;
+        float a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+        float s1 = 0.0f, s2 = 0.0f;
+        void Process(float* x, int frames, double rate, bool moved);
+        void Tune(double rate);
     };
 
     struct Voice {
@@ -106,6 +119,8 @@ private:
         int have;              // samples in the buffer; the one at the position is kBefore in
         float last;            // the last output, before its gains
         Ramp volume, pan[kSpeakers];
+        ToneFilter tone;
+        bool retune;  // the output's rate has changed
         // What a stopped sound leaves: its last level, fading.
         float tail[kSpeakers];
         int tailLeft, tailLength;

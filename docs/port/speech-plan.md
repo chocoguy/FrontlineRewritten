@@ -24,7 +24,7 @@ Much of this dialogue is unused on the disc, or heard once in one stage. The dir
 | Bank | Said by | Holds |
 |---|---|---|
 | ScrBnk (one a stage) | AEMS event 7 {category, variant} | scripted dialogue, one line at a time |
-| `Load<n>.abk` (3–10 a stage) | event 0xE {category, variant} | a few more lines, one at a time |
+| `Load<n>.abk` (3–11 a stage) | event 0xE {category, variant} | a few more lines, one at a time |
 | the same Load banks | event 15 {category} | a voice set: pain, death, combat, cover, grenade, suspicious, melee and alarm shouts, one drawn at random |
 | VocBnk | event 8 | a placeholder except in 2_1 and 3_3, which is why GP9's barks were silent |
 
@@ -176,6 +176,21 @@ Headless, the editor draws only with `FRONTLINE_EDITOR_SHOW=1`, `FRONTLINE_DISPL
 - Anything by ear: volume, how often they talk, whether orders read as orders.
 - Composed exchanges pair any opener with any reply, so some won't make sense together.
 - The own lines section's layout, and using it in the app.
+
+**Load11, which the director doesn't know** (found in E5.5, listed 2026-12-23): 4_1 and 4_2 have an eleventh Load bank. The catalog stopped at ten, so it isn't in `catalog.json`, `lines.json` or `addresses.json`. The game itself uses both: the last `LoadOneShotSound` trigger along each level takes its Load11.
+
+| | 4_1's Load11 | 4_2's Load11 |
+|---|---|---|
+| Recordings | 50, 39 s | 31, 30 s |
+| Pain, death | 12, 10 | 8, 8 |
+| Shout, cover, grenade, suspicious, melee, alarm | 9, 4, 4, 5, 4, 5: a full set | 5, 2, 1, 2, 2, 1: thin |
+| Subtitled | "I heard something..." | event 14 {1, 0–3}: "Who's that?", "Don't just stand there!  Kill him!", "Sorry to leave you behind!", "Enjoy the walk!"; {1, 4} is 1 s without a subtitle |
+
+- (The counts include the 0.3 s filler, patch 0, that every set has in some categories.)
+- 44 and 27 of the recordings are in no other bank.
+- 4_2's lines sound like a villain leaving on the train at the level's end, perhaps Sturmgeist. Who says them isn't checked.
+- **To add 4_1's as a voice:** `tools/speech.py catalog 4_1 --rerun` for a look, then the whole catalog and `addresses`. The game's catalog mode covers every bank now; `LOAD_BANKS` in `tools/speech.py` still stops at 10, which only leaves Load11 out of its count of subtitled samples.
+- **Leave 4_2's out as a voice:** a soldier with it would have one grenade shout and one alarm.
 
 **To do:**
 - The user's walk through each stage, giving lines to specific soldiers.

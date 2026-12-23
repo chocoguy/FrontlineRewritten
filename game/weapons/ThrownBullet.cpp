@@ -1,5 +1,6 @@
 // CThrownBullet: grenades and other thrown rounds.
 #include "weapons/ThrownBullet.h"
+#include "audio/Placement.h"
 #include "ai/enhanced/EnhancedAI.h"
 #include "weapons/EnemyGrenades.h"
 #include "weapons/BulletFactory.h"
@@ -421,7 +422,7 @@ static inline void Detonate(CThrownBullet* bullet, const CVector3& pos, bool gro
     sound[1] = 3;
     sound[2] = (int)MathFunRandomI64(soundLo, soundHi);
     sound[3] = (int)MathFunRandomI64(3600, 4600);
-    sound[4] = (u16)GetAzimuth(pos, listener);
+    sound[4] = frontline::placement::PlaceNext(pos, listener, frontline::placement::How(0.5f, bullet, true));
     sound[5] = (int)(256.0f * d.Length());
     sound[6] = 0;
     sound[7] = 0x61A7;

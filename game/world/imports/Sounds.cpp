@@ -1,4 +1,5 @@
-// Imported sounds (milestone I5): donor stages' gun and voice banks.
+// Imported sounds (milestone I5): donor stages' gun and voice banks; and the
+// stage's own speech banks (E5.5).
 //
 // Each stage's banks are one module bank per kind (GunBnk, VocBnk, ...), every
 // stage's with the same bank id, all resolving against the one EventSystem.aem
@@ -14,10 +15,13 @@
 //   so other stages' aren't loaded.
 // - a speech import (NATIVE_IMPORT_SPEECH, added by the speech director): a
 //   stage's ScrBnk (about 2 MB) or one of its Load<n>.abk banks (about 300
-//   KB), whose lines are event 7's categories 1 and 2 (SpeechRoute). The LoadN
-//   banks all have the one Load bank id (4014) the stage's one-shot bank
-//   uses, so a borrowed one can't clash with it: its links go to the donor
-//   only for the routed line.
+//   KB), whose lines are event 7's categories 1 and 2 (SpeechRoute).
+// - the stage's own Load<n>.abk banks, all of them. The game had one slot for
+//   these and read the bank a script wanted from the disc during play. Their
+//   file's bank id is the same (4014), which no loaded bank keeps, so their
+//   events (14 and 15) play only where they're routed: to the bank a script
+//   took last (UseSpeechBank, audio/Sound.cpp), or to the one a line or the
+//   speech director chose.
 // Samples go to the emulated ARAM's sound pool (56 MB of 64 since S0; a
 // stage's banks hold about 4-5 MB). The donors go with the event system when
 // the level's sounds are removed.
@@ -39,7 +43,7 @@ namespace imports {
 namespace {
 
 enum {
-    kMaxBanks = 24,     // as AEMS_MAXDONORS (saems.c); the bank slots allow 24 beside a stage's 8
+    kMaxBanks = 40,     // as AEMS_MAXDONORS (saems.c); the bank slots allow 40 beside a stage's 8
     kFieldGunBank = 2,  // the sound settings resource (type 0xC)'s fields
     kFieldVoiceBank = 4,
     kFieldScriptBank = 5,
@@ -55,6 +59,12 @@ struct Bank {
 };
 Bank g_banks[kMaxBanks];
 int g_numBanks;
+int g_ownLoadBanks;  // the stage's Load<n>.abk, from Load1 on
+
+// As the game named them.
+void LoadBankPath(char* path, int size, int mission, int stage, int n) {
+    snprintf(path, size, "data\\%d\\%d_%d\\%d%dload%d.abk", mission, mission, stage, mission, stage, n);
+}
 
 const char* FieldName(int field) {
     return field == kFieldGunBank ? "gun" : field == kFieldVoiceBank ? "voice" : field == kFieldScriptBank ? "script" : "load";
@@ -87,9 +97,7 @@ int DonorBank(int mission, int stage, int field) {
     b.donor = -1;
     char path[0x100];
     if (field >= kLoadBank) {
-        // As LoadOneShotSound names them.
-        snprintf(path, sizeof(path), "data\\%d\\%d_%d\\%d%dload%d.abk", mission, mission, stage, mission, stage,
-                 field - kLoadBank);
+        LoadBankPath(path, sizeof(path), mission, stage, field - kLoadBank);
     } else {
         const char* name = DonorString(mission, stage, kSoundSettings, field);
         if (name == NULL) {
@@ -147,6 +155,16 @@ void LoadSoundBanks() {
     int mission = 0;
     int stage = 0;
     CurrentStage(&mission, &stage);
+    // The stage's own speech banks first (UseSpeechBank, audio/Sound.cpp): up to
+    // eleven, about 4 MB, which stays in main memory.
+    char path[0x100];
+    for (g_ownLoadBanks = 0;; g_ownLoadBanks++) {
+        LoadBankPath(path, sizeof(path), mission, stage, g_ownLoadBanks + 1);
+        if (FILESYS_existssync(path, 100) <= 0) {
+            break;
+        }
+        DonorBank(mission, stage, kLoadBank + g_ownLoadBanks + 1);
+    }
     for (int i = 0; i < NumImports(); i++) {
         const NativeImport& im = ImportAt(i);
         if (im.kind == NATIVE_IMPORT_WEAPON && im.fromMission != 0 &&
@@ -154,8 +172,7 @@ void LoadSoundBanks() {
             DonorBank(im.fromMission, im.fromStage, kFieldGunBank);
         }
     }
-    // Speech banks: the stage's own ScrBnk is loaded already; its LoadN banks
-    // load as donors too (the one-shot slot holds whichever a script wants).
+    // Speech banks borrowed from other stages (the stage's own are loaded).
     for (int i = 0; i < NumImports(); i++) {
         const NativeImport& im = ImportAt(i);
         if (im.kind == NATIVE_IMPORT_SPEECH && im.fromMission != 0 &&
@@ -212,6 +229,23 @@ int ReloadRoute(CAnimObject* owner) {
         return -1;
     }
     return GunRoute(weapon->m_weaponType, weapon->m_pProperties->m_crc);
+}
+
+int NumLoadBanks() {
+    return g_ownLoadBanks;
+}
+
+int LoadBankRoute(int n) {
+    int mission = 0;
+    int stage = 0;
+    CurrentStage(&mission, &stage);
+    return n > 0 && n <= g_ownLoadBanks ? SpeechRoute(mission, stage, n) : kSpeechMissing;
+}
+
+void SilenceLoadBanks() {
+    for (int n = 1; n <= g_ownLoadBanks; n++) {
+        SNDAEMS_NativeSilence(LoadBankRoute(n));
+    }
 }
 
 int LoadSpeechBankNow(int mission, int stage, int bank) {

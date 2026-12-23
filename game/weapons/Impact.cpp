@@ -1,5 +1,6 @@
 // CImpact: scripted melee-style hits (BIFunc_CreateImpact).
 #include "weapons/Impact.h"
+#include "audio/Placement.h"
 #include "ai/enhanced/EnhancedAI.h"
 #include "ui/HitMarkers.h"
 #include "world/SceneNode.h"
@@ -211,7 +212,7 @@ int CImpact::DamageClosestObject() {
         sound[0] = 3;
         sound[1] = 3;
         sound[2] = 0;
-        sound[3] = (u16)GetAzimuth(m_hitPos, g_scene.GetPlayer(0));
+        sound[3] = frontline::placement::PlaceNext(m_hitPos, g_scene.GetPlayer(0));
         sound[4] = 1;
         AEMS_BeginEvent(sound);
     }

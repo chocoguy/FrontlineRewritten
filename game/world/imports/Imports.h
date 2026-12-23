@@ -122,8 +122,9 @@ bool PartsFor(const LevelFileContentsStruct_* res, RecordParts* parts);
 // TLT_CloseFile: whether `data` is a borrowed file, which isn't freed.
 bool OwnsFile(const void* data);
 
-// LoadLevelSoundModules, after the stage's banks: the donor stages' gun,
-// voice and speech banks the imports need (milestone I5, Sounds.cpp).
+// LoadLevelSoundModules, after the stage's banks: its speech banks
+// (Load<n>.abk), and the donor stages' gun, voice and speech banks the imports
+// need (milestone I5, Sounds.cpp).
 void LoadSoundBanks();
 
 // The donor bank (for SNDAEMS_NativeRoute) a weapon's fire goes to: its
@@ -140,6 +141,12 @@ int VoiceRoute(u32 kindCrc);
 // kSpeechMissing if it isn't loaded.
 enum { kSpeechHostBank = -1, kSpeechMissing = -2 };
 int SpeechRoute(int mission, int stage, int bank);
+
+// The stage's own speech banks: how many (Load1 on), and Load<n>'s SpeechRoute.
+int NumLoadBanks();
+int LoadBankRoute(int n);
+// Stops what they're playing.
+void SilenceLoadBanks();
 
 // Loads that bank now, mid-level (the editor's auditions), if it isn't
 // already: SpeechRoute's answer afterwards. Reads the disc on the game thread.

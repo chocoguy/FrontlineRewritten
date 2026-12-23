@@ -155,10 +155,6 @@ SoundSchedule g_SoundSchedule;
 PopUpMessageHandler* g_pPopUpMessageHandler[4];  // one per player
 CScreenFlash g_screenflash(CColor(0x80, 0x80, 0x80, 0xFF), CColor(0x80, 0x80, 0x80, 0), 10.0f);
 
-// The one-shot sound bank loaded (see BIFunc_LoadOneShotSoundBank).
-int g_CurrentMission = -1;
-int g_CurrentLevel = -1;
-int g_CurrentSoundBank = -1;
 int g_levelWeaponSetID = 1;
 
 void BSBifuncInvalid(int** sp, void*) {
@@ -2684,20 +2680,7 @@ void BIFunc_DisplayLetterbox(int** sp, void*) {
 }
 
 void BIFunc_LoadOneShotSoundBank(int** sp, void*) {
-    int bank = BIFArg(sp, 0);
-    int mission;
-    int stage;
-    if (g_bInMultiplayerMode) {
-        mission = g_Shell.m_mpMission;
-        stage = g_Shell.m_mpStage;
-    } else {
-        mission = g_Shell.Get_currentMission();
-        stage = g_Shell.Get_currentStage();
-    }
-    LoadOneShotSound(bank, mission, stage);
-    g_CurrentMission = mission;
-    g_CurrentLevel = stage;
-    g_CurrentSoundBank = bank;
+    UseSpeechBank(BIFArg(sp, 0));  // Rewritten: loaded with the level
     BIFPop(sp);
 }
 
@@ -2921,7 +2904,9 @@ int PlaySoundFromTriggerOrObject(TriggerObject_struct* trigger, BSObject* script
     }
     CSoundTable::SSoundParms parms;
     if ((int)bank != -1 && g_soundMapSingleton.GetSoundEvent(bank, variant, sound, &parms)) {
-        handle = PlayScriptedSound((ISceneNode*)self, pos, parms, flags, script);
+        // Rewritten: a gun's shot (59), an explosion (61, and the explosions' bank).
+        const bool loud = sound == 59 || sound == 61 || bank == 448;
+        handle = PlayScriptedSound((ISceneNode*)self, pos, parms, flags, script, loud);
     }
     return handle;
 }

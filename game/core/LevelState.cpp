@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "audio/Sound.h"
 #include "core/GameLoop.h"
 #include "core/Main.h"
 #include "core/SaveGame.h"
@@ -237,6 +238,7 @@ void Capture(State& state) {
     state.mods = NativeMods();
     state.night = NativeNight() != 0;
     state.compartments = Wanted();
+    state.speechBank = SpeechBank();
 
     player->GetPosition(state.position);
     state.yaw = player->m_yaw;
@@ -297,6 +299,7 @@ bool Fields(save::Archive& ar, State& state) {
         ar.End();
     }
     ar.End();
+    ar.Int("speechBank", state.speechBank, 0, 0, 99);
 
     ar.Begin("player");
     ar.Real("x", state.position.x, kNowhere, -kFar, kFar);
@@ -399,6 +402,9 @@ void Restore() {
     if (int* data = ScriptData(player)) {
         const int most = MaxHealth(player);
         data[0] = s_state.health < most ? s_state.health : most;
+    }
+    if (s_state.speechBank != 0) {
+        UseSpeechBank(s_state.speechBank);
     }
     RestoreGuns(player, s_state);
     RestoreObjectives(s_state);

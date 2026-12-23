@@ -6,7 +6,7 @@ Hand-maintained. Plan approved and finished 2026-12-22. A stage loads all its wa
 
 The world comes in **compartments**: a `.cpt` (geometry) and a `.cdb` (collision) each, in the stage's `comp.viv`. The GameCube had room for four. A stage starts with 0-3, and walking into a **loader** (a placed object, `CompartmentLoader`) names the four wanted from there on. `CWorldObject` reads the missing ones during play and drops the others.
 
-Everything else (props, scripts, textures of models, animations) already loads up front. The speech banks (`*Load1-9.abk`) swap during play too; that's sound, so it's left for E5. Joining two stages is GP6.
+Everything else (props, scripts, textures of models, animations) already loads up front. The speech banks (`*Load1-9.abk`) swap during play too; that's sound, so it was left for E5, which loads them with the level too (E5.5, 2026-12-23). Joining two stages is GP6.
 
 ## Steps
 

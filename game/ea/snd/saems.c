@@ -1,4 +1,6 @@
 #include "ea/snd/aems.h"
+#include "audio/Placement.h"
+#include "ea/snd/snddrv.h"
 #include <string.h>
 
 SNDAEMSSTATE sndaems;
@@ -104,7 +106,7 @@ static inline int AEMS_findbank(u16 bankId) {
 // Rewritten: donor banks (see SNDAEMS_NativeAddDonor in aems.h). For each
 // donor, every parameter and trigger link of bank `fromId` resolved against
 // the donor's bank: moduleIndex << 16 | compIndex, or 0xFFFFFFFF.
-enum { AEMS_MAXDONORS = 24, AEMS_ROUTEDHANDLES = 64 };
+enum { AEMS_MAXDONORS = 40, AEMS_ROUTEDHANDLES = 256 };
 struct AEMSDONOR {
     u16 fromId;
     u16 bankId;
@@ -206,8 +208,12 @@ int SNDAEMS_NativeAddDonor(int slot, u16 fromId) {
 // A value every instance of a link's module gets (a global, or a parameter or
 // trigger of an event that doesn't own the module) goes to the donors'
 // modules of the link's kind too: a donor's instances would otherwise miss
-// the effects volume and the like.
-static void AEMS_paramtodonors(int link, int value) {
+// the effects volume, the pause's muting and the like. The stage needs no bank
+// of that kind itself (its speech banks are all donors). `event` is the event
+// sending it, whose own modules get it only through a route (-1: a global).
+// True if it reached an instance.
+static int AEMS_paramtodonors(int link, int value, int event) {
+    int reached = 0;
     int k;
     for (k = 0; k < s_numDonors; k++) {
         u32 r = s_donors[k].params[link];
@@ -219,18 +225,24 @@ static void AEMS_paramtodonors(int link, int value) {
         {
             MODULE* module = AEMS_module(sndaems.banks[b], (int)(r >> 16));
             int j;
+            if (event >= 0 && module->event == event) {
+                continue;
+            }
             for (j = 0; j < module->numInstances; j++) {
                 MODULEINSTANCE* inst = module->rt->instances[j];
                 if (inst != NULL) {
                     AEMS_compdyn(module, inst, (int)(r & 0xFFFF))->out = value;
                     inst->dirty = 1;
+                    reached = 1;
                 }
             }
         }
     }
+    return reached;
 }
 
-static void AEMS_trigtodonors(int link) {
+static int AEMS_trigtodonors(int link, int event) {
+    int reached = 0;
     int k;
     for (k = 0; k < s_numDonors; k++) {
         u32 r = s_donors[k].trigs[link];
@@ -242,15 +254,20 @@ static void AEMS_trigtodonors(int link) {
         {
             MODULE* module = AEMS_module(sndaems.banks[b], (int)(r >> 16));
             int j;
+            if (event >= 0 && module->event == event) {
+                continue;
+            }
             for (j = 0; j < module->numInstances; j++) {
                 MODULEINSTANCE* inst = module->rt->instances[j];
                 if (inst != NULL) {
                     AEMS_compdyn(module, inst, (int)(r & 0xFFFF))->out = 1;
                     inst->dirty = 1;
+                    reached = 1;
                 }
             }
         }
     }
+    return reached;
 }
 
 int SNDAEMS_NativeDonorBankId(int donor) {
@@ -259,6 +276,41 @@ int SNDAEMS_NativeDonorBankId(int donor) {
 
 void SNDAEMS_NativeRoute(int donor) {
     s_route = donor >= 0 && donor < s_numDonors ? donor : -1;
+}
+
+int SNDAEMS_NativeRouted() {
+    return s_route >= 0;
+}
+
+void SNDAEMS_NativeSilence(int donor) {
+    int b;
+    int m;
+    int i;
+
+    if (donor < 0 || donor >= s_numDonors) {
+        return;
+    }
+    SNDSYS_entercritical();
+    b = AEMS_findbank(s_donors[donor].bankId);
+    if (b < SNDAEMS_BANKSLOTS) {
+        MODULEBANK* bank = sndaems.banks[b];
+        for (m = 0; m < bank->numModules; m++) {
+            MODULE* module = AEMS_module(bank, m);
+            for (i = 0; i < module->numInstances; i++) {
+                MODULEINSTANCE* inst = module->rt->instances[i];
+                if (inst != NULL) {
+                    SNDAEMSI_destroyinstance(module, inst->handle);
+                }
+            }
+        }
+        // As SNDbankremove: a line outlives the instance that started it.
+        for (i = 0; i < sndgs.numVoices; i++) {
+            if (bank->rt->sfxBank >= 0 && sndgs.voices[i].bank == bank->rt->sfxBank) {
+                SNDDRV_stopnow(sndgs.voices[i].handle);
+            }
+        }
+    }
+    SNDSYS_leavecritical();
 }
 
 // Where an output's value lives (see AEMSCOMPINFO::outputKind).
@@ -550,6 +602,7 @@ int SNDAEMSI_beginevent(void* data) {
         s_routed[s_nextRouted].donor = s_current;
         s_nextRouted = (s_nextRouted + 1) % AEMS_ROUTEDHANDLES;
     }
+    frontline::placement::Begin(handle, event);  // Rewritten: the sound's place, if it has one
     trig = SNDAEMSI_stufftrigger(num, 0, handle);
     for (i = 0; i < sndaems.system->events[num].numParams; i++) {
         if (SNDAEMSI_stuffparam(*params, num, i, handle) == 0) {
@@ -642,7 +695,7 @@ int SNDAEMSI_setglobal(int global, int value) {
                 }
             }
         }
-        AEMS_paramtodonors(list->indices[i], value);
+        AEMS_paramtodonors(list->indices[i], value, -1);
     }
     sndaems.globals[global] = value;
     return 0;
@@ -684,10 +737,10 @@ int SNDAEMSI_stuffparam(int value, int event, int param, int handle) {
                         inst->dirty = 1;
                     }
                 }
-                if (s_current < 0) {
-                    AEMS_paramtodonors(link, value);
-                }
             }
+        }
+        if (s_current < 0 && s_numDonors > 0 && AEMS_paramtodonors(link, value, event)) {
+            result = 0;
         }
     }
     return result;
@@ -721,6 +774,9 @@ int SNDAEMSI_stufftrigger(int event, int type, int handle) {
         MODULE* module;
         int j;
 
+        if (s_current < 0 && s_numDonors > 0 && AEMS_trigtodonors(link, event)) {
+            result = 0;
+        }
         if (!AEMS_linktarget(t->bankId, t->resolved, t->moduleIndex, t->compIndex,
                              s_current >= 0 ? s_donors[s_current].trigs : NULL, link, &b, &mi, &ci)) {
             continue;
@@ -760,9 +816,6 @@ int SNDAEMSI_stufftrigger(int event, int type, int handle) {
                     AEMS_compdyn(module, inst, ci)->out = 1;
                     inst->dirty = 1;
                 }
-            }
-            if (s_current < 0) {
-                AEMS_trigtodonors(link);
             }
         }
     }
@@ -809,6 +862,7 @@ void SNDAEMSI_updatemodule(int b, int m, int type) {
         if (inst == NULL || !inst->dirty) {
             continue;
         }
+        frontline::placement::g_running = inst->handle;
         for (c = 0; c < inst->numExec; c++) {
             AEMSCOMPDYNAMIC* d = inst->exec[c];
             int k;
@@ -817,6 +871,7 @@ void SNDAEMSI_updatemodule(int b, int m, int type) {
                 *d->outputs[k].dst = *d->outputs[k].src;
             }
         }
+        frontline::placement::g_running = -1;
         if (*inst->destroy->in > 0) {
             SNDAEMSI_destroyinstance(module, inst->handle);
         }

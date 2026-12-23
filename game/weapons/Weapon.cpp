@@ -1,5 +1,8 @@
 // CWeapon: held guns and throwables.
 #include "weapons/Weapon.h"
+#include <stdlib.h>
+#include <string.h>
+#include "audio/Placement.h"
 #include "world/imports/Imports.h"
 #include "ai/enhanced/EnhancedAI.h"
 #include "frontline/hooks.h"
@@ -25,6 +28,7 @@
 #include "audio/SoundTable.h"
 #include "math/MathFun.h"
 #include "core/Main.h"
+#include "ui/ShellMenu.h"
 
 // The basis axis perpendicular to `v` (rotation axis for the spread).
 static inline void Perpendicular(const CVector3& v, CVector3& out) {
@@ -88,6 +92,27 @@ static inline int SoundDistance(const CVector3& d) {
         dist = 0x7FFD;
     }
     return dist;
+}
+
+// Rewritten: the game placed only thrown weapons' and tank guns' shots, so every
+// other enemy gun was heard in the middle at full volume, however far off. Now
+// they're where they are, in single player. FRONTLINE_ENEMY_GUNS=middle: as it was.
+static bool PlaceGuns() {
+    static const char* s_env = getenv("FRONTLINE_ENEMY_GUNS");
+    static const bool s_on = s_env == NULL || strcmp(s_env, "middle") != 0;
+    return s_on && !g_bInMultiplayerMode;
+}
+
+// Such a gun's distance for its sound (1/256 m). The disc's curve for them falls
+// from full to nothing between 1 and 70 m, half of it by 25; from 30 m on it's
+// stretched, so guns up to 130 m away are still heard.
+static int GunDistance(const CVector3& d) {
+    float distance = d.Length();
+    if (distance > 30.0f) {
+        distance = 30.0f + (distance - 30.0f) * 0.4f;
+    }
+    const int units = (int)(distance * 256.0f);
+    return units < 0x7FFD ? units : 0x7FFD;
 }
 
 // One shot: m_numPellets bullets along m_aimDir from m_aimOrigin, each
@@ -161,6 +186,8 @@ void CWeapon::FireBullet() {
     sound[5] = 0;
     sound[6] = 0;
     int soundType = m_pProperties->m_soundType;
+    CVector3 shooter, round;
+    bool placed = false;
     bool tankGun = m_weaponType == 0x2C || (u32)(m_weaponType - 0x1F) <= 1 || m_weaponType == 0x1E;
     if (m_pHolder != NULL && m_pHolder->AsHierObject() != NULL &&
         ((CStaticObject*)m_pHolder->AsHierObject())->AsHierTankObject() != NULL && tankGun) {
@@ -168,7 +195,7 @@ void CWeapon::FireBullet() {
         if (g_soundMapSingleton.GetSoundEvent(0x207, -1, 0x3B, &parms)) {
             CVector3 pos;
             m_pHolder->GetPosition(pos);
-            PlayScriptedSound(m_pHolder, pos, parms, -1, NULL);
+            PlayScriptedSound(m_pHolder, pos, parms, -1, NULL, true);
         }
     } else {
         if (m_pHolder->AsPlayerObject() != NULL) {
@@ -176,24 +203,28 @@ void CWeapon::FireBullet() {
             sound[4] = 0;
             sound[5] = 0;
             sound[6] = 0;
-        } else if (m_pProperties->m_isProjectile == 0 || tankGun) {
+        } else if (m_pProperties->m_isProjectile == 0 || tankGun || PlaceGuns()) {
             // Heard from the shooter and from the round.
             CPlayerObject* listener = g_scene.GetPlayer(0);
             CVector3 pos;
             m_pHolder->GetPosition(pos);
-            sound[3] = (u16)GetAzimuth(pos, listener);
+            sound[3] = GetAzimuth(pos, listener);
+            shooter = pos;
             CVector3 ear;
             listener->GetPosition(ear);
             pos.x -= ear.x;
             pos.y -= ear.y;
             pos.z -= ear.z;
-            sound[5] = SoundDistance(pos);
+            const bool gun = m_pProperties->m_isProjectile != 0 && !tankGun;
+            sound[5] = gun ? GunDistance(pos) : SoundDistance(pos);
             bullet->GetPosition(pos);
-            sound[4] = (u16)GetAzimuth(pos, listener);
+            sound[4] = GetAzimuth(pos, listener);
+            round = pos;
+            placed = true;
             pos.x -= ear.x;
             pos.y -= ear.y;
             pos.z -= ear.z;
-            sound[6] = SoundDistance(pos);
+            sound[6] = gun ? GunDistance(pos) : SoundDistance(pos);
         }
         sound[0] = 1;
         sound[1] = soundType;
@@ -205,6 +236,11 @@ void CWeapon::FireBullet() {
         frontline::imports::RouteNextSound(route);
         AEMS_SendEvent(&stop);
         frontline::imports::RouteNextSound(route);
+        if (placed) {
+            frontline::placement::PlaceNext(shooter, g_scene.GetPlayer(0),
+                                            frontline::placement::How(1.4f, m_pHolder, true));
+            frontline::placement::PlaceNext(round, g_scene.GetPlayer(0));
+        }
         AEMS_SendEvent(sound);
     }
     // The player's grenade without a cooked fuse: the pin sound.

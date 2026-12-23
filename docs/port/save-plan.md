@@ -140,7 +140,7 @@ Gone: the game's card class and `CShellMenu`'s card functions, the imitated card
 
 `game/core/LevelState.cpp` saves the player's part of a level in the autosave's `level` section and puts it back in a new run of the game. Only the developer switches use it. Around the player the level starts over, so it isn't playable as a checkpoint yet.
 
-- **Saved:** stage, difficulty, mods, time of day, loaded compartments; position, view, eye height, crouch, health; each gun's clip, reserve and whether it's carried, the gun in hand; objectives with their message and tick; the level's results so far.
+- **Saved:** stage, difficulty, mods, time of day, loaded compartments; the speech bank (E5.5); position, view, eye height, crouch, health; each gun's clip, reserve and whether it's carried, the gun in hand; objectives with their message and tick; the level's results so far.
 - **Three steps, through a plain `State`:** `Capture` reads the level, `Fields` reads or writes the file, `Restore` fills a level that has just loaded. A bad file never half-changes the game.
 - **When it goes back:** mods and time of day before the level loads (`NativeHoldLevel`, until the next reboot), compartments in `Gameloop_Init` in place of the first four (since E4 all are loaded, and these are the last loader's, which 6_2 shows by), the rest just before the first played frame.
 - **`CannotSave`** names why now is no time: in a scene, in the air, on a ladder, at a mounted gun, being carried, holding a live grenade, dead. The switch waits until it's over.

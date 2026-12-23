@@ -56,6 +56,10 @@ void NativeSoundStop(int voice, int ramp);
 void NativeSoundVolume(int voice, float volume, int ramp);
 void NativeSoundPan(int voice, const float pan[NATIVE_SPEAKERS], int ramp);
 void NativeSoundRate(int voice, double rate);
+// What's above `cutoff` (Hz) fades, 12 dB an octave; from NATIVE_SOUND_OPEN on
+// nothing does, as when a voice starts.
+#define NATIVE_SOUND_OPEN 20000.0f
+void NativeSoundTone(int voice, float cutoff, int ramp);
 
 // Asks for 5.1 when the output has the speakers for it, or for stereo. How many
 // speakers there are now: 2, or NATIVE_SPEAKERS. That changes on its own, with

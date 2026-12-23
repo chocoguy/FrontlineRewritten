@@ -1,5 +1,5 @@
 // sound: the game's layer over the EA sound library: AEMS events (sound
-// effects positioned around the listener, the ambient track, one-shot
+// effects positioned around the listener, the ambient track, speech
 // banks), the PATH music track, sound streams, volumes, and the subtitles
 // and face animations carried in sound user data.
 #include "audio/Sound.h"
@@ -20,6 +20,7 @@
 #include "world/LevelFile.h"
 #include "world/imports/Imports.h"
 #include "audio/Speak.h"
+#include "audio/Placement.h"
 #include "core/Memory.h"
 #include "math/Matrix.h"
 #include "math/Vector.h"
@@ -28,6 +29,7 @@
 #include "core/Main.h"
 #include "core/EASystemBridge.h"
 #include "ea/real.h"
+#include "ea/snd/aems.h"
 #include "ea/snd/sserver.h"
 #include "ea/snd/snddrv.h"
 #include "math.h"
@@ -68,15 +70,10 @@ static int g_hAEMSAmbientTrack = -1;
 static bool g_ambientSourceOnPlayer = true;
 static CVector3 g_ambientSourcePos(0.0f, 0.0f, 0.0f);
 
-// The one-shot bank, loaded asynchronously into its own memory.
-static int g_AEMSOneShotBankID = -1;
-static int g_AEMSOneShotBankHandle = -1;
-// The bank asked for while another was still loading; id -1 for none.
-static int s_nextOneShotID = -1, s_nextOneShotMission, s_nextOneShotStage;
-int g_AEMSOneShotMemOffset;
-int g_AEMSOneShotLoadState;
-static u8 g_AEMSOneShotStreamBuf[0xC800] __attribute__((aligned(32)));
-static u8 g_AEMSOneShotMem[0x70800] __attribute__((aligned(32)));
+// The speech bank (Load<n>.abk) a script took last, 0 for none, and its donor
+// bank's route, -1 if it isn't loaded (UseSpeechBank).
+static int s_speechBank;
+static int s_speechDonor = -1;
 
 // Music (a PATH track).
 SNDPLAYOPTS gMusicOpts;
@@ -109,16 +106,40 @@ static inline u16 Swap16(u16 v) {
     return (u16)((v >> 8) | (v << 8));
 }
 
+// Rewritten: which words of each event are azimuths (0 none), from the events'
+// modules on the disc (docs/port/native-audio-plan.md, E5.4).
+static bool HasDirection(const int* event) {
+    static const u8 kAzimuths[17][2] = {{0}, {3, 4}, {0}, {3}, {4}, {1, 2}, {2}, {4}, {3}, {0}, {0}, {0}, {0}, {0}, {4}, {3}, {3}};
+    if (event[0] < 0 || event[0] > 16) {
+        return false;
+    }
+    const u8* a = kAzimuths[event[0]];
+    return (a[0] != 0 && (u16)event[a[0]] != 0) || (a[1] != 0 && (u16)event[a[1]] != 0);
+}
+
 // Starts an AEMS event (the event number is its first word). Returns its
 // handle, or -1 on failure.
 static inline int SendEvent(int* event) {
+    if (HasDirection(event)) {
+        frontline::placement::TurnNext();
+    }
     // Category 3 sounds of event 7 follow the effects volume.
     if (event[0] == 7 && event[1] == 3 && event[2] < 3) {
         event[9] = (int)((float)event[9] * g_sfxVolume);
     }
+    // The speech banks' events: to the bank a script took, unless a line or a
+    // shout has chosen its own.
+    if ((event[0] == 14 || event[0] == 15) && !SNDAEMS_NativeRouted()) {
+        SNDAEMS_NativeRoute(s_speechDonor);
+    }
     SNDSYS_entercritical();
     int handle = SNDAEMS_beginevent(event);
     SNDSYS_leavecritical();
+    frontline::placement::Drop();
+    if ((event[0] == 14 || event[0] == 15) && frontline::speech::Tracing()) {
+        fprintf(stderr, "[speech] event %d {%d, %d} with Load%d current: handle %d\n", event[0], event[1], event[2],
+                s_speechBank, handle);
+    }
     if (handle < 0 && handle != -8 && handle != -9) {
         err("SNDAEMS_beginevent number %d failed %d", event[0], handle);
         handle = -1;
@@ -163,7 +184,7 @@ static inline u16 RelativeAzimuth(CVector3 d, const CPlayerObject* player) {
 }
 
 int PlayScriptedSound(ISceneNode* node, CVector3 pos, const CSoundTable::SSoundParms& parms, int scriptEvent,
-                      BSObject* script) {
+                      BSObject* script, bool loud) {
     int distance = 0;
     u16 azimuth = 0;
     float rangeScale = (float)parms.m_rangeScale * 0.00390625f;
@@ -184,7 +205,8 @@ int PlayScriptedSound(ISceneNode* node, CVector3 pos, const CSoundTable::SSoundP
         if (distance > 0x7FFF) {
             distance = 0x7FFF;
         }
-        azimuth = GetAzimuth(pos, player);
+        azimuth = frontline::placement::PlaceNext(
+            pos, player, frontline::placement::How(frontline::placement::HeightOf(node), node, loud, rangeScale));
     }
 
     CSoldierObject* soldier = node != NULL ? node->AsSoldierObject() : NULL;
@@ -376,7 +398,9 @@ void MUSIC_Start(int level, int latency, int node) {
 // A bullet passing the player: event 5 (azimuth where it was fired from, azimuth
 // of its closest point to the player, distance).
 int PlayBulletWhiz(CVector3 from, CVector3 dir, CPlayerObject* player) {
-    u16 fromAzimuth = GetAzimuth(from, player);
+    // (It passes the player, wherever it's from: nothing's in the way.)
+    u16 fromAzimuth =
+        frontline::placement::PlaceNext(from, player, frontline::placement::How(0.0f, NULL, false, 0.0f));
     CVector3 playerPos;
     player->GetPosition(playerPos);
     CVector3 toPlayer;
@@ -392,7 +416,7 @@ int PlayBulletWhiz(CVector3 from, CVector3 dir, CPlayerObject* player) {
     int event[10];
     event[0] = 5;
     event[1] = fromAzimuth;
-    event[2] = GetAzimuth(passing, player);
+    event[2] = frontline::placement::PlaceNext(passing, player);
     event[3] = (int)distance;
     return SendEvent(event);
 }
@@ -422,7 +446,7 @@ void PlayBackgroundImpactSound(CBullet* bullet, int sound) {
     CPlayerObject* player = ListenerFor(pos);
     CVector3 playerPos;
     player->GetPosition(playerPos);
-    u16 azimuth = GetAzimuth(pos, player);
+    u16 azimuth = frontline::placement::PlaceNext(pos, player);
     float distance = Distance(pos, playerPos);
     int event[10];
     event[0] = 3;
@@ -453,7 +477,7 @@ void PlayImpactSound(unsigned short sound, unsigned short category, CVector3 pos
         CPlayerObject* player = g_scene.GetPlayer(0);
         CVector3 playerPos;
         player->GetPosition(playerPos);
-        u16 azimuth = GetAzimuth(pos, player);
+        u16 azimuth = frontline::placement::PlaceNext(pos, player);
         float distance = Distance(pos, playerPos);
         event[3] = azimuth;
         event[2] = (int)(0.5f + 256.0f * distance);
@@ -475,7 +499,7 @@ void PlayReloadSound(long sound, CAnimObject* obj) {
         player->GetPosition(playerPos);
         CVector3 pos;
         obj->GetPosition(pos);
-        azimuth = GetAzimuth(pos, player);
+        azimuth = frontline::placement::PlaceNext(pos, player, frontline::placement::How(1.2f, obj));
         distance = (u16)(int)(3.0f * (256.0f * Distance(pos, playerPos)));
     }
     int event[10];
@@ -530,6 +554,7 @@ void PlayEnemyMovement(unsigned short surface, long move, CAnimObject* obj) {
     event[4] = azimuth;
     event[5] = (int)(3.0f * (256.0f * distance));
     event[6] = 1;
+    frontline::placement::PlaceNext(pos, player, frontline::placement::How(0.4f, obj));
     SendEvent(event);
 }
 
@@ -718,63 +743,30 @@ static void aems_Init(char* dir, char* system, char* bank, char* streams, bool s
     }
 }
 
-void* AEMSOneShotMalloc(int size) {
-    int offset = g_AEMSOneShotMemOffset;
-    g_AEMSOneShotMemOffset = offset + size;
-    return g_AEMSOneShotMem + offset;
+// Rewritten: the stage's speech banks (Load<n>.abk) load with the level
+// (world/imports/Sounds.cpp), not one at a time during play, so taking bank
+// `id` only says where the enemies' shouts (events 14 and 15) come from now.
+// A line of the bank before finishes; it used to be cut off.
+void UseSpeechBank(int id) {
+    s_speechBank = id;
+    s_speechDonor = frontline::imports::LoadBankRoute(id);
+    if (frontline::speech::Tracing()) {
+        fprintf(stderr, "[speech] a script takes Load%d: route %d\n", id, s_speechDonor);
+    }
 }
 
-static inline void RemoveOneShotBank() {
-    SNDAEMS_removemodulebank(g_AEMSOneShotBankHandle);
-    g_AEMSOneShotBankID = -1;
-    g_AEMSOneShotBankHandle = -1;
-    g_AEMSOneShotLoadState = 0;
-    g_AEMSOneShotMemOffset = 0;
+int SpeechBank() {
+    return s_speechBank;
 }
 
-// Starts loading one-shot bank `id` of the level, replacing the loaded one.
-void LoadOneShotSound(int id, int mission, int stage) {
-    s_nextOneShotID = -1;
-    if (g_AEMSOneShotBankID == id) {
-        return;
+// No bank, as a level starts; what the banks were playing stops.
+void ResetSpeechBank() {
+    frontline::imports::SilenceLoadBanks();
+    if (frontline::speech::Tracing()) {
+        fprintf(stderr, "[speech] restart: no speech bank taken (was Load%d)\n", s_speechBank);
     }
-    if (g_AEMSOneShotLoadState == 1) {
-        // There's one loader and one place for the bank: AEMS_Update starts this
-        // one when the other is in. (The original started it at once, over the
-        // other's buffers, which crashed the sound thread.)
-        s_nextOneShotID = id;
-        s_nextOneShotMission = mission;
-        s_nextOneShotStage = stage;
-        return;
-    }
-    char path[0x100];
-    sprintf(path, "data\\%d\\%d_%d\\%d%dload%d.abk", mission, mission, stage, mission, stage, id);
-    if (g_AEMSOneShotLoadState == 2) {
-        RemoveOneShotBank();
-    }
-    g_AEMSOneShotBankHandle = SNDAEMS_asyncloadmodulebank(path, 0, 0, 0, g_AEMSOneShotStreamBuf,
-                                                          sizeof(g_AEMSOneShotStreamBuf), AEMSOneShotMalloc);
-    g_AEMSOneShotLoadState = 1;
-    g_AEMSOneShotBankID = id;
-    g_AEMSOneShotMemOffset = 0;
-}
-
-void ResetOneShotBank() {
-    s_nextOneShotID = -1;
-    while (g_AEMSOneShotLoadState == 1) {
-        DebugMsg("Waiting for one shot sound bank to finish loading...\n");
-        int start = CScreen::GetVSyncs();
-        while (CScreen::GetVSyncs() - start < 2) {
-            SPIN_WAIT();
-        }
-        UpdateREAL();
-        if (g_AEMSOneShotLoadState == 1 && SNDAEMS_asyncloadmodulebankdone() > 0) {
-            g_AEMSOneShotLoadState = 2;
-        }
-    }
-    if (g_AEMSOneShotLoadState == 2) {
-        RemoveOneShotBank();
-    }
+    s_speechBank = 0;
+    s_speechDonor = -1;
 }
 
 // Rewritten: FRONTLINE_SOUND_CIRCLE plays an impact 5 m from the player every
@@ -806,14 +798,52 @@ static void SoundCircle() {
     PlayImpactSound(0xE, 1, pos, false);
 }
 
+// Rewritten: FRONTLINE_SOUND_AT=<right>,<ahead>,<up>[,stop] sets off the same
+// explosion every four seconds, that many meters from where the player starts,
+// to check what walls and distance do to it; with "stop" it's cut off after half
+// a second. With "gun" it's a rifle's shot, fading with distance as they do.
+static void SoundAt() {
+    static const char* s_at = getenv("FRONTLINE_SOUND_AT");
+    static int s_frames, s_handle = -1;
+    static CVector3 s_pos;
+    static int event[10] = {7, 3, 0x10, 4096, 0, 0, 0, 0x61A7, 0, 0x7D00};
+    CPlayerObject* player = s_at != NULL ? g_scene.GetPlayer(0) : NULL;
+    if (player == NULL) {
+        return;
+    }
+    const int frame = ++s_frames % 240;
+    if (s_frames == 120) {  // (the level's scripts have put him in place)
+        float x = 0.0f, y = 0.0f, z = 0.0f;
+        sscanf(s_at, "%f,%f,%f", &x, &y, &z);
+        CMatrix tm;
+        player->GetTMLocalToWorld(tm);
+        CVector3 at;
+        player->GetPosition(at);
+        s_pos = CVector3(x, y, 0.0f);
+        tm.TransformVector(s_pos, s_pos);
+        s_pos = CVector3(at.x + s_pos.x, at.y + s_pos.y, at.z + s_pos.z + z);
+    }
+    if (frame == 0) {
+        // (As near as can be for its volume: only the walls and the distance change it.)
+        event[4] = frontline::placement::PlaceNext(s_pos, player, frontline::placement::How(0.5f, NULL, true));
+        if (strstr(s_at, "gun") != NULL) {
+            CVector3 at;
+            player->GetPosition(at);
+            const int distance = (int)(256.0f * Distance(s_pos, at));
+            int gun[8] = {1, 4, 1, event[4], event[4], distance, distance, 5};
+            s_handle = AEMS_BeginEvent(gun);
+        } else {
+            s_handle = AEMS_BeginEvent(event);
+        }
+        fprintf(stderr, "[at] %.1f %.1f %.1f: handle %d\n", s_pos.x, s_pos.y, s_pos.z, s_handle);
+    } else if (frame == 30 && strstr(s_at, "stop") != NULL && s_handle >= 0) {
+        AEMS_EndEvent(event, s_handle);
+    }
+}
+
 void AEMS_Update() {
     SoundCircle();
-    if (g_AEMSOneShotLoadState == 1 && SNDAEMS_asyncloadmodulebankdone() > 0) {
-        g_AEMSOneShotLoadState = 2;
-        if (s_nextOneShotID != -1) {
-            LoadOneShotSound(s_nextOneShotID, s_nextOneShotMission, s_nextOneShotStage);
-        }
-    }
+    SoundAt();
     if (g_hAEMSAmbientTrack == -1) {
         return;
     }
@@ -941,6 +971,7 @@ void SoundSetMode(ESoundMode mode) {
 }
 
 void SoundSync() {
+    frontline::placement::Listen(g_scene.GetPlayer(0));
     AEMS_Update();
 }
 
@@ -1105,9 +1136,9 @@ void LoadLevelSoundModules(int mission, int stage) {
         }
     }
     g_soundMapSingleton.Init(mission, stage);
-    frontline::imports::LoadSoundBanks();  // Rewritten: banks borrowed from other stages
-    g_AEMSOneShotLoadState = 0;
-    g_AEMSOneShotMemOffset = 0;
+    frontline::imports::LoadSoundBanks();  // Rewritten: the speech banks, and any borrowed from other stages
+    s_speechBank = 0;
+    s_speechDonor = -1;
 }
 
 int SoundClose() {
@@ -1126,10 +1157,11 @@ int SoundInit(ESoundMode mode) {
     if (SoundHasBeenInitialized) {
         return -7;
     }
+    frontline::placement::Reset();
     SNDSYS_vectortoreal();
     SNDSYSOPTS opts;
     SNDSYS_getopts(&opts);
-    opts.caps.maxBanks = 32;  // Rewritten: room for donor stages' banks (world/imports/Sounds.cpp)
+    opts.caps.maxBanks = SNDAEMS_BANKSLOTS;  // Rewritten: room for the donor banks (world/imports/Sounds.cpp)
     opts.caps.unk_0x0 = 0x200;
     opts.caps.speakers = 2;
     opts.caps.unk_0x1F = 0;

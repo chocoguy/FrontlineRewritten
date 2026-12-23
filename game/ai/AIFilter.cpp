@@ -688,6 +688,11 @@ static inline ISceneNode* IgnoredNode(CAIFilterObject* filter) {
 // collision ids do not block sight). True when blocked.
 int CAIFilterGlobal::CheckVisionLineToEnvironment(const CAIFilterRealPosition& from, const CAIFilterRealPosition& to,
                                                   CAIFilterObject* filter) {
+    return CheckVisionLinePast(from, to, IgnoredNode(filter));
+}
+
+int CAIFilterGlobal::CheckVisionLinePast(const CAIFilterRealPosition& from, const CAIFilterRealPosition& to,
+                                         const ISceneNode* past) {
     int result = 1;
     ISceneNode* world = (ISceneNode*)g_scene.m_world;
     AILine line(from, to);
@@ -700,7 +705,7 @@ int CAIFilterGlobal::CheckVisionLineToEnvironment(const CAIFilterRealPosition& f
     }
     int blocked = result != 1;
     if (!blocked) {
-        MechanicCollisionChecker checker(fiber, true, true, -1.0f, IgnoredNode(filter));
+        MechanicCollisionChecker checker(fiber, true, true, -1.0f, (ISceneNode*)past);
         blocked = g_scene.VisitAllStaticObjects(checker);
     }
     return blocked;

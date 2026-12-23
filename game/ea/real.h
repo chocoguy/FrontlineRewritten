@@ -292,7 +292,6 @@ int SNDmastervol(int vol);
 // number first. Most entry points are pointers, set when AEMS is linked.
 int SNDAEMS_streaminit(void* buffer, int size, int streams);
 int SNDAEMS_streamrestore(void);
-int SNDAEMS_asyncloadmodulebankdone(void);
 extern int (*SNDAEMS_addsystem)(void* system);
 extern int (*SNDAEMS_removesystem)(void);
 extern int (*SNDAEMS_removemodulebank)(int bank);
@@ -301,8 +300,6 @@ extern int (*SNDAEMS_updateevent)(int handle, void* event);
 extern int (*SNDAEMS_endevent)(int handle, void* event);
 extern int (*SNDAEMS_setglobal)(int global, int value);
 extern int (*SNDAEMS_addmodulebank)(void* data, const char* streamFile, int, void* (*alloc)(void*, int, int));
-extern int (*SNDAEMS_asyncloadmodulebank)(const char* path, int offset, const char* streamFile, int streamOffset,
-                                          void* loadBuffer, int loadBufferSize, void* (*alloc)(int));
 
 #ifdef __cplusplus
 }

@@ -85,7 +85,8 @@ enum {
 };
 
 // Free functions
-int PlayScriptedSound(ISceneNode*, CVector3, const CSoundTable::SSoundParms&, int, BSObject*);  // 0x800E9BA8
+// Rewritten: `loud`, a shot or a blast.
+int PlayScriptedSound(ISceneNode*, CVector3, const CSoundTable::SSoundParms&, int, BSObject*, bool loud = false);  // 0x800E9BA8
 // static void msg(char*, ...);  // 0x800EA0E0
 // static void err(char*, ...);  // 0x800EA130
 // static void _userdata_client(SNDUSERDATACBINFO*);  // 0x800EA180
@@ -118,9 +119,11 @@ int AEMS_Pause(bool);  // 0x800EC3E0
 // static void fail(char*, ...);  // 0x800EC480
 // static void aems_Init(char*, char*, char*, char*, bool);  // 0x800EC4D0
 // static void aems_BankAlloc(void*, int, int);  // 0x800EC6F4
-void* AEMSOneShotMalloc(int);  // 0x800EC738
-void LoadOneShotSound(int, int, int);  // 0x800EC754
-void ResetOneShotBank();  // 0x800EC834
+// Rewritten: LoadOneShotSound(id, mission, stage), 0x800EC754: Load<id>.abk
+// becomes the speech bank events 14 and 15 play from (0: none).
+void UseSpeechBank(int id);
+int SpeechBank();
+void ResetSpeechBank();  // Rewritten: ResetOneShotBank, 0x800EC834
 void AEMS_Update();  // 0x800EC910
 void SoundSetMode(ESoundMode);  // 0x800ECEA8
 void SoundSync();  // 0x800ECF2C
@@ -141,9 +144,6 @@ extern int SoundBankHeapSize;  // 0x8034E2E0
 extern int gMusicHandle;  // 0x8034E2FC, PATH track, -1 none
 extern int gMusicProjectID;  // 0x8034E300
 extern bool SoundHasBeenInitialized;  // 0x8034ECB8
-extern int g_AEMSOneShotMemOffset;  // 0x8034ECCC
-// 0 none, 1 loading, 2 loaded
-extern int g_AEMSOneShotLoadState;  // 0x8034ECD0
 extern void* gMusicBuf;  // 0x8034ECDC
 extern int gMusicBufSize;  // 0x8034ECE0
 extern void* gMusicMap;  // 0x8034ECE4

@@ -16,9 +16,9 @@ Hand-maintained. Plan approved 2026-12-22. One mixer of ours replaces the emulat
 | E5.1 | The new mixer, beside the old ones, compared with them | done 2026-12-22 |
 | E5.2 | Switch over; AX and EA's mixer go | done 2026-12-22 |
 | E5.3 | Real 5.1 | done 2026-12-22, not heard on real speakers |
-| E5.4 | Sounds stay put when the player turns | |
-| E5.5 | A stage's speech banks load up front (left from E4) | |
-| E5.6 | Walls and distance | |
+| E5.4 | Sounds stay put when the player turns | done 2026-12-22 |
+| E5.5 | A stage's speech banks load up front (left from E4) | done 2026-12-23 |
+| E5.6 | Walls and distance; enemy guns are where they are | done 2026-12-23 |
 | E5.7 | Reverb by place | |
 | E5.8 | Tuning by ear, docs (an ADR, 0009) | |
 
@@ -44,7 +44,7 @@ The user commits after each step.
 - **No sound asks for an effect.** In all 2,074 players the reverb and high-pass are 0, the time stretch is 1, the low-pass is above what the 32 kHz output can hold, and the dry level is full. No sound has an envelope or a time-stretch table. EA's filters, reverb and stretching can go without replacement.
 - **The patches' reverb sends say nothing:** every bank sound has 127. How much a sound echoes has to come from what it is (E5.7).
 - **A voice never learns its distance:** that input is always 0. The modules turn the event's distance into volume themselves. Walls, distance and reverb need the event's own position (E5.4's tag).
-- **Speech banks stay in main memory,** not in the sound pool as the plan assumed. A stage's ten at most come to about 4 MB (E5.5).
+- **Speech banks stay in main memory,** not in the sound pool as the plan assumed. A stage's eleven at most come to about 4 MB (E5.5).
 
 ### Surround's lost sounds
 
@@ -201,3 +201,118 @@ With the menu's **Surround** and an output that has speakers in front and behind
 
 - `FRONTLINE_SPEAKERS=6`, headless: the output has 5.1. With `FRONTLINE_SOUND_MODE=surround` the game uses it, and `FRONTLINE_AUDIO_DUMP` records six channels.
 - `FRONTLINE_SOUND_CIRCLE=round` plays an impact 5 m from the player every second, going round him to the right 45° at a time; a number keeps it at that many degrees. In the app it's a speaker test.
+
+## E5.4: sounds stay put (2026-12-22)
+
+A sound's direction was worked out once, when it began. Dialogue and other tracked sounds had it renewed every frame, but shots, impacts, footsteps, reloads and explosions turned along with the player. Now they stay where they happened as he turns and walks. Single player only: with more players, each sound has the nearest as its listener, and stays as it was.
+
+`game/audio/Placement.cpp` remembers where each event's sounds are, by the event's handle, and where the player is. The driver (`snddrv.c`) works the voices' azimuths out again 100 times a second.
+
+**What the modules do with an event's azimuth** (from the disc's module graphs) decides how a voice is treated:
+
+| The voice's azimuth | Whose | Now |
+|---|---|---|
+| the event's own | nearly all: 1,710 of 2,036 bank players | at its place: follows turning and walking |
+| the round's, ±55° | a shot's round | turns only |
+| sweeping from one to the other | a bullet's whiz | keeps its sweep, and turns |
+| always 0 | layers kept in the middle | never moves |
+| ±55° of nothing | the player's own gun | never moves |
+
+- **Tagging:** what places a sound calls `PlaceNext` where it called `GetAzimuth`; a script's own event with a direction only turns. Events without a direction (the menus', the player's) aren't tagged, so in 5.1 those are now what stays in front, instead of whatever is at azimuth 0.
+- **Tracked sounds** (`SoundSchedule`) give their place every frame, so they move smoothly between frames too.
+
+### Checked
+
+- **Turning** 18° each way while a test sound played in 1_1: it moved 18° the other way, within 2° (the trace rounds to degrees). Its recording leaves the center speaker as it should. **Walking** past moves it too.
+- **Every kind in the table but the whiz** seen in play, in 2_1, 2_2, 3_3, 4_3, 5_1 and 6_2: none of 59 shots of the player's turned with the world, and all of the others' that were heard did. (Corrected in E5.6: some of those 59 were enemies'. Their ordinary guns had no direction at all until then, so they didn't stay put either; the ones that did were thrown weapons.)
+- **The ten test programs, and `smoke.py`** on the menus and all 19 stages, and 3_3 and 6_2 again in 5.1.
+- **Not checked:** by ear; a whiz; multiplayer.
+
+### Switches
+
+- `FRONTLINE_SOUND_TRACE=1` prints each mono sound as it starts and whenever it's panned again: the azimuth it was given, which kind it is, and where it is now.
+
+## E5.5: speech banks load with the level (2026-12-23)
+
+Each `Load<n>.abk` holds one man's shouts (pain, death, combat, ...) and sometimes a few lines. The game had room for one. Triggers along the way took the next (`LoadOneShotSoundBank`), which read it from the disc during play, and until it was in, the enemies had no shouts. Now a stage's banks all load with it.
+
+- **`LoadSoundBanks`** (`game/world/imports/Sounds.cpp`) loads every `Load<n>.abk` the stage has, as donors beside the ones borrowed from other stages. That's up to 11 (4_1 and 4_2; the plan said ten).
+- **`UseSpeechBank`** (`game/audio/Sound.cpp`) is what a trigger calls now: it only notes the bank. Events 14 and 15 are routed to it when they begin, unless a line or the speech director has already chosen one.
+- **What changes in play:** a new bank's shouts are there at once, and a shout from the bank before finishes. It used to be cut off.
+- **Restarting** after a death stops what the banks play and forgets the one taken, as before, without waiting for a load.
+- **Level saves** keep the bank (`speechBank`), since the trigger that took it may be behind the player.
+- **Pausing:** the pause event mutes a bank's modules through the stage's own bank of that kind, and no speech bank is that any more. So `saems.c` now sends such events and values to the donors even when the stage has no bank of the kind.
+- **Limits:** donors 24 → 40, bank slots 32 → 48, sound banks 32 → 48, routed handles 64 → 256 (every shout is routed now).
+- **Gone:** the asynchronous bank loaders (`saemsmbf.c`, `sbasync.c`) and the game's 510 KB of buffers for them.
+- **Cost:** at most 4 MB of the 256 MB arena, and 0.1–0.3 s of the level's loading.
+
+### Checked
+
+- **The disc:** every bank a stage's triggers name exists (122 triggers, 19 stages).
+- **Every bank of every stage** taken in turn, and its eight kinds of shout played: all played, each from the bank taken, in the build before and after.
+- **Walking for 45 s in every stage:** no bank is read once the level has loaded. Before, triggers were still reading them 40–46 s in (5_4, 6_2).
+- **Pausing** in the middle of a 7-second line in 4_1: silent, and playing goes on afterwards.
+- **Restarting** after dying (1_3, 2_2): the bank is forgotten, the triggers take it again, nothing is read.
+- **A level save** with a bank other than the stage's first came back in seven stages.
+- **The ten test programs, and `smoke.py`** on the menus and all 19 stages, and 3_3 and 6_2 again in 5.1.
+- **Not checked:** by ear.
+
+### Found on the way
+
+- **A paused sound holds its last sample,** so the output rests at some constant level while paused, not at 0 (up to a third of full scale). A constant can't be heard, but the steps into and out of it can click. The original mixer did the same (`build/e4-reference`). For E5.8.
+- **The speech catalog stopped at Load10,** so 4_1's and 4_2's Load11 are in neither `catalog.json` nor `addresses.json`, and the speech director doesn't know them as voices. The catalog now covers every bank; `tools/speech.py catalog --rerun`, then `addresses`, would add them. What the two hold, and which is worth adding, is in [speech-plan.md](speech-plan.md) under Open.
+
+### Switches
+
+- `FRONTLINE_SPEECH_BANKS=1` takes each of the stage's banks in turn and plays its shouts, saying what played.
+- `FRONTLINE_SPEECH_TRACE=1` also prints the banks scripts take, and every event 14 and 15.
+- `FRONTLINE_DISC_TRACE=1` prints every read of the disc and when.
+- The build from before this step, with these switches, is in `build/e5.4-reference`.
+
+## E5.6: walls and distance (2026-12-23)
+
+Single player only, as places are. `game/audio/Surroundings.cpp` has the rules and the numbers; `Placement.cpp` keeps them for each event with a place; the driver gives them to the event's voices, 100 times a second.
+
+| | What | Numbers (to tune in E5.8) |
+|---|---|---|
+| **Walls** | a blocked sound is duller and quieter | 1,200 Hz, 5 dB down; dialogue half of it |
+| **Distance** | treble goes first | 20 kHz at 15 m, 10 at 30, 3 at 100 |
+| **Late** | a shot or a blast takes its time | from 20 m, in full from 40: 117 ms there, 0.5 s at most |
+
+- **How blocked:** a line from the player's eyes to the sound. If that's blocked, three more: over the top, and past it on both sides. So a low wall or a doorpost takes less away than a house. The object that makes the sound doesn't block it.
+- **Which lines:** the AI's for seeing (`CheckVisionLinePast`), so what a soldier sees through, sound goes through, and what 6_2 hides doesn't count.
+- **When:** as a sound starts (a gun's next shot takes the last one's result), then five times a second while it's heard, moving over a tenth of a second. At most 8 lines a frame, and 24 for sounds starting.
+- **Loud** is a gun's shot, a thrown weapon's blast, and the scripts' sounds 59 (guns), 61 (explosions) and bank 448. A late sound starts with silence, and also stops as much later, so bursts keep their length. Its voice stays taken till then; when a bank goes, `SNDDRV_stopnow` doesn't wait.
+- **Sounds the disc fades less** (range below 1) are touched less, and those it doesn't fade at all (6_1's big guns) keep their tone and only come late.
+- **The mixer** got `NativeSoundTone`: a low-pass of 12 dB an octave per voice, not run while it's open.
+
+### Enemy guns were in the middle
+
+`CWeapon::FireBullet` gives a shot a direction and distance only for thrown weapons and tank guns. For every other gun that isn't the player's, both are 0: heard in the middle, at full volume, from any distance. **The disc's program does the same** (0x800D55AC–D4 in the retail ELF), though the gun banks have a full distance curve for it, so it looks like a condition the wrong way round.
+
+Now they're placed in single player. The curve falls from 0.72 at 1 m to 0.63 at 10, 0.43 at 30 and 0.03 at 60; from 30 m on, distance counts 0.4, so a gun 100 m off is still faintly there. `FRONTLINE_ENEMY_GUNS=middle` has them as they were.
+
+### Checked
+
+- **The mixer test:** the filter's levels (3 dB down at the cutoff, 24 two octaves above), open is exactly the same as without, a steady level stays steady while it moves, and a late sound is whole. Also under the Thread Sanitizer.
+- **The same explosion at chosen places in 2_1**, recorded with the effects on and off:
+
+| Where | Below 500 Hz | Above 6 kHz | Late |
+|---|---|---|---|
+| 8 m, clear | same | same | no |
+| 25 m, behind a wall | −4 dB | −19 dB | 11 ms |
+| 99 m, clear | same | −11 dB | 290 ms (0.28 s measured) |
+| 120 m, behind walls | −5 dB | −19 dB | 350 ms |
+
+  Cut off after half a second, it lasts as long near and far. (The room's own sounds are in these, so the real differences are a little larger.)
+- **Enemies' shots in play** in six stages: 24 to 113 in each, 3 to 48 m away. The blocked ones in 1_1 and 5_1 were looked at: there are houses and walls in between.
+- **Restarting** after deaths in four stages. (Its first version crashed there: scripts start sounds before the world is back.)
+- **Cost:** 120 lines and 2.4 ms a second in the busiest stage; the worst second 6 ms.
+- **The ten test programs, and `smoke.py`** on the menus and all 19 stages, and 3_3 and 6_2 again in 5.1.
+- **Not checked:** by ear. Whether fights feel too quiet now that enemy guns have a distance is the first thing to listen for.
+
+### Switches
+
+- `FRONTLINE_OCCLUSION=0`, `FRONTLINE_DISTANCE=0`, `FRONTLINE_ENEMY_GUNS=middle`.
+- `FRONTLINE_SOUND_TRACE=1` also prints `[air]` lines: what each placed event got, when that changes, and the lines tested each second. `[place]` lines have the volume.
+- `FRONTLINE_SOUND_AT=<right>,<ahead>,<up>[,stop|,gun]` plays an explosion (or a rifle) every four seconds, that many meters from where the player starts.

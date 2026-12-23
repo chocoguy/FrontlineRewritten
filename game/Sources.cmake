@@ -187,6 +187,8 @@ set(FRONTLINE_GAME_SOURCES
     audio/MusicPath.c
     audio/MusicStreams.c
     audio/Sound.cpp
+    audio/Placement.cpp
+    audio/Surroundings.cpp
     audio/Speak.cpp
     audio/SoundSchedule.cpp
     audio/SoundTable.cpp
@@ -310,7 +312,6 @@ set(FRONTLINE_GAME_SOURCES
     ea/snd/saems.c
     ea/snd/saemsamb.c
     ea/snd/saemsbnk.c
-    ea/snd/saemsmbf.c
     ea/snd/saemsstr.c
     ea/snd/salloc.c
     ea/snd/saramman.c
@@ -320,7 +321,6 @@ set(FRONTLINE_GAME_SOURCES
     ea/snd/sautovol.c
     ea/snd/sbadd.c
     ea/snd/sballoc.c
-    ea/snd/sbasync.c
     ea/snd/sbhdrcpy.c
     ea/snd/sbhdrsze.c
     ea/snd/sbpatinf.c
@@ -396,7 +396,6 @@ set(FRONTLINE_GAME_CXX_C_SOURCES
     ea/snd/saems.c
     ea/snd/saemsamb.c
     ea/snd/saemsbnk.c
-    ea/snd/saemsmbf.c
     ea/snd/saemsstr.c
     ea/snd/salloc.c
     ea/snd/saramman.c
@@ -406,7 +405,6 @@ set(FRONTLINE_GAME_CXX_C_SOURCES
     ea/snd/sautovol.c
     ea/snd/sbadd.c
     ea/snd/sballoc.c
-    ea/snd/sbasync.c
     ea/snd/sbhdrcpy.c
     ea/snd/sbhdrsze.c
     ea/snd/sbpatinf.c

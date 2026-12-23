@@ -6,7 +6,7 @@
 // the first AI second, every line the stage's own banks can play is started
 // and ended at once, and the patch each one's player picked is written to
 // <file>, one JSON object a line: the ScrBnk through event 7, each Load<n>.abk
-// (loaded as a donor) through events 0xE and 15, each category 1-10 and each
+// through events 0xE and 15, each category 1-10 and each
 // variant 0-127 (event 15, which draws within a range: 16 times each of
 // variants 1-13). The tool adds the patches' subtitles.
 //
@@ -29,6 +29,7 @@
 #include "ai/SoldierObject.h"
 #include "ea/snd/aems.h"
 #include "world/imports/Imports.h"
+#include "ui/ShellMenu.h"
 #include "script/ScriptGameObject.h"
 #include "script/ScriptTypes.h"
 
@@ -97,7 +98,6 @@ State* NearestSoldier(CAIObject* player) {
 // --- the catalog ----------------------------------------------------------------
 
 enum {
-    kLoadBanks = 10,      // Load1..Load10.abk at most
     kDraws = 16,          // event 15's draws per variant
     kMaxVariants = 128,
     kScriptBankId = 2333,  // every stage's ScrBnk
@@ -208,8 +208,8 @@ void RunCatalog(CAIObject* player) {
     // The first event after loading starts no player (seen in 4_1): one to warm up.
     Probe(7, 1, 0, -1);
     int lines = CatalogEvent(0, 7, -1);
-    for (int n = 1; n <= kLoadBanks; n++) {
-        int donor = frontline::imports::SpeechRoute(s_catalogMission, s_catalogStage, n);
+    for (int n = 1; n <= frontline::imports::NumLoadBanks(); n++) {
+        int donor = frontline::imports::LoadBankRoute(n);
         if (donor < 0) {
             continue;
         }
@@ -222,9 +222,58 @@ void RunCatalog(CAIObject* player) {
     fprintf(stderr, "[speech] catalog of %d_%d: %d plays written\n", s_catalogMission, s_catalogStage, lines);
 }
 
+// --- the stage's own Load banks ---------------------------------------------------
+
+// FRONTLINE_SPEECH_BANKS=1: takes the stage's Load banks in turn, as its
+// LoadOneShotSound triggers do, and shouts each of event 15's categories with
+// no route, as a script would. Each line says what played.
+void RunBanks(float now) {
+    static const bool s_on = getenv("FRONTLINE_SPEECH_BANKS") != NULL;
+    static int s_bank, s_category, s_said;
+    static float s_next = 3.0f;
+    if (!s_on || s_bank < 0 || now < s_next) {
+        return;
+    }
+    int mission = g_Shell.Get_currentMission();
+    int stage = g_Shell.Get_currentStage();
+    if (s_category == 0) {
+        if (s_bank > 0) {
+            fprintf(stderr, "[banks] %d_%d Load%d: %d of 8 shouts played\n", mission, stage, s_bank, s_said);
+        }
+        if (++s_bank > frontline::imports::NumLoadBanks()) {
+            fprintf(stderr, "[banks] %d_%d done\n", mission, stage);
+            s_bank = -1;
+            return;
+        }
+        UseSpeechBank(s_bank);
+        s_category = 1;
+        s_said = 0;
+    }
+    SNDAEMS_NativeLastPlay.watch = 0;
+    int event[6] = {15, s_category, 1, 0, 0, 0};
+    const unsigned serial = SNDAEMS_NativeLastPlay.serial;
+    const int handle = AEMS_BeginEvent(event);
+    for (int pass = 0; pass < 4 && handle >= 0 && SNDAEMS_NativeLastPlay.serial == serial; pass++) {
+        SNDAEMS_NativeTick();
+    }
+    const SNDAEMSNATIVEPLAY& p = SNDAEMS_NativeLastPlay;
+    const bool played = p.serial != serial;
+    s_said += played;
+    fprintf(stderr, "[banks] %d_%d Load%d category %d: %s bank id %d patch %d index %d of %d\n", mission, stage, s_bank,
+            s_category, played ? "played" : "nothing;", p.bankId, p.patch, p.index, p.count);
+    if (handle >= 0) {
+        AEMS_EndEvent(event, handle);
+        SNDAEMS_NativeTick();
+        SNDAEMS_NativeTick();
+    }
+    s_category = s_category == 8 ? 0 : s_category + 1;
+    s_next = now + 0.05f;
+}
+
 }  // namespace
 
 void SpeechThink(float now, CAIObject* player) {
+    RunBanks(now);
     if (s_catalog != NULL && now >= 1.0f) {
         RunCatalog(player);
     }
@@ -264,9 +313,6 @@ void NativeSpeechLevelStart(int mission, int stage, bool multiplayer) {
         } else {
             nai::s_catalogMission = mission;
             nai::s_catalogStage = stage;
-            for (int n = 1; n <= nai::kLoadBanks; n++) {
-                frontline::speech::NeedBank(mission, stage, n);
-            }
         }
     }
     const char* env = getenv("FRONTLINE_SPEECH_TEST");

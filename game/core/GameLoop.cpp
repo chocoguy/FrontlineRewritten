@@ -454,7 +454,7 @@ void Gameloop_Restart() {
     g_SoundSchedule.Shutdown();
     MUSIC_Stop();
     AmbientTrack_Select(0);
-    ResetOneShotBank();
+    ResetSpeechBank();
     CPublisher::Reset();
     CDestructorQueue::Reset();
     CLight::ResetClass();

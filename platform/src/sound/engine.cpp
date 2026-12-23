@@ -367,6 +367,7 @@ void NativeSoundStop(int voice, int ramp) { g_mixer->Stop(voice, ramp); }
 void NativeSoundVolume(int voice, float volume, int ramp) { g_mixer->Volume(voice, volume, ramp); }
 void NativeSoundPan(int voice, const float pan[NATIVE_SPEAKERS], int ramp) { g_mixer->Pan(voice, pan, ramp); }
 void NativeSoundRate(int voice, double rate) { g_mixer->Rate(voice, rate); }
+void NativeSoundTone(int voice, float cutoff, int ramp) { g_mixer->Tone(voice, cutoff, ramp); }
 int NativeSoundSpace(int voice) { return g_mixer->Space(voice); }
 int NativeSoundEnded(int voice) { return g_mixer->Ended(voice); }
 int NativeSoundPosition(int voice) { return g_mixer->Position(voice); }

@@ -319,9 +319,6 @@ int BSInitBIFuncs();  // 0x80034718
 //   g_pGenericSoundMemory  0x80197E94 size 0x50
 //   g_screenflash  0x80197EE4 size 0x14
 //   g_HintTextArray  0x80197EF8 size 0xF0
-//   g_CurrentMission  0x8034DA00 size 0x4
-//   g_CurrentLevel  0x8034DA04 size 0x4
-//   g_CurrentSoundBank  0x8034DA08 size 0x4
 //   g_levelWeaponSetID  0x8034DA0C size 0x4
 //   g_pBuiltInFunctions  0x8034E778 size 0x4
 //   g_iCurrentBIFIndex  0x8034E77C size 0x4
@@ -349,9 +346,6 @@ struct BSAIScriptData {
     /* 0xB8 */ f32 m_grenadeSpeed;  // from BIFunc_SetupGrenadeShot
 };
 
-extern int g_CurrentMission;  // 0x8034DA00 (of the loaded one-shot sound bank)
-extern int g_CurrentLevel;  // 0x8034DA04
-extern int g_CurrentSoundBank;  // 0x8034DA08
 extern int g_levelWeaponSetID;  // 0x8034DA0C
 extern CScreenFlash g_screenflash;  // 0x80197EE4 (BIFunc_PlayerScreenFlash)
 #endif

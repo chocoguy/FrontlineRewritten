@@ -294,8 +294,7 @@ struct SNDAEMSSTATE {
     /* 0x1C */ AEMSPLAYERFN stopPlayer8000;
     /* 0x20 */ AEMSPLAYERFN updatePlayerBank;
     /* 0x24 */ AEMSPLAYERFN updatePlayerStream;
-    /* 0x28 */ u8 loading;  // async module bank load in progress
-    /* 0x29 */ u8 unk_0x29[2];
+    /* 0x28 */ u8 unk_0x28[3];
     /* 0x2B */ u8 numSendClients;
     /* 0x2C */ AEMSSENDCLIENT sendClients[6];
 };
@@ -527,9 +526,10 @@ void SNDAEMSI_linkstream();
 void SNDAEMSI_streamupdatestatus(AEMSCOMPDYNAMICPLAYER* d);
 int SNDAEMSI_addmodulebank(void* data, char* streamFile, int streamOffset, void* (*alloc)(void*, int, int));
 
-// Rewritten: module bank slots: 32, not the original 16, so donor banks (a
-// stage uses 8 slots) have room for speech (game/ai/enhanced/Speech.cpp).
-enum { SNDAEMS_BANKSLOTS = 32 };
+// Rewritten: module bank slots: 48, not the original 16, for the donor banks: a
+// stage uses 8 slots itself, up to 11 more for its speech banks, and what its
+// imports and the speech director borrow (saems.c has room for 40 donors).
+enum { SNDAEMS_BANKSLOTS = 48 };
 
 // Rewritten: cross-stage imports' sounds (game/world/imports/Sounds.cpp). A
 // donor stage's module bank is added beside the stage's own under a bank id
@@ -541,6 +541,10 @@ enum { SNDAEMS_BANKSLOTS = 32 };
 // updates and end. -1 routes nothing. The donors go with the system.
 int SNDAEMS_NativeAddDonor(int slot, u16 fromId);
 void SNDAEMS_NativeRoute(int donor);
+// Whether the next begun event has a route already.
+int SNDAEMS_NativeRouted();
+// Stops everything a donor's bank is playing.
+void SNDAEMS_NativeSilence(int donor);
 
 // Rewritten: the last patch a bank player started (SNDAEMSI_updateplayerbank),
 // for the speech catalog (game/ai/enhanced/Speech.cpp): the player's bank id,
@@ -558,13 +562,8 @@ extern SNDAEMSNATIVEPLAY SNDAEMS_NativeLastPlay;
 // Rewritten: runs the timer-updated modules once now (most players start on
 // the timer's pass after their event begins), for the speech catalog.
 void SNDAEMS_NativeTick();
-int SNDAEMSI_asyncloadmodulebank(char* file, int offset, char* streamFile, int streamOffset, void* buffer,
-                                 int size, void* (*alloc)(int));
 
 extern "C" {
-int SNDAEMS_asyncloadmodulebankdone(void);
-int SNDBANK_asyncload(const char* name, int offset, void* buffer, int size, void* (*alloc)(int));
-int SNDBANK_asyncdone(void);
 int SNDSTRM_3dpos(int stream, int azimuth, int distance);
 int SNDSTRM_drylevel(int stream, int level);
 }

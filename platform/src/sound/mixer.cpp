@@ -91,6 +91,15 @@ void Mixer::Rate(int voice, double rate) {
     Push(c);
 }
 
+void Mixer::Tone(int voice, float cutoff, int ramp) {
+    Command c = {};
+    c.kind = Command::kTone;
+    c.voice = (uint8_t)voice;
+    c.ramp = ramp;
+    c.cutoff = cutoff;
+    Push(c);
+}
+
 // The ring still holds what an earlier sound of the voice left until its Start
 // is carried out, so there may be less room than there will be.
 int Mixer::Space(int voice) const {
@@ -143,6 +152,43 @@ void Mixer::Ramp::Skip(int frames) {
     }
 }
 
+void Mixer::ToneFilter::Tune(double rate) {
+    const double cutoff = std::min(NATIVE_SOUND_OPEN * std::exp2(-(double)down.now), rate * 0.45);
+    const double g = std::tan(M_PI * cutoff / rate), k = M_SQRT2;
+    a1 = (float)(1.0 / (1.0 + g * (g + k)));
+    a2 = (float)(g * a1);
+    a3 = (float)(g * a2);
+}
+
+// The cutoff moves once a block, `frames` long.
+void Mixer::ToneFilter::Process(float* x, int frames, double rate, bool moved) {
+    if (!on) {
+        // As if it had been hearing the first sample all along.
+        on = true;
+        s1 = 0.0f;
+        s2 = x[0];
+        moved = true;
+    }
+    if (down.left > 0) {
+        down.Skip(frames);
+        moved = true;
+    }
+    if (moved) {
+        Tune(rate);
+    }
+    for (int i = 0; i < frames; i++) {
+        const float v3 = x[i] - s2;
+        const float v1 = a1 * s1 + a2 * v3;
+        const float v2 = s2 + a2 * s1 + a3 * v3;
+        s1 = 2.0f * v1 - s1;
+        s2 = 2.0f * v2 - s2;
+        x[i] = v2;
+    }
+    if (down.left == 0 && down.now <= 0.0f) {
+        on = false;  // all the way open again
+    }
+}
+
 int Mixer::Frames(int ramp) const { return (int)std::lround(ramp * m_rate / kRampRate); }
 
 uint64_t Mixer::Step(double rate) const {
@@ -171,6 +217,8 @@ void Mixer::Do(const Command& c) {
         for (Ramp& r : v.pan) {
             r.Set(0.0f, 0);
         }
+        v.tone = {};
+        v.retune = false;
         if (s.format == NATIVE_SOUND_ADPCM) {
             v.adpcm.Start(s);
         } else if (s.format == NATIVE_SOUND_XA) {
@@ -213,6 +261,12 @@ void Mixer::Do(const Command& c) {
         v.rate = c.rate;
         v.step = Step(c.rate);
         break;
+    case Command::kTone: {
+        const float cutoff = std::clamp(c.cutoff, 20.0f, NATIVE_SOUND_OPEN);
+        v.tone.down.Set(std::log2(NATIVE_SOUND_OPEN / cutoff), Frames(c.ramp));
+        v.retune = true;
+        break;
+    }
     }
 }
 
@@ -220,6 +274,7 @@ void Mixer::SetRate(double rate) {
     m_rate = rate;
     for (Voice& v : m_voices) {
         v.step = Step(v.rate);
+        v.retune = true;
     }
 }
 
@@ -294,6 +349,8 @@ void Mixer::Mix(Voice& v, int index, float* const* speakers, int offset, int fra
         std::memset(v.buffer, 0, sizeof(float) * kBefore);
         v.phase = 0;
         v.last = 0.0f;
+        v.tone.on = false;
+        v.tone.down.Skip(frames);
         v.volume.Skip(frames);
         for (Ramp& r : v.pan) {
             r.Skip(frames);
@@ -310,6 +367,10 @@ void Mixer::Mix(Voice& v, int index, float* const* speakers, int offset, int fra
 
     float mono[kBlock];
     Resample(m_resampling, v.buffer + kBefore, v.phase, v.step, mono, frames);
+    if (v.tone.on || v.tone.down.left > 0 || v.tone.down.now > 0.0f) {
+        v.tone.Process(mono, frames, m_rate, v.retune);
+        v.retune = false;
+    }
     v.last = mono[frames - 1];
     v.phase = end & 0xFFFFFFFFu;
     v.have -= moved;

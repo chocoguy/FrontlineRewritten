@@ -13,6 +13,7 @@
 #include "player/PlayerObject.h"
 #include "world/Scene.h"
 #include "audio/Sound.h"
+#include "audio/Placement.h"
 #include "world/StaticObject.h"
 #include "math/Vector.h"
 #include "math.h"
@@ -158,8 +159,19 @@ void SoundSchedule::Update(int frames) {
             if (rec->m_delay < 0) {
                 rec->m_delay = 0;
             }
-        } else if (AEMS_UpdateEvent(rec->m_data, rec->m_handle) < 0) {
-            rec->m_done = 1;
+        } else {
+            // Rewritten: where it is, for the frames between (audio/Placement.h).
+            CVector3 pos = rec->m_position;
+            if (rec->m_type == SOUND_ON_NODE) {
+                rec->m_node->GetPosition(pos);
+            }
+            ISceneNode* node = rec->m_type == SOUND_ON_NODE ? rec->m_node : NULL;
+            frontline::placement::Move(rec->m_handle, pos, rec->m_data[rec->m_azimuthIndex],
+                                       frontline::placement::How(frontline::placement::HeightOf(node), node, false,
+                                                                 rec->m_volumeScale));
+            if (AEMS_UpdateEvent(rec->m_data, rec->m_handle) < 0) {
+                rec->m_done = 1;
+            }
         }
     }
     SNDSYS_leavecritical();

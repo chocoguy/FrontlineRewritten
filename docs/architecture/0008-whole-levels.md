@@ -41,5 +41,5 @@ Beyond those four there was nothing: no walls to see, no floor to stand on, noth
 
 ## Not covered
 
-- **Speech banks** still swap during play. They're sound, so they belong to E5.
+- **Speech banks** swapped during play until E5.5, which loads them with the level too ([native-audio-plan.md](../port/native-audio-plan.md)).
 - **Joining stages** is GP6. This removes the swapping inside a stage, not the cut between two.
