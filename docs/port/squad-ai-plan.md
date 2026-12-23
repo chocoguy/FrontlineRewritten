@@ -56,7 +56,7 @@ The brain runs on a world model a GameCube couldn't afford: which path nodes can
 
 **Nav data** (`tools/nav_survey.py`): A* path nodes per stage run from 102 (1_2) to 7,953 (4_3). Most stages have 1–2.6k nodes in 5–24 pockets, areas joined only by doors and scripted moves. 6_1 (the beach) has none: squads form there but get no move orders.
 
-**The game's line test isn't thread-safe.** `CCDBObject::TestCollision(const CLine3&)` marks each triangle group it visits by negating the group's count in the level's shared collision data. On worker threads, 29,782 of 160,000 tests disagreed with the game thread. The game also streams compartments in and out, so its live collision holds only some of a stage's 5–24.
+**The game's line test isn't thread-safe.** `CCDBObject::TestCollision(const CLine3&)` marks each triangle group it visits by negating the group's count in the level's shared collision data. On worker threads, 29,782 of 160,000 tests disagreed with the game thread. The game also streamed compartments in and out then, so its live collision held only some of a stage's 4–24; since E4 it holds them all ([load-levels-plan.md](load-levels-plan.md)).
 
 **SoldierA_Roamer's levers** (`tools/bsdis.py`; the same script in every level, and its subclasses inherit it). Events climb a state's parents (`bsevents.cpp`), and `BSEventFindDeclaredState` tells whether a thread's state, or one of its parents, handles an event.
 - **Cover lost** (0x3E) is handled in logic states 37, 55 (AttackFromCoverPoint), 58 (AdvanceToCoverPoint) and 65. The soldier leaves its cover and picks again through `AIChooseCoverPoint`, which `NativeAIChooseCover` answers.
@@ -76,13 +76,13 @@ The brain runs on a world model a GameCube couldn't afford: which path nodes can
 
 ### The world model
 - **The graph** (`game/ai/enhanced/NavGraph.cpp`): path nodes and links from the level, pockets (union-find over links), and cover points with their nearest node. Built at the director's first update in a stage.
-- **The AI's own collision** (`sightcache.cpp`): every compartment's `.cdb` is read into the game's memory (`DWI_allocalign`, which a reboot reclaims) and set up with `CCDBObject::Init`. No game code touches these copies. `CCDBObject::LineBlocked` (native only) walks the collision tree without visited marks, so any thread can use it. It agreed with the game's test on all 16,000 tests on 1_1 and on 4_3, and runs in 1.3–1.5 µs against the game's 3.5–5.6.
+- **The collision** (`SightCache.cpp`) is the level's own, every compartment of it. Until E4.3 the AI read copies. `CCDBObject::LineBlocked` (native only) walks the collision tree without visited marks, so any thread can use it while the game thread waits. It agreed with the game's test on all 16,000 tests on 1_1 and on 4_3, and runs in 1.3–1.5 µs against the game's 3.5–5.6.
 - **The sight cache:** for every node, the nodes within 60 and whether each is in sight at standing (1.5) and crouching (1.0) eye height.
   - **Building:** pthreads (the CPUs less one, at most 16) build it while the game thread waits at safe points (`NativeSpinWait`).
   - **Disk cache:** saved as `nav_<mission>_<stage>_<key>.bin` in `NativeCacheFolder()` (`~/Library/Caches/FrontlineRewritten` on the Mac, the app's Caches on iOS/tvOS). The key hashes the compartments' bytes and the node positions.
   - **Times:** a stage's first visit builds it in 0.06–2.7 s (release, M5; 1_3 is the slowest). Later visits read it in about a second.
   - **Debug builds:** `sightcache.cpp` and `cdbobject.cpp` are compiled with `-O2` in every configuration, so the debug build takes 4.3 s on 1_3 instead of 11.6.
-  - **Memory:** on 4_3 it takes about 21 MB of the game's arena, plus the compartment copies.
+  - **Memory:** on 4_3 it takes about 21 MB of the game's arena. Starting the level over keeps it (until E4.3 each death took that much again).
 - **The threat map** (`threat.cpp`, every 0.2 s):
   - **seen:** the player's nearest node's row at standing height, plus live tests (with doors and props) for up to 24 nodes within 10 of him;
   - **watched:** seen, and within about 40° of where he looks;
@@ -192,7 +192,7 @@ All are wholly inside `#ifdef FRONTLINE_NATIVE`, and the AI's run only with `Nat
   - **Rushes:** they reached ChargeTarget, but on 2_2 the charge often found no way to the player (7 of 16 stopped on "gave up").
   - **Bounds:** they're rare where soldiers seldom settle at cover.
 - **Not tried on a device:**
-  - **Memory:** 4_3's cache takes about 21 MB of the arena, plus the compartment copies.
+  - **Memory:** 4_3's cache takes about 21 MB of the arena.
   - **First visit:** a stage's first visit builds its cache while the screen waits, so expect a longer first load on slower hardware.
 - **Not measured:** the brain's per-frame cost (`FRONTLINE_PERF`).
 - **Not built:**

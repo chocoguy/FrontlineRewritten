@@ -25,6 +25,7 @@
 #include "aems.h"
 #include "bpd.h"
 #include "check.h"
+#include "compartments.h"
 #include "font.h"
 #include "imports.h"
 #include "messages.h"
@@ -473,6 +474,7 @@ int main(int argc, char** argv) {
     MpfStats mpfStats;
     BpdStats bpdStats;
     ImportsStats importsStats;
+    CompartmentsStats compartmentsStats;
     for (auto& entry : fs::recursive_directory_iterator(data)) {
         if (entry.path().extension() == ".abk") {
             std::ifstream in(entry.path(), std::ios::binary);
@@ -498,8 +500,12 @@ int main(int argc, char** argv) {
             continue;
         }
         std::vector<VivEntry> entries = ReadViv(entry.path());
-        if (entry.path().filename() == "level.viv") {
-            AddImportsStage(entry.path().parent_path().filename().string(), entries, importsStats);
+        const std::string archive = entry.path().filename(), stage = entry.path().parent_path().filename();
+        if (archive == "level.viv") {
+            AddImportsStage(stage, entries, importsStats);
+        }
+        if (archive == "level.viv" || archive == "comp.viv") {
+            AddCompartments(stage, entries, compartmentsStats);
         }
         for (auto& e : entries) {
             std::string ext = e.name.size() > 4 ? e.name.substr(e.name.size() - 4) : "";
@@ -589,6 +595,7 @@ int main(int argc, char** argv) {
     }
     std::printf("\n");
     CheckImports(importsStats);
+    CheckCompartments(compartmentsStats);
     std::printf("%s (%d failures)\n", g_failures ? "FAILED" : "ok", g_failures);
     return g_failures ? 1 : 0;
 }

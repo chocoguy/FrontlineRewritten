@@ -88,5 +88,6 @@ The code in `game/` and `sdk/` is ours to change directly; there's no GameCube b
 | `tools/render_bench.py` | What drawing costs, by stage, standing still and in a scripted fight ([renderer-plan.md](port/renderer-plan.md)) |
 | `tools/bsdis.py` | Disassembles the level scripts (`.cbs`/`.sin`) |
 | `tools/bpd.py` | Reads a level's placed objects (`.bpd`) |
+| `tools/compartments.py` | The pieces a level's walls and collision come in, and whether any that share a place lack a rule (`check`; [load-levels-plan.md](port/load-levels-plan.md)) |
 | `tools/build_report.py --sizes` | Lists runtime structs whose layout differs from the GameCube's |
 | `tools/restructure/` | The 2026-12-19 restructure: the file map (`map.tsv`, `MAP.md`), `apply.py` that moved the files, `fix_paths.py` that rewrites old paths in text |

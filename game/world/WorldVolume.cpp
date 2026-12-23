@@ -17,15 +17,50 @@
 
 typedef dwi::list<const CCDBObject*>::node SubVolumeNode;
 
-// Tests `volume` against each sub volume on a copy of the collision. In
-// nearest-hit mode the nearest hit wins; otherwise the worst result (the
+namespace {
+
+// Farther apart than this along an axis, two volumes' boxes can't hold a hit.
+// (A contact counts from CONTACT_EPSILON away; the rest is for rounding.)
+const float kReach = 0.1f;
+
+inline void GetBox(const IVolume& volume, CVector3& min, CVector3& max) { volume.GetExtents(min, max); }
+
+inline void GetBox(const CLine3& line, CVector3& min, CVector3& max) {
+    const CVector3& a = line.m_start;
+    const CVector3& b = line.m_end;
+    min.x = a.x < b.x ? a.x : b.x;
+    min.y = a.y < b.y ? a.y : b.y;
+    min.z = a.z < b.z ? a.z : b.z;
+    max.x = a.x > b.x ? a.x : b.x;
+    max.y = a.y > b.y ? a.y : b.y;
+    max.z = a.z > b.z ? a.z : b.z;
+}
+
+// What a test that hits nothing leaves in the collision: a fiber asks for the
+// nearest hit from then on (CCDBObject::TestCollision).
+inline void Miss(const IVolume&, CCollision&) {}
+inline void Miss(const CLine3&, CCollision&) {}
+inline void Miss(const CVolFiber&, CCollision& collision) { collision.m_flags |= CLSN_FLAG_NEAREST; }
+
+}  // namespace
+
+// Tests `volume` against each sub volume it reaches on a copy of the collision.
+// In nearest-hit mode the nearest hit wins; otherwise the worst result (the
 // last of equals), stopping at the first penetration.
 template <class T>
 int CWorldVolume::TestCollisionWithSubVolumes(const T& volume, CCollision& collision,
                                               bool record) const {
+    CVector3 min;
+    CVector3 max;
+    GetBox(volume, min, max);
     int worst = CLSN_NONE;
     for (const SubVolumeNode* n = m_subVolumes.m_head.next; n != &m_subVolumes.m_head; n = n->next) {
         const CCDBObject* sub = n->value;
+        if (min.x > sub->m_max.x + kReach || max.x < sub->m_min.x - kReach || min.y > sub->m_max.y + kReach ||
+            max.y < sub->m_min.y - kReach || min.z > sub->m_max.z + kReach || max.z < sub->m_min.z - kReach) {
+            Miss(volume, collision);
+            continue;
+        }
         CCollision subCollision(collision);
         int result = sub->TestCollision(volume, subCollision, record);
         if (collision.m_flags & CLSN_FLAG_NEAREST) {
@@ -85,6 +120,11 @@ inline void CWorldVolume::UpdateExtents() {
 
 void CWorldVolume::AddSubVolume(const CCDBObject& object) {
     m_subVolumes.push_back(&object);
+    UpdateExtents();
+}
+
+void CWorldVolume::Clear() {
+    m_subVolumes.clear();
     UpdateExtents();
 }
 

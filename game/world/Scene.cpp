@@ -19,6 +19,7 @@
 #include "anim/AnimObject.h"
 #include "world/HierObject.h"
 #include "world/WorldObject.h"
+#include "frontline/limits.h"
 #include "weapons/Bullet.h"
 #include "render/Light.h"
 #include "render/Camera.h"
@@ -312,7 +313,8 @@ static inline void SortExtents(ExtentList& list) {
 static void SweepExtents(ExtentList& list, dwi::fast_vec<CScene::UNodePair>& pairs,
                          dwi::fast_vec<CScene::SExclusionEntry>& exclusions) {
     dwi::fast_vec<ISceneNode*> open(-1);
-    open.reserve((ISceneNode**)SPR_BEGIN, 0xFA);
+    static ISceneNode* s_open[NATIVE_MAX_SCENE_NODES];  // (the scratchpad has room for few)
+    open.reserve(s_open, NATIVE_MAX_SCENE_NODES);
     for (ExtentList::node* n = list.begin(); n != list.end(); n = n->next) {
         ISceneNode* node = n->value.m_node;
         if (node->GetCollisionId() == -1) {
@@ -540,7 +542,7 @@ void CScene::Draw(CViewport& viewport, CScreen& screen, CRenderList&, CFog& fog)
     m_lights.m_size = 0;
     m_shadows.m_size = 0;
     for (CLight* light = m_pFirstLight; light != NULL; light = (CLight*)((SAnimLinks*)light)->m_next) {
-        if (((ISceneNode*)light)->IsVisible(ctx)) {
+        if (((ISceneNode*)light)->IsVisible(ctx) && !m_lights.full()) {
             m_lights.push_back(light);
         }
     }
@@ -1169,13 +1171,15 @@ CScene::CScene()
     m_numLights = 0;
     m_deferMods = false;
     m_numPlayers = 0;
-    m_lights.allocate(0x14, "Scene lights");
+    m_lights.allocate(0x80, "Scene lights");
     m_shadows.allocate(NATIVE_MAX_SHADOWS, "Scene shadows");
-    m_extentsX.reserve(500, "Scene extents X");
-    m_extentsY.reserve(500, "Scene extents Y");
-    m_pairsX.allocate(0x800, "Scene node pairs X");
-    m_pairsY.allocate(0x800, "Scene node pairs Y");
-    m_collisions.reserve(0x800, "Scene collisions");
+    // Nothing checks these, so they're sized for NATIVE_MAX_SCENE_NODES (pairs:
+    // what share a stretch of one axis, most of them with the world).
+    m_extentsX.reserve(2 * NATIVE_MAX_SCENE_NODES, "Scene extents X");
+    m_extentsY.reserve(2 * NATIVE_MAX_SCENE_NODES, "Scene extents Y");
+    m_pairsX.allocate(16 * NATIVE_MAX_SCENE_NODES, "Scene node pairs X");
+    m_pairsY.allocate(16 * NATIVE_MAX_SCENE_NODES, "Scene node pairs Y");
+    m_collisions.reserve(4 * NATIVE_MAX_SCENE_NODES, "Scene collisions");
     m_exclusions.allocate(0x800, "Scene exlusions");
-    m_modCommands.allocate(0x28, "Scene mod commands");
+    m_modCommands.allocate(NATIVE_MAX_SCENE_NODES, "Scene mod commands");
 }

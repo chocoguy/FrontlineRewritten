@@ -742,3 +742,12 @@ bool frontline::ReadDisplayedFrame(uint8_t* rgba, uint32_t* width, uint32_t* hei
         return ReadDisplayedFrameInPool(rgba, width, height);
     }
 }
+
+extern "C" int NativeReadFrame(unsigned char* rgba, int* width, int* height) {
+    frontline::os::SafePoint();
+    uint32_t w = 0, h = 0;
+    const bool read = frontline::ReadDisplayedFrame(rgba, &w, &h);
+    *width = (int)w;
+    *height = (int)h;
+    return read;
+}

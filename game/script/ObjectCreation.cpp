@@ -54,11 +54,14 @@
 #include "player/RegenHealth.h"
 #include "frontline/limits.h"
 
+#include <stdio.h>
+
 // Pools.
-#define POOL_DESTRUCTABLES 0  // BSGO_Destructable, 200
+#define POOL_DESTRUCTABLES 0  // BSGO_Destructable, PROP_POOL_SIZE
 #define POOL_ACTORS 1         // BSGO_Soldier / BSGO_Tank, ACTOR_POOL_SIZE
 // Live soldiers and tanks at once (natively more: frontline/limits.h).
 #define ACTOR_POOL_SIZE NATIVE_MAX_ACTORS
+#define PROP_POOL_SIZE (200 + NATIVE_EXTRA_PROPS)
 
 static BSUtilObjectInstanceMemoryAllocator g_pObjectAllocators[2];
 static BSUtilObjectInstanceMemoryAllocator g_pVolumeAllocator;          // boxes and spheres
@@ -494,12 +497,20 @@ static inline BSGO_Destructable* NewDestructable() {
     return NULL;
 }
 
-// A box or mechanic: its static object, box volumes and script.
+// A box or mechanic: its static object, box volumes and script. NULL if there's
+// no room for another.
 BSGO_Destructable* CreateDestructable(TriggerObject_struct* trigger, int arg) {
     TriggerObjectData_struct* data = trigger->m_data;
-    BSGO_Destructable* go = NewDestructable();
-    Link(go, g_pBoxList);
     CStaticObject* obj = CStaticObjectFactory::AllocateStaticObject(data->field_0x48, -1);
+    BSGO_Destructable* go = obj != NULL ? NewDestructable() : NULL;
+    if (go == NULL) {
+        fprintf(stderr, "frontline: no room for another prop (%08X)\n", (u32)data->field_0x48);
+        if (obj != NULL) {
+            CStaticObjectFactory::DeallocateStaticObject(obj);
+        }
+        return NULL;
+    }
+    Link(go, g_pBoxList);
     CVector3 pos;
     PlaceAtTrigger(obj, data, pos);
     SetMeshBoxVolumes(obj, false);
@@ -1089,8 +1100,11 @@ void UpdateObjectCreation() {
         if (soldier == NULL) {
             break;
         }
-        BSObjectTriggerEvent(g_pGermanCreationQueue[g_iGermanCreationQueueHeadIndex].m_trigger->m_object, 0xF3, soldier,
-                             NULL, false);
+        // The script takes this as it takes what CreateChild returns: the soldier's
+        // script object. (The original sent the game object, and crashed soldiers
+        // who start attached to a prop, the only ones whose script listens.)
+        BSObjectTriggerEvent(g_pGermanCreationQueue[g_iGermanCreationQueueHeadIndex].m_trigger->m_object, 0xF3,
+                             soldier->m_object, NULL, false);
         e = &g_pGermanCreationQueue[g_iGermanCreationQueueHeadIndex];
         g_iGermanCreationQueueHeadIndex++;
         e->m_trigger = NULL;
@@ -1114,16 +1128,16 @@ void ShutdownObjectCreators() {
 #define ENVMOD_SLOT_SIZE sizeof(CCollisionVolume)
 #define ANIMVOLUME_SLOT_SIZE sizeof(CAnimatedVolume)
 // Each soldier takes two animated volumes (its hit and world spheres) and a
-// box: natively room for every actor frontline/limits.h allows.
+// box, a prop two boxes: natively room for all that frontline/limits.h allows.
 #define ANIMVOLUME_POOL_SIZE (50 + 2 * NATIVE_MAX_ACTORS)
-#define VOLUME_POOL_SIZE (450 + 2 * NATIVE_MAX_ACTORS)
+#define VOLUME_POOL_SIZE (450 + 2 * NATIVE_MAX_ACTORS + 2 * NATIVE_EXTRA_PROPS)
 
 static inline int Align16(int size) {
     return size + ((0x10 - (size & 0xF)) & 0xF);
 }
 
 static inline int PoolSizes() {
-    int size = g_pObjectAllocators[POOL_DESTRUCTABLES].ComputeNeededSize(sizeof(BSGO_Destructable), 200, 0);
+    int size = g_pObjectAllocators[POOL_DESTRUCTABLES].ComputeNeededSize(sizeof(BSGO_Destructable), PROP_POOL_SIZE, 0);
     size = Align16(size + g_pObjectAllocators[POOL_ACTORS].ComputeNeededSize(sizeof(BSGO_Soldier), ACTOR_POOL_SIZE, 0));
     size = Align16(size + g_pVolumeAllocator.ComputeNeededSize(VOLUME_SLOT_SIZE, VOLUME_POOL_SIZE, 0x10));
     size = Align16(size + g_pEnvModMechAllocator.ComputeNeededSize(ENVMOD_SLOT_SIZE, 50, 0x10));
@@ -1136,11 +1150,11 @@ static inline u8* AlignPtr16(u8* p) {
 
 void InitObjectCreators() {
     u8* memory = (u8*)BSUtilGetMemory(PoolSizes(), 0x10);
-    g_pObjectAllocators[POOL_DESTRUCTABLES].Init(memory, sizeof(BSGO_Destructable), 200, 0);
-    memory += g_pObjectAllocators[POOL_DESTRUCTABLES].ComputeNeededSize(sizeof(BSGO_Destructable), 200, 0);
+    g_pObjectAllocators[POOL_DESTRUCTABLES].Init(memory, sizeof(BSGO_Destructable), PROP_POOL_SIZE, 0);
+    memory += g_pObjectAllocators[POOL_DESTRUCTABLES].ComputeNeededSize(sizeof(BSGO_Destructable), PROP_POOL_SIZE, 0);
     g_pObjectAllocators[POOL_ACTORS].Init(memory, sizeof(BSGO_Soldier), ACTOR_POOL_SIZE, 0);
     memory = AlignPtr16(memory + g_pObjectAllocators[POOL_ACTORS].ComputeNeededSize(sizeof(BSGO_Soldier), ACTOR_POOL_SIZE, 0));
-    g_pVolumeAllocator.Init(memory, VOLUME_SLOT_SIZE, 450, 0x10);
+    g_pVolumeAllocator.Init(memory, VOLUME_SLOT_SIZE, VOLUME_POOL_SIZE, 0x10);
     memory = AlignPtr16(memory + g_pVolumeAllocator.ComputeNeededSize(VOLUME_SLOT_SIZE, VOLUME_POOL_SIZE, 0x10));
     g_pEnvModMechAllocator.Init(memory, ENVMOD_SLOT_SIZE, 50, 0x10);
     memory = AlignPtr16(memory + g_pEnvModMechAllocator.ComputeNeededSize(ENVMOD_SLOT_SIZE, 50, 0x10));

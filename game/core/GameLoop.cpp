@@ -54,7 +54,7 @@
 
 #define DEG_TO_RAD 0.017453292f
 
-CWorldObject::SAcquireSet g_idSet = {{0, 1, 2, 3}};
+CWorldObject::SCompartmentSet g_idSet = {{0, 1, 2, 3}};
 
 CAnimObjectFactory g_AnimObjFactory;
 CPlayerObject* g_pPlayers[4];
@@ -261,7 +261,7 @@ void Gameloop_Init(GameloopProgressFn progress, CSprite*, CSprite* sprite) {
     LoadLevelSoundModules(mission, stage);
     progress(NULL, sprite, 0.35f);
     progress(NULL, sprite, 0.35f);
-    g_pWorld = new CWorldObject;
+    g_pWorld = new CWorldObject(mission, stage);
     progress(NULL, sprite, 0.4f);
     progress(NULL, sprite, 0.4f);
 
@@ -360,23 +360,16 @@ void Gameloop_Init(GameloopProgressFn progress, CSprite*, CSprite* sprite) {
     LoadLevelSettings();
     progress(NULL, sprite, 0.6f);
     progress(NULL, sprite, 0.6f);
-    g_pWorld->Acquire(levelstate::Compartments(g_idSet), true);
     progress(NULL, sprite, 0.8f);
     progress(NULL, sprite, 0.8f);
-    g_scene.SetWorld(g_pWorld);
-
-    // stream in the compartments
-    while (g_pWorld->m_requests.m_size > 0) {
+    for (int i = 0; i < g_pWorld->m_numCompartments; i++) {
         UpdateREAL();
-        g_pWorld->BeginUpdate(1.0f);
-        float done;
-        if (g_pWorld->m_loadTotal != 0) {
-            done = g_pWorld->m_loadProgress / (float)(g_pWorld->m_loadTotal * 2);
-        } else {
-            done = 0.0f;
-        }
-        progress(NULL, sprite, 0.2f * done + 0.8f);
+        g_pWorld->Load(i);
+        progress(NULL, sprite, 0.2f * (float)(i + 1) / (float)g_pWorld->m_numCompartments + 0.8f);
     }
+    g_pWorld->EnterSet(levelstate::Compartments(g_idSet));
+    g_scene.SetWorld(g_pWorld);
+    g_pWorld->BeginUpdate(0.0f);  // (the scene keeps its bounds, so it comes second)
     progress(NULL, sprite, 1.0f);
     progress(NULL, sprite, 1.0f);
 
@@ -477,15 +470,8 @@ void Gameloop_Restart() {
     skybox->m_sceneLinks[0] = 0;
     g_scene.Add(*skybox);
 
-    CCompartment::GlobalReset();
-    for (int i = 0; i < 4; i++) {
-        CCompartment* compartment = g_pWorld->GetCompartment(i);
-        if (compartment != NULL) {
-            compartment->Reset();
-        }
-    }
-    CWorldObject::SAcquireSet ids = {{0, 1, 2, 3}};
-    g_pWorld->Acquire(ids, true);
+    g_pWorld->ResetTextures();
+    g_pWorld->EnterSet(g_idSet);
 
     NativeCorpsesReset();
     g_AnimObjFactory.Reset();
@@ -502,14 +488,10 @@ void Gameloop_Restart() {
     BSUtilInitScriptingSystem(true);
     FindPlayerStartTriggerAndCreatePlayer(true, 0);
     LoadLevelSettings();
-    while (g_pWorld->m_requests.m_size > 0) {
-        UpdateREAL();
-        SoundSync();
-        g_pWorld->BeginUpdate(1.0f);
-    }
     g_pWorld->m_sceneLinks[1] = 0;
     g_pWorld->m_sceneLinks[0] = 0;
     g_scene.SetWorld(g_pWorld);
+    g_pWorld->BeginUpdate(0.0f);
     g_scene.FinishUpdate(0.0f);
     MUSIC_Start(0, 500, 0);
     g_SoundSchedule.Init();

@@ -1404,16 +1404,14 @@ void BIFunc_CreateChild(int** sp, void*) {
     case 14:
         result = (int)PTR_TO_ADDR(CreateObject(trigger, index, NULL));
         break;
-    case 3: {
-        int* obj = (int*)CreateObject(trigger, index, NULL);
+    default: {
+        // (NULL: a soldier has to wait for room, or there's none for a prop.)
+        void* obj = CreateObject(trigger, index, NULL);
         if (obj != NULL) {
             result = GO_SCRIPT_WORD(obj);
         }
         break;
     }
-    default:
-        result = GO_SCRIPT_WORD(CreateObject(trigger, index, NULL));
-        break;
     }
     BIFPop(sp);
     BIFReturn(sp, result);
@@ -3999,6 +3997,12 @@ void BIFunc_AttachToProp(int** sp, void* self) {
     int point = BIFArg(sp, 1);
     BSObject* propObj = ADDR_TO_PTR(BSObject, BIFArg(sp, 3));
     bool flag = BIFArg(sp, 2) != 0;
+    // Either may be gone: a soldier who had to wait for room is attached some
+    // frames after he's made.
+    if ((obj != NULL && obj->m_gameObject == NULL) || propObj == NULL || propObj->m_gameObject == NULL) {
+        BIFPop(sp);
+        return;
+    }
     ISceneNode* node;
     if (obj != NULL) {
         node = obj->m_gameObject->GetSceneNode();

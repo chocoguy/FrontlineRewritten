@@ -11,6 +11,7 @@ Phase 0 made these calls before any porting started. Each one records the proble
 | [0005](0005-update-and-drawing.md) | Update and drawing | The update produces everything a frame shows, for what's out of view too. Drawing only reads it, and a checker proves it. |
 | [0006](0006-renderer.md) | Renderer | The game describes a scene and one native renderer draws it. It has replaced GX. |
 | [0007](0007-saves.md) | Saves | Readable files with named, checked values, described once for writing and reading. The platform keeps them, never half written. |
+| [0008](0008-whole-levels.md) | Whole levels | Every piece of a level is loaded before play, drawn and solid. A short table names the few that can't be shown together. |
 
 ## Repo shape
 

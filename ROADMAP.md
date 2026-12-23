@@ -13,10 +13,8 @@
 - GP2: Increased enemy/allied count in scenes (Most notably the D-Day mission)
 - GP3: Unlimited bullet holes, Corpses don't disappear like the original
 - ✅ GP4: Aim down real iron sights instead of zoom on crosshairs (Done, always on in single player; see docs/port/iron-sights-plan.md)
-- GP5: Mission loadout selector, Like BO2 you get to pick your weapons before you start the level, unlock more as you progress through the game
 - GP6: No transition between 2 part missions
-- GP7: A Trainer, and Free flying camera for picture mode
-- GP8: Play in Day/Night options for missions
+- GP7: Free flying camera for picture mode
 - ✅ GP9: Squad AI, Enemies are smarter and manuever properly (Done, always on in single player; see docs/port/squad-ai-plan.md. Extended with enemy ranks and squad leaders: built, not yet played through; see docs/port/squad-ranks-plan.md)
 - GP10: Co-Op Campaign
 - GP11: LAN PvP Multiplayer and ability to play against bots
@@ -24,14 +22,12 @@
 - ⛔️ GP13: Enemies grenade spam you like COD World at War, Grenades also have an increased blast radius (Built, then parked in the restructure: the code is kept, switched off in `NativeEnemyGrenades()`; see docs/port/enemy-grenades-plan.md)
 - GP14: Allies added to more missions
 - GP15: Checkpoint system
-- GP16: Hint system revamp, actual hints instead of just giving the answer
 - GP17: Disguise system underused, should complete entire levels with diguise
 - GP18: "Random" mod, THe whole game but everything is random (Random voice lines, random uniforms, etc..)
-- GP19: New Subtitles and hints
 - ⚠️ GP20: Enhanced Enemy speech system, enemies can hold conversations and the unused dialogue is implemented (Built, always on in single player; on the back burner with open items: giving lines to specific soldiers, tuning by ear; see docs/port/speech-plan.md)
 - GP21: Inaccuracies: Refer to Inaccuracies.md
 - GP22: In game trainer
-- GP23: The typewriter when you input cheats should support typing directly from the keyboard
+
 
 
 ### Weapons
@@ -58,7 +54,21 @@
 - GR9: Realistic Skybox
 - GR10: Realistic Water
 - GR11: Native muzzle Flash effects and explosion effects rather than relying on textures
-- GR12: A whole new menu system, ability to switch between old and new menu system
+
+### Menu
+All of these tasks are tied to the new menu system
+the goal is to drop the old gamecube based menu in favor for a more modern and optimized one
+Work will commence once the base game is at a satisfactory level
+
+- ME0: CoreText for Native Text rendering
+- ME1: New Menu Screens
+- ME2: New HUD
+- ME3: New system for mission briefings
+- ME4: New system to display in-game hints and subtitles
+- ME5: In-Game Trainer
+- ME6: Mission loadout selector, Like BO2 you get to pick your weapons before you start the level, unlock more as you progress through the game
+- ME7: Play in Day/Night options for missions
+
 
 
 ### Engine
@@ -66,7 +76,7 @@
 - ✅ E1: Game logic out of drawing (Done: enemies you can't see now shoot as straight as the ones you can; see docs/port/draw-split-plan.md)
 - ✅ E2: Renderer from GX (Done: GX is gone and one native renderer draws everything; see docs/port/renderer-plan.md)
 - ✅ E3: New game save system (Done: autosave, named saves with our own screens, and a level format ready for GP15 and GP1; see docs/port/save-plan.md)
-- E4: Load entire levels
+- ✅ E4: Load entire levels (Done: a level's walls, floors and collision are all there from the start; see docs/port/load-levels-plan.md)
 - E5: Native audio
 - E6: asset conversion to modern system
 
@@ -75,6 +85,7 @@
 
 - FRM1: New logo
 - FRM2: New box art for promo
+- FRM3: HD Asset upscaling will be done at the user level, otherwise normal assets apply. A "Fun" pack download will be provided that will override some assets with original ones I created
 
 
 

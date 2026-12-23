@@ -276,6 +276,10 @@ typedef struct {
 // Draws it at once. `fresh`: the planes aren't the last one's.
 void NativeMovieDraw(const NativeMovie* movie, const float view[3][4], int fresh);
 
+// The frame on the screen, for tools: 1 and its pixels (RGBA8, top row first),
+// or 0 if there's none yet. Without `rgba`, only its size.
+int NativeReadFrame(unsigned char* rgba, int* width, int* height);
+
 // What the game thread spends its time on, for FRONTLINE_PERF: from a call to
 // the next, on the thread's own CPU clock. Returns what it was doing before.
 enum {

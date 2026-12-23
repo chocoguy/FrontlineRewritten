@@ -31,7 +31,7 @@ extern CWeaponFactory g_WeaponFactory;  // 0x801DDE58
 extern CBulletDecalManager g_BulletDecalManager;  // 0x801DDE80
 extern char g_soundStreamFilename[0x100];  // 0x801DE44C
 extern int g_soundStreamRequest;  // 0x8034DC80
-extern CWorldObject::SAcquireSet g_idSet;  // 0x80184730
+extern CWorldObject::SCompartmentSet g_idSet;  // 0x80184730
 extern CWorldObject* g_pWorld;  // 0x8034E9DC
 extern CBulletFactory* g_pBulletFactory;  // 0x8034E9E0
 extern CWeaponFactory* g_pWeaponFactory;  // 0x8034E9E4

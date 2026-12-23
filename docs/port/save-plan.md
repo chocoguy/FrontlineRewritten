@@ -142,9 +142,9 @@ Gone: the game's card class and `CShellMenu`'s card functions, the imitated card
 
 - **Saved:** stage, difficulty, mods, time of day, loaded compartments; position, view, eye height, crouch, health; each gun's clip, reserve and whether it's carried, the gun in hand; objectives with their message and tick; the level's results so far.
 - **Three steps, through a plain `State`:** `Capture` reads the level, `Fields` reads or writes the file, `Restore` fills a level that has just loaded. A bad file never half-changes the game.
-- **When it goes back:** mods and time of day before the level loads (`NativeHoldLevel`, until the next reboot), compartments in `Gameloop_Init` in place of the first four, the rest just before the first played frame.
+- **When it goes back:** mods and time of day before the level loads (`NativeHoldLevel`, until the next reboot), compartments in `Gameloop_Init` in place of the first four (since E4 all are loaded, and these are the last loader's, which 6_2 shows by), the rest just before the first played frame.
 - **`CannotSave`** names why now is no time: in a scene, in the air, on a ladder, at a mounted gun, being carried, holding a live grenade, dead. The switch waits until it's over.
-- **Unusable files:** without a stage, a position and four compartments the stage has, the level starts normally. Other bad values get their fallback.
+- **Unusable files:** without a stage and a position, the level starts normally. Bad compartments give the level's first four (E4.3; they refused the save before). Other bad values get their fallback.
 - **Finishing the stage** autosaves without the section, which is how a checkpoint will end.
 - **Cost:** one save took 8 to 14 ms on the game thread, most of a frame at 60 a second. GP15 may want the file written after the frame.
 
@@ -170,7 +170,7 @@ Still to capture:
 - **The rest:** music and ambient sound, fades, the compass's marks.
 
 Also:
-- **Dying** goes through `Gameloop_Restart`, which reloads compartments 0-3 and starts at the stage's own restart point. It has to use the checkpoint instead.
+- **Dying** goes through `Gameloop_Restart`, which goes back to the first loader set (0-3), mends the glass and starts at the stage's own restart point. It has to use the checkpoint instead.
 - **Position:** a player put slightly into a floor or wall hangs there with gravity off (`Collision.cpp`, contact search). Saved places are fine; hand-made ones need to start a little higher.
 - **The menus:** Play and the Load screen need to offer the checkpoint. `Info::hasLevel` says there is one.
 

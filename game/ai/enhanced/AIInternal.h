@@ -270,9 +270,9 @@ CCoverPoint* NavCover(int i);
 int NavCoverNode(int i);
 int NavCoverIndex(const CCoverPoint* cover);  // -1 if not one
 
-// sightcache.cpp: which nodes see which (within 60), per level, from the AI's
-// own copy of every compartment's collision. SightBlocked may run on any
-// thread.
+// sightcache.cpp: which nodes see which (within 60), per level, from every
+// compartment's collision. SightBlocked may run on any thread, while the game
+// thread waits.
 enum {
     SIGHT_STAND = 1,   // clear at standing eye height (1.5)
     SIGHT_CROUCH = 2,  // clear at crouching eye height (1.0)

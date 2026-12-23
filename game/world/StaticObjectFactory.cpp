@@ -18,6 +18,7 @@
 #include "core/Main.h"
 #include "core/Memory.h"
 #include "stdlib.h"
+#include "frontline/limits.h"
 
 // Template kind flags (StaticObjectTemplate::m_flags).
 #define TEMPLATE_ATTACHABLE 1
@@ -331,7 +332,7 @@ void CStaticObjectFactory::Init() {
 
     g_iMaxRecycledThrownObjects = TLT_FindNextResourceByType(RES_POOL_SIZES_B, NULL)->fields[58].value;
     LevelFileContentsStruct_* sizes = TLT_FindNextResourceByType(RES_POOL_SIZES, NULL);
-    g_iStaticObjectPoolSize = sizes->fields[60].value;
+    g_iStaticObjectPoolSize = sizes->fields[60].value + NATIVE_EXTRA_PROPS;
     g_iAttachObjectPoolSize = sizes->fields[61].value;
     g_iHierObjectPoolSize = sizes->fields[62].value;
     g_iStaticAIObjectPoolSize = sizes->fields[63].value;

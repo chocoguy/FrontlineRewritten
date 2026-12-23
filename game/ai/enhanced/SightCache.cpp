@@ -1,13 +1,12 @@
 // Rewritten's squad AI (GP9; docs/port/squad-ai-plan.md): which path nodes can
 // see which, precomputed per level.
 //
-// - The world: every compartment's collision database (.cdb) of the stage,
-//   read whole into the game's memory as the AI's own copies. The game streams
-//   compartments in and out as the player moves, so its live world holds only
-//   some of them; the copies hold all, and no game code touches them.
+// - The world: the collision of every compartment of the stage, as the level
+//   has it (world/WorldObject.h).
 // - The test: CCDBObject::LineBlocked, the collision tree's line test without
-//   the visited marks the game's own test writes into the database, so worker
-//   threads can share the copies. It's the AI's vision test against the static
+//   the visited marks the game's own test writes into it, so worker threads can
+//   share it. Those marks are gone again after each test, and the game thread
+//   waits while the workers run. It's the AI's vision test against the static
 //   world (see-through triangles let it pass; doors and props don't count).
 // - The cache: for each node, the nodes within kRange, and whether the line
 //   between them is clear at standing eye height (1.5) and at crouching (1.0).
@@ -16,6 +15,7 @@
 //   while the game thread waits at safe points so interrupts are delivered. It
 //   runs once per stage per machine: the result is saved in the cache folder
 //   (NativeCacheFolder), keyed by a hash of the stage's collision and nodes.
+//   Starting the level over keeps what's in memory.
 //
 // Switches: FRONTLINE_NAV_CACHE=0 never reads or writes the disk cache;
 // FRONTLINE_NAV_THREADS=<n> sets the workers (default: the CPUs less one).
@@ -34,17 +34,16 @@
 #include "ai/enhanced/AIInternal.h"
 #include "ea/real.h"
 #include "ui/ShellMenu.h"
-#include "collision/CollisionDatabase.h"
 #include "collision/CDBObject.h"
 #include "math/Line.h"
+#include "core/GameLoop.h"
 #include "core/Memory.h"
-#include "world/LevelFile.h"
+#include "world/WorldObject.h"
 #include "frontline/hooks.h"
 
 namespace nai {
 namespace {
 
-const int kMaxCompartments = 32;
 const int kMaxWorkers = 16;
 const u32 kMagic = 0x4E415631;  // "NAV1"
 const u32 kVersion = 1;
@@ -53,10 +52,10 @@ const float kStand = 1.5f;
 const float kCrouch = 1.0f;
 
 struct World {
-    CCDBObject* object;
+    const CCDBObject* object;
     Vec3 min, max;
 };
-World s_world[kMaxCompartments];
+World s_world[CPT_MAX_COMPARTMENTS];
 int s_numWorld;
 
 int s_numNodes;
@@ -67,6 +66,7 @@ u16* s_nbr;
 u8* s_bits;
 int s_entries;
 bool s_ready;
+u64 s_key;  // what the rows are for: the collision, the nodes and kVersion
 float s_buildSeconds;
 bool s_fromDisk;
 
@@ -84,44 +84,19 @@ u64 Fnv(u64 h, const void* data, size_t size) {
     return h;
 }
 
-// Reads the stage's compartment databases; returns the hash of their bytes.
-u64 LoadWorld() {
-    u64 hash = 0xCBF29CE484222325ull;
+void FindWorld() {
     s_numWorld = 0;
-    for (int index = 0; index < 64 && s_numWorld < kMaxCompartments; index++) {
-        char name[0x80];
-        GetCompartmentCDBNameFromIndex(index, name, sizeof(name));
-        if (name[0] == 0) {
-            continue;
+    for (int i = 0; i < g_pWorld->m_numCompartments; i++) {
+        const CCompartment& c = g_pWorld->m_compartments[i];
+        if (c.m_header == NULL) {
+            continue;  // (its file couldn't be read)
         }
-        int file = 0;
-        FILESYS_opensync(name, 0x21, 100, &file);
-        if (file == 0) {
-            Trace("sight: can't open %s", name);
-            continue;
-        }
-        int size = FILESYS_sizesync(file, 100);
-        if (size <= 0) {
-            FILESYS_closesync(file, 100);
-            continue;
-        }
-        void* data = DWI_allocalign("squad AI world", size, 0x20, 0x400);
-        int read = FILESYS_readsync(file, 0, data, size, 100);
-        FILESYS_closesync(file, 100);
-        if (data == NULL || read < size) {
-            Trace("sight: short read of %s (%d of %d)", name, read, size);
-            continue;
-        }
-        hash = Fnv(hash, data, size);
-        NativeSpinWait();
-        CCDBObject* object = new CCDBObject((CDB*)data);
-        object->Init((CDB*)data);
+        const CCDBObject* object = &c.m_cdbObject;
         World& w = s_world[s_numWorld++];
         w.object = object;
         w.min = Vec3(object->m_min.x, object->m_min.y, object->m_min.z);
         w.max = Vec3(object->m_max.x, object->m_max.y, object->m_max.z);
     }
-    return hash;
 }
 
 // ---- Building
@@ -357,26 +332,32 @@ bool SightBlocked(const Vec3& from, const Vec3& to) {
 }
 
 void ResetSight() {
-    s_numWorld = 0;
-    s_numNodes = 0;
-    s_ready = false;
-    s_entries = 0;
-    s_buildSeconds = 0.0f;
-    s_fromDisk = false;
+    s_ready = false;  // (the rows stay, for the same level started over)
 }
 
 void SightBuild(int numNodes, const Vec3* pos, const void* nodeData, int nodeBytes) {
     auto start = std::chrono::steady_clock::now();
     s_ready = false;
-    s_numNodes = numNodes;
     s_pos = pos;
-    u64 key = LoadWorld();
-    key = Fnv(key, nodeData, nodeBytes);
-    key = Fnv(key, &kVersion, sizeof(kVersion));
+    FindWorld();
     if (numNodes == 0 || s_numWorld == 0) {
         Trace("sight: %d nodes, %d compartments: no cache", numNodes, s_numWorld);
         return;
     }
+    u64 key = Fnv(g_pWorld->m_collisionHash, nodeData, nodeBytes);
+    key = Fnv(key, &kVersion, sizeof(kVersion));
+    if (s_rowStart != NULL && key == s_key && numNodes == s_numNodes) {
+        s_ready = true;
+        Trace("sight: kept from before the restart");
+        return;
+    }
+    if (s_rowStart != NULL) {
+        MEM_free(s_rowStart);
+        MEM_free(s_nbr);
+        MEM_free(s_bits);
+    }
+    s_key = key;
+    s_numNodes = numNodes;
     s_rowStart = (int*)DWI_allocalign("squad AI sight", (numNodes + 1) * sizeof(int), 0x20, 0x400);
     Layout();
     s_fromDisk = DiskOn() && ReadCache(key);

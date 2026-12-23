@@ -1,9 +1,6 @@
-// The world object: the level geometry as a scene node. Up to four
-// compartments are resident; Acquire() names the ones wanted and the data
-// streamer reads each missing compartment's .cpt and .cdb into a cache block
-// asynchronously, reusing the block of a compartment no longer wanted.
-// Also the effects of bullets hitting the world (sparks, decals, sounds,
-// breakable texture swaps).
+// The world object: the level geometry as a scene node. The whole stage is
+// loaded before play and shown (docs/port/load-levels-plan.md). Also the effects of bullets hitting the
+// world (sparks, decals, sounds, breakable texture swaps).
 #include "world/WorldObject.h"
 
 #include "world/Compartment.h"
@@ -23,335 +20,194 @@
 #include "core/Memory.h"
 #include "ea/real.h"
 #include "math.h"
+#include "dolphin/os.h"
+#include "frontline/hooks.h"
 
-#define CACHE_MEMORY 0x900000   // compartment cache plus the shared compartment
-#define NUM_CACHE_BLOCKS 4
-#define READ_CHUNK 524288.0f   // bytes read per frame (scaled by the frame time)
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
-// A .cpt or .cdb file's size, its second word. The headers are big-endian
-// until CCompartment::Init swaps them natively.
-#define FILE_SIZE_WORD(header) ((int)__builtin_bswap32(((u32*)(header))[1]))
+namespace {
 
-// Streaming states (SRequest::m_state).
-enum {
-    STREAM_GET_BLOCK,
-    STREAM_FREE_OLD,
-    STREAM_OPEN_CPT,
-    STREAM_READ_CPT,
-    STREAM_WAIT_CPT,
-    STREAM_OPEN_CDB,
-    STREAM_READ_CDB,
-    STREAM_WAIT_CDB,
-    STREAM_DONE
+bool Tracing() {
+    static const bool s_on = getenv("FRONTLINE_WORLD_TRACE") != NULL;
+    return s_on;
+}
+
+// A whole file of comp.viv, aligned as the textures inside need; NULL, with the
+// reason printed, if it can't be read.
+void* ReadFile(const char* name, int* size) {
+    int file = 0;
+    FILESYS_opensync(name, 0x21, 100, &file);
+    *size = file != 0 ? FILESYS_sizesync(file, 100) : 0;
+    void* data = NULL;
+    int read = 0;
+    if (*size > 0) {
+        data = DWI_allocalign("Compartment", *size, 0x80, 0x400);
+        read = FILESYS_readsync(file, 0, data, *size, 100);
+    }
+    if (file != 0) {
+        FILESYS_closesync(file, 100);
+    }
+    if (*size <= 0 || read < *size) {
+        fprintf(stderr, "frontline: world: can't read %s (%d of %d bytes); the level is missing a piece\n", name,
+                read, *size);
+        if (data != NULL) {
+            MEM_free(data);
+        }
+        return NULL;
+    }
+    return data;
+}
+
+u64 Hash(u64 hash, const void* data, int size) {
+    for (int i = 0; i < size; i++) {
+        hash = (hash ^ ((const u8*)data)[i]) * 0x100000001B3ull;  // FNV-1a
+    }
+    return hash;
+}
+
+u32 Bits(const CWorldObject::SCompartmentSet& set) {
+    u32 bits = 0;
+    for (int i = 0; i < 4; i++) {
+        bits |= 1u << set.m_ids[i];
+    }
+    return bits;
+}
+
+// FRONTLINE_WORLD=sets: only the last set is shown, for comparing.
+bool SetsOnly() {
+    static const char* const s_world = getenv("FRONTLINE_WORLD");
+    return s_world != NULL && strcmp(s_world, "sets") == 0;
+}
+
+// Compartments that can't be shown together: the disc never wants both at once,
+// and one runs through the other (tools/compartments.py and world/WorldTour.h
+// find them). The last set's four come first; any other is shown if it's apart
+// from none that are.
+struct SApart {
+    int mission, stage, compartment;
+    u32 from;  // bits
+};
+const SApart kApart[] = {
+    // The beach's cliff goes through the bunker's rooms behind it (6, 7): across
+    // the tunnel in 7, solid too. The rooms past those would show from outside,
+    // as boxes in the air.
+    {6, 2, 0, 0x3FC0},
+    // So would the lower rooms from the gun rooms at the top.
+    {6, 2, 10, 0x7F},
+    {6, 2, 11, 0x7F},
+    // For the view from the bunker's top: its roof, and the beach and the sea
+    // from afar, which run through the real beach and the rooms below.
+    {6, 2, 12, 0x3FF},
+    {6, 2, 13, 0x1FF},
 };
 
-CFilenameTable g_CptFnameTable;
-CFilenameTable g_CdbFnameTable;
+}  // namespace
 
-void (*CWorldObject::GetCptFilename)(int, char*, int) = GetCptFilenameFromBigFile;
-void (*CWorldObject::GetCdbFilename)(int, char*, int) = GetCdbFilenameFromBigFile;
-int CWorldObject::m_sCompartmentSize;
-
-void GetCptFilenameFromBigFile(int index, char* name, int size) {
-    GetCompartmentCPTNameFromIndex(index, name, size);
-}
-
-void GetCdbFilenameFromBigFile(int index, char* name, int size) {
-    GetCompartmentCDBNameFromIndex(index, name, size);
-}
-
-// Moves the list into a new pool of `capacity` nodes.
-void SCompartmentList::reserve(int capacity, char* name) {
-    if (capacity <= m_capacity) {
-        return;
-    }
-    SCompartmentNode* pool =
-        (SCompartmentNode*)DWI_allocalign(name, capacity * sizeof(SCompartmentNode), 0x10, 0x400);
-    SCompartmentNode* next = NULL;
-    for (SCompartmentNode* n = &pool[capacity - 1]; n != pool; n--) {
-        n->next = next;
-        next = n;
-    }
-    pool->next = next;
-
-    SCompartmentNode* oldPool = m_pool;
-    bool ownedOld = m_ownsPool;
-    SCompartmentNode* first = m_head.next;
-    m_capacity = capacity;
-    m_pool = pool;
-    m_free = pool;
-    m_ownsPool = true;
-    SCompartmentNode* tail = &m_head;
-    int size = 0;
-    for (SCompartmentNode* n = first; n != &m_head;) {
-        SCompartmentNode* following = n->next;
-        SCompartmentNode* copy = m_free;
-        m_free = copy->next;
-        copy->prev = NULL;
-        copy->next = NULL;
-        new (&copy->value) CCompartment(n->value);
-        n->value.~CCompartment();
-        tail->next = copy;
-        copy->prev = tail;
-        tail = copy;
-        size++;
-        n = following;
-    }
-    tail->next = &m_head;
-    m_head.prev = tail;
-    m_size = size;
-    if (ownedOld) {
-        MEM_free(oldPool);
-    }
-}
-
-// Sizes the cache blocks to the largest compartment (at most a quarter of
-// what the shared compartment leaves of CACHE_MEMORY).
-CWorldObject::CWorldObject() : m_volume(4) {
-    m_cache.m_memory = NULL;
-    m_cache.m_free = NULL;
-    m_cache.m_blockSize = 0;
-    m_cache.m_numBlocks = 0;
-    m_cache.m_numUsed = 0;
-    m_cache.m_ownsMemory = false;
+CWorldObject::CWorldObject(int mission, int stage)
+    : m_numCompartments(0), m_setChanged(false), m_shown(0), m_volume(CPT_MAX_COMPARTMENTS) {
     m_drawEnabled = true;
-    field_0x164 = 0;
-    m_compartments.reserve(4, "World Object Cache");
-    m_requests.reserve(4, "World Object Requests");
-    CCompartment::LoadShared();
-    m_sCompartmentSize = (CACHE_MEMORY - CCompartment::GetSharedSize()) / NUM_CACHE_BLOCKS;
-    int largest = 0;
-    int i = 0;
-    for (;;) {
-        int size = GetCompartmentSizeFromIndex(i);
-        if (size > largest) {
-            largest = size;
-        } else if (size < 0) {
-            break;
+    m_collisionHash = 0xCBF29CE484222325ull;
+    m_set = {{0, 1, 2, 3}};
+    memset(m_apart, 0, sizeof(m_apart));
+    for (const SApart& a : kApart) {
+        for (int i = 0; a.mission == mission && a.stage == stage && i < CPT_MAX_COMPARTMENTS; i++) {
+            if ((a.from >> i & 1) != 0) {
+                m_apart[a.compartment] |= 1u << i;
+                m_apart[i] |= 1u << a.compartment;
+            }
         }
-        i++;
     }
-    if (largest < m_sCompartmentSize) {
-        m_sCompartmentSize = largest;
-    }
-    m_sCompartmentSize += 0x80;
-    int blockSize = m_sCompartmentSize;
-    m_cache.m_memory = (u8*)DWI_allocalign(NULL, blockSize * NUM_CACHE_BLOCKS, 0x10, 0x400);
-    m_cache.m_free = NULL;
-    m_cache.m_blockSize = blockSize;
-    m_cache.m_numBlocks = NUM_CACHE_BLOCKS;
-    m_cache.m_numUsed = 0;
-    m_cache.m_ownsMemory = true;
-    for (int b = NUM_CACHE_BLOCKS - 1; b >= 0; b--) {
-        void* block = m_cache.m_memory + m_cache.m_blockSize * b;
-        *(void**)block = m_cache.m_free;
-        m_cache.m_free = block;
+    CCompartment::LoadShared();
+    while (m_numCompartments < CPT_MAX_COMPARTMENTS && GetCompartmentSizeFromIndex(m_numCompartments) >= 0) {
+        m_numCompartments++;
     }
 }
 
+// The level's memory goes all at once, with the reboot that ends it.
 CWorldObject::~CWorldObject() {}
 
-static inline bool InSet(const CWorldObject::SAcquireSet& set, int index) {
-    bool missing = true;
-    for (int i = 0; i < 4 && missing; i++) {
-        missing = set.m_ids[i] != index;
+void CWorldObject::Load(int index) {
+    const s64 start = OSGetTime();
+    char name[0x80];
+    int cptSize = 0;
+    int cdbSize = 0;
+    GetCompartmentCPTNameFromIndex(index, name, sizeof(name));
+    CPTHeader* cpt = (CPTHeader*)ReadFile(name, &cptSize);
+    GetCompartmentCDBNameFromIndex(index, name, sizeof(name));
+    CDB* cdb = (CDB*)ReadFile(name, &cdbSize);
+    if (cpt == NULL || cdb == NULL) {
+        if (cpt != NULL) {
+            MEM_free(cpt);
+        }
+        if (cdb != NULL) {
+            MEM_free(cdb);
+        }
+        return;
     }
-    return !missing;
+    const s64 readAt = OSGetTime();
+    m_collisionHash = Hash(m_collisionHash, cdb, cdbSize);  // (Init changes it in place)
+    NativeSpinWait();  // (interrupts have waited while the files were read)
+    CCompartment& c = m_compartments[index];
+    c.Init(index, cpt, cdb);
+    c.m_drawEnabled = false;
+    NativeSpinWait();
+    if (Tracing()) {
+        fprintf(stderr, "frontline: world: compartment %d of %d, %.2f MB, read in %.1f ms, set up in %.1f\n", index,
+                m_numCompartments, (cptSize + cdbSize) * 1e-6, (double)(readAt - start) * 1000.0 / OS_TIMER_CLOCK,
+                (double)(OSGetTime() - readAt) * 1000.0 / OS_TIMER_CLOCK);
+    }
 }
 
-// Cancels requests for compartments no longer wanted, marks the resident
-// ones not in the set for eviction and requests the missing ones.
-void CWorldObject::Acquire(const CWorldObject::SAcquireSet& set, bool resetProgress) {
-    if (resetProgress) {
-        m_loadProgress = 0.0f;
-        m_loadTotal = 0;
-    }
-    dwi::list<SRequest>::node* n = m_requests.begin();
-    while (n != m_requests.end()) {
-        dwi::list<SRequest>::node* req = n;
-        n = n->next;
-        if (!InSet(set, req->value.m_index)) {
-            ASYNCFILE_cancel(req->value.m_read);
-            FILESYS_closesync(req->value.m_file, 100);
-            char* block = req->value.m_block;
-            if (block != NULL) {
-                m_cache.m_numUsed--;
-                *(void**)block = m_cache.m_free;
-                m_cache.m_free = block;
-            }
-            m_requests.erase(req);
-        }
-    }
-    for (SCompartmentNode* c = m_compartments.begin(); c != m_compartments.end(); c = c->next) {
-        c->value.m_evict = !InSet(set, c->value.m_index);
-    }
-    for (int i = 0; i < 4; i++) {
-        int index = set.m_ids[i];
-        if (GetCompartment(index) != NULL) {
-            continue;
-        }
-        bool pending = false;
-        for (dwi::list<SRequest>::node* r = m_requests.begin(); r != m_requests.end(); r = r->next) {
-            if (index == r->value.m_index) {
-                pending = true;
-                break;
-            }
-        }
-        if (!pending) {
-            SRequest request;
-            request.m_index = index;
-            request.m_state = STREAM_GET_BLOCK;
-            request.m_file = 0;
-            request.m_read = 0;
-            request.m_reused = false;
-            request.m_block = NULL;
-            request.m_pos = NULL;
-            request.m_offset = 0;
-            request.m_cpt = NULL;
-            request.m_cdb = NULL;
-            m_requests.push_back(request);
-            m_loadTotal++;
+void CWorldObject::ResetTextures() {
+    CCompartment::GlobalReset();
+    for (int i = 0; i < m_numCompartments; i++) {
+        if (m_compartments[i].m_header != NULL) {
+            m_compartments[i].Reset();
         }
     }
 }
 
-CCompartment* CWorldObject::GetCompartment(int index) {
-    for (SCompartmentNode* c = m_compartments.begin(); c != m_compartments.end(); c = c->next) {
-        if (index == c->value.m_index) {
-            return &c->value;
+void CWorldObject::EnterSet(const SCompartmentSet& set) {
+    m_set = set;
+    m_setChanged = true;
+}
+
+u32 CWorldObject::ShownFor(const SCompartmentSet& set, bool sets) const {
+    u32 shown = 0;
+    for (int i = 0; i < m_numCompartments; i++) {
+        shown |= (u32)(m_compartments[i].m_header != NULL) << i;
+    }
+    if (sets) {
+        return shown & Bits(set);
+    }
+    u32 rest = shown & ~Bits(set);
+    shown &= Bits(set);
+    for (int i = 0; i < m_numCompartments; i++) {
+        if ((rest >> i & 1) != 0 && (m_apart[i] & shown) == 0) {
+            shown |= 1u << i;
         }
     }
-    return NULL;
+    return shown;
+}
+
+void CWorldObject::Show(u32 shown) {
+    m_shown = shown;
+    m_volume.Clear();
+    for (int i = 0; i < m_numCompartments; i++) {
+        CCompartment& c = m_compartments[i];
+        c.m_drawEnabled = (shown >> i & 1) != 0;
+        if (c.m_drawEnabled) {
+            m_volume.AddSubVolume(c.m_cdbObject);
+        }
+    }
 }
 
 void CWorldObject::HandleExplosion(const CExplosion& explosion) {
-    for (SCompartmentNode* c = m_compartments.begin(); c != m_compartments.end(); c = c->next) {
-        c->value.HandleExplosion(explosion);
-    }
-}
-
-// Advances the first request until it has to wait for the disc. Each
-// compartment's file starts with a header whose second word is its size.
-void CWorldObject::ServiceDataStreamer(float dt) {
-    if (dt < 1.0f) {
-        dt = 1.0f;
-    }
-    bool yield = false;
-    int chunk = (int)(READ_CHUNK * dt);
-    while (!yield && m_requests.m_size != 0) {
-        SRequest& req = m_requests.begin()->value;
-        switch (req.m_state) {
-        case STREAM_GET_BLOCK:
-            if (m_cache.m_numUsed < m_cache.m_numBlocks) {
-                char* block = (char*)m_cache.m_free;
-                m_cache.m_free = *(void**)block;
-                m_cache.m_numUsed++;
-                req.m_block = block;
-            } else {
-                // Take the block of a compartment no longer wanted (like
-                // the original, assumes there is one).
-                SCompartmentNode* c = m_compartments.begin();
-                while (c != m_compartments.end() && !c->value.m_evict) {
-                    c = c->next;
-                }
-                CCompartment& old = c->value;
-                req.m_block = old.m_name;
-                req.m_reused = true;
-                old.m_drawEnabled = false;
-                m_volume.RemoveSubVolume(*(const CCDBObject*)old.GetLocalBoundingVolume((ISceneNode::EVolumeType)0));
-                yield = true;
-            }
-            req.m_pos = req.m_block;
-            req.m_state = STREAM_FREE_OLD;
-            break;
-        case STREAM_FREE_OLD:
-            if (req.m_reused) {
-                for (SCompartmentNode* c = m_compartments.begin(); c != m_compartments.end(); c = c->next) {
-                    if (c->value.m_name == req.m_block) {
-                        m_compartments.erase(c);
-                        break;
-                    }
-                }
-            }
-            req.m_state = STREAM_OPEN_CPT;
-            break;
-        case STREAM_OPEN_CPT: {
-            char name[0x80];
-            req.m_pos = (char*)(((uptr)(req.m_pos) + 0x7F) & ~0x7F);
-            req.m_offset = 0;
-            req.m_cpt = (CPTHeader*)req.m_pos;
-            req.m_state = STREAM_READ_CPT;
-            GetCptFilename(req.m_index, name, sizeof(name));
-            FILESYS_opensync(name, 0x21, 100, &req.m_file);
-            break;
-        }
-        case STREAM_READ_CPT:
-            req.m_read = ASYNCFILE_read(req.m_file, req.m_offset, req.m_pos, chunk);
-            yield = true;
-            req.m_state = STREAM_WAIT_CPT;
-            break;
-        case STREAM_WAIT_CPT:
-            if (ASYNCFILE_getstatus(req.m_read) == 1) {
-                int bytes = 0;
-                ASYNCFILE_release(req.m_read, NULL, &bytes);
-                req.m_pos += bytes;
-                req.m_offset += bytes;
-                int size = FILE_SIZE_WORD(req.m_cpt);
-                m_loadProgress += (float)bytes / (float)size;
-                if ((int)(req.m_pos - (char*)req.m_cpt) < FILE_SIZE_WORD(req.m_cpt)) {
-                    req.m_state = STREAM_READ_CPT;
-                } else {
-                    FILESYS_closesync(req.m_file, 100);
-                    req.m_state = STREAM_OPEN_CDB;
-                }
-            } else {
-                yield = true;
-            }
-            break;
-        case STREAM_OPEN_CDB: {
-            char name[0x80];
-            req.m_pos = (char*)(((uptr)(req.m_pos) + 0xF) & ~0xF);
-            req.m_offset = 0;
-            req.m_cdb = (CDB*)req.m_pos;
-            req.m_state = STREAM_READ_CDB;
-            GetCdbFilename(req.m_index, name, sizeof(name));
-            FILESYS_opensync(name, 0x21, 100, &req.m_file);
-            break;
-        }
-        case STREAM_READ_CDB:
-            req.m_read = ASYNCFILE_read(req.m_file, req.m_offset, req.m_pos, chunk);
-            yield = true;
-            req.m_state = STREAM_WAIT_CDB;
-            break;
-        case STREAM_WAIT_CDB:
-            if (ASYNCFILE_getstatus(req.m_read) == 1) {
-                int status = 0;
-                int bytes = 0;
-                ASYNCFILE_release(req.m_read, &status, &bytes);
-                req.m_pos += bytes;
-                req.m_offset += bytes;
-                int size = FILE_SIZE_WORD(req.m_cdb);
-                m_loadProgress += (float)bytes / (float)size;
-                if ((int)(req.m_pos - (char*)req.m_cdb) < FILE_SIZE_WORD(req.m_cdb)) {
-                    req.m_state = STREAM_READ_CDB;
-                } else {
-                    FILESYS_closesync(req.m_file, 100);
-                    req.m_state = STREAM_DONE;
-                }
-            } else {
-                yield = true;
-            }
-            break;
-        case STREAM_DONE: {
-            CCompartment blank;
-            m_compartments.push_back(blank);
-            CCompartment& c = m_compartments.m_head.prev->value;
-            c.Init(req.m_index, req.m_block, req.m_cpt, req.m_cdb);
-            m_volume.AddSubVolume(*(const CCDBObject*)c.GetLocalBoundingVolume((ISceneNode::EVolumeType)0));
-            yield = true;
-            m_requests.erase(m_requests.begin());
-            break;
-        }
+    for (int i = 0; i < m_numCompartments; i++) {
+        if (m_compartments[i].m_drawEnabled) {
+            m_compartments[i].HandleExplosion(explosion);
         }
     }
 }
@@ -364,11 +220,12 @@ void CWorldObject::HandleBulletCollision(CBullet* bullet, const CCollision& clsn
     const SClsnContact* contact = clsn.m_pContacts;
     const SClsnPoly* poly = contact->m_pPoly;
     if (poly->GetTexSwap() >= 0) {
-        for (SCompartmentNode* c = m_compartments.begin(); c != m_compartments.end(); c = c->next) {
-            if (contact->m_pVolume == c->value.GetLocalBoundingVolume((ISceneNode::EVolumeType)0)) {
-                collide = (u8)c->value.TextureSwapCollisionDisabled(poly->GetTexSwap()) == 0;
+        for (int i = 0; i < m_numCompartments; i++) {
+            CCompartment& c = m_compartments[i];
+            if (contact->m_pVolume == &c.m_cdbObject) {
+                collide = c.TextureSwapCollisionDisabled(poly->GetTexSwap()) == 0;
                 if (collide) {
-                    c->value.TextureSwap(poly->GetTexSwap());
+                    c.TextureSwap(poly->GetTexSwap());
                 }
                 break;
             }
@@ -460,9 +317,17 @@ void CWorldObject::HandleBulletCollision(CBullet* bullet, const CCollision& clsn
     }
 }
 
-int CWorldObject::BeginUpdate(float dt) {
-    if (m_requests.m_size != 0) {
-        ServiceDataStreamer(dt);
+int CWorldObject::BeginUpdate(float) {
+    if (m_setChanged) {
+        m_setChanged = false;
+        const u32 shown = ShownFor(m_set, SetsOnly());
+        if (shown != m_shown) {
+            Show(shown);
+        }
+        if (Tracing()) {
+            fprintf(stderr, "frontline: world: entered %d %d %d %d, showing %#x\n", m_set.m_ids[0], m_set.m_ids[1],
+                    m_set.m_ids[2], m_set.m_ids[3], m_shown);
+        }
     }
     CVector3 min;
     CVector3 max;
@@ -472,17 +337,19 @@ int CWorldObject::BeginUpdate(float dt) {
 }
 
 void CWorldObject::Draw(CDrawContext& ctx) {
-    for (SCompartmentNode* c = m_compartments.begin(); c != m_compartments.end(); c = c->next) {
-        if (c->value.IsDrawEnabled() && c->value.IsVisible(ctx)) {
-            c->value.Draw(ctx);
+    for (int i = 0; i < m_numCompartments; i++) {
+        CCompartment& c = m_compartments[i];
+        if (c.IsDrawEnabled() && c.IsVisible(ctx)) {
+            c.Draw(ctx);
         }
     }
 }
 
 void CWorldObject::DrawShadows(CDrawContext& ctx) {
-    for (SCompartmentNode* c = m_compartments.begin(); c != m_compartments.end(); c = c->next) {
-        if (c->value.IsDrawEnabled() && c->value.IsVisible(ctx)) {
-            c->value.DrawShadows(ctx);
+    for (int i = 0; i < m_numCompartments; i++) {
+        CCompartment& c = m_compartments[i];
+        if (c.IsDrawEnabled() && c.IsVisible(ctx)) {
+            c.DrawShadows(ctx);
         }
     }
 }

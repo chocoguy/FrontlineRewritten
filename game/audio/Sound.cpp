@@ -70,6 +70,8 @@ static CVector3 g_ambientSourcePos(0.0f, 0.0f, 0.0f);
 // The one-shot bank, loaded asynchronously into its own memory.
 static int g_AEMSOneShotBankID = -1;
 static int g_AEMSOneShotBankHandle = -1;
+// The bank asked for while another was still loading; id -1 for none.
+static int s_nextOneShotID = -1, s_nextOneShotMission, s_nextOneShotStage;
 int g_AEMSOneShotMemOffset;
 int g_AEMSOneShotLoadState;
 static u8 g_AEMSOneShotStreamBuf[0xC800] __attribute__((aligned(32)));
@@ -731,7 +733,17 @@ static inline void RemoveOneShotBank() {
 
 // Starts loading one-shot bank `id` of the level, replacing the loaded one.
 void LoadOneShotSound(int id, int mission, int stage) {
+    s_nextOneShotID = -1;
     if (g_AEMSOneShotBankID == id) {
+        return;
+    }
+    if (g_AEMSOneShotLoadState == 1) {
+        // There's one loader and one place for the bank: AEMS_Update starts this
+        // one when the other is in. (The original started it at once, over the
+        // other's buffers, which crashed the sound thread.)
+        s_nextOneShotID = id;
+        s_nextOneShotMission = mission;
+        s_nextOneShotStage = stage;
         return;
     }
     char path[0x100];
@@ -747,6 +759,7 @@ void LoadOneShotSound(int id, int mission, int stage) {
 }
 
 void ResetOneShotBank() {
+    s_nextOneShotID = -1;
     while (g_AEMSOneShotLoadState == 1) {
         DebugMsg("Waiting for one shot sound bank to finish loading...\n");
         int start = CScreen::GetVSyncs();
@@ -766,6 +779,9 @@ void ResetOneShotBank() {
 void AEMS_Update() {
     if (g_AEMSOneShotLoadState == 1 && SNDAEMS_asyncloadmodulebankdone() > 0) {
         g_AEMSOneShotLoadState = 2;
+        if (s_nextOneShotID != -1) {
+            LoadOneShotSound(s_nextOneShotID, s_nextOneShotMission, s_nextOneShotStage);
+        }
     }
     if (g_hAEMSAmbientTrack == -1) {
         return;

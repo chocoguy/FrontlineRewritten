@@ -33,7 +33,8 @@
 #define TRIGGER_TYPE_WAYPOINT 5
 #define LADDER_CRC 0x2070A66D
 
-// Non-trigger objects of this class load compartments when a player enters.
+// Non-trigger objects of this class say which compartments are wanted when a
+// player enters.
 #define COMPARTMENT_LOADER_CRC 0x4D078F23
 
 // A trigger's view of its property data.
@@ -49,7 +50,7 @@ struct TriggerData {
     /* 0x2E */ s16 m_size0;
     /* 0x30 */ s16 m_size1;
     /* 0x32 */ s16 m_size2;
-    // Compartments a compartment loader acquires.
+    // The compartments a compartment loader names.
     /* 0x34 */ s16 m_compartments[4];
     /* 0x3C */ u8 unk_0x3C[0xC];
     /* 0x48 */ u32 m_kindCRC;
@@ -203,12 +204,12 @@ static inline void EnterTrigger(BSGO_Basic* go, u16 entry, bool object) {
             ((CPlayerObject*)go->GetSceneNode())->SetClimbingState(true);
         }
     } else if (data->m_classCRC == COMPARTMENT_LOADER_CRC && !object) {
-        CWorldObject::SAcquireSet set = {0, 0, 0, 0};
+        CWorldObject::SCompartmentSet set;
         set.m_ids[0] = data->m_compartments[0];
         set.m_ids[1] = data->m_compartments[1];
         set.m_ids[2] = data->m_compartments[2];
         set.m_ids[3] = data->m_compartments[3];
-        g_scene.m_world->Acquire(set, true);
+        g_scene.m_world->EnterSet(set);
     }
 }
 

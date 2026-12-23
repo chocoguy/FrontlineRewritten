@@ -6,9 +6,24 @@
 #include "frontline/hooks.h"
 #include "frontline/scene.h"
 
+#include <stdio.h>
+#include <stdlib.h>
+
 bool g_bEmptyList = true;
 bool g_bClearRenderList = true;
 static u32 g_ClearValue = 0xBEEFCACE;
+
+// Room past the end, so that what goes over it is noticed before it's harm done:
+// nothing writes this much in one piece.
+static const u32 kSpare = 0x40000;
+
+static inline void CheckRoom(const CRenderList* list) {
+    if (list->m_ptr > list->m_end) {
+        fprintf(stderr, "frontline: the render list is full: a frame needs more than %u KB\n",
+                (u32)(list->m_end - list->m_begin) / 1024);
+        abort();
+    }
+}
 
 // Fills the buffer with the debug pattern and rewinds it.
 static inline void Rewind(CRenderList* list) {
@@ -121,11 +136,13 @@ void CRenderList::Render(CRenderBin& bin, void* context) {
         bin.m_count = (u32)PTR_TO_ADDR(m_tag);
     }
     m_tag = NULL;
+    CheckRoom(this);
 }
 
 void* CRenderList::Allocate(u32 size) {
     void* memory = m_ptr;
     m_ptr += size;
+    CheckRoom(this);
     return memory;
 }
 
@@ -188,7 +205,7 @@ CRenderList::CRenderList(unsigned long capacity, unsigned long) {
     m_maxUsed = 0;
     m_bins = NULL;
     m_tag = NULL;
-    m_begin = (u8*)DWI_allocalign("Renderlist", m_capacity * 0x10, 0x80, 0x400);
+    m_begin = (u8*)DWI_allocalign("Renderlist", m_capacity * 0x10 + kSpare, 0x80, 0x400);
     m_end = m_begin + m_capacity * 0x10;
     Rewind(this);
 }

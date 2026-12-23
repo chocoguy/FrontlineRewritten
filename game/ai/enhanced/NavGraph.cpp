@@ -8,7 +8,7 @@
 //   threat map (threat.cpp) follows the player.
 // - The editor's Squad view (NativeSquadFillEditor).
 // - FRONTLINE_SQUAD_PROBE=1: checks the AI's own line test
-//   (CCDBObject::LineBlocked) against the game's on the compartments loaded
+//   (CCDBObject::LineBlocked) against the game's on the compartments solid
 //   now, times it, and counts enemy shots at the player while he is seen and
 //   while hidden. Not for play.
 //
@@ -187,16 +187,16 @@ void StartProbe() {
         s_pairList[s_numPairs].to = Up(b, 1.5f);
         s_numPairs++;
     }
-    // The AI's line test against the game's, on each compartment loaded now.
+    // The AI's line test against the game's, on each compartment solid now.
     ISceneNode* world = (ISceneNode*)g_scene.m_world;
     const CWorldVolume* volume =
         world != NULL ? (const CWorldVolume*)world->GetWorldBoundingVolume((ISceneNode::EVolumeType)0) : NULL;
-    int tests = 0, differ = 0, blocked = 0, loaded = 0;
+    int tests = 0, differ = 0, blocked = 0, solid = 0;
     if (volume != NULL) {
         for (const SubVolumeNode* n = volume->m_subVolumes.m_head.next; n != &volume->m_subVolumes.m_head;
              n = n->next) {
             const CCDBObject* sub = n->value;
-            loaded++;
+            solid++;
             for (int i = 0; i < s_numPairs; i++) {
                 CLine3 line(CVector3(s_pairList[i].from.x, s_pairList[i].from.y, s_pairList[i].from.z),
                             CVector3(s_pairList[i].to.x, s_pairList[i].to.y, s_pairList[i].to.z));
@@ -210,10 +210,11 @@ void StartProbe() {
             }
         }
     }
-    fprintf(stderr, "squad probe: the AI's line test against the game's on %d loaded compartments: %d tests, %d "
+    fprintf(stderr, "squad probe: the AI's line test against the game's on %d compartments: %d tests, %d "
                     "blocked, %d differ\n",
-            loaded, tests, blocked, differ);
-    // The AI's world (every compartment) against the game's live one.
+            solid, tests, blocked, differ);
+    // The AI's world against the game's: the same, but for doors and props, and
+    // where a stage can't have all of it solid at once (kApart in WorldObject.cpp).
     int clear = 0, agree = 0;
     auto start = std::chrono::steady_clock::now();
     for (int i = 0; i < s_numPairs; i++) {
@@ -222,7 +223,7 @@ void StartProbe() {
     }
     double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     s_lineMicros = s_numPairs > 0 ? (float)(seconds * 1e6 / s_numPairs) : 0.0f;
-    int wrong = 0;  // blocked in the game's world but clear in the AI's (which holds more)
+    int wrong = 0;  // blocked in the game's world but clear in the AI's
     for (int i = 0; i < s_numPairs; i++) {
         u8 live = (u8)WorldSight(s_pairList[i].from, s_pairList[i].to);
         agree += live == s_reference[i];
@@ -230,7 +231,7 @@ void StartProbe() {
     }
     fprintf(stderr,
             "squad probe: %d node pairs, %d clear in the AI's world; %.2f us a test; %d agree with the game's "
-            "live world (it holds only the compartments streamed in); %d blocked there but clear here\n",
+            "world; %d blocked there but clear here\n",
             s_numPairs, clear, s_lineMicros, agree, wrong);
 }
 

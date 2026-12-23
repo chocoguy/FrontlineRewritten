@@ -143,7 +143,7 @@ The scene renderer draws the level (`platform/src/render/world.mm`), with shader
 - **It sees mistakes:** with the lights dimmed or the tint left out, it fails.
 - **What later bins inherit,** old path against scene (`FRONTLINE_RENDER_TRACE`): the same on 5_4, 1_2 and 6_2, but for the lit decals.
 - Unit tests, boot, and `smoke.py --draw-check` on 19 stages: all pass.
-- **Not covered:** a compartment streaming in during play. No stage did in any run; all load theirs at the start.
+- **Not covered:** a compartment streaming in during play. No stage did in any run; since E4 none can.
 
 ### What it saves
 

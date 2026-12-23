@@ -50,6 +50,7 @@ public:
     void RemoveSubVolume(dwi::list_iter<const CCDBObject*>);  // 0x800CBD74
     void RemoveSubVolume(const CCDBObject&);  // 0x800CBF1C
     void AddSubVolume(const CCDBObject&);  // 0x800CBF6C
+    void Clear();
     virtual ~CWorldVolume();  // 0x800CC124
     CWorldVolume(int capacity);  // 0x800CC29C
 

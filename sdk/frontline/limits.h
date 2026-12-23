@@ -17,6 +17,14 @@ extern "C" {
 // Placed objects a level may have, clones included (GameCube: 2000).
 #define NATIVE_MAX_TRIGGERS 4096
 
+// Plain props alive at once, on top of the level's own number (GameCube: 170 in
+// all). No stage places more than 300, but their scripts make them as the
+// player comes near: someone who flies wakes them all, and running out crashed.
+#define NATIVE_EXTRA_PROPS 512
+
+// Everything in the scene at once: props, characters, bullets (GameCube: 250).
+#define NATIVE_MAX_SCENE_NODES 2048
+
 // Script objects (GameCube: 0x370) and the script instance pools' elements
 // (GameCube: 800 small, 50 medium, 30 large).
 #define NATIVE_MAX_SCRIPT_OBJECTS 0x1000

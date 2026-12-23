@@ -23,6 +23,7 @@
 #include "ui/ShellMenu.h"
 #include "script/ScriptTypes.h"
 #include "render/Camera.h"
+#include "world/WorldTour.h"
 #include "math/Matrix.h"
 #include "script/ObjectCreation.h"
 #include "world/PropertyData.h"
@@ -279,7 +280,7 @@ extern "C" void NativeEditorBeginDraw(void) {
         camera->m_worldToCamera.GetGAMECUBEMatrix34(g_frame->gameView);
     }
     float rows[3][3], position[3];
-    if (NativeEditorCamera(rows, position)) {
+    if (worldtour::Camera(rows, position) || NativeEditorCamera(rows, position)) {
         g_saved.active = true;
         g_saved.camera = camera;
         g_saved.localToWorld = camera->m_localToWorld;

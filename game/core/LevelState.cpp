@@ -18,7 +18,6 @@
 #include "ui/UserMessages.h"
 #include "weapons/PlayerWeaponObject.h"
 #include "weapons/Weapon.h"
-#include "world/LevelFile.h"
 #include "world/Scene.h"
 #include "frontline/hooks.h"
 #include "frontline/mods.h"
@@ -56,24 +55,9 @@ int MaxHealth(CPlayerObject* player) {
                : 100;
 }
 
-// The compartments wanted now: the ones resident and not on their way out,
-// and the ones still streaming in.
-CWorldObject::SAcquireSet Wanted() {
-    CWorldObject::SAcquireSet set = {{0, 1, 2, 3}};
-    int n = 0;
-    for (SCompartmentNode* c = g_pWorld->m_compartments.begin(); c != g_pWorld->m_compartments.end() && n < 4;
-         c = c->next) {
-        if (!c->value.m_evict) {
-            set.m_ids[n++] = c->value.m_index;
-        }
-    }
-    for (auto* r = g_pWorld->m_requests.begin(); r != g_pWorld->m_requests.end() && n < 4; r = r->next) {
-        set.m_ids[n++] = r->value.m_index;
-    }
-    // Fewer than four: the rest repeat the first, which asks for nothing more.
-    for (int i = n; n > 0 && i < 4; i++) {
-        set.m_ids[i] = set.m_ids[0];
-    }
+// The compartments wanted now, as the last loader named them.
+CWorldObject::SCompartmentSet Wanted() {
+    CWorldObject::SCompartmentSet set = g_pWorld->m_set;
     // In order, so that two sets of the same ones are alike.
     for (int i = 1; i < 4; i++) {
         for (int j = i; j > 0 && set.m_ids[j] < set.m_ids[j - 1]; j--) {
@@ -301,7 +285,12 @@ bool Fields(save::Archive& ar, State& state) {
         }
     }
     ar.End();
-    int compartments = ar.List("compartments", 4, 4);
+    // The last loader's set. Without all four the level goes by its first set
+    // (Compartments), until the player walks into the next loader.
+    if (reading) {
+        state.compartments = {{-1, -1, -1, -1}};
+    }
+    const int compartments = ar.List("compartments", 4, 4);
     for (int i = 0; i < compartments; i++) {
         ar.Item(i);
         ar.Int("number", state.compartments.m_ids[i], -1, 0, 1000);
@@ -364,13 +353,8 @@ bool Fields(save::Archive& ar, State& state) {
     if (!reading) {
         return true;
     }
-    bool whole = there && state.mission != 0 && state.stage != 0 && compartments == 4 &&
-                 fabsf(state.position.x) <= kFar && fabsf(state.position.y) <= kFar &&
-                 fabsf(state.position.z) <= kFar;
-    for (int i = 0; i < 4; i++) {
-        whole = whole && state.compartments.m_ids[i] >= 0;
-    }
-    return whole;
+    return there && state.mission != 0 && state.stage != 0 && fabsf(state.position.x) <= kFar &&
+           fabsf(state.position.y) <= kFar && fabsf(state.position.z) <= kFar;
 }
 
 bool Resume(int* mission, int* stage, int* difficulty) {
@@ -391,16 +375,14 @@ bool Resume(int* mission, int* stage, int* difficulty) {
     return true;
 }
 
-const CWorldObject::SAcquireSet& Compartments(const CWorldObject::SAcquireSet& start) {
+const CWorldObject::SCompartmentSet& Compartments(const CWorldObject::SCompartmentSet& start) {
     if (!s_resuming) {
         return start;
     }
     for (int i = 0; i < 4; i++) {
-        if (GetCompartmentSizeFromIndex(s_state.compartments.m_ids[i]) < 0) {
-            // Asking for one that isn't there would never finish.
-            fprintf(stderr, "frontline: level: no compartment %d here; starting at the beginning\n",
-                    s_state.compartments.m_ids[i]);
-            s_resuming = false;
+        const s32 id = s_state.compartments.m_ids[i];
+        if (id < 0 || id >= g_pWorld->m_numCompartments) {
+            fprintf(stderr, "frontline: level: the save's compartments aren't this level's; using its first ones\n");
             return start;
         }
     }

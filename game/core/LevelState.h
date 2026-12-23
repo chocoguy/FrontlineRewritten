@@ -44,7 +44,7 @@ struct State {
     int difficulty;
     u32 mods;  // 1 << NATIVE_MOD_*
     bool night;
-    CWorldObject::SAcquireSet compartments;
+    CWorldObject::SCompartmentSet compartments;  // the last loader's: all are loaded, a few stages show by it
 
     CVector3 position;  // the feet
     float yaw, pitch;
@@ -71,8 +71,9 @@ bool Fields(frontline::save::Archive& ar, State& state);
 // main, on a cold boot: the stage to start in, if FRONTLINE_LEVEL_LOAD asks
 // for it and the autosave has a level.
 bool Resume(int* mission, int* stage, int* difficulty);
-// Gameloop_Init: the compartments to stream in, `start` unless resuming.
-const CWorldObject::SAcquireSet& Compartments(const CWorldObject::SAcquireSet& start);
+// Gameloop_Init, once the world is there: the set to start with. `start`, unless
+// resuming from a save with four this level has.
+const CWorldObject::SCompartmentSet& Compartments(const CWorldObject::SCompartmentSet& start);
 // main, once the level has loaded and its results are cleared: puts the rest
 // back, if resuming.
 void Restore();

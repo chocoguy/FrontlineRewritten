@@ -104,7 +104,6 @@ static f32 g_MipMapBias;
 static bool g_bMipMapScale;
 static bool g_bShadowSet;
 static CCharacterShadow* g_pCurrentShadow;
-static int g_SharedCompartmentSize;
 bool g_bCPTFogDisabled;
 bool g_bCPTForceClipped;
 bool g_bCPTDisableLighting;
@@ -489,7 +488,7 @@ void CCompartment::HandleExplosion(const CExplosion& explosion) {
 int CCompartment::TextureSwapCollisionDisabled(int index) {
     CPTTexSwap* swap = m_header->m_texSwaps[index];
     if (swap->m_mode == CPTSWAP_ONCE) {
-        return swap->m_numFrames - 1 == g_TextureSwapCache.m_states[m_index][index].m_frame;
+        return swap->m_numFrames - 1 == g_TextureSwapCache.m_frame[m_index][index];
     }
     return 0;
 }
@@ -499,7 +498,7 @@ void CCompartment::TextureSwap(int index) {
     if (swap->m_counter-- == 0) {
         swap->m_counter = swap->m_delay;
         int numFrames = swap->m_numFrames;
-        int frame = g_TextureSwapCache.m_states[m_index][index].m_frame;
+        int frame = g_TextureSwapCache.m_frame[m_index][index];
         switch (swap->m_mode) {
         case CPTSWAP_ONCE:
             frame++;
@@ -530,12 +529,8 @@ void CCompartment::TextureSwap(int index) {
             break;
         }
         swap->m_material = swap->m_frames[frame];
-        g_TextureSwapCache.m_states[m_index][index].m_frame = frame;
+        g_TextureSwapCache.m_frame[m_index][index] = frame;
     }
-}
-
-int CCompartment::GetSharedSize() {
-    return g_SharedCompartmentSize;
 }
 
 void CCompartment::LoadShared() {
@@ -546,7 +541,7 @@ void CCompartment::LoadShared() {
         if (cdb != NULL) {
             const char* cdbName = ADDR_TO_PTR(const char, cdb->fields[0].value);
             g_GlobalCpt.m_header =
-                (CPTHeader*)TLT_LoadFileFromLevelBigFile(ADDR_TO_PTR(const char, cpt->fields[0].value), &g_SharedCompartmentSize);
+                (CPTHeader*)TLT_LoadFileFromLevelBigFile(ADDR_TO_PTR(const char, cpt->fields[0].value), NULL);
             g_GlobalCpt.m_cdb = (CDB*)TLT_LoadFileFromLevelBigFile(cdbName, NULL);
             g_GlobalCpt.Init();
             g_GlobalCpt.m_cdbObject.Init(g_GlobalCpt.m_cdb);
@@ -592,17 +587,11 @@ CCompartment::~CCompartment() {
         NativeWorldFree(m_header);
         UnlinkMaterials(m_header->m_opaque, m_header->m_numOpaque, g_CptSimpleBin);
         UnlinkMaterials(m_header->m_alpha, m_header->m_numAlpha, g_CptSimpleAlphaBin);
-        g_TextureSwapCache.m_saved[m_index] = 1;
     }
 }
 
-CCompartment::CCompartment(const CCompartment& other)
-    : m_cdbObject(other.m_cdbObject), m_index(other.m_index), m_name(other.m_name), m_header(other.m_header),
-      m_cdb(other.m_cdb), m_drawEnabled(other.m_drawEnabled), m_evict(0) {}
-
 CCompartment::CCompartment()
-    : m_cdbObject(NULL), m_index(-1), m_name(NULL), m_header(NULL), m_cdb(NULL), m_drawEnabled(true),
-      m_evict(0) {}
+    : m_cdbObject(NULL), m_index(-1), m_header(NULL), m_cdb(NULL), m_drawEnabled(true) {}
 
 // The original unit also held the out-of-line copy of CVector3's (header
 // inline) copy constructor that other objects call; MWCC inlines every use
@@ -833,15 +822,6 @@ void CCompartment::Init() {
     for (int i = 0; i < m_header->m_numTexSwaps; i++) {
         offsetPtr(m_header->m_texSwaps[i], base);
     }
-
-    // A reloaded compartment takes its saved swap state back.
-    if (m_index >= 0 && g_TextureSwapCache.m_saved[m_index] != 0) {
-        for (int i = 0; i < m_header->m_numTexSwaps; i++) {
-            CPTTexSwap* swap = m_header->m_texSwaps[i];
-            swap->m_counter = g_TextureSwapCache.m_states[m_index][i].m_flag;
-            swap->m_reverse = g_TextureSwapCache.m_states[m_index][i].m_flag != 0;
-        }
-    }
 }
 
 void CCompartment::Reset() {
@@ -857,9 +837,8 @@ void CCompartment::GlobalReset() {
     g_TextureSwapCache.Reset();
 }
 
-void CCompartment::Init(int index, char* name, CPTHeader* header, CDB* cdb) {
+void CCompartment::Init(int index, CPTHeader* header, CDB* cdb) {
     m_index = index;
-    m_name = name;
     m_header = header;
     m_cdb = cdb;
     m_cdbObject.Init(m_cdb);

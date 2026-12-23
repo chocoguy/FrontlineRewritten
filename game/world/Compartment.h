@@ -5,6 +5,8 @@
 #ifndef _GAME_COMPARTMENT_H_
 #define _GAME_COMPARTMENT_H_
 
+#include <string.h>
+
 #include "types.h"
 #include "core/GameTypes.h"
 #include "world/SceneNode.h"
@@ -65,33 +67,17 @@ enum {
     CPTMAT_WRAP = 8,
 };
 
-// Per-compartment texture swap state, kept across compartment reloads.
-struct STextureSwapState {
-    /* 0x0 */ u16 m_frame : 3;
-    /* 0x0 */ u16 m_flag : 1;
-    /* 0x0 */ u16 unk : 12;
-};
-
 #define CPT_MAX_COMPARTMENTS 32
 #define CPT_MAX_TEXSWAPS 512
 
+// The frame each compartment's texture swaps show: glass that's broken stays so.
 class CTextureSwapCache {
 public:
     CTextureSwapCache() { Reset(); }
     ~CTextureSwapCache();  // 0x80073B98
-    void Reset() {
-        for (int i = 0; i < CPT_MAX_COMPARTMENTS; i++) {
-            m_saved[i] = 0;
-            for (int j = 0; j < CPT_MAX_TEXSWAPS; j++) {
-                m_states[i][j].m_frame = 0;
-                m_states[i][j].unk = 0;
-                m_states[i][j].m_flag = 0;
-            }
-        }
-    }
+    void Reset() { memset(m_frame, 0, sizeof(m_frame)); }
 
-    /* 0x0000 */ STextureSwapState m_states[CPT_MAX_COMPARTMENTS][CPT_MAX_TEXSWAPS];
-    /* 0x8000 */ u8 m_saved[CPT_MAX_COMPARTMENTS];  // set when a compartment unloads
+    u8 m_frame[CPT_MAX_COMPARTMENTS][CPT_MAX_TEXSWAPS];
 };
 
 class CCptShadowCleanUpBin : public CRenderBin {
@@ -296,13 +282,10 @@ class CCompartment : public CSceneNodeData {
 public:
     /* 0x24 */ u8 unk_0x24[0x4];
     /* 0x28 */ CCDBObject m_cdbObject;
-    /* 0x50 */ int m_index;  // texture swap cache slot, -1 for none
-    /* 0x54 */ char* m_name;  // the world object's cache block holding its files
-    /* 0x58 */ CPTHeader* m_header;
-    /* 0x5C */ CDB* m_cdb;
-    /* 0x60 */ bool m_drawEnabled;
-    /* 0x61 */ u8 m_evict;  // not in the current acquire set (CWorldObject may reuse its block)
-    /* 0x62 */ u8 unk_0x62[0x2];
+    int m_index;  // its number, -1 for the shared one
+    CPTHeader* m_header;  // NULL until loaded
+    CDB* m_cdb;
+    bool m_drawEnabled;  // shown, and solid with it (CWorldObject::Show)
     void DrawNodeShadows(CPTNode&, CCharacterShadow&);  // 0x80074438
     virtual int IsVisible(CDrawContext&) const;  // 0x80074C08
     virtual int IsDrawEnabled() const;  // 0x80074C10
@@ -313,16 +296,15 @@ public:
     void HandleExplosion(const CExplosion&);  // 0x800756CC
     int TextureSwapCollisionDisabled(int);  // 0x80075A14
     void TextureSwap(int);  // 0x80075A70
-    static int GetSharedSize();  // 0x80075B88
     static void LoadShared();  // 0x80075B90
     static void InitClass(CRenderList*, CScreen*);  // 0x80075DB4
     virtual ~CCompartment();  // 0x80075EA8
-    CCompartment(const CCompartment&);  // 0x80076030
+    CCompartment(const CCompartment&) = delete;
     CCompartment();  // 0x80076108
     void Init();  // 0x800761C8
     void Reset();  // 0x80076C0C
     static void GlobalReset();  // 0x80076C5C
-    void Init(int, char*, CPTHeader*, CDB*);  // 0x80076DC8
+    void Init(int, CPTHeader*, CDB*);  // 0x80076DC8
     virtual const IVolume* GetLocalBoundingVolume(ISceneNode::EVolumeType) const { return &m_cdbObject; }  // 0x80076F58 (weak)
     virtual const IVolume* GetWorldBoundingVolume(ISceneNode::EVolumeType) const { return &m_cdbObject; }  // 0x80076F60 (weak)
 };
