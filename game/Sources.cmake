@@ -15,6 +15,7 @@ set(FRONTLINE_GAME_SOURCES
     core/Memory.cpp
     core/Profiler.cpp
     core/Publisher.cpp
+    core/SaveGame.cpp
     core/ScratchPad.cpp
     core/System.cpp
     core/SystemInit.cpp
@@ -197,8 +198,10 @@ set(FRONTLINE_GAME_SOURCES
     ui/Pause.cpp
     ui/PopUpMessage.cpp
     ui/Prompts.cpp
+    ui/SaveScreens.cpp
     ui/ShellMenu.cpp
     ui/TextOverrides.cpp
+    ui/TextScreen.cpp
     ui/UserInterface.cpp
     ui/UserMessages.cpp
     # ui/studio/

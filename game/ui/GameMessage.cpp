@@ -4,6 +4,7 @@
 
 #include "ui/ControllerConfig.h"
 #include "core/Main.h"
+#include "core/SaveGame.h"
 #include "ui/Pause.h"
 #include "ui/ShellMenu.h"
 #include "player/InputManager.h"
@@ -12,6 +13,8 @@
 #include "audio/Sound.h"
 #include "world/LevelFile.h"
 #include "ui/studio/UISTypes.h"
+#include "frontline/hooks.h"
+#include "frontline/save.h"
 
 // One mission secret as the shell script passes it in.
 struct GMSecret {
@@ -56,6 +59,7 @@ void GameMessage(unsigned long message, unsigned short, unsigned short, unsigned
         break;
     case 0x82:
         DebugMsg("GM_LOAD_MISSION\n");
+        NativeWarpOver();
         g_Shell.ChangeNewGameSignStatus();
         g_Shell.m_mpEnabled = 0;
         if (GMParam(params, 0) == 0) {
@@ -195,6 +199,7 @@ void GameMessage(unsigned long message, unsigned short, unsigned short, unsigned
         DebugMsg("Getting per level player stats\n");
         if (g_Shell.field_0x19A9 == 0) {
             memcpy(ADDR_TO_PTR(void, GMParam(params, 0)), g_Shell.GetLevelStats(), 0x54);
+            savegame::AutosaveSoon();
         }
         result[0].value = 0x15;
         break;
@@ -301,6 +306,7 @@ void GameMessage(unsigned long message, unsigned short, unsigned short, unsigned
         break;
     case 0x154:
         g_Shell.ResetShell();
+        frontline::save::CampaignChanged();
         result[0].value = 1;
         break;
     case 0x64:

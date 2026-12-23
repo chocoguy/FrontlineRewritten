@@ -51,6 +51,7 @@ add_library(frontline_platform STATIC
     src/render/textures.mm
     src/render/tint.cpp
     src/render/world.mm
+    src/save.mm
     src/speech.mm
     src/settings.cpp
     src/text.mm
@@ -95,6 +96,7 @@ set_source_files_properties(
     src/render/scene_gpu.mm
     src/render/textures.mm
     src/render/world.mm
+    src/save.mm
     src/speech.mm
     src/text.mm
     PROPERTIES COMPILE_OPTIONS "-fobjc-arc")

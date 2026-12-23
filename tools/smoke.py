@@ -5,7 +5,7 @@ Together with tools/codecheck.py it replaces the decomp's regress.py, now
 that there's no GameCube build to match. It checks that nothing crashes:
 
 - Boot: the intro and the shell for --boot seconds. A scripted controller
-  (BOOT_INPUT) answers the no-card prompt, skips the logos and browses the
+  (BOOT_INPUT) skips the logos and the intro and browses the
   main menu's entries.
 - Stages: each stage warped into on Hard (FRONTLINE_WARP) and left running for
   --seconds.
@@ -45,9 +45,9 @@ MULTIPLAYER = ["7_1", "7_2", "7_3", "7_4", "7_5", "7_6", "7_7", "7_8"]
 # --draw-check's stages: walk, look round, aim and fire, so there's more to draw.
 PLAY_INPUT = "8:SUP+12,22:@LOOKRIGHT+1,24:SUP+8,33:@AIM+3,34:@FIRE+1,37:SUP+10,48:@LOOKLEFT+2,51:SUP+10"
 
-# The no-card prompt, the EA logo and title skipped, then the main menu's
-# entries (Play, Personal Records, Credits, Options, Multiplayer) and back.
-BOOT_INPUT = "3:A,8:START,12:START,17:RIGHT,20:RIGHT,23:RIGHT,26:RIGHT,29:LEFT,32:LEFT,35:LEFT,38:LEFT"
+# The EA logo, title and intro skipped, then the main menu's entries (Play,
+# Personal Records, Credits, Options, Multiplayer) and back.
+BOOT_INPUT = "3:START,7:START,11:START,15:RIGHT,18:RIGHT,21:RIGHT,24:RIGHT,27:LEFT,30:LEFT,33:LEFT,36:LEFT"
 
 
 

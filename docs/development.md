@@ -40,7 +40,7 @@ The code in `game/` and `sdk/` is ours to change directly; there's no GameCube b
 
 - **Tests:** build and run them after platform or shared changes:
   ```sh
-  ninja -C build/ninja frontline_aitest frontline_datacheck frontline_limitertest frontline_ostest frontline_scenetest frontline_sighttest frontline_textest frontline_installertest
+  ninja -C build/ninja frontline_aitest frontline_datacheck frontline_limitertest frontline_ostest frontline_savetest frontline_scenetest frontline_sighttest frontline_textest frontline_installertest
   ```
   `frontline_datacheck` takes the disc folder; the others take nothing.
 - **Smoke test:** boots through the menus, then warps into every stage of missions 1–6 on Hard for 75 s each, headless. It catches crashes and hangs, not wrong behavior. About 7 minutes:

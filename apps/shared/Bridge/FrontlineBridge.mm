@@ -69,6 +69,12 @@ bool FrontlineStart(const char* folder, const char* cardA) {
     return true;
 }
 
+bool FrontlineTextEntryActive(void) { return frontline::TextEntryActive(); }
+
+void FrontlineTypeText(const char* utf8) { frontline::TypeText(utf8); }
+
+void FrontlineSetSaveFolder(const char* folder) { frontline::SetSaveFolder(folder); }
+
 void FrontlineSetExitGameOffered(bool offered) { frontline::SetExitGameOffered(offered); }
 
 bool FrontlineTakeExitGameRequest(void) { return frontline::TakeExitGameRequest(); }

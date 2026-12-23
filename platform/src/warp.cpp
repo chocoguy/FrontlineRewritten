@@ -37,6 +37,7 @@ struct Warp {
 pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 Warp g_pending;
 bool g_envTaken;
+std::atomic<bool> g_warped;  // NativeWarped
 std::atomic<bool> g_rebootAsked;
 
 bool Parse(const char* text, Warp* out) {
@@ -107,7 +108,7 @@ void frontline::os::WarpRebootIfAsked() {
 // The pending warp, taken from the environment first if need be. One for a
 // stage the disc doesn't have is dropped (and logged), so that boot is a
 // normal one. Called on the game thread (it reads the disc's file table).
-static Warp Pending(bool take) {
+static Warp TakePending() {
     pthread_mutex_lock(&g_lock);
     TakeEnvironment();
     Warp w = g_pending;
@@ -121,21 +122,21 @@ static Warp Pending(bool take) {
             g_pending = w;
         }
     }
-    if (take) {
-        g_pending = Warp();
-    }
+    g_pending = Warp();
     pthread_mutex_unlock(&g_lock);
     return w;
 }
 
-extern "C" int NativeWarpPending(void) { return Pending(false).mission != 0; }
+extern "C" int NativeWarped(void) { return g_warped; }
+extern "C" void NativeWarpOver(void) { g_warped = false; }
 
 extern "C" int NativeWarpStage(int* mission, int* stage, int* difficulty) {
-    const Warp w = Pending(true);
+    const Warp w = TakePending();
     if (w.mission == 0) {
         return 0;
     }
     std::fprintf(stderr, "frontline: warping to stage %d_%d\n", w.mission, w.stage);
+    g_warped = true;
     *mission = w.mission;
     *stage = w.stage;
     *difficulty = w.difficulty;

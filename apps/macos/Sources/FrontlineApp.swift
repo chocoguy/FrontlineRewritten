@@ -81,6 +81,7 @@ enum Game {
         }
         Settings.apply(.standard, aspect: Settings.screenAspect)
         Input.publishKeyLabels()
+        FrontlineSetSaveFolder(Saves.folder())
         guard FrontlineStart(disc, MemoryCard.folder()) else {
             let alert = NSAlert()
             alert.messageText = "The game couldn't start"
@@ -90,6 +91,15 @@ enum Game {
         }
         DisplayAwake.start()
         return true
+    }
+}
+
+/// The folder the saves are kept in (platform/src/save.mm makes it), in
+/// Application Support.
+enum Saves {
+    static func folder() -> String? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("Frontline Rewritten/Saves", isDirectory: true).path
     }
 }
 

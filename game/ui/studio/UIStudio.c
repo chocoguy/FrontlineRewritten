@@ -10,6 +10,8 @@
 #include "ui/studio/UISUtils.h"
 #include "ui/studio/UISTypes.h"
 #include "ui/studio/UISSwap.h"
+#include "ui/studio/MenuTrace.h"
+#include "ui/SaveScreens.h"
 
 extern void (*RuntimeErrorFnc)(int error);
 
@@ -437,6 +439,7 @@ int PatchScrData(UISScrData_t* data) {
     u32 i = data->numStrings;
     while (i-- != 0) {
         PATCH(base, data->strings[i].text);
+        savescreens::Reword(data->strings[i].text);
     }
     PATCH(base, data->stringRefs);
     i = data->numStringRefs;
@@ -556,10 +559,14 @@ int UISInternalLoadScreen(UISInfo_t* info, unsigned short group, unsigned short 
     if (index < info->numScreens) {
         return 0;
     }
+    if (savescreens::Take(info, group, screen)) {
+        return 0;
+    }
     UISScrData_t* data = (UISScrData_t*)info->loadScreen(group, screen);
     if (data == NULL) {
         return 0;
     }
+    menutrace::Screen("load", group, screen);
     info->numScreens++;
     UISScreen_t* s = &info->screens[index];
     s->group = group;
@@ -735,6 +742,7 @@ bool UISInternalUnloadScreen(UISInfo_t* info, unsigned short group, unsigned sho
     info->flags &= ~UISINFO_FLAG_INTERNAL_EVENTS;
     _ParseInitialize(info, s, 0, (unsigned long)UIS_EV_UNLOAD);
     _ParseTransforms(info, (UISTransformAction)3, s, 0);
+    menutrace::Screen("unload", group, screen, value);
     info->unloadScreen(s->group, s->id, s->data);
     s->data = NULL;
     info->numScreens--;
@@ -956,6 +964,7 @@ void UISInternalActivateScreen(UISInfo_t* info, unsigned char activate, unsigned
         return;
     }
     UISScreen_t* s = &info->screens[index];
+    menutrace::Screen("activate", group, screen);
     s->data->controls[0].info->enabled = 1;
     s->data->controls[0].info->visible = 1;
     info->activeScreen = index;

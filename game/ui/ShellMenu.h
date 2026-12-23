@@ -264,13 +264,9 @@ public:
     int CheckDataCRC(unsigned char*, int, unsigned long) const;  // 0x800E2000
     void LoadData();  // 0x800E2338
     void SaveData();  // 0x800E23E8
-    bool MemoryCardBootUpPortCheck(int);  // 0x800E270C
-    void MemoryCardBootUpCheck();  // 0x800E3AAC
-    void CorruptFileDialog(char*, char, char*, int, bool, int, const char*, const char*);  // 0x800E3D1C
     int MemoryCardFreeSpace(int);  // 0x800E421C
     int MemoryCardSavePrefsSize();  // 0x800E4298
     int MemoryCardSaveGameSize();  // 0x800E42C0
-    bool MemoryCardAutoLoad(int);  // 0x800E42E8
     int MemoryCardLoadGame(int, unsigned int);  // 0x800E4738
     void MemoryCardGetCorruptFileName(char*, int);  // 0x800E4BB8
     int MemoryCardNumFilesFree(int);  // 0x800E4BE8
@@ -363,7 +359,6 @@ SIZE_ASSERT(CShellMenu, 0x19DC);
 
 // Free functions
 void SetUnlockedLevelStatus(UnlockedLevelsInBits*, unsigned int, unsigned int);  // 0x800E058C
-bool MemoryCardSlotOkForStartup(CMemoryCard*, int, int, int, int*, bool*, int*, bool*, bool*, bool*, bool*, int*, bool*, bool*);  // 0x800E3FF0
 void iDebugMsg(const char*, ...);  // 0x800E6524
 // Raises the stars of level `id` (mission * 10 + stage) to `stars`.
 void SetStarRatingStatus(StarLevelsInBits*, unsigned int id, unsigned int stars);  // 0x800E85A0

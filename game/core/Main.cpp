@@ -5,6 +5,7 @@
 // the ISceneNode / IMovingSceneNode defaults.
 #include "core/Main.h"
 #include "core/DrawCheck.h"
+#include "ai/Buddy.h"
 #include "ai/ShotTrace.h"
 #include "ai/AIFilter.h"
 #include "render/FadeIn.h"
@@ -33,6 +34,7 @@
 #include "ui/studio/ExportDefs.h"
 #include "render/Light.h"
 #include "core/LoadElf.h"
+#include "core/SaveGame.h"
 #include "core/GameLoop.h"
 #include "math/MathFun.h"
 #include "math/MatrixStack.h"
@@ -67,6 +69,7 @@
 #include <dolphin/pad.h>
 #include <dolphin/vi.h>
 #include "stdio.h"
+#include "stdlib.h"
 #include "frontline/editor.h"
 #include "frontline/hooks.h"
 #include "frontline/scene.h"
@@ -316,6 +319,7 @@ static void LoadTheGame() {
     MohDVDErrorTask(0, 0);
     background.Unload();
 
+    savegame::LeavingShell();
     g_Shell.ShutdownShell();
     if (g_Shell.field_0x19A4) {
         TLT_UnLoadShellBriefingLogBigFile();
@@ -347,6 +351,27 @@ static void DrawOverlays(int overlays) {
         DrawXFilesText();
     }
     drawcheck::End();
+}
+
+// FRONTLINE_FINISH_AFTER=<seconds> (development) finishes each single player
+// stage once it has played that long, as its script does (BIFunc_EndLevel):
+// the results, the next stage unlocked and what's carried to it.
+static void FinishStageIfAsked(float dt) {
+    static const float after = [] {
+        const char* seconds = getenv("FRONTLINE_FINISH_AFTER");
+        return seconds != NULL ? (float)atof(seconds) : 0.0f;
+    }();
+    static float played;  // frames; a level change reboots, which clears it
+    if (after <= 0.0f || g_bInMultiplayerMode || (g_uiGameState & GAMESTATE_LEVEL_DONE)) {
+        return;
+    }
+    played += dt;
+    if (played >= after * 60.0f) {
+        fprintf(stderr, "frontline: finishing stage %d_%d\n", g_Shell.Get_currentMission(), g_Shell.Get_currentStage());
+        g_Shell.field_0xF = 1;
+        DestroyBuddyDataStructures();
+        g_uiGameState |= GAMESTATE_LEVEL_DONE;
+    }
 }
 
 // One frame of a level: input, the multiplayer clock, game update, HUD,
@@ -414,6 +439,7 @@ static void GameLoop() {
             CDestructorQueue::Execute();
             Gameloop_Loop(dt);
             shottrace::Tick();
+            FinishStageIfAsked(dt);
             if (g_inputMgr.GetValue(0, 0x88)) {
                 CScreen::Capture();
             }

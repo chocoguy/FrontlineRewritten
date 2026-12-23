@@ -48,6 +48,9 @@ final class Input {
     private var scroll: CGFloat = 0
     private var wheel: Int32 = 0
     private var captured = false
+    // Typing a name, and the keys held that belong to it.
+    private var typing = false
+    private var typedKeys = Set<GCKeyCode>()
 
     // Which way GCMouse's vertical movement points (up positive, unlike
     // NSEvent's), checked against the pointer's while both report.
@@ -131,7 +134,16 @@ final class Input {
         }
         var actions: UInt32 = 0
         if focused, let keyboard = GCKeyboard.coalesced?.keyboardInput {
-            for (key, bits) in Bindings.keys where keyboard.button(forKeyCode: key)?.isPressed ?? false {
+            let pressed = Bindings.keys.filter { keyboard.button(forKeyCode: $0.0)?.isPressed ?? false }
+            // While a name is typed the keys are letters (GameView.keyDown),
+            // and the one that ended it isn't an action until it's let go.
+            let typingNow = FrontlineTextEntryActive()
+            if typingNow || typing {
+                typedKeys = Set(pressed.map { $0.0 })
+            }
+            typing = typingNow
+            typedKeys.formIntersection(pressed.map { $0.0 })
+            for (key, bits) in pressed where !typedKeys.contains(key) {
                 actions |= bits
             }
         }

@@ -24,6 +24,7 @@ public:
     void iSirenDrawProcessFnc(unsigned long);  // 0x8008B6A4
     void iSirenActivateScreen(unsigned short group, unsigned short screen);  // 0x8008B6EC
     void iSirenLoadScreen(unsigned short group, unsigned short screen);  // 0x8008B710
+    int ActiveScreen() const;  // the active screen's number, -1 for none
     void ISirenStartup(unsigned long, unsigned long, unsigned long, unsigned long, unsigned long);  // 0x8008B73C
     ~IStudio();  // 0x8008B8B8
     IStudio();  // 0x8008B8F4

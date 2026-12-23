@@ -58,6 +58,10 @@ void IStudio::iSirenActivateScreen(unsigned short group, unsigned short screen) 
     UISSetScreenActive(m_ui, group, screen);
 }
 
+int IStudio::ActiveScreen() const {
+    return m_ui != NULL && m_ui->activeScreen < m_ui->numScreens ? m_ui->screens[m_ui->activeScreen].id : -1;
+}
+
 void IStudio::iSirenDrawProcessFnc(unsigned long arg) {
     g_matStack->Ident();
     UISDrawObjects(m_ui, arg);

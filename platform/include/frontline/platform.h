@@ -78,6 +78,16 @@ void SetCardFolder(int slot, const char* folder);
 using CardChangeCallback = void (*)(const char* path, bool removed);
 void SetCardChangeCallback(CardChangeCallback callback);
 
+// Saves (frontline/save.h): the folder they're kept in (made if missing); null
+// or empty keeps none. Set before the game starts. FRONTLINE_SAVES overrides it.
+void SetSaveFolder(const char* folder);
+
+// Called after each change to a save: the file at `path` was written in full,
+// or `removed`. On the game's thread, so it must return at once (the tvOS app
+// backs the saves up in its user defaults).
+using SaveChangeCallback = void (*)(const char* path, bool removed);
+void SetSaveChangeCallback(SaveChangeCallback callback);
+
 // The picture, for the whole run (set before the game starts;
 // FRONTLINE_RESOLUTION=<lines>, FRONTLINE_WIDESCREEN=<w>:<h>,
 // FRONTLINE_MSAA=<samples> and FRONTLINE_DRAW_DISTANCE=<times> override them).
@@ -200,6 +210,12 @@ void PressAction(int port, uint32_t action);
 // bindings), held now. They add to the keyboard's, but count as the
 // controller being used, so the on-screen controls stay the controller's.
 void SetPadActions(int port, uint32_t held);
+
+// Typing a name: whether the game wants text now, when the app sends what the
+// keyboard types here (UTF-8; "\r" Return, "\b" Backspace, "\x1b" Esc) and
+// none of its keys' actions.
+bool TextEntryActive();
+void TypeText(const char* utf8);
 
 // What the keys bound to an action are called (NATIVE_LABEL_* in
 // frontline/hooks.h), for the on-screen controls. Set before the game starts.

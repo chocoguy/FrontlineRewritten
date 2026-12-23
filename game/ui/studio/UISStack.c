@@ -7,6 +7,7 @@
 #include "ui/studio/UISUtils.h"
 #include "ui/studio/UIStudio.h"
 #include "ui/studio/UISTypes.h"
+#include "ui/studio/MenuTrace.h"
 
 // Set by script opcodes 0x4F/0x50: the event being handled is (not) consumed.
 u8 uisEventNotProcess;
@@ -208,6 +209,7 @@ signed char UISStackProcess(UISInfo_t* info, UISParam_t* frame, UISStackInfo_t* 
             stack->sp--;
             UISParam_t* p = stack->sp - n;
             info->gameMessage(p[0].value, screen->group, screen->id, n, p + 1, p - 1);
+            menutrace::Message(p[0].value, screen->id, n, p + 1, p - 1);
             break;
         }
         case 0x0C: {  // send event to

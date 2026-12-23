@@ -72,6 +72,15 @@ void FrontlineSetModOn(int mod, bool on);
 // a cold boot, with the settings set since (`folder` and `cardA` stay).
 bool FrontlineStart(const char* folder, const char* cardA);
 
+// Typing a name: while the game wants text, send what the keyboard types here
+// (UTF-8; "\r" Return, "\b" Backspace, "\x1b" Esc) and none of the keys' actions.
+bool FrontlineTextEntryActive(void);
+void FrontlineTypeText(const char* utf8);
+
+// The folder saves are kept in (made if missing). Set before FrontlineStart;
+// without it, nothing is saved.
+void FrontlineSetSaveFolder(const char* folder);
+
 // Exit Game: with it offered, the game's main menu shows "B EXIT GAME", and B
 // there makes FrontlineTakeExitGameRequest true once (poll it each refresh).
 // FrontlineStopGame stops the game in place for the setup screen: true once

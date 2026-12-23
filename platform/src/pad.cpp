@@ -18,7 +18,8 @@
 // RIGHT, and SUP SDOWN SLEFT SRIGHT push the main stick. Names starting with @
 // are keyboard and mouse actions: @FIRE, @JUMP, @MENU_A, ... (NATIVE_ACTION_*),
 // @LOOKLEFT @LOOKRIGHT @LOOKUP @LOOKDOWN turn the mouse at a radian a second,
-// and @WHEELUP @WHEELDOWN scroll a notch.
+// and @WHEELUP @WHEELDOWN scroll a notch. @TYPE=<text> types it, and
+// @TYPE=ENTER, BACKSPACE and ESC those keys.
 
 #include <pthread.h>
 
@@ -77,6 +78,11 @@ void UsedDevice(int device) {
     }
 }
 
+// Typing (NativeTextEntry): what the game hasn't taken yet.
+std::atomic<bool> g_textEntry;
+char g_typed[64];
+int g_numTyped;
+
 // Pressed or pushed well past the dead zone (a resting stick doesn't count).
 bool PadInUse(const PADStatus& s) {
     auto far = [](int v, int limit) { return v > limit || v < -limit; };
@@ -117,6 +123,12 @@ struct Press {
 };
 Press g_script[256];
 int g_scriptLength = -1;
+struct Typing {
+    float time;
+    const char* text;
+};
+Typing g_scriptTyping[32];
+int g_numScriptTyping;
 std::atomic<float> g_scriptLastTake{-1};  // when the game last took the script's mouse
 
 enum : u32 {
@@ -220,6 +232,12 @@ void LoadScript() {
             duration = (float)std::atof(plus + 1);
         }
         const char* name = colon + 1;
+        if (std::strncmp(name, "@TYPE=", 6) == 0) {
+            if (g_numScriptTyping < 32) {
+                g_scriptTyping[g_numScriptTyping++] = {(float)std::atof(item), name + 6};
+            }
+            continue;
+        }
         bool native = name[0] == '@';
         g_script[g_scriptLength++] = {(float)std::atof(item), duration,
                                       native ? ScriptNativeBit(name + 1) : ScriptBit(name), native};
@@ -296,6 +314,15 @@ void ApplyNativeScript(NativeInput* input) {
             if (p.time > last && p.time <= t) {
                 input->wheel += p.bits == kScriptWheelUp ? 1 : -1;
             }
+        }
+    }
+    for (int i = 0; i < g_numScriptTyping; i++) {
+        if (g_scriptTyping[i].time > last && g_scriptTyping[i].time <= t) {
+            const char* text = g_scriptTyping[i].text;
+            frontline::TypeText(std::strcmp(text, "ENTER") == 0       ? "\r"
+                                : std::strcmp(text, "BACKSPACE") == 0 ? "\b"
+                                : std::strcmp(text, "ESC") == 0       ? "\x1b"
+                                                                      : text);
         }
     }
     // Radians a second over the part of each hold since the last take.
@@ -388,6 +415,48 @@ void frontline::SetKeyLabel(int label, const char* text) {
         std::snprintf(g_keyLabels[label], sizeof(g_keyLabels[label]), "%s", text);
         pthread_mutex_unlock(&g_lock);
     }
+}
+
+bool frontline::TextEntryActive() { return g_textEntry; }
+
+void frontline::TypeText(const char* utf8) {
+    UsedDevice(NATIVE_DEVICE_KEYBOARD);
+    pthread_mutex_lock(&g_lock);
+    for (const unsigned char* p = (const unsigned char*)utf8; *p != 0;) {
+        // Latin-1 is UTF-8's one-byte characters and the two-byte ones from C2 and C3.
+        unsigned c = *p++;
+        if (c >= 0x80) {
+            const bool latin1 = (c == 0xC2 || c == 0xC3) && (*p & 0xC0) == 0x80;
+            c = latin1 ? (c & 3) << 6 | (*p & 0x3F) : 0;
+            while ((*p & 0xC0) == 0x80) {
+                p++;
+            }
+        }
+        const bool key = c == '\r' || c == '\b' || c == 0x1B;
+        const bool letter = (c >= 0x20 && c < 0x7F) || c >= 0xA0;
+        if ((key || letter) && g_textEntry && g_numTyped < (int)sizeof(g_typed)) {
+            g_typed[g_numTyped++] = (char)c;
+        }
+    }
+    pthread_mutex_unlock(&g_lock);
+}
+
+extern "C" void NativeTextEntry(int on) {
+    pthread_mutex_lock(&g_lock);
+    g_numTyped = 0;
+    g_textEntry = on != 0;
+    pthread_mutex_unlock(&g_lock);
+}
+
+extern "C" int NativeTakeTyped(char* out, int size) {
+    pthread_mutex_lock(&g_lock);
+    int n = g_numTyped < size - 1 ? g_numTyped : size - 1;
+    std::memcpy(out, g_typed, n);
+    out[n] = 0;
+    g_numTyped -= n;
+    std::memmove(g_typed, g_typed + n, g_numTyped);
+    pthread_mutex_unlock(&g_lock);
+    return n;
 }
 
 extern "C" int NativePromptDevice(void) { return __atomic_load_n(&g_promptDevice, __ATOMIC_RELAXED); }
@@ -546,5 +615,6 @@ void frontline::os::ResetPad() {
     }
     __atomic_store_n(&g_playing, false, __ATOMIC_RELAXED);
     g_atExitMenu.store(false);
+    NativeTextEntry(0);
     g_exitRequested.store(false);
 }

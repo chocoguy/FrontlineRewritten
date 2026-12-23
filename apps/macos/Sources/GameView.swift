@@ -183,6 +183,10 @@ final class GameSurfaceView: NSView {
             }
             return
         }
+        if !editing && FrontlineTextEntryActive() && event.modifierFlags.isDisjoint(with: [.command, .control]) {
+            type(event)
+            return
+        }
         guard editing else {
             if event.keyCode == Self.oKeyCode && !event.isARepeat
                 && event.modifierFlags.isDisjoint(with: [.command, .control, .option]) {
@@ -196,6 +200,28 @@ final class GameSurfaceView: NSView {
         if let text = event.characters, let scalar = text.unicodeScalars.first,
            scalar.value >= 0x20 && scalar.value != 0x7F && !(0xF700...0xF8FF).contains(scalar.value) {
             FrontlineEditorText(text)
+        }
+    }
+
+    /// A key while the game has a name typed (a save's).
+    private func type(_ event: NSEvent) {
+        switch event.keyCode {
+        case 0x24, 0x4C:  // Return, Enter
+            if !event.isARepeat {
+                FrontlineTypeText("\r")
+            }
+        case 0x33:  // Delete
+            FrontlineTypeText("\u{8}")
+        case 0x35:  // Esc
+            if !event.isARepeat {
+                FrontlineTypeText("\u{1B}")
+            }
+        default:
+            // (Without the function keys' private-use characters.)
+            if let text = event.characters, let scalar = text.unicodeScalars.first,
+               scalar.value >= 0x20 && scalar.value != 0x7F && !(0xF700...0xF8FF).contains(scalar.value) {
+                FrontlineTypeText(text)
+            }
         }
     }
 

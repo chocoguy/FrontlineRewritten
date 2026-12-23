@@ -25,9 +25,10 @@ void NativeSpinWait(void);
 // DATA/<mission>/<mission>_<stage>); `difficulty` is 1 easy, 2 medium, 3 hard,
 // or 0 to keep the shell's.
 int NativeWarpStage(int* mission, int* stage, int* difficulty);
-// Whether this boot will warp (before NativeWarpStage takes it): the shell's
-// memory card check then goes on without a card instead of waiting for A.
-int NativeWarpPending(void);
+// Whether the stage being played was warped to, until the menus start one
+// (NativeWarpOver): what's done in it isn't the campaign's.
+int NativeWarped(void);
+void NativeWarpOver(void);
 
 // The width of the picture the game renders in a level, in the console's
 // pixels: 640 (4:3), or wider for widescreen (a multiple of 16: 720 for
@@ -169,6 +170,13 @@ enum {
     NATIVE_NUM_LABELS,
 };
 const char* NativeKeyLabel(int label);
+
+// Typing a name (the Save screen): while it's on, the app sends the keyboard's
+// text here instead of the keys' actions. NativeTakeTyped hands over what was
+// typed since (Latin-1; '\r' Return, '\b' Backspace, 0x1B Esc) and returns its
+// length. Turning it on forgets what was typed before.
+void NativeTextEntry(int on);
+int NativeTakeTyped(char* out, int size);
 
 // The keyboard's version of a message that names a controller button
 // ("Press ACTION to Open Door" -> "Press F to Open Door"): writes it to `out`

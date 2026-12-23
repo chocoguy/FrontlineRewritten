@@ -4,6 +4,7 @@
 #include "ui/ControllerConfig.h"
 #include "ui/studio/IStudioFuncs.h"
 #include "ui/MemoryCard.h"
+#include "ui/SaveScreens.h"
 #include "core/Main.h"
 #include "render/Screen.h"
 #include "core/ConfigFile.h"
@@ -11,6 +12,7 @@
 #include "player/InputManager.h"
 #include "ui/studio/ExportDefs.h"
 #include "core/LoadElf.h"
+#include "core/SaveGame.h"
 #include "core/GameLoop.h"
 #include "player/PlayerObject.h"
 #include "core/EASystemBridge.h"
@@ -28,6 +30,7 @@
 #include <stddef.h>
 
 #include "frontline/hooks.h"
+#include "frontline/save.h"
 #include "frontline/swap.h"
 
 int g_NumPlayers = 1;
@@ -449,7 +452,7 @@ CShellMenu::CShellMenu() {
     ResetMPSetup(this);
 }
 
-// A new game: progress, stats, cheats and the multiplayer setup.
+// A new game: progress, stats and cheats. The options stay.
 void CShellMenu::ResetShell() {
     field_0x254 = 0;
     m_objectivesDone = 0;
@@ -498,7 +501,9 @@ void CShellMenu::ResetShell() {
     field_0x19A9 = 0;
     memset(m_moviesUnlocked, 0, sizeof(m_moviesUnlocked));
     memset(m_extrasUnlocked, 0, sizeof(m_extrasUnlocked));
-    ResetMPSetup(this);
+    memset(m_finishedLevels, 0, sizeof(m_finishedLevels));
+    m_mpEnabled = 0;
+    ResetMPStats(this);
 }
 
 CShellMenu::~CShellMenu() {
@@ -588,10 +593,7 @@ void CShellMenu::ShellInit(unsigned long frames) {
     m_pMemoryCard->Initialize();
     if (!field_0x18EC) {
         m_messages.Load("data\\chars.bum", "data\\binum.bum");
-        MemoryCardBootUpCheck();
-        if (!MemoryCardAutoLoad(0)) {
-            MemoryCardAutoLoad(1);
-        }
+        savegame::Boot();
     }
     m_studio.iSirenLoadScreen(0, screen);
     m_studio.iSirenUpdate(frames);
@@ -608,16 +610,11 @@ void CShellMenu::ShellInit(unsigned long frames) {
     GetLevelUnlockedStatus(unlocked);
     if (field_0x18EC && field_0xF) {
         GetNextLevel();
+        savegame::AutosaveSoon();
     }
     g_ControllerConfig.m_messages = &m_messages;
     g_ControllerConfig.Init();
     m_mpEnabled = 0;
-    if (!field_0x18EC) {
-        field_0x143C[0] = 100;
-        field_0x143C[1] = 100;
-        field_0x143C[2] = 100;
-        field_0x143C[3] = 100;
-    }
     ResetMPStats(this);
 }
 
@@ -630,7 +627,12 @@ void CShellMenu::SetMoviePlaytime() {
 void CShellMenu::ShellUpdate(unsigned long frames) {
     field_0x19A7 = 0;
     if (m_shellOn) {
-        m_studio.iSirenUpdate(frames);
+        if (savescreens::IsOpen()) {
+            savescreens::Update((float)frames);  // (over the menus, which wait)
+        } else {
+            m_studio.iSirenUpdate(frames);
+        }
+        savegame::Update(m_studio.ActiveScreen(), (float)frames);
         if (g_ControllerConfig.m_active) {
             g_ControllerConfig.RunNewConfigRendererer();
         }
@@ -680,7 +682,12 @@ void CShellMenu::ShellUpdate(unsigned long frames) {
 
 void CShellMenu::ShellDraw(unsigned long frames) {
     if (m_shellOn) {
-        m_studio.iSirenDrawProcessFnc(frames);
+        if (savescreens::IsOpen()) {
+            savescreens::Draw();
+        } else {
+            m_studio.iSirenDrawProcessFnc(frames);
+        }
+        savegame::DrawNotice(m_pFont);
     }
 }
 
@@ -726,6 +733,7 @@ void CShellMenu::TurnShellOn() {
 }
 
 void CShellMenu::ShutdownShell() {
+    savescreens::Shutdown();
     if (m_pFont != NULL) {
         delete m_pFont;
     }
@@ -1528,83 +1536,14 @@ int CShellMenu::MemoryCardLoadGame(int port, unsigned int slot) {
             m_soundMode = soundMode;
         }
         delete[] data;
-        ApplyAudio(this);
+        // (The options aren't the save's any more; the card goes in E3.4.)
+        savegame::ReloadOptions();
+        frontline::save::CampaignChanged();
         return 1;
     }
     DebugMsg("CRC check on load game failed: %x\n", crc);
     delete[] data;
     return -1;
-}
-
-// At startup: loads the save game the preferences point at (showing the
-// corrupt-file dialog when it fails). True if a game was loaded.
-bool CShellMenu::MemoryCardAutoLoad(int port) {
-    if (!UsePort(m_pMemoryCard, port)) {
-        return false;
-    }
-    if ((UsePort(m_pMemoryCard, port) ? m_pMemoryCard->IsFormated() : 0) == 0) {
-        return false;
-    }
-    if (!(UsePort(m_pMemoryCard, port) ? m_pMemoryCard->ArePrefsPresent() : false)) {
-        return false;
-    }
-    bool prefsOk;
-    if (!UsePort(m_pMemoryCard, port)) {
-        prefsOk = false;
-    } else {
-        SShellPrefs prefs;
-        if (!m_pMemoryCard->LoadPrefs((u8*)&prefs, sizeof(prefs))) {
-            DebugMsg("m_MemoryCard->LoadPrefs() return false\n");
-            prefsOk = false;
-        } else if (strncmp(prefs.m_signature, "Frontline", sizeof(prefs.m_signature)) != 0) {
-            DebugMsg("Prefs file is corrupted since I can't find the frontline signature\n");
-            prefsOk = false;
-        } else {
-            prefsOk = true;
-            m_saveSlot = prefs.m_saveSlot;
-        }
-    }
-    if (!prefsOk) {
-        char fileName[0x80];
-        char title[0x80];
-        sprintf(fileName, "%sprefs", "MOHFL");
-        char letter = port == 1 ? 'B' : 'A';
-        sprintf(title, Message(0x33D), letter);
-        CorruptFileDialog(title, letter, fileName, port, false, 0, NULL, NULL);
-        return false;
-    }
-    DebugMsg("Memory Card Prefs point to slot %d for auto-load\n", m_saveSlot);
-    if (!m_pMemoryCard->IsSaveGamePresent(m_saveSlot)) {
-        DebugMsg("Memory Card Prefs auto-load game is not present!\n");
-        return false;
-    }
-    if (MemoryCardLoadGame(port, m_saveSlot) < 1) {
-        char line[0x80];
-        char fileName[0x80];
-        char letter = port == 1 ? 'B' : 'A';
-        sprintf(line, Message(0x33F), letter);
-        sprintf(fileName, "%sx%02d", "MOHFL", m_saveSlot);
-        CorruptFileDialog((char*)Message(0x33E), letter, fileName, port, true, m_saveSlot,
-                          m_pMemoryCard->m_corruptFileName, line);
-        return false;
-    }
-    // "Loaded from the Memory Card in Slot A/B" for a second.
-    void* fontData = TLT_LoadFileNormal("data\\objFont.gfn", NULL, 0);
-    CFont font((const char*)fontData, (ERenderPriority)0x6F);
-    font.SetColor(CColor(0x3F, 0x3F, 0x3F, 0x80));
-    for (int i = 0; i < 60; i++) {
-        font.GetHeight();
-        MohDVDErrorTask(0, 0);
-        const char* text = Message(0x302);
-        const char* slotText = Message(0x303);
-        font.DrawTextCentered(60.0f, text);
-        font.DrawTextCenteredF(90.0f, "%s%s", slotText, port == 0 ? "A" : "B");
-        WaitRenderList();
-        WaitScreen();
-        SendRenderList();
-    }
-    TLT_CloseFile(fontData);
-    return true;
 }
 
 int CShellMenu::MemoryCardSaveGameSize() {
@@ -1620,463 +1559,6 @@ int CShellMenu::MemoryCardFreeSpace(int port) {
         return 0;
     }
     return m_pMemoryCard->GetAvailableMemory();
-}
-
-// Checks slot `port` at boot: true if it can take the preferences and a
-// save game; otherwise says why through the flags.
-bool MemoryCardSlotOkForStartup(CMemoryCard* card, int port, int prefsSize, int saveSize, int* blocksNeeded,
-                                bool* unformatted, int* filesNeeded, bool* encodingOk, bool* sectorOk,
-                                bool* cardPresent, bool* skip, int* badFormat, bool* openOk, bool* canSave) {
-    int files = 0;
-    *filesNeeded = 0;
-    *blocksNeeded = 0;
-    *encodingOk = true;
-    *sectorOk = true;
-    *cardPresent = true;
-    *badFormat = 0;
-    *openOk = true;
-    *canSave = true;
-    *unformatted = false;
-    if (!card->QuerySlot(port)) {
-        *cardPresent = false;
-        *skip = false;
-        return true;
-    }
-    if (*skip) {
-        return true;
-    }
-    if (!card->OpenSlot(port)) {
-        *openOk = false;
-        return false;
-    }
-    if (!card->IsEncodingCorrect(port)) {
-        *encodingOk = false;
-        return false;
-    }
-    int format = card->IsFormated();
-    if (format == 2 || format == 3) {
-        *badFormat = format;
-        return false;
-    }
-    if (format == 0) {
-        *unformatted = true;
-        return false;
-    }
-    int needed = 0;
-    card->GetCheckCardStatus();
-    if (!card->Is8KCard(port)) {
-        *sectorOk = false;
-        return false;
-    }
-    if (card->GetNumSaveGames() != 0) {
-        *canSave = true;
-    } else {
-        *canSave = false;
-    }
-    if (!card->ArePrefsPresent()) {
-        needed = prefsSize;
-        files = 1;
-        if ((u32)card->GetAvailableMemory() < 2 || card->GetFilesFree(port) < 1) {
-            *canSave = false;
-        }
-    }
-    needed += saveSize;
-    if (card->GetAvailableMemory() < needed) {
-        *blocksNeeded = needed;
-        return false;
-    }
-    if (card->GetFilesFree(port) < (u32)(files + 1)) {
-        *filesNeeded = files + 1;
-        return false;
-    }
-    return true;
-}
-
-// A corrupt file: A continues, B deletes it (a message if that fails).
-void CShellMenu::CorruptFileDialog(char* title, char, char*, int port, bool isSave, int slot, const char* line2,
-                                   const char* line3) {
-    float scale = g_screen.m_heightScale;
-    CFont font((const char*)TLT_LoadFileNormal("data\\objFont.gfn", NULL, 0), (ERenderPriority)0x6F);
-    float top = 50.0f * scale;
-    while (true) {
-        font.DrawTextCentered(top, title);
-        float y = top + 22.0f;
-        if (line2 != NULL) {
-            font.DrawTextCentered(y, line2);
-            y += 22.0f;
-        }
-        if (line3 != NULL) {
-            font.DrawTextCentered(y, line3);
-            y += 22.0f;
-        }
-        font.DrawTextCentered(y, Message(0x346));
-        font.DrawTextCentered(y + 22.0f, Message(0x347));
-        WaitRenderList();
-        WaitScreen();
-        SendRenderList();
-        g_inputMgr.Update(1.0f);
-        if (g_inputMgr.GetValueAnyPlayer(0x80)) {
-            return;
-        }
-        if (g_inputMgr.GetValueAnyPlayer(0x7F)) {
-            bool deleted;
-            if (isSave) {
-                deleted = UsePort(m_pMemoryCard, port) ? m_pMemoryCard->DeleteSaveGame(slot) : false;
-            } else {
-                deleted = m_pMemoryCard->DeletePrefFile(port);
-            }
-            if (!deleted) {
-                do {
-                    font.DrawTextCentered(top, Message(0x348));
-                    font.DrawTextCentered(top + 22.0f, Message(0x349));
-                    WaitRenderList();
-                    WaitScreen();
-                    SendRenderList();
-                    g_inputMgr.Update(1.0f);
-                } while (!g_inputMgr.GetValueAnyPlayer(0x80));
-            }
-            return;
-        }
-    }
-}
-
-// Boot: checks both slots until each is usable, skipped or empty.
-void CShellMenu::MemoryCardBootUpCheck() {
-    CFont font((const char*)TLT_LoadFileNormal("data\\objFont.gfn", NULL, 0), (ERenderPriority)0x6F);
-    font.SetColor(CColor(0x5F, 0x5F, 0x5F, 0x80));
-    float scale = g_screen.m_heightScale;
-    g_inputMgr.Update(1.0f);
-    const char* checking = Message(0x301);
-    float top = 50.0f * scale;
-    for (int i = 0; i < 60; i++) {
-        MohDVDErrorTask(0, 0);
-        font.DrawTextCentered(top, checking);
-        WaitRenderList();
-        WaitScreen();
-        SendRenderList();
-    }
-    bool doneA = false;
-    bool doneB = false;
-    do {
-        bool cardA = true;
-        if (!doneA && !m_pMemoryCard->QuerySlot(0)) {
-            cardA = false;
-        }
-        bool cardB = true;
-        if (!doneB && !m_pMemoryCard->QuerySlot(1)) {
-            cardB = false;
-        }
-        if (!cardA && !cardB) {
-            font.DrawTextCentered(top, "No Memory Card detected.");
-            float y = top + 22.0f;
-            font.DrawTextCentered(y, "Please insert a Memory Card or press the");
-            font.DrawTextCentered(y + 22.0f, "A Button to continue without saving.");
-            g_inputMgr.Update(1.0f);
-            if (g_inputMgr.GetValueAnyPlayer(0x80)) {
-                doneA = true;
-                doneB = true;
-            }
-            // A stage warp (development) goes on without saving, as A does.
-            if (NativeWarpPending()) {
-                doneA = true;
-                doneB = true;
-            }
-        } else if (cardA && !doneA) {
-            doneA = MemoryCardBootUpPortCheck(0);
-        } else if (cardB && !doneB) {
-            doneB = MemoryCardBootUpPortCheck(1);
-        } else {
-            doneA = true;
-            doneB = true;
-        }
-        MohDVDErrorTask(0, 0);
-        WaitRenderList();
-        WaitScreen();
-        SendRenderList();
-    } while (!doneA || !doneB);
-}
-
-// Draws a user message formatted with the slot letter.
-static inline void DrawSlotLine(CShellMenu* shell, CFont& font, char* buffer, float y, int message, char letter) {
-    sprintf(buffer, shell->Message(message), letter);
-    font.DrawTextCentered(y, buffer);
-}
-
-// Boot check of one slot: shows what is wrong with the card until it is
-// fixed or skipped (A); B formats the card, or goes to the system menu when
-// it's full. False if the slot has no card.
-bool CShellMenu::MemoryCardBootUpPortCheck(int port) {
-    enum {
-        BOOT_NONE,
-        BOOT_TO_SYSTEM_MENU,  // B resets to the IPL memory card manager
-        BOOT_FORMAT,  // B formats the card
-    };
-    char letter = port != 0 ? 'B' : 'A';
-    bool skip = false;
-    float scale = g_screen.m_heightScale;
-    int result = 1;
-    void* fontData = TLT_LoadFileNormal("data\\objFont.gfn", NULL, 0);
-    CFont font((const char*)fontData, (ERenderPriority)0x6F);
-    font.SetColor(CColor(0x5F, 0x5F, 0x5F, 0x80));
-    g_inputMgr.Update(1.0f);
-    float top = 50.0f * scale;
-    int lineStep = (int)22.0f;
-    char buffer[0x100];
-    char formatLine[0x50];
-    bool done;
-    do {
-        int saveSize = m_pMemoryCard->GetSaveGameOverheadSize(false);
-        int prefsSize = m_pMemoryCard->GetSaveGameOverheadSize(false);
-        int blocksNeeded;
-        bool unformatted;
-        int filesNeeded;
-        bool encodingOk;
-        bool sectorOk;
-        bool cardPresent;
-        int badFormat;
-        bool openOk;
-        bool canSave;
-        bool ok = MemoryCardSlotOkForStartup(m_pMemoryCard, port, prefsSize, saveSize, &blocksNeeded,
-                                             &unformatted, &filesNeeded, &encodingOk, &sectorOk, &cardPresent,
-                                             &skip, &badFormat, &openOk, &canSave);
-        if (skip) {
-            break;
-        }
-        if (ok && cardPresent) {
-            done = true;
-            continue;
-        }
-        float y = top;
-        done = false;
-        CScreen::GetCurrent()->GetWidth();
-        MohDVDErrorTask(0, 0);
-        int mode = BOOT_NONE;
-        if (!openOk) {
-            DrawSlotLine(this, font, buffer, top, 0x31E, letter);
-            y += 22.0f;
-            font.DrawTextCentered(y, Message(0x31F));
-            y += 22.0f;
-            DrawSlotLine(this, font, buffer, y, 0x320, letter);
-            y += 22.0f;
-            font.DrawTextCentered(y, Message(0x321));
-            font.DrawTextCentered(y + 22.0f, Message(0x322));
-        } else if (badFormat != 0) {
-            if (badFormat == 3) {
-                DrawSlotLine(this, font, buffer, top, 0x34D, letter);
-                y += 22.0f;
-                font.DrawTextCentered(y, Message(0x34E));
-                font.DrawTextCentered(y + 22.0f, Message(0x34F));
-            } else {
-                DrawSlotLine(this, font, buffer, top, 0x323, letter);
-                y += 22.0f;
-                font.DrawTextCentered(y, Message(0x324));
-                y += 44.0f;
-                font.DrawTextCentered(y, Message(0x325));
-                y += 22.0f;
-                DrawSlotLine(this, font, buffer, y, 0x326, letter);
-                y += 22.0f;
-                font.DrawTextCentered(y, Message(0x327));
-                y += 22.0f;
-                font.DrawTextCentered(y, Message(0x328));
-                y += 22.0f;
-                DrawSlotLine(this, font, buffer, y, 0x329, letter);
-                y += 22.0f;
-                y += 22.0f;
-                sprintf(formatLine, "Formatting the Memory Card in Slot %c", letter);
-                font.DrawTextCentered(y, formatLine);
-                y += 22.0f;
-                font.DrawTextCentered(y, "will erase all previously saved data.");
-                mode = BOOT_FORMAT;
-            }
-        } else if (!sectorOk) {
-            DrawSlotLine(this, font, buffer, top, 0x32C, letter);
-            y += 22.0f;
-            font.DrawTextCentered(y, Message(0x32D));
-            y += 22.0f;
-            font.DrawTextCentered(y, Message(0x32E));
-            y += 22.0f;
-            DrawSlotLine(this, font, buffer, y, 0x32F, letter);
-            y += 22.0f;
-            font.DrawTextCentered(y, Message(0x330));
-            font.DrawTextCentered(y + 22.0f, Message(0x331));
-        } else if (!encodingOk) {
-            DrawSlotLine(this, font, buffer, top, 0x334, letter);
-            y += 22.0f;
-            font.DrawTextCentered(y, Message(0x335));
-            y += 22.0f;
-            font.DrawTextCentered(y, Message(0x336));
-            y += 22.0f;
-            font.DrawTextCentered(y, Message(0x337));
-            y += 22.0f;
-            DrawSlotLine(this, font, buffer, y, 0x338, letter);
-            y += 22.0f;
-            DrawSlotLine(this, font, buffer, y, 0x339, letter);
-            y += 22.0f;
-            DrawSlotLine(this, font, buffer, y, 0x33A, letter);
-            y += 22.0f;
-            y += 22.0f;
-            sprintf(formatLine, "Formatting the Memory Card in Slot %c", letter);
-            font.DrawTextCentered(y, formatLine);
-            y += 22.0f;
-            font.DrawTextCentered(y, "will erase all previously saved data.");
-            mode = BOOT_FORMAT;
-        } else if (unformatted) {
-            DrawSlotLine(this, font, buffer, top, 0x317, letter);
-            y += 22.0f;
-            font.DrawTextCentered(y, Message(0x318));
-            y += 22.0f;
-            font.DrawTextCentered(y, Message(0x319));
-            y += 22.0f;
-            DrawSlotLine(this, font, buffer, y, 0x31A, letter);
-            y += 22.0f;
-            font.DrawTextCentered(y, Message(0x31B));
-            y += 22.0f;
-            DrawSlotLine(this, font, buffer, y, 0x31C, letter);
-            y += 22.0f;
-            y += 22.0f;
-            // The original passes the check result (0) as the letter.
-            sprintf(formatLine, "Formatting the Memory Card in Slot %c", (s8)ok);
-            font.DrawTextCentered(y, formatLine);
-            y += 22.0f;
-            font.DrawTextCentered(y, "will erase all previously saved data.");
-            mode = BOOT_FORMAT;
-        } else if (!cardPresent) {
-            result = 0;
-            break;
-        } else {
-            // Not enough room for the preferences and a save game.
-            bool explain = false;
-            if (filesNeeded > 0) {
-                if (canSave) {
-                    int line = (int)top;
-                    font.DrawTextCentered((float)line, "Insufficient free files to save a new file on the");
-                    line += lineStep;
-                    sprintf(buffer, "Memory Card in Slot %c. ", letter);
-                    font.DrawTextCentered((float)line, buffer);
-                    line += lineStep;
-                    font.DrawTextCentered((float)line, "This game requires at least 2 files and 4 blocks to");
-                    line += lineStep;
-                    font.DrawTextCentered((float)line, "save, 1 file and 2 blocks are needed for the Preference");
-                    line += lineStep;
-                    font.DrawTextCentered((float)line, "file and 1 file and 2 blocks for each Save Game file.");
-                    line += lineStep;
-                    font.DrawTextCentered((float)line, "Existing files may be loaded and overwritten.");
-                    line += lineStep;
-                    font.DrawTextCentered((float)line, "Press the B Button to manage the Memory Card");
-                    line += lineStep;
-                    font.DrawTextCentered((float)line, "or press the A Button to continue.");
-                    line += lineStep;
-                    y = (float)line;
-                } else {
-                    DrawSlotLine(this, font, buffer, top, 0x314, letter);
-                    explain = true;
-                }
-            } else if (canSave) {
-                int line = (int)top;
-                font.DrawTextCentered((float)line, "Insufficient free blocks to save a new file on the");
-                line += lineStep;
-                sprintf(buffer, "Memory Card in Slot %c. ", letter);
-                font.DrawTextCentered((float)line, buffer);
-                line += lineStep;
-                font.DrawTextCentered((float)line, "This game requires at least 2 files and 4 blocks to");
-                line += lineStep;
-                font.DrawTextCentered((float)line, "save, 1 file and 2 blocks are needed for the Preference");
-                line += lineStep;
-                font.DrawTextCentered((float)line, "file and 1 file and 2 blocks for each Save Game file.");
-                line += lineStep;
-                font.DrawTextCentered((float)line, "Existing files may be loaded and overwritten.");
-                line += lineStep;
-                font.DrawTextCentered((float)line, "Press the B Button to manage the Memory Card");
-                line += lineStep;
-                font.DrawTextCentered((float)line, "or press the A Button to continue.");
-                line += lineStep;
-                y = (float)line;
-            } else {
-                DrawSlotLine(this, font, buffer, top, 0x315, letter);
-                explain = true;
-            }
-            if (explain) {
-                y += 22.0f;
-                font.DrawTextCentered(y, Message(0x30A));
-                y += 22.0f;
-                font.DrawTextCentered(y, Message(0x30B));
-                y += 22.0f;
-                font.DrawTextCentered(y, Message(0x30C));
-                y += 22.0f;
-                font.DrawTextCentered(y, Message(0x30D));
-                y += 22.0f;
-                font.DrawTextCentered(y, Message(0x30E));
-                y += 44.0f;
-                font.DrawTextCentered(y, Message(0x310));
-                y += 22.0f;
-                font.DrawTextCentered(y, Message(0x311));
-                y += 22.0f;
-                font.DrawTextCentered(y, Message(0x312));
-                font.DrawTextCentered(y + 22.0f, Message(0x313));
-            }
-            mode = BOOT_TO_SYSTEM_MENU;
-        }
-
-        WaitRenderList();
-        WaitScreen();
-        SendRenderList();
-        g_inputMgr.Update(1.0f);
-        if (g_inputMgr.GetValueAnyPlayer(0x80)) {
-            done = true;
-        }
-        if (mode == BOOT_TO_SYSTEM_MENU) {
-            if (g_inputMgr.GetValueAnyPlayer(0x7F)) {
-                NativeFrameDone();
-                VISetBlack(1);
-                VIFlush();
-                VIWaitForRetrace();
-                OSResetSystem(1, 1, 1);
-            }
-        } else if (mode == BOOT_FORMAT && g_inputMgr.GetValueAnyPlayer(0x7F)) {
-            float formatTop = 50.0f * g_screen.m_heightScale;
-            char slotLetter = port == 0 ? 'A' : 'B';
-            char formatting[0x50];
-            int frames = 0;
-            do {
-                frames++;
-                sprintf(formatting, Message(0x34A), slotLetter);
-                font.DrawTextCentered(formatTop, formatting);
-                float line = formatTop + 22.0f;
-                font.DrawTextCentered(line, Message(0x34B));
-                font.DrawTextCentered(line + 22.0f, Message(0x34C));
-                MohDVDErrorTask(0, 0);
-                WaitRenderList();
-                WaitScreen();
-                SendRenderList();
-                g_inputMgr.Update(1.0f);
-            } while (frames != 60);
-            bool formatted = UsePort(m_pMemoryCard, port) ? m_pMemoryCard->Format() : false;
-            if (!formatted) {
-                sprintf(buffer, Message(0x344), letter);
-                float errorTop = 50.0f * g_screen.m_heightScale;
-                char failed[0x50];
-                do {
-                    font.DrawTextCentered(errorTop, Message(0x343));
-                    float line = errorTop + 22.0f;
-                    sprintf(failed, Message(0x344), letter);
-                    font.DrawTextCentered(line, failed);
-                    line += 44.0f;
-                    font.DrawTextCentered(line, Message(0x340));
-                    font.DrawTextCentered(line + 22.0f, Message(0x341));
-                    WaitRenderList();
-                    WaitScreen();
-                    SendRenderList();
-                    g_inputMgr.Update(1.0f);
-                } while (!g_inputMgr.GetValueAnyPlayer(0x80));
-                done = true;
-            }
-        }
-    } while (!done);
-    WaitRenderList();
-    WaitScreen();
-    SendRenderList();
-    TLT_CloseFile(fontData);
-    return result;
 }
 
 // Keeps the shell's save data in the loader block across the level ELF.
