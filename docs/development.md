@@ -44,7 +44,7 @@ The code in `game/` and `sdk/` is ours to change directly; there's no GameCube b
 
 - **Tests:** build and run them after platform or shared changes:
   ```sh
-  ninja -C build/ninja frontline_aitest frontline_datacheck frontline_limitertest frontline_ostest frontline_savetest frontline_scenetest frontline_sighttest frontline_textest frontline_installertest
+  ninja -C build/ninja frontline_aitest frontline_datacheck frontline_limitertest frontline_mixertest frontline_ostest frontline_savetest frontline_scenetest frontline_sighttest frontline_textest frontline_installertest
   ```
   `frontline_datacheck` takes the disc folder; the others take nothing.
 - **Smoke test:** boots through the menus, then warps into every stage of missions 1–6 on Hard for 75 s each, headless. It catches crashes and hangs, not wrong behavior. About 7 minutes:
@@ -89,5 +89,6 @@ The code in `game/` and `sdk/` is ours to change directly; there's no GameCube b
 | `tools/bsdis.py` | Disassembles the level scripts (`.cbs`/`.sin`) |
 | `tools/bpd.py` | Reads a level's placed objects (`.bpd`) |
 | `tools/compartments.py` | The pieces a level's walls and collision come in, and whether any that share a place lack a rule (`check`; [load-levels-plan.md](port/load-levels-plan.md)) |
+| `tools/audio.py` | What the disc's sounds are made of: formats, rates, and what the sound modules ask for ([native-audio-plan.md](port/native-audio-plan.md)) |
 | `tools/build_report.py --sizes` | Lists runtime structs whose layout differs from the GameCube's |
 | `tools/restructure/` | The 2026-12-19 restructure: the file map (`map.tsv`, `MAP.md`), `apply.py` that moved the files, `fix_paths.py` that rewrites old paths in text |

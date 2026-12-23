@@ -1,4 +1,5 @@
 #include "ea/snd/sndi.h"
+#include "frontline/sound.h"
 
 // Stop the bank's voices, tell user data clients its timbres are going, free its ARAM.
 // -1 removes every bank.
@@ -23,6 +24,7 @@ extern "C" int SNDbankremove(int bank) {
             SNDstop(v->handle);
         }
     }
+    NativeSoundRelease();  // its samples can go
     for (i = 0; i < data->numPatches; i++) {
         void* p = SNDBANKI_getppatch(data, i);
         if (p != NULL) {

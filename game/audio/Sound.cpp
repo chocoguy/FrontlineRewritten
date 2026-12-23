@@ -875,7 +875,24 @@ CSoundStream::CSoundStream(int numRequests, int size) {
     }
 }
 
+// Rewritten: FRONTLINE_SOUND_MODE=mono|stereo|surround overrides the menu's
+// setting, for headless runs (a warped stage starts without the options).
+static ESoundMode SoundModeOverride(ESoundMode mode) {
+    const char* env = getenv("FRONTLINE_SOUND_MODE");
+    if (env != NULL && strcmp(env, "surround") == 0) {
+        return (ESoundMode)SOUNDMODE_SURROUND;
+    }
+    if (env != NULL && strcmp(env, "stereo") == 0) {
+        return (ESoundMode)SOUNDMODE_STEREO;
+    }
+    if (env != NULL && strcmp(env, "mono") == 0) {
+        return (ESoundMode)SOUNDMODE_MONO;
+    }
+    return mode;
+}
+
 static inline void ApplySoundMode(SNDSYSOPTS& opts, ESoundMode mode) {
+    mode = SoundModeOverride(mode);
     if (mode == SOUNDMODE_SURROUND) {
         opts.caps.speakers = 3;
     } else if (mode == SOUNDMODE_STEREO) {

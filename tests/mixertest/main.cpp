@@ -1,0 +1,501 @@
+// Checks the native mixer (platform/src/sound/) without the game: the codecs,
+// loops, pitch, gains, ends, stops and streams, the resampler's quality, and
+// the queues with a game thread and a mixing thread at once.
+//   build/ninja/tests/mixertest/frontline_mixertest
+
+#include <atomic>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <memory>
+#include <thread>
+#include <vector>
+
+#include "mixer.h"
+
+using namespace frontline::sound;
+
+namespace {
+
+int g_failures;
+
+#define EXPECT(cond, ...)                      \
+    do {                                       \
+        if (!(cond)) {                         \
+            std::printf("  FAIL %s: ", #cond); \
+            std::printf(__VA_ARGS__);          \
+            std::printf("\n");                 \
+            g_failures++;                      \
+        }                                      \
+    } while (0)
+
+// The speakers' buffers.
+struct Out {
+    std::vector<float> data[kSpeakers];
+    void Render(Mixer& m, int frames, int block = 160) {
+        float* p[kSpeakers];
+        for (int at = 0; at < frames; at += block) {
+            const int n = std::min(block, frames - at);
+            for (int s = 0; s < kSpeakers; s++) {
+                data[s].resize(data[s].size() + n);
+                p[s] = data[s].data() + data[s].size() - n;
+            }
+            m.Render(p, n);
+        }
+    }
+    const std::vector<float>& Left() const { return data[NATIVE_SPEAKER_LEFT]; }
+};
+
+std::unique_ptr<Mixer> Make(double rate, Resampling kind) { return std::make_unique<Mixer>(rate, kind); }
+
+// ADPCM blocks whose samples are the nibbles themselves times 2^scale (filter 0
+// with no prediction): sample i is Nibble(i) << scale.
+int Nibble(int i) { return i * 5 % 16 - 8; }
+std::vector<uint8_t> Plain(int samples, int scale) {
+    std::vector<uint8_t> out((samples + 13) / 14 * 8);
+    for (int i = 0; i < samples; i++) {
+        uint8_t* block = &out[i / 14 * 8];
+        block[0] = (uint8_t)scale;
+        block[1 + i % 14 / 2] |= (Nibble(i) & 0xF) << (i & 1 ? 0 : 4);
+    }
+    return out;
+}
+
+NativeSound Adpcm(const std::vector<uint8_t>& data, int samples, double rate) {
+    NativeSound s = {};
+    s.format = NATIVE_SOUND_ADPCM;
+    s.data = data.data();
+    s.samples = samples;
+    s.loopStart = s.loopEnd = -1;
+    s.rate = rate;
+    return s;
+}
+
+const float kLeft[kSpeakers] = {1.0f};
+
+void Play(Mixer& m, int voice, const NativeSound& s) {
+    m.Start(voice, s);
+    m.Volume(voice, 1.0f, 0);
+    m.Pan(voice, kLeft, 0);
+}
+
+void Codecs() {
+    std::printf("codecs\n");
+    // ADPCM with prediction, against the recurrence written out.
+    std::vector<uint8_t> data(8 * 40);
+    uint32_t r = 1;
+    for (uint8_t& b : data) {
+        b = (uint8_t)((r = r * 1103515245 + 12345) >> 16);
+    }
+    NativeSound s = Adpcm(data, 14 * 40, 32000);
+    for (int i = 0; i < 16; i++) {
+        s.coefs[i] = (short)((i * 977) % 3000 - 1000);
+    }
+    for (size_t b = 0; b < data.size(); b += 8) {
+        data[b] &= 0x7B;
+    }
+    AdpcmDecoder d;
+    d.Start(s);
+    std::vector<float> got(14 * 40 + 5);
+    int n = 0;
+    for (int run : {1, 13, 14, 3, 100, 1000}) {  // in uneven runs
+        n += d.Read(got.data() + n, std::min(run, (int)got.size() - n));
+    }
+    EXPECT(n == 14 * 40, "%d samples", n);
+    int h1 = 0, h2 = 0, wrong = 0;
+    for (int i = 0; i < n; i++) {
+        const uint8_t* b = &data[i / 14 * 8];
+        int nibble = i & 1 ? b[1 + i % 14 / 2] & 15 : b[1 + i % 14 / 2] >> 4;
+        nibble -= nibble >= 8 ? 16 : 0;
+        const int f = b[0] >> 4;
+        int v = nibble * (1 << (b[0] & 15)) + ((1024 + s.coefs[f * 2] * h1 + s.coefs[f * 2 + 1] * h2) >> 11);
+        v = v < -32768 ? -32768 : v > 32767 ? 32767 : v;
+        wrong += got[i] != (float)v;
+        h2 = h1;
+        h1 = v;
+    }
+    EXPECT(wrong == 0, "%d of %d ADPCM samples wrong", wrong, n);
+
+    // XA: filter 0, shift 12 gives the nibbles; filter 1 leaks by 15/16.
+    std::vector<uint8_t> xa(30);
+    xa[0] = 0x0C;
+    for (int i = 1; i < 15; i++) {
+        xa[i] = 0x18;  // 1, -8
+    }
+    xa[15] = 0x1C;  // then nothing but the last sample dying away
+    NativeSound x = {};
+    x.format = NATIVE_SOUND_XA;
+    x.data = xa.data();
+    x.samples = 50;
+    XaDecoder dec;
+    dec.Start(x);
+    std::vector<float> f(60);
+    n = dec.Read(f.data(), 7);
+    n += dec.Read(f.data() + n, 60 - n);
+    EXPECT(n == 50, "%d samples", n);
+    EXPECT(f[0] == 1.0f && f[1] == -8.0f && f[27] == -8.0f, "%f %f %f", f[0], f[1], f[27]);
+    EXPECT(f[28] == -7.5f && std::fabs(f[29] + 7.03125f) < 1e-5f, "%f %f", f[28], f[29]);
+}
+
+void Exact() {
+    std::printf("a sound at the output's rate\n");
+    const int kSamples = 1000;
+    const std::vector<uint8_t> data = Plain(kSamples, 8);
+    auto m = Make(32000, Resampling::kLinear);
+    Play(*m, 3, Adpcm(data, kSamples, 32000));
+    EXPECT(!m->Ended(3), "ended before it began");
+    Out out;
+    out.Render(*m, 960);
+    EXPECT(!m->Ended(3) && m->Position(3) == 960, "at %d", m->Position(3));
+    out.Render(*m, 340, 113);
+    EXPECT(m->Ended(3), "at %d", m->Position(3));
+    int wrong = 0;
+    for (int i = 0; i < 1300; i++) {
+        wrong += out.Left()[i] != (i < kSamples ? (float)(Nibble(i) * 256) : 0.0f);
+    }
+    EXPECT(wrong == 0, "%d samples wrong", wrong);
+    for (int s = 1; s < kSpeakers; s++) {
+        for (float v : out.data[s]) {
+            wrong += v != 0.0f;
+        }
+    }
+    EXPECT(wrong == 0, "sound in a speaker it isn't panned to");
+
+    // Silence first.
+    NativeSound late = Adpcm(data, kSamples, 32000);
+    late.start = -200;
+    Play(*m, 3, late);
+    Out after;
+    after.Render(*m, 400);
+    EXPECT(after.Left()[199] == 0.0f && after.Left()[200] == (float)(Nibble(0) * 256) &&
+               after.Left()[300] == (float)(Nibble(100) * 256),
+           "%f %f", after.Left()[199], after.Left()[200]);
+    EXPECT(m->Position(3) == 200, "at %d", m->Position(3));
+}
+
+void Loops() {
+    std::printf("loops\n");
+    const int kSamples = 300, kFrom = 101, kTo = 250;
+    const std::vector<uint8_t> data = Plain(kSamples, 8);
+    NativeSound s = Adpcm(data, kSamples, 32000);
+    s.loopStart = kFrom;
+    s.loopEnd = kTo;
+    auto m = Make(32000, Resampling::kLinear);
+    Play(*m, 0, s);
+    Out out;
+    out.Render(*m, 5000, 77);
+    int wrong = 0, at = 0;
+    for (int i = 0; i < 5000; i++) {
+        wrong += out.Left()[i] != (float)(Nibble(at) * 256);
+        at = at == kTo ? kFrom : at + 1;
+    }
+    EXPECT(wrong == 0, "%d samples wrong", wrong);
+    EXPECT(!m->Ended(0) && m->Position(0) == at, "at %d, not %d", m->Position(0), at);
+}
+
+void Gains() {
+    std::printf("gains, ramps and stops\n");
+    // A steady level: a stream of ones.
+    auto m = Make(32000, Resampling::kLinear);
+    NativeSound s = {};
+    s.format = NATIVE_SOUND_STREAM;
+    s.rate = 32000;
+    m->Start(5, s);
+    const std::vector<float> ones(4000, 1.0f);
+    EXPECT(m->Feed(5, ones.data(), 4000) == 4000, "no room");
+    m->Volume(5, 0.5f, 0);
+    float pan[kSpeakers] = {};
+    pan[NATIVE_SPEAKER_RIGHT] = 1.0f;
+    m->Pan(5, pan, 0);
+    Out out;
+    out.Render(*m, 160);
+    const auto& right = out.data[NATIVE_SPEAKER_RIGHT];
+    EXPECT(right[10] == 0.5f, "%f", right[10]);
+    m->Volume(5, 1.0f, 320);
+    out.Render(*m, 480);
+    EXPECT(std::fabs(right[160] - (0.5f + 0.5f / 320)) < 1e-5f, "first ramped frame %f", right[160]);
+    EXPECT(std::fabs(right[160 + 159] - 0.75f) < 1e-4f, "half way %f", right[319]);
+    EXPECT(right[160 + 319] == 1.0f && right[639] == 1.0f, "arrived at %f", right[479]);
+    // A stop fades the last level out.
+    m->Stop(5, 17);
+    out.Render(*m, 160);
+    EXPECT(std::fabs(right[640] - 16.0f / 17) < 1e-5f && std::fabs(right[655] - 1.0f / 17) < 1e-5f && right[656] == 0.0f,
+           "%f %f %f", right[640], right[655], right[656]);
+    EXPECT(m->Ended(5), "still playing");
+    // A sound started at once on the same voice, over what's fading.
+    const std::vector<uint8_t> data = Plain(100, 4);
+    m->Start(5, s);
+    m->Feed(5, ones.data(), 100);
+    m->Volume(5, 1.0f, 0);
+    m->Pan(5, pan, 0);
+    Out again;
+    again.Render(*m, 20);
+    m->Stop(5, 100);
+    m->Start(5, Adpcm(data, 100, 32000));
+    again.Render(*m, 50);
+    EXPECT(std::fabs(again.data[NATIVE_SPEAKER_RIGHT][20] - 0.99f) < 1e-5f, "%f", again.data[NATIVE_SPEAKER_RIGHT][20]);
+}
+
+void Streams() {
+    std::printf("streams\n");
+    auto m = Make(32000, Resampling::kLinear);
+    NativeSound s = {};
+    s.format = NATIVE_SOUND_STREAM;
+    s.rate = 32000;
+    float next = 1.0f;
+    std::vector<float> chunk;
+    auto feed = [&](int n) {
+        chunk.resize(n);
+        for (float& v : chunk) {
+            v = next++;
+        }
+        const int took = m->Feed(9, chunk.data(), n);
+        next -= (float)(n - took);
+        return took;
+    };
+    Play(*m, 9, s);
+    Out out;
+    for (int i = 0; i < 100; i++) {  // more than the ring holds, in all
+        feed(700);
+        out.Render(*m, 480);
+    }
+    int wrong = 0;
+    for (size_t i = 0; i < out.Left().size(); i++) {
+        wrong += out.Left()[i] != (float)(i + 1);
+    }
+    EXPECT(wrong == 0, "%d samples wrong", wrong);
+    // Runs dry: silence, not an end; then goes on.
+    out.Render(*m, 32000);
+    EXPECT(!m->Ended(9) && out.Left().back() == 0.0f, "ended");
+    const int played = m->Position(9);
+    EXPECT(played == (int)next - 1, "played %d of %d", played, (int)next - 1);
+    feed(1000);
+    Out more;
+    more.Render(*m, 500);
+    EXPECT(more.Left()[499] != 0.0f, "nothing after running dry");
+    // Started again: what the first left unplayed is dropped.
+    Play(*m, 9, s);
+    next = 5.0f;
+    feed(100);
+    Out fresh;
+    fresh.Render(*m, 50);
+    EXPECT(fresh.Left()[0] == 5.0f, "%f", fresh.Left()[0]);
+}
+
+// How much of `x` isn't the best-fitting tone at `hz`, in dB below it.
+double Impurity(const std::vector<float>& x, size_t from, double hz, double rate, double* level) {
+    double sc = 0, ss = 0, cc = 0, xs = 0, xc = 0;
+    for (size_t i = from; i < x.size(); i++) {
+        const double w = 2 * M_PI * hz * (double)i / rate, a = std::sin(w), b = std::cos(w);
+        ss += a * a, cc += b * b, sc += a * b, xs += x[i] * a, xc += x[i] * b;
+    }
+    const double det = ss * cc - sc * sc, A = (xs * cc - xc * sc) / det, B = (xc * ss - xs * sc) / det;
+    double tone = 0, rest = 0;
+    for (size_t i = from; i < x.size(); i++) {
+        const double w = 2 * M_PI * hz * (double)i / rate, t = A * std::sin(w) + B * std::cos(w);
+        tone += t * t;
+        rest += (x[i] - t) * (x[i] - t);
+    }
+    *level = std::hypot(A, B);
+    return 10 * std::log10(rest / tone);
+}
+
+// Plays a tone as a stream, resampled.
+double Tone(Resampling kind, double hz, double from, double to, double* level) {
+    auto m = Make(to, kind);
+    NativeSound s = {};
+    s.format = NATIVE_SOUND_STREAM;
+    s.rate = from;
+    Play(*m, 1, s);
+    Out out;
+    double t = 0;
+    for (int i = 0; i < 40; i++) {
+        std::vector<float> in(m->Space(1));
+        for (float& v : in) {
+            v = (float)(10000.0 * std::sin(2 * M_PI * hz * t++ / from));
+        }
+        m->Feed(1, in.data(), (int)in.size());
+        out.Render(*m, 400);
+    }
+    return Impurity(out.Left(), 400, hz, to, level);
+}
+
+void Quality() {
+    std::printf("resampling\n");
+    double level;
+    double off = Tone(Resampling::kSinc, 1000, 22050, 48000, &level);
+    EXPECT(off < -75 && std::fabs(level - 10000) < 20, "1 kHz, 22.05 to 48 kHz: %.1f dB, level %.0f", off, level);
+    off = Tone(Resampling::kSinc, 12000, 32000, 48000, &level);
+    EXPECT(off < -60 && std::fabs(level - 10000) < 300, "12 kHz, 32 to 48 kHz: %.1f dB, level %.0f", off, level);
+    const double linear = Tone(Resampling::kLinear, 12000, 32000, 48000, &level);
+    EXPECT(linear > off + 30, "linear is as good: %.1f dB", linear);
+    // Down: what the output can't hold must go, not fold back.
+    Tone(Resampling::kSinc, 1000, 48000, 32000, &level);
+    EXPECT(std::fabs(level - 10000) < 30, "1 kHz, 48 to 32 kHz: level %.0f", level);
+    auto m = Make(32000, Resampling::kSinc);
+    NativeSound s = {};
+    s.format = NATIVE_SOUND_STREAM;
+    s.rate = 48000;
+    Play(*m, 0, s);
+    std::vector<float> in(8000);
+    for (size_t i = 0; i < in.size(); i++) {
+        in[i] = (float)(10000.0 * std::sin(2 * M_PI * 22000 * (double)i / 48000));
+    }
+    m->Feed(0, in.data(), 8000);
+    Out out;
+    out.Render(*m, 5000);
+    float most = 0;
+    for (size_t i = 200; i < 5000; i++) {
+        most = std::max(most, std::fabs(out.Left()[i]));
+    }
+    EXPECT(most < 30, "22 kHz folds back at %.0f of 10000", most);
+}
+
+// One thread plays, moves and stops sounds on every voice as fast as it can,
+// as the game would in seconds; the other mixes. What's freed after a stop has
+// gone through must not be read (the sanitizer's job); streams must arrive whole.
+void Threads() {
+    std::printf("two threads\n");
+    static Mixer m(48000, Resampling::kSinc);
+    std::atomic<bool> done{false};
+    std::thread mixing([&] {
+        float buffers[kSpeakers][256];
+        float* p[kSpeakers];
+        for (int s = 0; s < kSpeakers; s++) {
+            p[s] = buffers[s];
+        }
+        while (!done.load()) {
+            std::memset(buffers, 0, sizeof(buffers));
+            m.Render(p, 256);
+        }
+    });
+    const std::vector<uint8_t> data = Plain(5000, 6);
+    uint32_t r = 7;
+    auto random = [&](int n) { return (int)((r = r * 1103515245 + 12345) >> 16) % n; };
+    std::vector<float> chunk(1000, 100.0f);
+    int fed = 0;
+    NativeSound stream = {};
+    stream.format = NATIVE_SOUND_STREAM;
+    stream.rate = 32000;
+    Play(m, 63, stream);
+    for (int i = 0; i < 60000; i++) {
+        const int v = random(48);
+        switch (random(5)) {
+        case 0:
+            Play(m, v, Adpcm(data, 5000, 20000 + random(30000)));
+            break;
+        case 1:
+            m.Stop(v, random(100));
+            break;
+        case 2: {
+            float pan[kSpeakers] = {0.3f, 0.4f, 0, 0, 0.2f, 0.1f};
+            m.Pan(v, pan, random(400));
+            break;
+        }
+        case 3:
+            m.Rate(v, 10000 + random(80000));
+            break;
+        case 4:
+            m.Ended(v);
+            m.Position(v);
+            break;
+        }
+        fed += m.Feed(63, chunk.data(), std::min(1000, m.Space(63)));
+        if (i % 50 == 0) {
+            std::this_thread::sleep_for(std::chrono::microseconds(200));
+        }
+    }
+    for (int i = 0; i < 2000 && m.Position(63) < fed; i++) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    EXPECT(m.Position(63) == fed, "stream played %d of %d", m.Position(63), fed);
+    for (int v = 0; v < kVoices; v++) {
+        m.Stop(v, 0);
+    }
+    for (int i = 0; i < 2000 && !m.Ended(63); i++) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    int playing = 0;
+    for (int v = 0; v < kVoices; v++) {
+        playing += !m.Ended(v);
+    }
+    EXPECT(playing == 0, "%d still playing", playing);
+    EXPECT(m.Lost() == 0, "%u commands lost", m.Lost());
+    done = true;
+    mixing.join();
+}
+
+// A stream alone: no commands pass between the threads to order them, so the
+// ring's own counters have to.
+void ThreadedStream() {
+    std::printf("two threads, one stream\n");
+    static Mixer m(32000, Resampling::kLinear);
+    NativeSound stream = {};
+    stream.format = NATIVE_SOUND_STREAM;
+    stream.rate = 32000;
+    Play(m, 0, stream);
+    const int kTotal = 2000000;
+    std::atomic<bool> done{false};
+    int wrong = 0;
+    std::thread mixing([&] {
+        float buffers[kSpeakers][160];
+        float* p[kSpeakers];
+        for (int s = 0; s < kSpeakers; s++) {
+            p[s] = buffers[s];
+        }
+        int next = 1;
+        while (!done.load(std::memory_order_relaxed)) {
+            std::memset(buffers, 0, sizeof(buffers));
+            m.Render(p, 160);
+            for (float v : buffers[0]) {
+                if (v != 0.0f) {  // (silence where it ran dry)
+                    wrong += v != (float)next;
+                    next = (int)v % 1000 + 1;
+                }
+            }
+        }
+        wrong += next != kTotal % 1000 + 1;
+    });
+    float chunk[500];
+    for (int fed = 0; fed < kTotal;) {
+        const int n = std::min(500, kTotal - fed);
+        for (int i = 0; i < n; i++) {
+            chunk[i] = (float)((fed + i) % 1000 + 1);
+        }
+        fed += m.Feed(0, chunk, n);
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    done.store(true, std::memory_order_relaxed);
+    mixing.join();
+    EXPECT(wrong == 0, "%d samples wrong", wrong);
+}
+
+void FullQueue() {
+    std::printf("a queue nobody reads\n");
+    auto m = Make(48000, Resampling::kLinear);
+    for (int i = 0; i < 20000; i++) {
+        m->Volume(1, 1.0f, 0);
+    }
+    EXPECT(m->Lost() == 20000 - 8192, "%u lost", m->Lost());
+    Out out;
+    out.Render(*m, 10);
+    Play(*m, 1, Adpcm(Plain(1, 1), 0, 32000));
+    out.Render(*m, 10);
+    EXPECT(m->Ended(1), "an empty sound plays on");
+}
+
+}  // namespace
+
+int main() {
+    Codecs();
+    Exact();
+    Loops();
+    Gains();
+    Streams();
+    Quality();
+    FullQueue();
+    Threads();
+    ThreadedStream();
+    std::printf(g_failures == 0 ? "all passed\n" : "%d failed\n", g_failures);
+    return g_failures != 0;
+}

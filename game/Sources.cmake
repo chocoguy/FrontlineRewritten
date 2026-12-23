@@ -188,6 +188,7 @@ set(FRONTLINE_GAME_SOURCES
     audio/MusicStreams.c
     audio/Sound.cpp
     audio/Speak.cpp
+    audio/VoiceDriver.cpp
     audio/SoundSchedule.cpp
     audio/SoundTable.cpp
     # ui/

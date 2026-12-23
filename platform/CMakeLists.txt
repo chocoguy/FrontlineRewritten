@@ -51,6 +51,10 @@ add_library(frontline_platform STATIC
     src/render/tint.cpp
     src/render/world.mm
     src/save.mm
+    src/sound/decode.cpp
+    src/sound/mixer.cpp
+    src/sound/native.cpp
+    src/sound/resample.cpp
     src/speech.mm
     src/settings.cpp
     src/text.mm

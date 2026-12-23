@@ -1,6 +1,7 @@
 #include "ea/snd/sndi.h"
 #include <dolphin/ax.h>
 #include <dolphin/os.h>
+#include "audio/VoiceDriver.h"
 
 // Per-voice DSP mix state (after the SDK's MIX library): each gain has a current value and
 // a target; changes ramp over one 320-sample frame.
@@ -77,6 +78,9 @@ void SNDDRV_DSPMixerUpdate() {
             p->pb.ve.currentVolume = c->v;
             p->pb.ve.currentDelta = (c->v1 - c->v) / 320;
             p->sync |= AX_SYNC_FLAG_COPYVOL;
+            if (frontline::voices::Mirroring()) {
+                frontline::voices::MirrorDspVolume(p->userContext, c->v, (c->v1 - c->v) / 320);
+            }
         }
         if (setMix && p != NULL) {
             AXPBMIX* m = &p->pb.mix;
@@ -115,6 +119,14 @@ void SNDDRV_DSPMixerUpdate() {
             }
             p->pb.mixerCtrl = ctrl;
             p->sync |= AX_SYNC_FLAG_COPYMXRCTRL | AX_SYNC_FLAG_COPYMIX;
+            if (frontline::voices::Mirroring()) {
+                const int from[3] = {c->vR, c->vS, c->vL};
+                const int delta[3] = {(c->vR1 - c->vR) / 320, (c->vS1 - c->vS) / 320, (c->vL1 - c->vL) / 320};
+                const int two[3] = {from[0], from[2], 0};
+                const int twoDelta[3] = {delta[0], delta[2], 0};
+                const bool three = sndgs.opts.caps.speakers == 3;
+                frontline::voices::MirrorDspPan(p->userContext, three ? from : two, three ? delta : twoDelta);
+            }
         }
     }
 }

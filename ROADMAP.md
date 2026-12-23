@@ -48,7 +48,6 @@
 - GR3: HDR Output
 - GR4: Shadow Maps
 - GR5: Volumetric smoke and fog, better looking water
-- GR6: Spacial audio with Airpods
 - ✅ GR7: A brighter more saturated color palette (Applies outside of the D-Day mission) (Done, always on; see docs/port/color-palette-plan.md)
 - GR8: Fully native text rendering using CoreText
 - GR9: Realistic Skybox
@@ -77,7 +76,7 @@ Work will commence once the base game is at a satisfactory level
 - ✅ E2: Renderer from GX (Done: GX is gone and one native renderer draws everything; see docs/port/renderer-plan.md)
 - ✅ E3: New game save system (Done: autosave, named saves with our own screens, and a level format ready for GP15 and GP1; see docs/port/save-plan.md)
 - ✅ E4: Load entire levels (Done: a level's walls, floors and collision are all there from the start; see docs/port/load-levels-plan.md)
-- E5: Native audio
+- E5: Native audio and Improved Atmospheric Sound
 - E6: asset conversion to modern system
 
 
@@ -85,7 +84,9 @@ Work will commence once the base game is at a satisfactory level
 
 - FRM1: New logo
 - FRM2: New box art for promo
-- FRM3: HD Asset upscaling will be done at the user level, otherwise normal assets apply. A "Fun" pack download will be provided that will override some assets with original ones I created
+- FRM3: Hype video for promo
+- FRM4: HD Asset upscaling will be done at the user level, otherwise normal assets apply. A "Fun" pack download will be provided that will override some assets with original ones I created.
+In addition, leave room if possible for asset overrides, ex: The Unit patches look messed up when upscaled, Adding the Rangers unit patch to soldiers in the D-Day mission, Adding rank patches, etc... I wonder if we can dynamical stich those in with provided SVG files...
 
 
 
@@ -95,6 +96,8 @@ Work will commence once the base game is at a satisfactory level
 - P2: "PS1" mode, Graphical mod that makes the game look like the original PS1 MOH
 - P3: New weapons
 - P4: New levels, Unofficial expansion pack
+- P5: New sounds effects for weapons
+- P6: Generate new voice lines and sound effects
 
 
 

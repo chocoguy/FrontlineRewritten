@@ -1,6 +1,7 @@
 #include "ea/snd/snddrv.h"
 #include "ea/snd/smix.h"
 #include "ea/snd/spktplay.h"
+#include "audio/VoiceDriver.h"
 #include <dolphin/ai.h>
 #include <dolphin/ar.h>
 #include <string.h>
@@ -78,6 +79,10 @@ void SNDDRV_freenextframe() {
 
 // A CPU mixer voice's source ended.
 void SNDDRV_mixvoicefree(int voice) {
+    if (frontline::voices::Mirroring()) {
+        NativeSoundCompareEnd(voice + numhw());
+        NativeSoundStop(voice + numhw(), 0);
+    }
     SNDVOICEI_free(voice + numhw());
 }
 
@@ -292,8 +297,13 @@ void SNDDRV_thread(void* param) {
         if (sndgs.premix != NULL) {
             sndgs.premix();
         }
-        if (snddrv.mixerInited) {
+        if (snddrv.mixerInited && !frontline::voices::Native()) {
             MIXaudioslicefn(snddrv.mixOut, 160);
+            if (frontline::voices::Mirroring()) {
+                const int three = sndgs.opts.caps.speakers == 3;
+                NativeSoundCompare(numhw(), sndgs.numVoices, (const int*)snddrv.mixOut[three ? 2 : 1],
+                                   (const int*)snddrv.mixOut[0], three ? (const int*)snddrv.mixOut[1] : NULL);
+            }
             SNDPKTPLAYI_flushcallbackdata();
         }
         if (everyother & 1) {
@@ -428,6 +438,7 @@ int SNDPLATFORM_init() {
         }
     }
     snddrv.numFreePending = 0;
+    frontline::voices::Init();
     OSCreateThread(&snddrv.thread, (void* (*)(void*))SNDDRV_thread, NULL, snddrv.stack + sizeof(snddrv.stack),
                    sizeof(snddrv.stack), 1, 1);
     OSInitThreadQueue(&snddrv.queue);
@@ -466,6 +477,10 @@ int SNDPLATFORM_restore() {
 
 // Starts packet players on the DSP and refills their rings; frees DSP voices that stopped.
 void iSNDserve() {
+    if (frontline::voices::Native()) {
+        frontline::voices::Serve();
+        return;
+    }
     for (int i = 0; i < sndgs.opts.caps.maxPacketPlayers; i++) {
         SNDDRVPKTCHAN* pc = snddrv.pkt[i];
         if (pc == NULL || pc->voice < 0) {
@@ -525,6 +540,10 @@ void iSNDserve() {
         if (p != NULL && d->active && p->pb.state == AX_PB_STATE_STOP && d->base >= 0 && d->active == 1) {
             for (int ch = 0; ch < chanpub(i)->channels; ch++) {
                 if (snddrv.voices[v->chanVoice[ch]].active) {
+                    if (frontline::voices::Mirroring()) {
+                        NativeSoundCompareEnd(v->chanVoice[ch]);
+                        NativeSoundStop(v->chanVoice[ch], 0);
+                    }
                     SNDDRV_freeaxvoice(v->chanVoice[ch], 0);
                     snddrv.voices[v->chanVoice[ch]].active = 0;
                 }
@@ -563,6 +582,9 @@ int SNDPLATFORM_playtimbre(SNDIPATCHHEADER* header, void* bank, int voice, int t
     v->rate = header->rate;
     v->endFrame = header->samples;
     v->channels = header->channels;
+    if (frontline::voices::Native()) {
+        return frontline::voices::Play(header, bank, voice);
+    }
     if (v->renderMode & 0x200) {
         AXPBADPCMLOOP loop;
         AXPBADDR addr;
@@ -652,8 +674,16 @@ int SNDPLATFORM_playtimbre(SNDIPATCHHEADER* header, void* bank, int voice, int t
             AXSetVoiceAddr(snddrv.voices[v->chanVoice[i]].axvpb, &addr);
             AXSetVoiceState(snddrv.voices[v->chanVoice[i]].axvpb, AX_PB_STATE_RUN);
             snddrv.voices[v->chanVoice[i]].active = 1;
+            if (frontline::voices::Mirroring()) {
+                frontline::voices::MirrorDspStart(v->chanVoice[i], p, cur, loopAddr, endAddr, addr.loopFlag != 0);
+            }
         }
         return 0;
+    }
+    const bool mirroring = frontline::voices::Mirroring();
+    frontline::voices::MirrorStarting(true);
+    for (int i = 0; i < v->channels && mirroring; i++) {
+        frontline::voices::MirrorCpuStart(v->chanVoice[i], header, bank, i);
     }
     for (int i = 0; i < v->channels; i++) {
         MIX_playinit(v->chanVoice[i] - numhw(), header->unk_0x13, 1, (int)PTR_TO_ADDR(bank) + header->offset[i], -1,
@@ -668,6 +698,7 @@ int SNDPLATFORM_playtimbre(SNDIPATCHHEADER* header, void* bank, int voice, int t
     for (int i = 0; i < v->channels; i++) {
         MIX_play(v->chanVoice[i] - numhw());
     }
+    frontline::voices::MirrorStarting(false);
     return 0;
 }
 
@@ -730,8 +761,15 @@ int SNDPLATFORM_packetplay(int player, int voice, int timemult, int a, int lowpa
     v->endFrame = 0;
     snddrv.voices[voice].pktPlayer = player;
     v->channels = format->channels;
+    if (frontline::voices::Native()) {
+        return frontline::voices::PlayPackets(player, voice, format);
+    }
     if (v->renderMode & 4) {
+        frontline::voices::MirrorStarting(true);
         for (int i = 0; i < v->channels; i++) {
+            if (frontline::voices::Mirroring()) {
+                frontline::voices::MirrorCpuStream(v->chanVoice[i]);
+            }
             MIXplayinitfn(v->chanVoice[i] - numhw(), v->unk_0x1E, 0, 0, -1, (u8*)data[i], 0, 0, -1, -1, 0, 0, i);
         }
         SNDPLATFORM_setpitch(v->chanVoice[0]);
@@ -744,6 +782,7 @@ int SNDPLATFORM_packetplay(int player, int voice, int timemult, int a, int lowpa
         for (int i = 0; i < v->channels; i++) {
             MIXplayfn(v->chanVoice[i] - numhw());
         }
+        frontline::voices::MirrorStarting(false);
         return 0;
     }
     SNDDRVPKTCHAN* pc = snddrv.pkt[player];
@@ -782,6 +821,10 @@ int SNDPLATFORM_outputlatency() {
 
 void SNDPLATFORM_setvol(int voice) {
     CHANPUB* v = chanpub(voice);
+    if (frontline::voices::Native()) {
+        frontline::voices::SetGains(voice);
+        return;
+    }
     if (v->renderMode & 0x200) {
         int level = (int)(0.007874016f * ((s8)v->unk_0x45 * (s8)v->unk_0x53)) << 8;
         for (int i = 0; i < v->channels; i++) {
@@ -796,8 +839,13 @@ void SNDPLATFORM_setvol(int voice) {
     }
     for (int i = 0; i < v->channels; i++) {
         s16* vols = snddrv.voices[v->chanVoice[i]].vols;
+        f32 gains[4] = {0.0f, 0.0f, 0.0f, 0.0f};
         for (int j = 0; j < outputs; j++) {
+            gains[j] = gain * *vols;
             SNDMIX_setdrygain(v->chanVoice[i] - numhw(), j, gain * *vols++);
+        }
+        if (frontline::voices::Mirroring()) {
+            frontline::voices::MirrorCpuGains(v->chanVoice[i], gains);
         }
     }
 }
@@ -817,7 +865,7 @@ void SNDPLATFORM_set3dpos(int voice) {
             snddrv.voices[v->chanVoice[i]].vols[0] = 0x6000;
             snddrv.voices[v->chanVoice[i]].vols[1] = 0x6000;
         }
-        if (v->renderMode & 0x200) {
+        if ((v->renderMode & 0x200) && !frontline::voices::Native()) {
             for (i = 0; i < v->channels; i++) {
                 SNDDRV_DSPMixerSetPan(snddrv.voices[v->chanVoice[i]].axvpb,
                                       (u16*)snddrv.voices[v->chanVoice[i]].vols);
@@ -847,6 +895,10 @@ void SNDPLATFORM_set3dpos(int voice) {
                 }
             }
         }
+        if (frontline::voices::Native()) {
+            frontline::voices::SetGains(voice);
+            return;
+        }
         for (i = 0; i < v->channels; i++) {
             SNDDRV_DSPMixerSetPan(snddrv.voices[v->chanVoice[i]].axvpb, (u16*)snddrv.voices[v->chanVoice[i]].vols);
         }
@@ -858,6 +910,10 @@ void SNDPLATFORM_set3dpos(int voice) {
 int SNDPLATFORM_setpitch(int voice) {
     CHANPUB* v = chanpub(voice);
     int i;
+    if (frontline::voices::Native()) {
+        frontline::voices::SetRate(voice);
+        return 0;
+    }
     if (v->renderMode & 0x200) {
         f32 ratio = 0.00024414062f * ((u32)(((v->rate << 12) / sndgs.opts.caps.rate) * v->pitchMult2) >> 12);
         for (i = 0; i < v->channels; i++) {
@@ -865,19 +921,25 @@ int SNDPLATFORM_setpitch(int voice) {
                 return -8;
             }
             AXSetVoiceSrcRatio(snddrv.voices[v->chanVoice[i]].axvpb, ratio);
+            if (frontline::voices::Mirroring()) {
+                frontline::voices::MirrorDspRate(v->chanVoice[i], snddrv.voices[v->chanVoice[i]].axvpb);
+            }
         }
         return 0;
     }
     u32 pitch = (u32)(((v->rate << 15) / sndgs.opts.caps.rate) * v->pitchMult2) >> 11;
     for (i = 0; i < v->channels; i++) {
         MIXsetpitchfn(v->chanVoice[i] - numhw(), pitch);
+        if (frontline::voices::Mirroring()) {
+            frontline::voices::MirrorCpuRate(v->chanVoice[i], pitch > 0x40000 ? 0x40000 : pitch);
+        }
     }
     return 0;
 }
 
 int SNDPLATFORM_timemult(int voice, int mult) {
     CHANPUB* v = chanpub(voice);
-    if (v->renderMode & 4) {
+    if ((v->renderMode & 4) && !frontline::voices::Native()) {
         for (int i = 0; i < v->channels; i++) {
             MIX_settimemult(v->chanVoice[i] - numhw(), mult);
         }
@@ -889,7 +951,7 @@ int SNDPLATFORM_timemult(int voice, int mult) {
 // becomes 0.
 void SNDPLATFORM_lowpass(int voice, int freq) {
     CHANPUB* v = chanpub(voice);
-    if (v->renderMode & 4) {
+    if ((v->renderMode & 4) && !frontline::voices::Native()) {
         int frac = (int)(freq * (1.0f / (0.5f * sndgs.opts.caps.rate)));
         for (int i = 0; i < v->channels; i++) {
             MIX_setlowpass(v->chanVoice[i] - numhw(), frac);
@@ -899,7 +961,7 @@ void SNDPLATFORM_lowpass(int voice, int freq) {
 
 void SNDPLATFORM_highpass(int voice, int freq) {
     CHANPUB* v = chanpub(voice);
-    if (v->renderMode & 4) {
+    if ((v->renderMode & 4) && !frontline::voices::Native()) {
         for (int i = 0; i < v->channels; i++) {
             MIX_sethighpass(v->chanVoice[i] - numhw(), freq);
         }
@@ -909,6 +971,9 @@ void SNDPLATFORM_highpass(int voice, int freq) {
 int SNDPLATFORM_getcurframe(int voice) {
     CHANPUB* v = chanpub(voice);
     SNDDRVVOICE* d = &snddrv.voices[voice];
+    if (frontline::voices::Native()) {
+        return frontline::voices::Position(voice);
+    }
     if (v->renderMode & 0x200) {
         AXVPB* p = d->axvpb;
         if (p == NULL) {
@@ -916,17 +981,28 @@ int SNDPLATFORM_getcurframe(int voice) {
         }
         int cur = (p->pb.addr.currentAddressHi << 16) + p->pb.addr.currentAddressLo;
         if (v->unk_0x1E == 0x12) {
+            if (frontline::voices::Mirroring()) {
+                NativeSoundComparePosition(voice, ((cur - d->base) * 7) >> 3);
+            }
             return ((cur - d->base) * 7) >> 3;
         }
         return cur - d->base;
     }
-    return MIX_getframe(voice - numhw());
+    const int frame = MIX_getframe(voice - numhw());
+    if (frontline::voices::Mirroring() && frame >= 0) {
+        NativeSoundComparePosition(voice, frame);
+    }
+    return frame;
 }
 
 int SNDPLATFORM_stop(int voice) {
     CHANPUB* v = chanpub(voice);
     SNDDRVVOICE* d = &snddrv.voices[voice];
     int i;
+    if (frontline::voices::Native()) {
+        frontline::voices::Stop(voice);
+        return 0;
+    }
     if (v->renderMode & 0x200) {
         s8 player = d->pktPlayer;
         if (player >= 0) {
@@ -938,6 +1014,9 @@ int SNDPLATFORM_stop(int voice) {
                 return -8;
             }
             AXSetVoiceState(snddrv.voices[v->chanVoice[i]].axvpb, AX_PB_STATE_STOP);
+            if (frontline::voices::Mirroring()) {
+                NativeSoundStop(v->chanVoice[i], 0);
+            }
             if (snddrv.voices[v->chanVoice[i]].active) {
                 SNDDRV_freeaxvoice(v->chanVoice[i], 0);
                 snddrv.voices[v->chanVoice[i]].active = 0;
@@ -947,6 +1026,9 @@ int SNDPLATFORM_stop(int voice) {
     }
     for (i = 0; i < v->channels; i++) {
         MIXstopfn(v->chanVoice[i] - numhw());
+        if (frontline::voices::Mirroring()) {
+            NativeSoundStop(v->chanVoice[i], 17);
+        }
         SNDVOICEI_free(v->chanVoice[i]);
     }
     return 0;

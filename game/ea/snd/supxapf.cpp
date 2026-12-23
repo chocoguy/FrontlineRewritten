@@ -1,6 +1,7 @@
 #include "ea/snd/smix.h"
 #include "ea/snd/spktplay.h"
 #include <string.h>
+#include "audio/VoiceDriver.h"
 
 int SFILTER_unpackxapf(void* self, int frames, void* in, void* out, int flag);
 void SFILTER_unpackxapfrestore(void* self);
@@ -46,6 +47,7 @@ int SFILTER_unpackxapf(void* self, int frames, void* in, void* out, int flag) {
             frames -= got;
             s->data = ADDR_TO_PTR(u8, SNDPKTPLAYI_get(s->player, s->chan, &s->samples, &unused));
             if (s->data != NULL) {
+                frontline::voices::MirrorPacket(s->player, s->chan, s->data, s->samples, true);
                 SND::XAFSTATE state;
                 state.s1 = SAMPLE_S16(s->data);
                 state.s2 = SAMPLE_S16(s->data + 2);

@@ -1,6 +1,7 @@
 #include "ea/snd/smix.h"
 #include "ea/snd/spktplay.h"
 #include <string.h>
+#include "audio/VoiceDriver.h"
 
 // Packet-fed sample: returns the frames produced, which are released on the next call.
 int SFILTER_unpackpf(void* self, int frames, void* in, void* out, int flag) {
@@ -24,6 +25,7 @@ int SFILTER_unpackpf(void* self, int frames, void* in, void* out, int flag) {
             }
             s->pos = 0;
             s->len = samples;
+            frontline::voices::MirrorPacket(s->player, s->chan, (const u8*)s->data, samples, false);
         }
         int n = s->len - s->pos;
         if (frames < n) {

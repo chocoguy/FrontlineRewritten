@@ -9,10 +9,11 @@
 // from ARAM, resampled, through their volume envelope) into the main and aux
 // buses, runs the game's aux A callback, which takes the aux A send and returns
 // its own CPU mix (EA's software voices and reverb), adds that return to the
-// main mix and sends it to the speakers (audio_out.cpp). Then the frame
-// callback runs, as on the console. Voices are read and updated in place in
-// their parameter blocks, which the game also reads (play positions, stopped
-// voices); the sync flags don't matter here.
+// main mix, folds the surround bus into left and right, and sends the mix to
+// the speakers (audio_out.cpp). Then the frame callback runs, as on the
+// console. Voices are read and updated in place in their parameter blocks,
+// which the game also reads (play positions, stopped voices); the sync flags
+// don't matter here.
 //
 // FRONTLINE_AUDIO_TRACE=1 prints each voice start, and the output buffer's
 // state every 10 seconds.
@@ -31,6 +32,7 @@
 #include "audio_out.h"
 #include "frontline/hooks.h"
 #include "os/os_internal.h"
+#include "sound/native.h"
 
 namespace {
 
@@ -63,6 +65,7 @@ void ArqDone(void* arg) {
 
 // AX
 constexpr int kFrameSamples = 160;
+constexpr int kDspVoices = 48;  // the voices EA's driver plays on the DSP (SNDPLATFORM_outputcaps)
 
 AXVPB g_voices[AX_MAX_VOICES];
 bool g_voiceUsed[AX_MAX_VOICES];
@@ -159,7 +162,7 @@ void MixVoice(AXPB& pb) {
     s32 s0 = (s16)pb.src.last_samples[2], s1 = (s16)pb.src.last_samples[3];
     s32 vol = pb.ve.currentVolume;
     for (int i = 0; i < kFrameSamples; i++) {
-        s32 s = s0 + (((s1 - s0) * (s32)frac) >> 16);
+        s32 s = s0 + (s32)(((int64_t)(s1 - s0) * frac) >> 16);  // (a loud step overflows 32 bits)
         out[i] = (s * vol) >> 15;
         vol += pb.ve.currentDelta;
         vol = vol < 0 ? 0 : vol > 0xFFFF ? 0xFFFF : vol;
@@ -212,7 +215,7 @@ void TraceStart(const AXVPB& p) {
 // FRONTLINE_AUDIO_LOG=1: a line a second (200 frames) on the sound's health,
 // to tell what kind of distortion is heard:
 // - the mix itself: how many voices ran, how far over full scale the mix
-//   went, how hard the limiter turned it down (or, without it, how many
+//   went (and the surround speaker's share), how hard the limiter turned it down (or, without it, how many
 //   samples clipped);
 // - its timing: the longest wait between two frames (they come every 5 ms,
 //   as interrupts on the game thread, so a busy game delivers them late and
@@ -226,7 +229,7 @@ struct AudioLog {
     uint64_t start, last;  // nanoseconds
     u32 frames, seconds;
     u32 voices, voicesMost;
-    s32 peak;
+    s32 peak, behind;
     float gainLeast;
     u32 limited, clipped, bursts, late;
     double gapMost, mixMost;  // ms
@@ -253,6 +256,8 @@ void LogFrame(uint64_t began, const s16 (*frames)[2]) {
             l.peak = v > l.peak ? v : l.peak;
             l.clipped += frames[i][c] >= 0x7FFF || frames[i][c] <= -0x8000;
         }
+        const s32 s = g_bus[kMain][2][i] < 0 ? -g_bus[kMain][2][i] : g_bus[kMain][2][i];
+        l.behind = s > l.behind ? s : l.behind;
     }
     if (LimiterOn()) {
         const float gain = g_limiter.Gain();
@@ -264,14 +269,14 @@ void LogFrame(uint64_t began, const s16 (*frames)[2]) {
     }
     const frontline::audio::OutputStats out = frontline::audio::TakeStats();
     std::fprintf(stderr,
-                 "[audio] %4.0f s | %2u voices | mix peak %.2fx full scale, limiter least gain %.2f (%u/200 frames), "
+                 "[audio] %4.0f s | %2u voices | mix peak %.2fx full scale (surround %.2fx), limiter least gain %.2f (%u/200 frames), "
                  "%u samples clipped | frame gap %.1f ms most, %u in bursts, %u late, mix %.2f ms most | "
                  "buffer %.0f..%.0f ms, %u underruns, %u dropped%s\n",
-                 (now - l.start) * 1e-9, l.voicesMost, l.peak / 32768.0, l.gainLeast, l.limited, l.clipped, l.gapMost,
+                 (now - l.start) * 1e-9, l.voicesMost, l.peak / 32768.0, l.behind / 32768.0, l.gainLeast, l.limited, l.clipped, l.gapMost,
                  l.bursts, l.late, l.mixMost, out.leastMs, out.mostMs, out.underruns, out.drops,
                  out.open ? "" : " (no output device)");
     l.frames = l.voicesMost = l.limited = l.clipped = l.bursts = l.late = 0;
-    l.peak = 0;
+    l.peak = l.behind = 0;
     l.gainLeast = 1.0f;
     l.gapMost = l.mixMost = 0.0;
 }
@@ -286,6 +291,13 @@ void RunFrame() {
             g_log.voices++;
         }
     }
+    // The native mixer's frame instead (then no DSP voice runs, and EA's mixer
+    // returns silence), or beside it to compare (EA's driver compares its own).
+    if (NativeSoundMixer() == NATIVE_MIXER_NEW) {
+        frontline::sound::RenderFrame(g_bus[kMain][0], g_bus[kMain][1], g_bus[kMain][2]);
+    } else if (NativeSoundMixer() == NATIVE_MIXER_BOTH) {
+        NativeSoundCompare(0, kDspVoices, g_bus[kMain][0], g_bus[kMain][1], g_bus[kMain][2]);
+    }
     // The aux A callback replaces the send with what goes back to the main mix.
     if (g_auxA != nullptr) {
         void* data[3] = {g_bus[kAuxA][0], g_bus[kAuxA][1], g_bus[kAuxA][2]};
@@ -295,6 +307,13 @@ void RunFrame() {
                 g_bus[kMain][c][i] += g_bus[kAuxA][c][i];
             }
         }
+    }
+    // The surround speaker (the Surround setting; silent otherwise) goes to both
+    // sides, 3 dB down each.
+    for (int i = 0; i < kFrameSamples; i++) {
+        const s32 behind = (s32)(((int64_t)g_bus[kMain][2][i] * 23170) >> 15);
+        g_bus[kMain][0][i] += behind;
+        g_bus[kMain][1][i] += behind;
     }
     s16 frames[kFrameSamples][2];
     if (LimiterOn()) {
@@ -405,6 +424,8 @@ void ARQPostRequest(ARQRequest* request, u32 owner, u32 type, u32 priority, u32 
 }
 void ARQRemoveRequest(ARQRequest*) {}
 
+const void* NativeSoundMemory(unsigned int aram) { return g_aram + aram; }
+
 // AI
 void AIInit(u8*) {}
 
@@ -422,6 +443,7 @@ void AXInit(void) {
         g_log.on = std::getenv("FRONTLINE_AUDIO_LOG") != nullptr;
     }
     frontline::audio::StartOutput();
+    frontline::sound::Start();
     if (!started) {
         started = true;
         pthread_t thread;
@@ -498,4 +520,5 @@ void frontline::os::ResetAudio() {
     g_userCallback = nullptr;
     g_aramUsed = kAramBase;
     g_limiter.Reset();
+    frontline::sound::Reset();
 }
