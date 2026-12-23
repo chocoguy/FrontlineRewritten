@@ -53,7 +53,7 @@ struct SObjective {
     /* 0x0 */ const char* m_text;  // user-message string
     /* 0x4 */ u8 m_length;  // text drawn only when shorter than 50
     /* 0x5 */ u8 m_done;
-    /* 0x6 */ u8 unk_0x6[0x2];
+    /* 0x6 */ u16 m_message;  // m_text's number (native: for saves; unused bytes)
 };
 
 // size 0x324
@@ -67,6 +67,7 @@ bool GetObjectiveStatus(unsigned int);  // 0x800DD674
 void SetObjectiveStatus(unsigned int, bool);  // 0x800DD68C
 // Objective `number` shows user message `message`.
 void AddObjective(unsigned int number, unsigned int message);  // 0x800DD6D4
+void ClearObjectives();
 
 extern SObjectiveList theObjectiveList;  // 0x801F70EC
 extern Pause g_Pause;  // 0x80194FEC (Moh2.cpp)

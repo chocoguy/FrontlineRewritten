@@ -157,9 +157,9 @@ void* Rebooter(void*) {
     ResetAudio();
     ResetVi();
     ResetPad();
-    ResetCard();
     ResetAlarms();
     ResetRenderer();
+    ResetLevelHold();
     ResetEditor();
     ResetThreads();
     RestoreMemoryState();

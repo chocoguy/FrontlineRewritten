@@ -36,12 +36,13 @@ static inline void PauseSound(int volume) {
     AEMS_SendEvent(sound);
 }
 
-static inline void ClearObjectives() {
+void ClearObjectives() {
     theObjectiveList.m_count = 0;
     for (int i = 0; i < 100; i++) {
         theObjectiveList.m_entries[i].m_done = 0;
         theObjectiveList.m_entries[i].m_text = NULL;
         theObjectiveList.m_entries[i].m_length = 0;
+        theObjectiveList.m_entries[i].m_message = 0;
     }
 }
 
@@ -86,6 +87,7 @@ void AddObjective(unsigned int number, unsigned int message) {
     objective.m_text = GetUMString(message);
     objective.m_done = 0;
     objective.m_length = length;
+    objective.m_message = message;
     theObjectiveList.m_count++;
 }
 

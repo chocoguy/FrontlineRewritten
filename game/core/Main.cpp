@@ -36,6 +36,7 @@
 #include "core/LoadElf.h"
 #include "core/SaveGame.h"
 #include "core/GameLoop.h"
+#include "core/LevelState.h"
 #include "math/MathFun.h"
 #include "math/MatrixStack.h"
 #include "math/Matrix.h"
@@ -127,9 +128,7 @@ static int g_prevDrawTime;
 CFont* errorFont;
 int FontLoaded;
 int resethappend;
-int DisableReset;
 int DisableResetEntirley;
-int QueueReset;
 
 static void InitCORE(int);
 static void RestartGame();
@@ -449,6 +448,7 @@ static void GameLoop() {
             g_updateTime = 0;
             g_scene.Update(dt);
             g_aigAIFilterGlobalObject.UpdateToGlobals();
+            levelstate::Tick(dt);
             if (!g_unplugged && !g_bInMultiplayerMode) {
                 g_scene.GetPlayer(0)->m_ui.Update(dt);
                 UpdateXFilesText(dt);
@@ -637,7 +637,8 @@ int main() {
     // Stage warp (development): straight into a stage, without the movies
     // or the menus.
     int warpMission, warpStage, warpDifficulty;
-    const bool warp = NativeWarpStage(&warpMission, &warpStage, &warpDifficulty) != 0;
+    const bool warp = (!g_Shell.field_0x18EC && levelstate::Resume(&warpMission, &warpStage, &warpDifficulty)) ||
+                      NativeWarpStage(&warpMission, &warpStage, &warpDifficulty) != 0;
     if (!g_Shell.field_0x18EC && !warp) {
         RCMP_Initialize();
         // The EA logo and the title can be skipped, like the intro.
@@ -708,6 +709,7 @@ int main() {
     for (;;) {
         g_scene.GetPlayer(0)->m_ui.m_letterbox = 0;
         g_Shell.ResetCurrentLevelStats();
+        levelstate::Restore();
         CFader::SetControl(&g_FadeIn);
         if (!g_inputMgr.VerifyAnalog()) {
             g_inputMgr.Reset();
@@ -831,13 +833,8 @@ int MohDVDErrorTask(int, int) {
             resethappend = 1;
         } else if (resethappend == 1) {
             resethappend = 2;
-        } else if ((resethappend > 1 && resethappend < 60) || QueueReset) {
-            if (DisableReset) {
-                QueueReset = 1;
-            } else {
-                QueueReset = 0;
-                resethappend++;
-            }
+        } else if (resethappend > 1 && resethappend < 60) {
+            resethappend++;
         } else if (resethappend >= 60) {
             PADRecalibrate(0xF0000000);
             NativeFrameDone();

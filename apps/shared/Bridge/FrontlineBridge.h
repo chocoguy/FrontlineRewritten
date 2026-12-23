@@ -65,12 +65,11 @@ const char* FrontlineModTitle(int mod);
 const char* FrontlineModSummary(int mod);
 void FrontlineSetModOn(int mod, bool on);
 
-// Starts the game, reading the extracted disc in `folder`, with the memory
-// card in slot A kept in `cardA` (.gci files; null for no card). Call on the
-// main thread; the game runs on threads of its own. False if the game image
+// Starts the game, reading the extracted disc in `folder`. Call on the main
+// thread; the game runs on threads of its own. False if the game image
 // couldn't be loaded. After FrontlineStopGame, it starts the game again from
-// a cold boot, with the settings set since (`folder` and `cardA` stay).
-bool FrontlineStart(const char* folder, const char* cardA);
+// a cold boot, with the settings set since (`folder` stays).
+bool FrontlineStart(const char* folder);
 
 // Typing a name: while the game wants text, send what the keyboard types here
 // (UTF-8; "\r" Return, "\b" Backspace, "\x1b" Esc) and none of the keys' actions.
@@ -89,10 +88,10 @@ void FrontlineSetExitGameOffered(bool offered);
 bool FrontlineTakeExitGameRequest(void);
 bool FrontlineStopGame(void);
 
-// Called after each change to a memory card's files: the .gci at `path` was
-// written in full, or `removed`. It runs on a game thread and must return at
-// once. Set before FrontlineStart.
-void FrontlineSetCardChangeCallback(void (*callback)(const char* path, bool removed));
+// Called after each change to a save: the file at `path` was written in full,
+// or `removed`. It runs on a game thread and must return at once. Set before
+// FrontlineStart.
+void FrontlineSetSaveChangeCallback(void (*callback)(const char* path, bool removed));
 
 // The device the game renders with; the view has to use it.
 id<MTLDevice> FrontlineDevice(void);

@@ -13,7 +13,12 @@ This is an unofficial remaster of the Medal of Honor frontline game.
 It has been rewritten (heh) from the ground up. With completely new behavior at every level making for fresh experience.
 It's based off the Gamecube Decomp of the original game, all logic has been rewritten to take advantage of modern system architecture
 
-This project is exclusive to Apple Silicon systems (iOS, macOS, tvOS)
+The idea is push the game to levels where it would have been impossible in original hardware
+"Rewritten" means that the game has fundamentally changed at every aspect from the original.
+
+This game is not outdated! I want to improve it's playability while maintaining it's timeless heavily stylized look
+
+**This project runs on Apple Silicon only (iOS, macOS, tvOS)**
 
 ## What it adds:
 
@@ -62,7 +67,7 @@ Let's try the **Frontline Installer!** It's a simple app that takes your legally
 
 Everything the installer downloads and builds (the source, the Xcode builds, CMake, logs) stays in one folder, `~/Library/Application Support/Frontline Rewritten Installer`, never in the app: **Setup → Storage** shows its size, frees the builds (several GB) or removes it all. It runs `tools/tvos/port`, which also works from the Terminal (below).
 
-Saves go to the memory card in slot A: `~/Library/Application Support/Frontline Rewritten/Memory Card A`, one `.gci` file per save (the format of Dolphin's GCI folders and GameCube save tools)
+The game saves by itself after each stage, and you can keep as many named saves as you like (Mission Log, or the menu after a stage). They're in `~/Library/Application Support/Frontline Rewritten/Saves`, one readable `.json` file per save. Saves from a GameCube memory card can't be used.
 
 
 
@@ -127,7 +132,7 @@ If you just want to play the game, you can ignore all that follows.
 
 1. **Clone the repository.** The game code is all in it (`game/`, `sdk/`); there's no submodule any more.
 
-2. **Put your disc in place:** extract your disc (in Dolphin: Properties → Filesystem → Extract Entire Disc) into `orig/GMFE69/disc`, and put the game's executable, converted to a DOL, at `orig/GMFE69/Moh2RelGC.dol`. Then extract the few pieces of it the build compiles in (the built-in font, the memory card icon):
+2. **Put your disc in place:** extract your disc (in Dolphin: Properties → Filesystem → Extract Entire Disc) into `orig/GMFE69/disc`, and put the game's executable, converted to a DOL, at `orig/GMFE69/Moh2RelGC.dol`. Then extract the piece of it the build compiles in (the built-in font):
 
    ```sh
    python3 tools/extract_dol.py
@@ -318,9 +323,9 @@ SIMCTL_CHILD_FRONTLINE_DISC="$PWD/orig/GMFE69/disc" xcrun simctl launch --consol
 |---|---|
 | `game/` | The game image (`FrontlineGame.so`), by area: `core/`, `math/`, `script/`, `world/`, `collision/`, `anim/`, `render/`, `ai/` (Rewritten's AI in `ai/enhanced/`), `player/`, `weapons/`, `audio/`, `ui/`, `editor/`, `mods/`, `entry/`; EA's libraries in `ea/`, the movie player in `movie/` |
 | `sdk/` | What the game and the platform share: `types.h`, the GameCube SDK headers (`dolphin/`), the hooks between them (`frontline/`) |
-| `platform/` | The GameCube system libraries, natively: OS, DVD, VI, PAD, CARD and audio; and the renderer, on Metal |
+| `platform/` | The GameCube system libraries, natively: OS, DVD, VI, PAD and audio; the saves; and the renderer, on Metal |
 | `apps/macos/` | SwiftUI + Metal app shell |
-| `apps/ios/` | The iOS and tvOS app: UIKit scene, SwiftUI setup screen, game controllers, touch controls (iOS), the card backup (tvOS) |
+| `apps/ios/` | The iOS and tvOS app: UIKit scene, SwiftUI setup screen, game controllers, touch controls (iOS), the save backup (tvOS) |
 | `apps/shared/` | What the apps share: the bridge to the game, settings, the display thread, controllers |
 | `apps/headless/` | The game without a window, for smoke tests |
 | `apps/installer/` | Frontline Installer |

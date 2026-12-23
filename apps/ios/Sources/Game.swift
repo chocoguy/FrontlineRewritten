@@ -16,16 +16,14 @@ enum Game {
         guard let disc = Disc.locate() else {
             return Disc.missing
         }
-        guard let card = MemoryCard.folder() else {
-            return "The app has nowhere to keep its memory card."
-        }
         #if os(tvOS)
-        CardBackup.restoreIfNeeded(folder: card)
-        FrontlineSetCardChangeCallback(cardChanged)
+        SaveBackup.restoreIfNeeded(folder: Saves.folder)
+        FrontlineSetSaveChangeCallback(saveChanged)
         #endif
+        FrontlineSetSaveFolder(Saves.folder.path)
         Settings.apply(.standard, aspect: Settings.screenAspect)
         FrontlineSetExitGameOffered(true)
-        guard FrontlineStart(disc, card.path) else {
+        guard FrontlineStart(disc) else {
             return "The game image (FrontlineGame.so) is missing or didn't load. Rebuild the app."
         }
         started = true
@@ -50,18 +48,18 @@ extension Settings {
     static let screenAspect: CGFloat = 16.0 / 9.0
 }
 
-/// The card's change hook (FrontlineSetCardChangeCallback): backs the card up
-/// (CardBackup). It runs on the game's thread, so it's a top-level function
+/// The saves' change hook (FrontlineSetSaveChangeCallback): backs them up
+/// (SaveBackup). It runs on the game's thread, so it's a top-level function
 /// with no actor of its own: a closure written in a main-actor function
 /// would be the main actor's, and Swift's isolation check stops the app when
 /// another thread calls it.
-private func cardChanged(_ path: UnsafePointer<CChar>?, _ removed: Bool) {
-    CardBackup.schedule(folder: MemoryCard.location)
+private func saveChanged(_ path: UnsafePointer<CChar>?, _ removed: Bool) {
+    SaveBackup.schedule(folder: Saves.folder)
 }
 #endif
 
-/// The app's Caches folder: the only place a tvOS app writes (the memory
-/// card is backed up in the user defaults, CardBackup), and where a disc is
+/// The app's Caches folder: the only place a tvOS app writes (the saves
+/// are backed up in the user defaults, SaveBackup), and where a disc is
 /// pushed during development.
 enum Caches {
     static func folder(_ name: String) -> URL? {
@@ -72,29 +70,18 @@ enum Caches {
     }
 }
 
-/// The memory card in slot A, a folder of .gci saves: in Application Support
-/// on iPhone and iPad, which lasts; in Caches on the TV, the only place it can
-/// write.
-enum MemoryCard {
-    static var location: URL {
+/// The folder the saves are kept in (platform/src/save.mm makes it): in
+/// Application Support on iPhone and iPad, which lasts; in Caches on the TV,
+/// the only place it can write.
+enum Saves {
+    static var folder: URL {
         #if os(tvOS)
         let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)
         #else
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)
         #endif
         let root = base.first ?? URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
-        return root.appendingPathComponent("Memory Card A", isDirectory: true)
-    }
-
-    /// The folder, made if it isn't there; nil if it can't be.
-    static func folder() -> URL? {
-        let folder = location
-        do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        } catch {
-            return nil
-        }
-        return folder
+        return root.appendingPathComponent("Saves", isDirectory: true)
     }
 }
 

@@ -115,6 +115,11 @@ void ReadList() {
     if (s_row >= Rows()) {
         s_row = Rows() > 0 ? Rows() - 1 : 0;
     }
+    // One fewer: no empty line at the bottom while there are rows above.
+    const int lastTop = Rows() > VISIBLE_ROWS ? Rows() - VISIBLE_ROWS : 0;
+    if (s_top > lastTop) {
+        s_top = lastTop;
+    }
 }
 
 void ShowMessage(const char* first, const char* second) {

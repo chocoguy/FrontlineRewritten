@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "audio/Sound.h"
+#include "core/LevelState.h"
 #include "core/Main.h"
 #include "render/Color.h"
 #include "render/Font.h"
@@ -39,6 +40,13 @@ struct Notice {
 Notice s_notice;
 bool s_autosave;
 int s_screen = -1;
+
+// The campaign with a level under way.
+struct Checkpoint {
+    CShellMenu& shell;
+    levelstate::State& level;
+    bool there;  // read: there's a level
+};
 
 // Values by weapon number, the zeros left out.
 void Weapons(save::Archive& ar, const char* key, u32* values) {
@@ -210,19 +218,7 @@ void CampaignFields(save::Archive& ar, void* context) {
         memset(&career, 0, sizeof(career));
     }
     ar.Begin("records");
-    ar.Int("shotsFired", career.m_shotsFired, 0, 0, kCount);
-    ar.Int("hits", career.m_hits, 0, 0, kCount);
-    ar.Int("hitsTaken", career.m_hitsTaken, 0, 0, kCount);
-    ar.Int("unknown0xC", career.m_unk0xC, 0, 0, kCount);
-    ar.Int("enemiesKilled", career.m_enemiesKilled, 0, 0, kCount);
-    static const char* const kLocations[NUM_SHOT_LOCATIONS] = {"head",     "leftArm", "rightArm", "torso",
-                                                               "leftLeg",  "rightLeg", "groin"};
-    ar.Begin("hitLocations");
-    for (int i = 0; i < NUM_SHOT_LOCATIONS; i++) {
-        ar.Int(kLocations[i], career.m_shotLocations[i], 0, 0, kCount);
-    }
-    ar.End();
-    Weapons(ar, "weaponKills", career.m_weaponKills);
+    ShotStats(ar, career);
     // The comment on them, picked again once more shots were fired.
     ar.Int("evaluation", career.m_evaluation, 0, 0, NUM_SHOT_LOCATIONS * 5 - 1);
     ar.Int("evaluatedAt", shell.field_0x13F8, 0, 0, kCount);
@@ -306,6 +302,17 @@ void OptionFields(save::Archive& ar, void* context) {
     ar.End();
 }
 
+void CheckpointFields(save::Archive& ar, void* context) {
+    Checkpoint& checkpoint = *(Checkpoint*)context;
+    CampaignFields(ar, &checkpoint.shell);
+    levelstate::Fields(ar, checkpoint.level);
+}
+
+void LevelFields(save::Archive& ar, void* context) {
+    Checkpoint& checkpoint = *(Checkpoint*)context;
+    checkpoint.there = levelstate::Fields(ar, checkpoint.level);
+}
+
 // FRONTLINE_SAVE_CHECK=1 (development), after each autosave: reads it back
 // over a shell full of 0xA5, and names every byte of the original's save block
 // that didn't come back. What isn't saved on purpose is in kNotSaved.
@@ -375,10 +382,12 @@ save::Summary About(const char* name) {
     return summary;
 }
 
+// A stage the level editor (or FRONTLINE_WARP) started isn't the campaign's.
+// Tests, with a folder of their own, save it all the same.
+bool OnlyTrying() { return NativeWarped() && getenv("FRONTLINE_SAVES") == NULL; }
+
 void Autosave() {
-    // A stage the level editor (or FRONTLINE_WARP) started isn't the
-    // campaign's. Tests, with a folder of their own, save it all the same.
-    if (NativeWarped() && getenv("FRONTLINE_SAVES") == NULL) {
+    if (OnlyTrying()) {
         return;
     }
     const save::Status status = save::WriteAutosave(About("Autosave"), CampaignFields, &g_Shell);
@@ -397,14 +406,51 @@ void SaveOptions() {
 
 }  // namespace
 
+void ShotStats(save::Archive& ar, SLevelStats& stats) {
+    ar.Int("shotsFired", stats.m_shotsFired, 0, 0, kCount);
+    ar.Int("hits", stats.m_hits, 0, 0, kCount);
+    ar.Int("hitsTaken", stats.m_hitsTaken, 0, 0, kCount);
+    ar.Int("unknown0xC", stats.m_unk0xC, 0, 0, kCount);
+    ar.Int("enemiesKilled", stats.m_enemiesKilled, 0, 0, kCount);
+    static const char* const kLocations[NUM_SHOT_LOCATIONS] = {"head",     "leftArm", "rightArm", "torso",
+                                                               "leftLeg",  "rightLeg", "groin"};
+    ar.Begin("hitLocations");
+    for (int i = 0; i < NUM_SHOT_LOCATIONS; i++) {
+        ar.Int(kLocations[i], stats.m_shotLocations[i], 0, 0, kCount);
+    }
+    ar.End();
+    Weapons(ar, "weaponKills", stats.m_weaponKills);
+}
+
 void Boot() {
-    ReloadOptions();
+    // (Whatever can't be read keeps the shell's.)
+    if (save::Loaded(save::ReadSettings(OptionFields, &g_Shell))) {
+        g_Shell.ResetAudio();
+    }
     const save::Status status = save::Read(save::kAutosave, CampaignFields, &g_Shell);
     if (status == save::kNewer) {
         Notify("The autosave is from a newer version of the game.");
     } else if (status == save::kDamaged || status == save::kFailed) {
         Notify("The autosave could not be read.");
     }
+}
+
+save::Status AutosaveLevel(levelstate::State& level) {
+    if (OnlyTrying()) {
+        return save::kOff;
+    }
+    // The list shows the stage it's in, not the one after.
+    save::Summary summary = About("Autosave");
+    summary.mission = level.mission;
+    summary.stage = level.stage;
+    Checkpoint checkpoint = {g_Shell, level, true};
+    return save::WriteAutosave(summary, CheckpointFields, &checkpoint);
+}
+
+save::Status ReadLevel(levelstate::State& level) {
+    Checkpoint checkpoint = {g_Shell, level, false};
+    const save::Status status = save::Read(save::kAutosave, LevelFields, &checkpoint);
+    return save::Loaded(status) && !checkpoint.there ? save::kMissing : status;
 }
 
 void AutosaveSoon() {
@@ -477,13 +523,6 @@ void DrawNotice(CFont* font) {
     // The top edge: the menus have their button hints at the bottom.
     font->DrawTextCentered(4.0f * g_screen.m_heightScale, s_notice.text);
     font->SetColor(was);
-}
-
-void ReloadOptions() {
-    // (Whatever can't be read keeps the shell's.)
-    if (save::Loaded(save::ReadSettings(OptionFields, &g_Shell))) {
-        g_Shell.ResetAudio();
-    }
 }
 
 }  // namespace savegame

@@ -30,6 +30,12 @@ int NativeWarpStage(int* mission, int* stage, int* difficulty);
 int NativeWarped(void);
 void NativeWarpOver(void);
 
+// A saved level loads as it was made: with its mods (1 << NATIVE_MOD_*) and at
+// its time of day, instead of the app's, until the next reboot.
+void NativeHoldLevel(unsigned int mods, int night);
+// Whether the stage plays its night version, where it has one.
+int NativeNight(void);
+
 // The width of the picture the game renders in a level, in the console's
 // pixels: 640 (4:3), or wider for widescreen (a multiple of 16: 720 for
 // 16:10, 800 for 16:9), its 448 lines filling the screen's height. Its 2D

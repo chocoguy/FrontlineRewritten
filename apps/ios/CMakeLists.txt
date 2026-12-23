@@ -15,7 +15,7 @@ if(FRONTLINE_TVOS)
     # The layered tvOS icon (App Store size too) and Top Shelf images.
     set(_assets Assets.xcassets)
     set(_entitlements "")
-    set(_sources Sources/CardBackup.swift)
+    set(_sources Sources/SaveBackup.swift)
     # Controllers drive the setup screen's focus; the game view turns that off
     # while playing (GameViewController). The Siri Remote is a micro gamepad.
     set(FRONTLINE_PLIST_PLATFORM_KEYS [=[

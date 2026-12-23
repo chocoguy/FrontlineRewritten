@@ -5,9 +5,10 @@
 //
 // The main menu is Master_Main (shell screen 0/0) as the active screen, with
 // one of its entries (Play, Personal Records, Credits, Options, Multiplayer,
-// and Next Mission while a game is under way) taking input. Its button hints are control 16: BROWSE and SELECT, the D-pad and
-// the A button, laid out in the control's own frame a row apart, with the
-// last row at the bottom of the screen. So while the menu is up, the control
+// and Next Mission while a game is under way) taking input. Its button hints
+// are control 16: BROWSE and SELECT, the D-pad and the A button, laid out in
+// the control's own frame a row apart, with the last row at the bottom of the
+// screen. So while the menu is up, the control
 // moves up a row (NativeUiTransformBegin) and the new row is drawn under
 // SELECT in its frame (NativeUiTransformEnd): SELECT's text and A's icon,
 // copied a row down, with the B button's image and the new text. The screen

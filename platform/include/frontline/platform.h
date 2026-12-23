@@ -67,17 +67,6 @@ bool ReadDisplayedFrame(uint8_t* rgba, uint32_t* width, uint32_t* height);
 // FRONTLINE_PERF and FRONTLINE_DISPLAY_DUMP report on it as on a window's.
 void StartOffscreenDisplay(double rate);
 
-// Memory cards: slot 0 (A) or 1 (B) holds the card kept in `folder` (created
-// if missing), as .gci files; null leaves the slot empty. Set before the game
-// starts. FRONTLINE_CARD_A and FRONTLINE_CARD_B override it.
-void SetCardFolder(int slot, const char* folder);
-
-// Called after each change to a memory card's files: the .gci at `path` was
-// written in full, or `removed`. It runs on the game's thread, so it must
-// return at once (the tvOS app backs the card up in its user defaults).
-using CardChangeCallback = void (*)(const char* path, bool removed);
-void SetCardChangeCallback(CardChangeCallback callback);
-
 // Saves (frontline/save.h): the folder they're kept in (made if missing); null
 // or empty keeps none. Set before the game starts. FRONTLINE_SAVES overrides it.
 void SetSaveFolder(const char* folder);

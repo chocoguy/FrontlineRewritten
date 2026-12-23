@@ -91,21 +91,24 @@ void SaveMemoryState();
 void RestoreMemoryState();
 // - time.cpp: no alarms.
 void ResetAlarms();
-// - The other libraries (vi.cpp, pad.cpp, dvd.cpp, card.cpp, audio.cpp, and
+// - The other libraries (vi.cpp, pad.cpp, dvd.cpp, audio.cpp, and
 //   the renderer): callbacks, queues and work in flight dropped, the
 //   devices as before the game's first call. Host threads keep running.
 void ResetVi();
 void ResetPad();
 void ResetDvd();
-void ResetCard();
 void ResetAudio();
 void ResetRenderer();
+void ResetLevelHold();  // a saved level's mods and time of day (settings.cpp)
 void ResetEditor();  // the level editor's frames, camera and selection (editor/editor.mm)
 // Before StartGame starts a game that Exit Game stopped: the next boot is a
 // cold one (game_hooks.cpp: no shell state handed over), and the renderer
 // makes its picture and pipelines again if the run's settings changed.
 void ForgetLoaderBlock();
 void ForgetRenderSettings();
+
+// mods.cpp: a saved level's mods instead of the app's; -1 none.
+void HoldMods(long mods);
 
 // dvd.cpp: the host file a disc path (e.g. "data/4/4_2/level.viv") is read
 // from, or null if the disc has no such file (or isn't indexed yet). Any

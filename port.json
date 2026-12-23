@@ -63,7 +63,7 @@
     { "id": "tools", "label": "Getting the disc tools", "command": "prepare" },
     { "id": "disc", "label": "Reading your disc", "command": "prepare" },
     { "id": "executable", "label": "Checking the game's version", "command": "prepare" },
-    { "id": "extract", "label": "Extracting the font and memory card icon", "command": "prepare" },
+    { "id": "extract", "label": "Extracting the font", "command": "prepare" },
     { "id": "configure", "label": "Setting up the Xcode project", "command": "build" },
     { "id": "compile", "label": "Compiling the game", "command": "build" },
     { "id": "embed", "label": "Copying your disc into the app", "command": "build" },

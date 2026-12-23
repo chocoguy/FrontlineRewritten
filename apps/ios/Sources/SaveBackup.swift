@@ -1,21 +1,21 @@
 import Foundation
 
-/// tvOS: a copy of the memory card in the user defaults.
+/// tvOS: a copy of the saves in the user defaults.
 ///
 /// A tvOS app can only write to its Caches folder, which the system may empty
 /// when it runs low on space; the user defaults last (tvos-porting.md). So
-/// after each change the game makes to the card, the whole card (its few
-/// .gci files, a few KB each) is copied into the defaults, and at launch a
-/// card folder that has been emptied gets them back. Both stay on the Apple
+/// after each change the game makes to a save, all of them (.json files of a
+/// few KB each) are copied into the defaults, and at launch a saves folder
+/// that has been emptied gets them back. Both stay on the Apple
 /// TV: deleting the app deletes them.
 ///
-/// tvOS stops an app whose defaults pass about 1 MB in all, so a card that
-/// outgrows `budget` isn't copied (the previous copy stays).
-enum CardBackup {
-    static let key = "memoryCardA"
+/// tvOS stops an app whose defaults pass about 1 MB in all, so saves that
+/// outgrow `budget` aren't copied (the previous copy stays).
+enum SaveBackup {
+    static let key = "saves"
     static let budget = 900 * 1024
 
-    private static let queue = DispatchQueue(label: "frontline.card-backup")
+    private static let queue = DispatchQueue(label: "frontline.save-backup")
     /// The latest scheduled copy; only touched on `queue`.
     nonisolated(unsafe) private static var generation = 0
 
@@ -34,12 +34,12 @@ enum CardBackup {
                 restored += 1
             }
         }
-        print("frontline: card backup: restored \(restored) save(s) to \(folder.path)")
+        print("frontline: save backup: restored \(restored) save(s) to \(folder.path)")
         return restored
     }
 
-    /// Copies the card into the defaults shortly, once the game's burst of
-    /// writes is over. Any thread (the game's, from the card's change hook).
+    /// Copies the saves into the defaults shortly, once the game's burst of
+    /// writes is over. Any thread (the game's, from the saves' change hook).
     static func schedule(folder: URL) {
         queue.async {
             generation += 1
@@ -52,7 +52,7 @@ enum CardBackup {
         }
     }
 
-    /// The card as it is now, deleted saves dropped too. On `queue`.
+    /// The saves as they are now, deleted saves dropped too. On `queue`.
     private static func copy(folder: URL) {
         var backup: [String: Data] = [:]
         var total = 0
@@ -64,7 +64,7 @@ enum CardBackup {
             total += data.count
         }
         guard total <= budget else {
-            print("frontline: card backup: the card is \(total) bytes, past the \(budget) byte budget; not copied")
+            print("frontline: save backup: the saves are \(total) bytes, past the \(budget) byte budget; not copied")
             return
         }
         UserDefaults.standard.set(backup, forKey: key)
@@ -75,8 +75,8 @@ enum CardBackup {
         return names.filter(isSaveName).map { folder.appendingPathComponent($0) }
     }
 
-    /// A .gci file's own name, nothing that leaves the folder.
+    /// A save's own name (not its .bak), nothing that leaves the folder.
     private static func isSaveName(_ name: String) -> Bool {
-        name.hasSuffix(".gci") && !name.contains("/") && !name.hasPrefix(".")
+        name.hasSuffix(".json") && !name.contains("/") && !name.hasPrefix(".")
     }
 }

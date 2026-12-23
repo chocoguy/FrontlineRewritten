@@ -1,8 +1,4 @@
 # Roadmap
-
-The idea is push the game to levels where it would have been impossible in original hardware
-"Rewritten" means that the game has fundamentally changed in every level from the original
-
 ✅ == Feature implemented and ready
 ⚠️ == Feature implemented but still needs some work
 ⛔️ == Feature implemented but it's functionality was commented out after play-testing
@@ -35,6 +31,7 @@ The idea is push the game to levels where it would have been impossible in origi
 - ⚠️ GP20: Enhanced Enemy speech system, enemies can hold conversations and the unused dialogue is implemented (Built, always on in single player; on the back burner with open items: giving lines to specific soldiers, tuning by ear; see docs/port/speech-plan.md)
 - GP21: Inaccuracies: Refer to Inaccuracies.md
 - GP22: In game trainer
+- GP23: The typewriter when you input cheats should support typing directly from the keyboard
 
 
 ### Weapons
@@ -46,6 +43,7 @@ The idea is push the game to levels where it would have been impossible in origi
 - ✅ GPM5: Different reload animation for weapons when magazine is not empty (Done, always on in single player; see docs/port/rewritten-weapons-plan.md)
 - ✅ GPM6: Reloading a weapon when the magazine is not empty will show a N + 1 ammo count, to account for the round in the chamber (Done, always on in single player; see docs/port/rewritten-weapons-plan.md)
 - ✅ GPM7: Slam-Firing toggle for the Winchester 1897 Shotgun (Done, a live setting, O toggles it on the Mac; see docs/port/rewritten-weapons-plan.md)
+- GPM8: Add a new weapon: A carrot sniper rifle
 
 ### Graphics
  
@@ -67,7 +65,7 @@ The idea is push the game to levels where it would have been impossible in origi
 
 - ✅ E1: Game logic out of drawing (Done: enemies you can't see now shoot as straight as the ones you can; see docs/port/draw-split-plan.md)
 - ✅ E2: Renderer from GX (Done: GX is gone and one native renderer draws everything; see docs/port/renderer-plan.md)
-- E3: New game save system
+- ✅ E3: New game save system (Done: autosave, named saves with our own screens, and a level format ready for GP15 and GP1; see docs/port/save-plan.md)
 - E4: Load entire levels
 - E5: Native audio
 - E6: asset conversion to modern system
@@ -76,6 +74,7 @@ The idea is push the game to levels where it would have been impossible in origi
 ### Misc
 
 - FRM1: New logo
+- FRM2: New box art for promo
 
 
 

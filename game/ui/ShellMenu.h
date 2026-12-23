@@ -1,7 +1,7 @@
 // CShellMenu: the front-end shell (iSiren menus) and the game progress it
 // keeps: current mission/stage, unlocked levels, stars, medals, secrets,
 // options, level and career statistics, the multiplayer setup and match
-// statistics, and the memory card save data. Hand-maintained.
+// statistics. core/SaveGame.cpp saves it. Hand-maintained.
 #ifndef _GAME_SHELLMENU_H_
 #define _GAME_SHELLMENU_H_
 
@@ -11,7 +11,6 @@
 #include "ui/UserMessages.h"
 
 class CFont;
-class CMemoryCard;
 class CPlayerObject;
 class CShellMenu;
 class CSoundStream;
@@ -90,16 +89,9 @@ struct MPPlayerStats {
     /* 0xFD */ u8 unk_0xFD[0x3];
 };
 
-// The saved part of CShellMenu (memory card and the loader block).
+// The part of CShellMenu kept across the restart between levels (LoadElf).
 #define SHELL_SAVE_SIZE 0x18E0
 #define SHELL_CRC_SIZE 0x18DC
-
-// The memory card preferences file. size 0xC
-struct SShellPrefs {
-    /* 0x0 */ u8 m_saveSlot;  // the save game to load at startup
-    /* 0x1 */ char m_signature[9];  // "Frontline"
-    /* 0xA */ u8 unk_0xA[0x2];
-};
 
 // field_0x218 flags
 #define SHELL_SUBTITLES 0x80  // subtitles option (gates optional subtitles)
@@ -168,7 +160,7 @@ public:
     /* 0x14BC */ s32 m_mpControllerPort[4];  // -1 = slot unused
     /* 0x14CC */ MPPlayerStats m_mpStats[4];
     /* 0x18CC */ s32 m_activeWindows[4];  // multiplayer split-screen windows in use
-    /* 0x18DC */ u32 m_crc;  // CRC-32 of 0x0..0x18DC (the save data ends here)
+    /* 0x18DC */ u32 m_crc;  // CRC-32 of 0x0..0x18DC (the kept part ends here)
     /* 0x18E0 */ u8 unk_0x18E0[0x4];
     /* 0x18E4 */ const char* m_languageSuffix;
     /* 0x18E8 */ s32 m_languageSubtitleIndex;
@@ -177,9 +169,7 @@ public:
     /* 0x18F0 */ IStudio m_studio;
     /* 0x1908 */ u8 m_shellOn;
     /* 0x1909 */ u8 unk_0x1909[0x3];
-    /* 0x190C */ CMemoryCard* m_pMemoryCard;
-    /* 0x1910 */ u8 m_saveSlot;  // the save game last loaded or saved
-    /* 0x1911 */ u8 unk_0x1911[0x3];
+    /* 0x190C */ u8 unk_0x190C[0x8];  // was the memory card's
     // Statistics laid out for the menu (GetLevelStats/GetCumulativeStats).
     /* 0x1914 */ u32 m_statsOut[0x15];
     /* 0x1968 */ u8 unk_0x1968[0x2C];
@@ -260,28 +250,8 @@ public:
     bool CheckIfThisIsTheLastLevelForTheMission();  // 0x800E1E58
     void PlayRewardMovie(int);  // 0x800E1EAC
     void PlayGalleryMovie(int movie, int type, int credits, int extra);  // 0x800E1EB0
-    int FadeTheVolume(int);  // 0x800E1F48
-    int CheckDataCRC(unsigned char*, int, unsigned long) const;  // 0x800E2000
     void LoadData();  // 0x800E2338
     void SaveData();  // 0x800E23E8
-    int MemoryCardFreeSpace(int);  // 0x800E421C
-    int MemoryCardSavePrefsSize();  // 0x800E4298
-    int MemoryCardSaveGameSize();  // 0x800E42C0
-    int MemoryCardLoadGame(int, unsigned int);  // 0x800E4738
-    void MemoryCardGetCorruptFileName(char*, int);  // 0x800E4BB8
-    int MemoryCardNumFilesFree(int);  // 0x800E4BE8
-    bool MemoryCardIsAnyObjectInSlot(int);  // 0x800E4C0C
-    int MemoryCardGetMaxBlocks(int);  // 0x800E4C30
-    bool MemoryCardIsEncodingCorrect(int);  // 0x800E4C54
-    bool MemoryCardIs8KSectorSize(int);  // 0x800E4C78
-    int MemoryCardSaveGame(int, int, char*);  // 0x800E4C9C
-    bool MemoryCardDeleteSaveGame(int, unsigned int);  // 0x800E5268
-    int MemoryCardGetNextSaveGame(int, unsigned int*, unsigned int*, char*);  // 0x800E52F4
-    void MemoryCardRewindSaveGameList(int);  // 0x800E5380
-    bool MemoryCardArePrefsPresent(int);  // 0x800E53F4
-    bool MemoryCardFormat(int);  // 0x800E5470
-    int MemoryCardIsFormated(int);  // 0x800E54EC
-    bool MemoryCardQueryPort(int);  // 0x800E5568
     const char* GetWeaponMessageForTotalStats();  // 0x800E558C
     const char* GetEvalMessageForTotalStats();  // 0x800E56D4
     const char* GetWeaponMessage();  // 0x800E57A0
@@ -340,8 +310,7 @@ public:
         return index < m_messages.m_count ? m_messages.m_entries[index].m_string : NULL;
     }
 };
-// The saved part (SHELL_SAVE_SIZE bytes: the memory card and the loader block)
-// is plain data with the same layout on both builds.
+// The kept part (SHELL_SAVE_SIZE bytes) is plain data with the original layout.
 FILE_OFFSET_ASSERT(CShellMenu, m_careerStats, 0x2C);
 FILE_OFFSET_ASSERT(CShellMenu, m_levelStats, 0x120);
 FILE_OFFSET_ASSERT(CShellMenu, m_customButtons, 0x220);

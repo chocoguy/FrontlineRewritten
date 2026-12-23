@@ -9,7 +9,7 @@ How to build, change and check Frontline: Rewritten day to day. The code's layou
 ## Setting up
 
 1. Put your extracted disc (USA, `GMFE69`) in `orig/GMFE69/disc` (`sys/` and `files/`). It's gitignored; never commit anything from it.
-2. Put the game's executable at `orig/GMFE69/Moh2RelGC.dol`, then extract the few pieces of it the build compiles in (the built-in font and the memory card icon):
+2. Put the game's executable at `orig/GMFE69/Moh2RelGC.dol`, then extract the piece of it the build compiles in (the built-in font):
    ```sh
    python3 tools/extract_dol.py
    ```
@@ -32,9 +32,13 @@ How to build, change and check Frontline: Rewritten day to day. The code's layou
   ```
   `FRONTLINE_WARP=6_1:hard` starts a stage straight away (stages by disc folder: D-Day is 6_1), `FRONTLINE_INPUT` scripts controller 1 (`platform/src/pad.cpp`), and `FRONTLINE_DISPLAY_RATE` with `FRONTLINE_DISPLAY_DUMP=<folder>` saves what the window would show each second.
 
+  Headless saves nothing unless `FRONTLINE_SAVES=<folder>` says where. Use a new folder, never the app's own (`~/Library/Application Support/Frontline Rewritten/Saves`). [save-plan.md](port/save-plan.md) lists the switches that finish a stage, save inside a level and check what was saved.
+
 ## Changing the game code
 
 The code in `game/` and `sdk/` is ours to change directly; there's no GameCube build to keep matching. New sources go in `game/Sources.cmake` under their folder. A hook in `sdk/frontline/` is only for something the platform provides or calls.
+
+**Something new to save:** one line in the section it belongs to (`game/core/SaveGame.cpp`), with a fallback that suits older saves. It's written and read by the same line ([0007](architecture/0007-saves.md)). `FRONTLINE_SAVE_CHECK=1` compares every byte after an autosave.
 
 ## Checking a change
 
@@ -74,7 +78,7 @@ The code in `game/` and `sdk/` is ours to change directly; there's no GameCube b
 
 | Tool | What it does |
 |---|---|
-| `tools/extract_dol.py` | The executable's font and memory card icon, for the build |
+| `tools/extract_dol.py` | The executable's built-in font, for the build |
 | `tools/extract_textures.py` | Every texture on the disc as a PNG, with an index of where each is used |
 | `tools/upscale_textures.py` | AI-upscales the dump's numbered level folders (4× models and characters, 2× level geometry) into `build/textures_up/`, one folder at a time and resumable; models go in `tools/upscale/` (ignored by git), and it runs under chaiNNer's bundled Python; the game draws its output in place of the originals ([texture-replacements.md](port/texture-replacements.md)) |
 | `tools/smoke.py` | The crash test above |

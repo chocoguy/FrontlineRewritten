@@ -27,6 +27,8 @@ enum {
 // Provided by the platform: the mods the app has on now (1 << NATIVE_MOD_*).
 // FRONTLINE_MODS=<key>,<key> overrides the app's choice.
 unsigned int NativeMods(void);
+// A mod's key ("flying"), as saves name it.
+const char* NativeModKey(int mod);
 
 #ifdef __cplusplus
 }

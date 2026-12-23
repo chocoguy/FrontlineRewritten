@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Extract the few pieces of the game's executable that the build compiles in.
+"""Extract the piece of the game's executable that the build compiles in.
 
-The game code includes three tables straight from the retail executable
-(Moh2RelGC.dol): the built-in font and the memory card icon with its palette.
-They're copyrighted bytes, so they're never committed: this script cuts them
-from the user's own DOL into C array text (.inc files) that Moh2.cpp and
-MemoryCardGC.cpp #include.
+The game code includes one table straight from the retail executable
+(Moh2RelGC.dol): the built-in font. It's copyrighted bytes, so it's never
+committed: this script cuts it from the user's own DOL into C array text (an
+.inc file) that game/core/Main.cpp #includes.
 
     python3 tools/extract_dol.py [<Moh2RelGC.dol> [<output folder>]]
 
@@ -28,8 +27,6 @@ DOL_SHA1 = "0e96c0bea0d7717297f376b7b11229ca99b4b9c6"
 # checked first, so the bytes at these addresses are always the same.
 PIECES = [
     ("game/Moh2_InternalFont.inc", 0x8017B7E0, 0x62B0),     # InternalFont
-    ("game/MemoryCardIconClut.inc", 0x80179720, 0x200),     # ICON_CLUT_DATA
-    ("game/MemoryCardIcon.inc", 0x80179920, 0x400),         # ICON_TEXTURE_DATA
 ]
 
 
@@ -84,7 +81,7 @@ def main() -> None:
         extract(dol, out)
     except (OSError, ExtractError) as error:
         sys.exit(f"extract_dol.py: {error}")
-    print(f"Extracted {len(PIECES)} pieces into {out}")
+    print(f"Extracted the font into {out}")
 
 
 if __name__ == "__main__":

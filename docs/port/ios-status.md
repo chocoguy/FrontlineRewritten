@@ -1,5 +1,7 @@
 # iPhone and iPad status
 
+> **Saves changed on 2026-12-22 (E3).** There's no memory card any more: what this file says about `Memory Card A`, `.gci` files and the card's change hook now goes for the `Saves` folder, its `.json` files, `FrontlineSetSaveChangeCallback` and `SaveBackup.swift` (user default `saves`). Neither app has been built since; see [save-plan.md](save-plan.md).
+
 Hand-maintained. The iPhone and iPad port of the Apple TV app ([ROADMAP](../../ROADMAP.md#phase-3--iphone-ipad-and-apple-tv-m)), and the removal of iCloud from every app.
 
 **Built (2026-11-21). Testing stop: the user runs the checklist below.** Compiled and linked for the iOS simulator, an iOS device (unsigned), the tvOS simulator and the Mac. Nothing has been run.

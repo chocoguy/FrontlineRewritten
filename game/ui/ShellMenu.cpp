@@ -1,9 +1,8 @@
-// CShellMenu: the front-end shell (menus, briefings, credits, memory card
+// CShellMenu: the front-end shell (menus, briefings, credits,
 // dialogs, passwords) and the game progress it keeps.
 #include "ui/ShellMenu.h"
 #include "ui/ControllerConfig.h"
 #include "ui/studio/IStudioFuncs.h"
-#include "ui/MemoryCard.h"
 #include "ui/SaveScreens.h"
 #include "core/Main.h"
 #include "render/Screen.h"
@@ -506,14 +505,9 @@ void CShellMenu::ResetShell() {
     ResetMPStats(this);
 }
 
-CShellMenu::~CShellMenu() {
-    if (m_pMemoryCard != NULL) {
-        delete m_pMemoryCard;
-        m_pMemoryCard = NULL;
-    }
-}
+CShellMenu::~CShellMenu() {}
 
-// The loading splash (by why the game restarted), the memory card, the menu
+// The loading splash (by why the game restarted), the menu
 // script and its first screen, the font and the controller config.
 void CShellMenu::ShellInit(unsigned long frames) {
     const char* splashName;
@@ -558,7 +552,6 @@ void CShellMenu::ShellInit(unsigned long frames) {
     field_0x19A2 = -1;
     field_0x19A3 = -1;
     field_0x19A4 = 0;
-    m_pMemoryCard = new CMemoryCard;
     g_soundStreamFilename[0] = 0;
     CConfigFile config(g_ConfigFilename);
     if (config.SetSection("shell menu")) {
@@ -590,7 +583,6 @@ void CShellMenu::ShellInit(unsigned long frames) {
         }
     }
     LoadShellSoundModules();
-    m_pMemoryCard->Initialize();
     if (!field_0x18EC) {
         m_messages.Load("data\\chars.bum", "data\\binum.bum");
         savegame::Boot();
@@ -742,8 +734,6 @@ void CShellMenu::ShutdownShell() {
     }
     UnloadShellSoundModules();
     m_studio.iSirenShutDown();
-    delete m_pMemoryCard;
-    m_pMemoryCard = NULL;
     m_messages.Unload();
     UnloadShellBigFile();
 }
@@ -1246,56 +1236,6 @@ const char* CShellMenu::GetWeaponMessageForTotalStats() {
     return Message(m_careerStats.m_bestWeapon + MSG_BEST_WEAPON);
 }
 
-// The memory card slot `port` is usable (opened if it isn't the current one).
-static inline bool UsePort(CMemoryCard* card, int port) {
-    return port == card->GetPort() || card->OpenSlot(port);
-}
-
-bool CShellMenu::MemoryCardQueryPort(int port) {
-    return m_pMemoryCard->OpenSlot(port);
-}
-
-int CShellMenu::MemoryCardIsFormated(int port) {
-    if (!UsePort(m_pMemoryCard, port)) {
-        return 0;
-    }
-    return m_pMemoryCard->IsFormated();
-}
-
-bool CShellMenu::MemoryCardFormat(int port) {
-    if (!UsePort(m_pMemoryCard, port)) {
-        return false;
-    }
-    return m_pMemoryCard->Format();
-}
-
-bool CShellMenu::MemoryCardArePrefsPresent(int port) {
-    if (!UsePort(m_pMemoryCard, port)) {
-        return false;
-    }
-    return m_pMemoryCard->ArePrefsPresent();
-}
-
-void CShellMenu::MemoryCardRewindSaveGameList(int port) {
-    if (UsePort(m_pMemoryCard, port)) {
-        m_pMemoryCard->RewindSaveGameList();
-    }
-}
-
-int CShellMenu::MemoryCardGetNextSaveGame(int port, unsigned int* slot, unsigned int* size, char* name) {
-    if (!UsePort(m_pMemoryCard, port)) {
-        return 0;
-    }
-    return m_pMemoryCard->GetNextSaveGame(slot, size, name);
-}
-
-bool CShellMenu::MemoryCardDeleteSaveGame(int port, unsigned int slot) {
-    if (!UsePort(m_pMemoryCard, port)) {
-        return false;
-    }
-    return m_pMemoryCard->DeleteSaveGame(slot);
-}
-
 // CRC-32 (reflected, polynomial 0x04C11DB7) of the shell's save data.
 class CShellCRC {
 public:
@@ -1366,117 +1306,6 @@ static inline u32 ShellDataCRC(const u8* data, u32 size) {
     return crc.Result();
 }
 
-// The save game on the card is the console's bytes (big-endian, the CRC taken
-// over them), so saves move between this port, Dolphin and a GameCube. Every
-// field in it is a byte or a 32-bit word: swapping the word ranges converts it
-// either way.
-static void SwapShellSave(u8* data) {
-    struct Words {
-        u8* data;
-        void operator()(u32 offset, u32 size) const { NativeSwap32s(data + offset, size / 4); }
-    } words = {data};
-    words(offsetof(CShellMenu, m_mission), 8);  // and m_stage
-    words(offsetof(CShellMenu, m_careerStats), offsetof(SLevelStats, m_bestWeapon));
-    words(offsetof(CShellMenu, m_levelStats), offsetof(SLevelStats, m_bestWeapon));
-    words(offsetof(CShellMenu, field_0x21C), 4);
-    for (u32 i = 0; i < 6 * 4; i++) {
-        words(offsetof(CShellMenu, m_finishedLevels) + i * sizeof(SFinishedLevel), offsetof(SFinishedLevel, m_finished));
-    }
-    words(offsetof(CShellMenu, field_0x13F8), 4);
-    words(offsetof(CShellMenu, m_mpEnabled), offsetof(CShellMenu, m_players) - offsetof(CShellMenu, m_mpEnabled));
-    for (u32 i = 0; i < 4; i++) {
-        words(offsetof(CShellMenu, m_players) + i * sizeof(CShellPlayerConfig), offsetof(CShellPlayerConfig, m_name));
-    }
-    words(offsetof(CShellMenu, m_mpControllerPort), 4 * 4);
-    for (u32 i = 0; i < 4; i++) {
-        words(offsetof(CShellMenu, m_mpStats) + i * sizeof(MPPlayerStats), offsetof(MPPlayerStats, m_star));
-    }
-    words(offsetof(CShellMenu, m_activeWindows), SHELL_SAVE_SIZE - offsetof(CShellMenu, m_activeWindows));  // and m_crc
-}
-
-// Replaces the save game in `slot` with the shell's data and points the
-// preferences at it. -1: the card failed (erase/program error).
-int CShellMenu::MemoryCardSaveGame(int port, int slot, char* name) {
-    if (!UsePort(m_pMemoryCard, port)) {
-        return 0;
-    }
-    if (m_pMemoryCard->IsSaveGamePresent(slot) && !m_pMemoryCard->DeleteSaveGame(slot)) {
-        if (m_pMemoryCard->IsFormated() == 3) {
-            DebugMsg("Detected Erase Error!\n");
-            return -1;
-        }
-        return 0;
-    }
-    m_crc = ShellDataCRC((const u8*)this, SHELL_CRC_SIZE);
-    unsigned int newSlot;
-    if (!m_pMemoryCard->CreateNewSaveGame(&newSlot, name)) {
-        if (m_pMemoryCard->IsFormated() == 3) {
-            DebugMsg("Detected Program Error!\n");
-            return -1;
-        }
-        return 0;
-    }
-    if (!m_pMemoryCard->Open(newSlot, true)) {
-        return 0;
-    }
-    u8* image = new u8[SHELL_SAVE_SIZE];
-    memcpy(image, this, SHELL_SAVE_SIZE);
-    SwapShellSave(image);
-    u32 crc = __builtin_bswap32(ShellDataCRC(image, SHELL_CRC_SIZE));
-    memcpy(image + SHELL_CRC_SIZE, &crc, sizeof(crc));
-    bool written = m_pMemoryCard->Write(image, SHELL_SAVE_SIZE);
-    delete[] image;
-    if (!written) {
-        m_pMemoryCard->Close();
-        return 0;
-    }
-    if (!m_pMemoryCard->Close()) {
-        return 0;
-    }
-    m_saveSlot = newSlot;
-    if (!m_pMemoryCard->ArePrefsPresent()) {
-        int needed = m_pMemoryCard->GetSaveGameOverheadSize(false);
-        int available = UsePort(m_pMemoryCard, port) ? m_pMemoryCard->GetAvailableMemory() : 0;
-        if (available < needed) {
-            return 1;
-        }
-    }
-    if (!UsePort(m_pMemoryCard, port)) {
-        return 0;
-    }
-    if (!m_pMemoryCard->ArePrefsPresent()) {
-        m_pMemoryCard->CreatePrefs();
-    }
-    SShellPrefs prefs;
-    prefs.m_saveSlot = m_saveSlot;
-    strncpy(prefs.m_signature, "Frontline", sizeof(prefs.m_signature));
-    return m_pMemoryCard->SavePrefs((u8*)&prefs, sizeof(prefs));
-}
-
-bool CShellMenu::MemoryCardIs8KSectorSize(int port) {
-    return m_pMemoryCard->Is8KCard(port);
-}
-
-bool CShellMenu::MemoryCardIsEncodingCorrect(int port) {
-    return m_pMemoryCard->IsEncodingCorrect(port);
-}
-
-int CShellMenu::MemoryCardGetMaxBlocks(int port) {
-    return m_pMemoryCard->GetMaxBlocksOnCard(port);
-}
-
-bool CShellMenu::MemoryCardIsAnyObjectInSlot(int port) {
-    return m_pMemoryCard->IsAnyDeviceInPort(port);
-}
-
-int CShellMenu::MemoryCardNumFilesFree(int port) {
-    return m_pMemoryCard->GetFilesFree(port);
-}
-
-void CShellMenu::MemoryCardGetCorruptFileName(char* out, int) {
-    strcpy(out, m_pMemoryCard->m_corruptFileName);
-}
-
 // Applies the audio options (after loading them).
 static inline void ApplyAudio(CShellMenu* shell) {
     SoundSetVolumes((float)((s8)shell->field_0x28 - 1) / 6.0f, (float)(shell->m_musicVolume - 1) / 6.0f);
@@ -1502,65 +1331,6 @@ static inline void ApplyAudio(CShellMenu* shell) {
     }
 }
 
-// Loads save game `slot`: 1 loaded, 0 card error, -1 bad CRC. A mono system
-// keeps mono.
-int CShellMenu::MemoryCardLoadGame(int port, unsigned int slot) {
-    if (!UsePort(m_pMemoryCard, port)) {
-        return 0;
-    }
-    if (!m_pMemoryCard->Open(slot, false)) {
-        return 0;
-    }
-    u32 size = SHELL_SAVE_SIZE;
-    u8* data = new u8[size];
-    if (!m_pMemoryCard->Read(data, size)) {
-        m_pMemoryCard->Close();
-        delete[] data;
-        return 0;
-    }
-    if (!m_pMemoryCard->Close()) {
-        delete[] data;
-        return 0;
-    }
-    field_0x21C = 1;
-    SetLanguage(this, field_0x21C);
-    m_languageSuffix = "";
-    u32 crc = 0;
-    memcpy(&crc, data + SHELL_CRC_SIZE, sizeof(crc));
-    crc = __builtin_bswap32(crc);
-    if (CheckDataCRC(data, size - 4, crc)) {
-        s8 soundMode = m_soundMode;
-        SwapShellSave(data);
-        memcpy(this, data, size);
-        if (m_soundMode == 2 || soundMode == 2) {
-            m_soundMode = soundMode;
-        }
-        delete[] data;
-        // (The options aren't the save's any more; the card goes in E3.4.)
-        savegame::ReloadOptions();
-        frontline::save::CampaignChanged();
-        return 1;
-    }
-    DebugMsg("CRC check on load game failed: %x\n", crc);
-    delete[] data;
-    return -1;
-}
-
-int CShellMenu::MemoryCardSaveGameSize() {
-    return m_pMemoryCard->GetSaveGameOverheadSize(false);
-}
-
-int CShellMenu::MemoryCardSavePrefsSize() {
-    return m_pMemoryCard->GetSaveGameOverheadSize(false);
-}
-
-int CShellMenu::MemoryCardFreeSpace(int port) {
-    if (!UsePort(m_pMemoryCard, port)) {
-        return 0;
-    }
-    return m_pMemoryCard->GetAvailableMemory();
-}
-
 // Keeps the shell's save data in the loader block across the level ELF.
 void CShellMenu::SaveData() {
     m_crc = ShellDataCRC((const u8*)this, SHELL_CRC_SIZE);
@@ -1580,39 +1350,10 @@ void CShellMenu::LoadData() {
     field_0x18EC = valid;
     if (field_0x18EC) {
         memcpy(this, LoadElf::Get(), SHELL_SAVE_SIZE);
-        if (!CheckDataCRC(NULL, 0, 0)) {
+        if (ShellDataCRC((const u8*)this, SHELL_CRC_SIZE) != m_crc) {
             memset(this, 0, SHELL_SAVE_SIZE);
         }
     }
-}
-
-// NULL data: the shell's own save data against its stored CRC.
-int CShellMenu::CheckDataCRC(unsigned char* data, int size, unsigned long expected) const {
-    if (data == NULL) {
-        data = (unsigned char*)this;
-        expected = m_crc;
-        size = SHELL_CRC_SIZE;
-    }
-    return ShellDataCRC(data, size) == expected;
-}
-
-// Fades the shell music to `volume` (waiting for it); returns the old volume.
-int CShellMenu::FadeTheVolume(int volume) {
-    int old = 0;
-    if (pSoundStream != NULL) {
-        CSoundSysLock lock;
-        old = pSoundStream->GetVolume();
-        pSoundStream->FadeVolume(0x5DC, volume);
-    }
-    if (pSoundStream != NULL) {
-        int current;
-        do {
-            UpdateREAL();
-            CSoundSysLock lock;
-            current = pSoundStream->GetVolume();
-        } while (current != volume);
-    }
-    return old;
 }
 
 // Gallery movies: the credits play as a slide show; the movie files are

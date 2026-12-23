@@ -126,68 +126,6 @@ void GameMessage(unsigned long message, unsigned short, unsigned short, unsigned
         g_Pause.SetState((PauseState)5);
         result[0].value = 0;
         break;
-    case 0xD2:
-        result[0].value = g_Shell.MemoryCardQueryPort(GMParam(params, 0) - 1);
-        break;
-    case 0xDC:
-        result[0].value = g_Shell.MemoryCardIsFormated(GMParam(params, 0) - 1);
-        DebugMsg("Memory Card slot %d Formatted Query: %d\n", GMParam(params, 0) - 1, result[0].value);
-        break;
-    case 0xE6: {
-        int volume = g_Shell.FadeTheVolume(0);
-        DebugMsg("Memory Card Format\n");
-        result[0].value = g_Shell.MemoryCardFormat(GMParam(params, 0) - 1);
-        g_Shell.FadeTheVolume(volume);
-        break;
-    }
-    case 0xF0: {
-        int port = 0;
-        if (numParams == 1) {
-            port = GMParam(params, 0) - 1;
-        }
-        DebugMsg("Memory Card Save Game Size\n");
-        if (g_Shell.MemoryCardArePrefsPresent(port)) {
-            result[0].value = g_Shell.MemoryCardSaveGameSize();
-        } else {
-            int prefsSize = g_Shell.MemoryCardSavePrefsSize();
-            result[0].value = g_Shell.MemoryCardSaveGameSize() + prefsSize;
-        }
-        break;
-    }
-    case 0xFA:
-        DebugMsg("Memory Card Free Space\n");
-        result[0].value = g_Shell.MemoryCardFreeSpace(GMParam(params, 0) - 1);
-        break;
-    case 0x104:
-        DebugMsg("Memory Card Rewind Save List\n");
-        g_Shell.MemoryCardRewindSaveGameList(GMParam(params, 0) - 1);
-        break;
-    case 0x10E: {
-        unsigned int info;
-        DebugMsg("Memory Card Get Next Save Game %d %d\n", GMParam(params, 0), GMParam(params, 1));
-        result[0].value = g_Shell.MemoryCardGetNextSaveGame(GMParam(params, 0) - 1,
-                                                            ADDR_TO_PTR(unsigned int, GMParam(params, 1)), &info,
-                                                            GMText(params, 2));
-        (ADDR_TO_PTR(UISString_t, GMParam(params, 2)))->maxLength = strlen(GMText(params, 2));
-        if (result[0].value == 1) {
-            DebugMsg("Memory Card Get Next Save Game returning %s\n", GMText(params, 2));
-        } else {
-            DebugMsg("Memory Card Get Next Save Game returning no more games\n");
-        }
-        break;
-    }
-    case 0x118:
-        DebugMsg("Memory Card Save Game %d %d %s\n", GMParam(params, 0), GMParam(params, 1),
-                 GMText(params, 2));
-        DisableReset = 1;
-        result[0].value =
-            g_Shell.MemoryCardSaveGame(GMParam(params, 0) - 1, GMParam(params, 1), GMText(params, 2));
-        DisableReset = 0;
-        break;
-    case 0x11D:
-        DebugMsg("Memory Card Load Game %d, %d\n", GMParam(params, 0) - 1, GMParam(params, 1));
-        result[0].value = g_Shell.MemoryCardLoadGame(GMParam(params, 0) - 1, GMParam(params, 1));
-        break;
     case 0x96:
         DebugMsg("Getting cumulative player stats for the level\n");
         if (g_Shell.field_0x19A9 == 0) {
@@ -444,46 +382,6 @@ void GameMessage(unsigned long message, unsigned short, unsigned short, unsigned
     case 0x25D:
         result[0].value = g_Shell.GetSKUMode();
         break;
-    case 0xFC:
-        result[0].value = g_Shell.MemoryCardGetMaxBlocks(GMParam(params, 0) - 1);
-        break;
-    case 0x119:
-        if (g_Shell.MemoryCardDeleteSaveGame(GMParam(params, 0) - 1, GMParam(params, 1))) {
-            result[0].value = 1;
-        } else {
-            result[0].value = 2;
-        }
-        break;
-    case 0x174:
-        result[0].value = g_Shell.MemoryCardIs8KSectorSize(GMParam(params, 0) - 1);
-        break;
-    case 0x176:
-        result[0].value = g_Shell.MemoryCardIsEncodingCorrect(GMParam(params, 0) - 1);
-        break;
-    case 0x178:
-        result[0].value = g_Shell.MemoryCardIsAnyObjectInSlot(GMParam(params, 0) - 1);
-        break;
-    case 0x17A: {
-        int port = 0;
-        if (numParams == 1) {
-            port = GMParam(params, 0) - 1;
-        }
-        if (g_Shell.MemoryCardArePrefsPresent(port)) {
-            result[0].value = 1;
-        } else {
-            result[0].value = 2;
-        }
-        break;
-    }
-    case 0x17C:
-        result[0].value = g_Shell.MemoryCardNumFilesFree(GMParam(params, 0) - 1);
-        break;
-    case 0x25B: {
-        UISString_t* name = ADDR_TO_PTR(UISString_t, GMParam(params, 0));
-        g_Shell.MemoryCardGetCorruptFileName(name->text, GMParam(params, 1) - 1);
-        name->maxLength = strlen(name->text);
-        break;
-    }
     case 0x16F:
         g_Shell.SetupPlayersAdvancedMultiPlayerSettings(GMParam(params, 0) - 1, ADDR_TO_PTR(int, GMParam(params, 1)));
         break;

@@ -6,7 +6,6 @@ add_library(frontline_platform STATIC
     src/audio.cpp
     src/audio_limiter.cpp
     src/audio_out.cpp
-    src/card.cpp
     src/dvd.cpp
     src/editor/editor.mm
     src/editor/editor_catalog.mm

@@ -1265,6 +1265,27 @@ void CPlayerObject::StartPlayerCrouched() {
     m_worldCapsule.TransformedCopy(m_localCapsule, m_tm);
 }
 
+void CPlayerObject::NativePlace(const CVector3& feet, float yaw, float pitch, float eyeHeight, bool crouched) {
+    m_crouched = crouched;
+    m_crouchMoving = 0;
+    m_eyeHeight = eyeHeight;
+    m_eyeHeightRate = 0.0f;
+    m_localCapsule.m_line = CLine3(CVector3(0.0f, 0.0f, 0.0f), CVector3(0.0f, 0.0f, eyeHeight));
+    g_CameraOffset.z = 0.1f + eyeHeight;
+    CMatrix tm;
+    tm.BuildRotZ(yaw);
+    tm.SetPos(feet);
+    SetTMLocalToWorld(tm);
+    // (Worked out from the matrix, these would be rounded.)
+    m_yaw = yaw;
+    m_pitch = pitch;
+    m_eyeTransform.BuildTrans(g_CameraOffset);
+    m_eyeTransform.RotateX(m_pitch);
+    m_worldCapsule.TransformedCopy(m_localCapsule, m_tm);
+    m_velocity = CVector3(0.0f, 0.0f, 0.0f);
+    m_localVelocity = CVector3(0.0f, 0.0f, 0.0f);
+}
+
 // On a hierarchical gun: the gun's matrix positions the player and the
 // camera, and aims the gun along its muzzle hard point.
 int CPlayerObject::SetPlayersMountedMGPositions(CMatrix* gunTM) {

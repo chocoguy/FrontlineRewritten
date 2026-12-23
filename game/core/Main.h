@@ -81,7 +81,6 @@ extern int g_updateTime;  // 0x8034E6B8
 
 // Reset-button handling (see MohDVDErrorTask).
 extern int resethappend;  // 0x8034E6F0 (frames since the reset button was pressed)
-extern int DisableReset;  // 0x8034E6F4 (queue resets until cleared)
 extern int DisableResetEntirley;  // 0x8034E6F8
 
 #endif

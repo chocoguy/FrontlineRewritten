@@ -48,14 +48,13 @@ const char* FrontlineModTitle(int mod) { return frontline::ModTitle(mod); }
 const char* FrontlineModSummary(int mod) { return frontline::ModSummary(mod); }
 void FrontlineSetModOn(int mod, bool on) { frontline::SetModOn(mod, on); }
 
-bool FrontlineStart(const char* folder, const char* cardA) {
+bool FrontlineStart(const char* folder) {
     static frontline::GameMain s_gameMain;
     if (frontline::GameStopped()) {
         frontline::StartGame(s_gameMain);  // again, after Exit Game
         return true;
     }
     frontline::SetDiscRoot(folder);
-    frontline::SetCardFolder(0, cardA);
     // The game image in the app's Frameworks folder, else where the build made it.
     NSString* bundled = [NSBundle.mainBundle.privateFrameworksPath stringByAppendingPathComponent:@"FrontlineGame.so"];
     const char* image = [NSFileManager.defaultManager fileExistsAtPath:bundled] ? bundled.fileSystemRepresentation
@@ -81,8 +80,8 @@ bool FrontlineTakeExitGameRequest(void) { return frontline::TakeExitGameRequest(
 
 bool FrontlineStopGame(void) { return frontline::StopGame(); }
 
-void FrontlineSetCardChangeCallback(void (*callback)(const char* path, bool removed)) {
-    frontline::SetCardChangeCallback(callback);
+void FrontlineSetSaveChangeCallback(void (*callback)(const char* path, bool removed)) {
+    frontline::SetSaveChangeCallback(callback);
 }
 
 id<MTLDevice> FrontlineDevice(void) { return frontline::MetalDevice(); }

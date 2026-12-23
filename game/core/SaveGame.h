@@ -14,6 +14,10 @@
 #include "frontline/save.h"
 
 class CFont;
+struct SLevelStats;
+namespace levelstate {
+struct State;
+}
 
 namespace savegame {
 
@@ -29,6 +33,15 @@ void AutosaveSoon();
 frontline::save::Status Save(char (&id)[frontline::save::kIdSize], const char* name);
 frontline::save::Status Load(const char* id);
 
+// The autosave with a level under way (core/LevelState.h), and that level out
+// of it (kMissing if it has none that can be started). The next autosave, once
+// the stage is finished, has none.
+frontline::save::Status AutosaveLevel(levelstate::State& level);
+frontline::save::Status ReadLevel(levelstate::State& level);
+
+// What was fired, hit and killed, in the section the archive is in.
+void ShotStats(frontline::save::Archive& ar, SLevelStats& stats);
+
 // A line at the top of the menus for a few seconds.
 void Notify(const char* text);
 
@@ -41,10 +54,6 @@ void Update(int screen, float frames);
 void LeavingShell();
 // The notice, if there's one, over the menus. Draws only.
 void DrawNotice(CFont* font);
-
-// The options from their file again (after something set them that doesn't
-// decide them, such as a memory card save).
-void ReloadOptions();
 
 }  // namespace savegame
 

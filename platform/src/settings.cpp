@@ -15,6 +15,7 @@
 
 #include "frontline/platform.h"
 #include "frontline/hooks.h"
+#include "os/os_internal.h"
 
 namespace {
 
@@ -38,6 +39,7 @@ std::atomic<bool> g_slamFire{false};
 std::atomic<bool> g_showCompass{true};
 // The setup screen's, or the level editor's while it runs.
 std::atomic<int> g_timeOfDay{frontline::kTimeOfDayOriginal};
+std::atomic<int> g_heldTimeOfDay{-1};  // a saved level's (NativeHoldLevel); -1 none
 
 // FRONTLINE_FOV=<degrees across>, or 0.
 float FieldOfViewOverride() {
@@ -141,8 +143,12 @@ void frontline::SetDrawDistance(float times) { g_drawDistance = times; }
 void frontline::SetTimeOfDay(int time) {
     ApplyOverrides();  // (so a later override doesn't undo the editor's choice)
     g_timeOfDay = time;
+    g_heldTimeOfDay = -1;
 }
 int frontline::TimeOfDay() {
+    if (const int held = g_heldTimeOfDay; held >= 0) {
+        return held;
+    }
     ApplyOverrides();
     return g_timeOfDay;
 }
@@ -247,4 +253,15 @@ extern "C" float NativeDrawDistance(void) {
         return 1.0f;
     }
     return g_drawDistance < 4.0f ? g_drawDistance : 4.0f;
+}
+
+extern "C" void NativeHoldLevel(unsigned int mods, int night) {
+    frontline::os::HoldMods(mods);
+    g_heldTimeOfDay = night ? frontline::kTimeOfDayNight : frontline::kTimeOfDayOriginal;
+}
+extern "C" int NativeNight(void) { return frontline::TimeOfDay() == frontline::kTimeOfDayNight; }
+
+void frontline::os::ResetLevelHold() {
+    HoldMods(-1);
+    g_heldTimeOfDay = -1;
 }

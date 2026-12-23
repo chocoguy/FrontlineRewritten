@@ -24,7 +24,7 @@ The rule depends on **who reads the data**:
 | Anything the GPU reads: arrays, display lists, textures, palettes | **big-endian, as on hardware** | The Metal GX layer decodes it as big-endian and caches the result | unchanged |
 | GPU data the CPU writes at runtime | big-endian | Written with `GXStore16/32/F32` helpers that store big-endian | helpers are plain stores |
 | GameCube-only formats the CPU reads | big-endian | `FromBigEndian()` swaps it when loaded | `FromBigEndian()` does nothing |
-| Saves | native | Plain files in host order | memory card as before |
+| Saves | none | JSON text, since E3 ([0007](0007-saves.md)) | memory card as before |
 
 **Why the GPU side stays big-endian:**
 - The GX layer only gets a pointer. It can't tell a buffer loaded from disc from one the CPU filled in.
@@ -37,7 +37,7 @@ The rule depends on **who reads the data**:
 
 **Cost:** the GX layer converts data the first time it uploads it, and caches the result by pointer, size and a content hash. Static meshes and textures are converted once. Per-frame data (matrices, movie frames) is converted every frame, but it's small.
 
-**Saves:** native saves aren't compatible with GameCube memory card saves. A converter can come later if anyone wants one.
+**Saves:** they're text since E3, so byte order doesn't come into it ([0007](0007-saves.md)). GameCube memory card saves aren't read.
 
 ## Rejected
 

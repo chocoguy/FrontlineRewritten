@@ -10,6 +10,7 @@ Phase 0 made these calls before any porting started. Each one records the proble
 | [0004](0004-compiler-rules.md) | Compiler, types and code conventions | Where the code lives (`game/`, `sdk/`), how it's edited and checked, the types and the compiler flags. |
 | [0005](0005-update-and-drawing.md) | Update and drawing | The update produces everything a frame shows, for what's out of view too. Drawing only reads it, and a checker proves it. |
 | [0006](0006-renderer.md) | Renderer | The game describes a scene and one native renderer draws it. It has replaced GX. |
+| [0007](0007-saves.md) | Saves | Readable files with named, checked values, described once for writing and reading. The platform keeps them, never half written. |
 
 ## Repo shape
 
@@ -19,7 +20,7 @@ FrontlineRewritten/
 │                  EA's libraries (ea/), the movie player (movie/), MSL (msl/)
 ├── sdk/           shared by the game and the platform: types.h, dolphin/ (GameCube SDK headers),
 │                  frontline/ (the hooks between them)
-├── platform/      the GameCube system libraries' replacements (OS, audio, pads, cards), and the renderer, on Metal
+├── platform/      the GameCube system libraries' replacements (OS, audio, pads), the saves, and the renderer, on Metal
 ├── apps/          the Mac, iPhone/iPad and Apple TV apps, the headless runner, the installer
 ├── content/       Rewritten's own data (level overlays, the color grade)
 ├── tests/         native tests and the disc data check

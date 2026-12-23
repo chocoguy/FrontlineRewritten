@@ -10,6 +10,7 @@
 #include "frontline/platform.h"
 #include "frontline/hooks.h"
 #include "frontline/mods.h"
+#include "os/os_internal.h"
 
 namespace {
 
@@ -34,6 +35,7 @@ const Mod kMods[NATIVE_NUM_MODS] = {
 };
 
 std::atomic<unsigned int> g_mods{0};
+std::atomic<long> g_held{-1};  // a saved level's (NativeHoldLevel); -1 none
 
 // The mods FRONTLINE_MODS names, or -1 when it's unset.
 long ModsOverride() {
@@ -78,6 +80,13 @@ void frontline::SetModOn(int mod, bool on) {
     }
 }
 
+void frontline::os::HoldMods(long mods) { g_held.store(mods, std::memory_order_relaxed); }
+
+extern "C" const char* NativeModKey(int mod) { return frontline::ModKey(mod); }
+
 extern "C" unsigned int NativeMods(void) {
+    if (const long held = g_held.load(std::memory_order_relaxed); held >= 0) {
+        return (unsigned int)held;
+    }
     return ModsOverride() >= 0 ? (unsigned int)ModsOverride() : g_mods.load(std::memory_order_relaxed);
 }

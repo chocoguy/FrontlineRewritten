@@ -92,7 +92,6 @@ SDK_LIBS = [
     ("dvd", "DVD: disc reads", r"^DVD"),
     ("vi", "VI: video timing", r"^VI"),
     ("pad", "PAD/SI: controllers", r"^(PAD|SI)"),
-    ("card", "CARD: memory card saves", r"^CARD"),
     ("audio", "AI/AR/ARQ/AX/DSP: audio and audio RAM", r"^(AI|AR|ARQ|AX|DSP)[A-Z]"),
     ("cache", "DC/PPC: caches and CPU", r"^(DC|IC|PPC|LC)"),
     ("mtx", "MTX: matrix library", r"^(PSMTX|C_MTX|PSVEC|C_VEC|MTX)"),

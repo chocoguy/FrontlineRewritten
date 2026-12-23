@@ -82,7 +82,7 @@ enum Game {
         Settings.apply(.standard, aspect: Settings.screenAspect)
         Input.publishKeyLabels()
         FrontlineSetSaveFolder(Saves.folder())
-        guard FrontlineStart(disc, MemoryCard.folder()) else {
+        guard FrontlineStart(disc) else {
             let alert = NSAlert()
             alert.messageText = "The game couldn't start"
             alert.informativeText = "Its game image (FrontlineGame.so) is missing or didn't load. Rebuild the app."
@@ -100,22 +100,6 @@ enum Saves {
     static func folder() -> String? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
             .appendingPathComponent("Frontline Rewritten/Saves", isDirectory: true).path
-    }
-}
-
-/// The memory card in slot A: a folder of .gci saves (Dolphin's GCI folder
-/// format) in Application Support, or the `memoryCard` default.
-enum MemoryCard {
-    static func folder() -> String? {
-        if let folder = UserDefaults.standard.string(forKey: "memoryCard") {
-            return folder
-        }
-        guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
-            return nil
-        }
-        let folder = support.appendingPathComponent("Frontline Rewritten/Memory Card A", isDirectory: true)
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        return folder.path
     }
 }
 

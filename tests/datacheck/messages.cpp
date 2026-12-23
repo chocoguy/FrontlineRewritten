@@ -53,6 +53,11 @@ bool CheckMessages(const std::vector<uint8_t>& text, const std::vector<uint8_t>&
         at += length + gap + 1;
         stats.messages++;
 
+        // The memory card dialogs: the game has no card, so nothing shows them.
+        if (i >= 0x301 && i <= 0x350) {
+            continue;
+        }
+
         char out[256];
         // The controller screen's labels (ConfigGC.cpp), which the game copies.
         bool config = (i >= 0x2E5 && i <= 0x2F3) || i == 0x2F7 || i == 0x2F8 || i == 0x2FA;
@@ -73,7 +78,7 @@ bool CheckMessages(const std::vector<uint8_t>& text, const std::vector<uint8_t>&
         // Prompts at the top of the screen are cut at 49 characters, and
         // objectives longer than 49 aren't drawn (pumhandler.cpp, Pause.cpp).
         CHECK(keyboard.size() <= 49, "message %#x is %zu characters: %s", i, keyboard.size(), keyboard.c_str());
-        // Memory card messages are format strings.
+        // A message may be a format string.
         CHECK(Conversions(keyboard) == Conversions(message), "message %#x changed its conversions: %s", i,
               keyboard.c_str());
         CHECK(!Has(keyboard, "ACTION") && !Has(keyboard, "A Button") && !Has(keyboard, "B Button") &&

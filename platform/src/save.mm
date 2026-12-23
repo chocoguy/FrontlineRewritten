@@ -46,7 +46,7 @@ constexpr const char* kSettingsFormat = "frontline-settings";
 constexpr const char* kSettingsFile = "settings";
 constexpr const char* kManualPrefix = "save-";
 constexpr const char* kExtension = ".json";
-constexpr off_t kMaxFileSize = 8 << 20;  // a save is some 20 KB
+constexpr off_t kMaxFileSize = 8 << 20;  // a save is a few KB
 
 // Platform state: it outlives the game's reboots.
 std::string g_folder;

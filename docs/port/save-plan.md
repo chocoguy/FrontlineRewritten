@@ -1,6 +1,6 @@
 # E3: the new save system
 
-Hand-maintained. Plan approved 2026-12-22. The memory card goes; saves become readable, versioned files with an autosave, our own Save and Load screens, and a place for level state that checkpoints (GP15) will use.
+Hand-maintained. Plan approved 2026-12-22 and all steps built the same day; the design is in [0007](../architecture/0007-saves.md). The memory card goes; saves become readable, versioned files with an autosave, our own Save and Load screens, and a place for level state that checkpoints (GP15) will use.
 
 ## The user's decisions (2026-12-22)
 
@@ -18,10 +18,10 @@ Hand-maintained. Plan approved 2026-12-22. The memory card goes; saves become re
 | E3.0 | Trace the disc's save and load flow; a switch that finishes a stage | done 2026-12-22 |
 | E3.1 | The store and its test | done 2026-12-22 |
 | E3.2 | Campaign and settings, autosave, boot loads it | done 2026-12-22, tried by the user |
-| E3.3 | The Save and Load screens | built 2026-12-22, for the user to try |
-| E3.4 | The memory card deleted | |
-| E3.5 | The level-state proof | |
-| E3.6 | Docs, iOS and tvOS sources, full checks | |
+| E3.3 | The Save and Load screens | done 2026-12-22, approved by the user |
+| E3.4 | The memory card deleted | done 2026-12-22 |
+| E3.5 | The level-state proof | done 2026-12-22 |
+| E3.6 | Docs, full checks | done 2026-12-22, for the user to play through |
 
 The user commits after each step.
 
@@ -125,6 +125,70 @@ What that means for our screens (E3.3):
 
 **Not checked:** real keys in the Mac app. Headless types straight into the game.
 
+## E3.4: the memory card deleted (2026-12-22)
+
+Gone: the game's card class and `CShellMenu`'s card functions, the imitated card (`platform/src/card.cpp`) and its SDK headers, the card's menu messages and their keyboard wording, `SetCardFolder` with `FRONTLINE_CARD_A/B`, and the save icon that was cut from the executable. The Mac app no longer makes or reads `Memory Card A`; one that's there stays.
+
+- **`CShellMenu`'s 0x18E0-byte block stays,** with its CRC: it still carries progress across the restart between levels (`SaveData`, `LoadData`).
+- **The disc's scripts that sent card messages** were found by scanning all 71 of them: `Load_MEM_Main`, `Save_MEM_Main` and `Save_Main`, which never open now, and one routine in the Mission Log that no trace has seen run. Should it run, an unknown message answers 0, the same as "no card" did.
+- **The disc's card texts** (user messages `0x301`-`0x350`) are never shown, so `datacheck` skips them.
+- **iOS and tvOS sources,** planned for E3.6, were moved over here, since they used what was deleted: saves go in `Saves`, and `SaveBackup.swift` (was `CardBackup.swift`) keeps the TV's copy of them. They type-check but haven't been built or run.
+
+**Checked:** both builds with the Mac app; the nine tests; headless, saving with a typed name, loading and finishing a stage, shots counted across two stages, Exit Game, and the menus' other screens; all 19 stages for 25 s.
+
+## E3.5: the level-state proof (2026-12-22)
+
+`game/core/LevelState.cpp` saves the player's part of a level in the autosave's `level` section and puts it back in a new run of the game. Only the developer switches use it. Around the player the level starts over, so it isn't playable as a checkpoint yet.
+
+- **Saved:** stage, difficulty, mods, time of day, loaded compartments; position, view, eye height, crouch, health; each gun's clip, reserve and whether it's carried, the gun in hand; objectives with their message and tick; the level's results so far.
+- **Three steps, through a plain `State`:** `Capture` reads the level, `Fields` reads or writes the file, `Restore` fills a level that has just loaded. A bad file never half-changes the game.
+- **When it goes back:** mods and time of day before the level loads (`NativeHoldLevel`, until the next reboot), compartments in `Gameloop_Init` in place of the first four, the rest just before the first played frame.
+- **`CannotSave`** names why now is no time: in a scene, in the air, on a ladder, at a mounted gun, being carried, holding a live grenade, dead. The switch waits until it's over.
+- **Unusable files:** without a stage, a position and four compartments the stage has, the level starts normally. Other bad values get their fallback.
+- **Finishing the stage** autosaves without the section, which is how a checkpoint will end.
+- **Cost:** one save took 8 to 14 ms on the game thread, most of a frame at 60 a second. GP15 may want the file written after the frame.
+
+**Checked,** headless, each restore in a new process and compared value by value:
+
+| Where | What |
+|---|---|
+| 1_1, near the start | Hurt (70), crouched, looking down, second gun with a part-used clip, two mods, night: 57 values, 0 different, and the picture matches |
+| 1_1 and 3_3, deep in | Compartments 2-5 and 4-7 loaded: 0 different. Got there from an edited save, then saved for real |
+| 6_1, the beach | The same way: 0 different. (It has four compartments and never swaps them) |
+
+Also: mods and night don't reach the next stage; three kinds of bad file; an ordinary start ignores the section; the debug build. Nobody walked to those far places, and it's untried in the app.
+
+### For GP15 (checkpoints)
+
+**What the scripts do when they start over** (seen 5 s after a restore): they hand out the starting ammo again on top of the restored one, show the place and date again, and set their objectives up again. So GP15 has to restore the scripts too, or stop their opening from running.
+
+Still to capture:
+- **Scripts:** each `BSObject`'s own variables and what it waits for, its timers, the polling lists (`BSSchedule`), and the hints per objective (`g_HintTextArray`). They hold game addresses, which don't survive into another run, so objects need stable names (their number in the stage's `.bpd`).
+- **People:** soldiers alive, dead and not yet made, with position, health, gun, target and animation; allies; bodies (`world/Corpses.h`); and Rewritten's own memory of them (squads, speech, ranks).
+- **Things:** doors, crates, tanks, pickups taken or dropped, mounted guns.
+- **The world:** broken windows and the like (`CTextureSwapCache`, by compartment), and which triggers the player is standing in: they fire again after a restore.
+- **The rest:** music and ambient sound, fades, the compass's marks.
+
+Also:
+- **Dying** goes through `Gameloop_Restart`, which reloads compartments 0-3 and starts at the stage's own restart point. It has to use the checkpoint instead.
+- **Position:** a player put slightly into a floor or wall hangs there with gravity off (`Collision.cpp`, contact search). Saved places are fine; hand-made ones need to start a little higher.
+- **The menus:** Play and the Load screen need to offer the checkpoint. `Info::hasLevel` says there is one.
+
+### For GP1 (quick save)
+
+A memory copy in the same run keeps every address, so it needs none of the list above. `platform/src/os/reboot.cpp` already copies and puts back the game image's writable segments and the arena, which includes the game threads' stacks. What a mid-level copy adds:
+- **Size:** at boot that's 6 MB and 3.5 MB. In a level the arena holds the stage; not measured yet.
+- **The platform's own state,** which a reboot resets rather than restores: threads and who's waiting, alarms, disc reads in flight, the sound memory (64 MB) and playing voices, the renderer's buffers and anything it keeps by address. Easiest at a quiet moment: between frames, with no reads in flight.
+- **The save files stay as they are,** since the store keeps nothing in the game's memory. Quick loading back past a checkpoint leaves the newer checkpoint on disk; GP15 and GP1 should agree on what that means.
+- **It's lost** on leaving the level or quitting, as decided.
+
+## E3.6: docs and full checks (2026-12-22)
+
+- **Docs:** [0007-saves.md](../architecture/0007-saves.md), the Saves row in 0003, development.md, the README and the roadmap.
+- **Fixed on the way:** deleting from the end of a scrolled list left an empty row at the bottom.
+- **Checked:** boot and all 19 stages for 75 s; `--draw-check` on all of them for 45 s; the nine tests; the debug build on 1_1, 3_3, 4_2 and 6_1 at the user's settings (1440 lines, 16:9, replacement textures); and with the finished build once more, saving with a typed name, loading and finishing a stage, and a level restore.
+- **Open:** a mission played through in the app, a full disk, and building the iOS and tvOS apps.
+
 ## Switches (development)
 
 | Switch | What it does |
@@ -132,6 +196,8 @@ What that means for our screens (E3.3):
 | `FRONTLINE_MENU_TRACE=1` | Logs the screens menu scripts load, activate and unload, and the messages they send the game with its answers (`game/ui/studio/MenuTrace.h`) |
 | `FRONTLINE_SAVES=<folder>` | Where saves go, instead of the app's folder. Headless has none without it |
 | `FRONTLINE_SAVE_CHECK=1` | After each autosave, reads it back and names every byte of progress and options that didn't come back |
+| `FRONTLINE_LEVEL_SAVE=<seconds>` | That far into each stage, autosaves with the level, once the player can be saved |
+| `FRONTLINE_LEVEL_LOAD=1` | Starts inside the autosave's level, and logs every value that didn't come back, then again after 5 s of play |
 | `FRONTLINE_FINISH_AFTER=<seconds>` | Finishes each single player stage after that much play, as its script would |
 
 With `FRONTLINE_WARP=1_1:easy FRONTLINE_FINISH_AFTER=2` the performance screen is up in about 6 s; START at 10 s opens the Save, Continue, Replay menu.

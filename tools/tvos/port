@@ -296,7 +296,7 @@ def prepare(ctx: Context) -> dict:
         raise Failure('wrong-version', f"Your disc's game is a different version (its executable's SHA-1 is {got}).",
                       'The port needs Medal of Honor: Frontline, USA (GMFE69), revision 0.')
 
-    stage('extract', 'Extracting the font and memory card icon')
+    stage('extract', 'Extracting the font')
     include = ctx.work / 'include'
     shutil.rmtree(include, ignore_errors=True)
     try:

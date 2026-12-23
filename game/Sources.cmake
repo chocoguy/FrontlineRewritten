@@ -10,6 +10,7 @@ set(FRONTLINE_GAME_SOURCES
     core/FileSystem.cpp
     core/GameLoop.cpp
     core/LinkedList.cpp
+    core/LevelState.cpp
     core/Main.cpp
     core/MallocInit.cpp
     core/Memory.cpp
@@ -194,7 +195,6 @@ set(FRONTLINE_GAME_SOURCES
     ui/GrenadeIndicator.cpp
     ui/HintIcons.cpp
     ui/HitMarkers.cpp
-    ui/MemoryCard.cpp
     ui/Pause.cpp
     ui/PopUpMessage.cpp
     ui/Prompts.cpp

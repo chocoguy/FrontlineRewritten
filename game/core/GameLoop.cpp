@@ -2,6 +2,7 @@
 // per-frame camera/script update and shutdown, plus the level settings
 // (fog, clear color, default lights) from the level contents.
 #include "core/GameLoop.h"
+#include "core/LevelState.h"
 #include "ai/enhanced/EnhancedAI.h"
 #include "world/Corpses.h"
 #include "weapons/EnemyGrenades.h"
@@ -359,7 +360,7 @@ void Gameloop_Init(GameloopProgressFn progress, CSprite*, CSprite* sprite) {
     LoadLevelSettings();
     progress(NULL, sprite, 0.6f);
     progress(NULL, sprite, 0.6f);
-    g_pWorld->Acquire(g_idSet, true);
+    g_pWorld->Acquire(levelstate::Compartments(g_idSet), true);
     progress(NULL, sprite, 0.8f);
     progress(NULL, sprite, 0.8f);
     g_scene.SetWorld(g_pWorld);

@@ -8,8 +8,7 @@ list(TRANSFORM FRONTLINE_GAME_SOURCES PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/")
 list(TRANSFORM FRONTLINE_GAME_CXX_C_SOURCES PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/")
 set_source_files_properties(${FRONTLINE_GAME_CXX_C_SOURCES} PROPERTIES LANGUAGE CXX)
 
-# A few units include data extracted from the user's DOL (the memory card icon
-# and the built-in font): by tools/extract_dol.py into build/extracted, or by
+# Main.cpp includes data extracted from the user's DOL (the built-in font): by tools/extract_dol.py into build/extracted, or by
 # tools/tvos/port prepare, which passes its own folder.
 if(FRONTLINE_EXTRACTED_DIR MATCHES "FrontlineDecompiled")
     # A cache from before the decomp moved in: it pointed at the GameCube build.
@@ -21,7 +20,7 @@ set(_extracted "${FRONTLINE_EXTRACTED_DIR}")
 if(NOT EXISTS "${_extracted}/game/Moh2_InternalFont.inc")
     message(WARNING
         "${_extracted} is missing. Run python3 tools/extract_dol.py (or tools/tvos/port prepare); "
-        "Moh2.cpp and MemoryCardGC.cpp need it.")
+        "Main.cpp needs it.")
 endif()
 
 # The game is an image of its own (a Mach-O bundle the platform loads at

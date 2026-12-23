@@ -4,7 +4,7 @@
 // (game/ui/Prompts.cpp).
 //
 // Placeholders in the rewrites are the keys' names (NativeKeyLabel): {use}
-// {crouch} {aim} {pause} {hint} {zoom}, and {a} {b} for the menus' A and B.
+// {crouch} {aim} {pause} {hint} {zoom}.
 // Keys can be rebound to buttons with long names ("Middle Mouse Button"), so
 // a rewrite past the 49 characters a prompt shows is made again with short
 // names ("MMB").
@@ -31,37 +31,12 @@ const Rewrite kPhrases[] = {
     {"Use +Control Pad ", "Use {zoom} "},
 };
 
-// The memory card dialogs, whole lines: their sentences break across lines
-// ("press the A" / "Button to continue"). These are format strings (%c), so
-// a rewrite keeps every conversion and adds none.
-const Rewrite kLines[] = {
-    {"the A Button to continue", "{a} to continue"},
-    {"and 2 files of free space, press the B", "and 2 files of free space, press {b}"},
-    {"Button to manage the Memory Card, or press", "to manage the Memory Card, or press"},
-    {"the A Button to continue without the", "{a} to continue without the"},
-    {"Card in Slot %c, press the A Button to continue", "Card in Slot %c, press {a} to continue"},
-    {"without formatting or press the B Button", "without formatting or press {b}"},
-    {"Slot %c or press the A Button to continue", "Slot %c or press {a} to continue"},
-    {"in Slot %c, press the A Button to continue", "in Slot %c, press {a} to continue"},
-    {"to this Memory Card, or press the B Button to", "to this Memory Card, or press {b} to"},
-    {"or press the A Button to continue without", "or press {a} to continue without"},
-    {"for this market in Slot %c, press the A", "for this market in Slot %c, press {a}"},
-    {"Button to continue without formatting or press", "to continue without formatting or press"},
-    {"the B Button to format the Memory Card in Slot %c.", "{b} to format the Memory Card in Slot %c."},
-    {"Press the A Button to continue without the", "Press {a} to continue without the"},
-    {"Press the A Button to continue, or press the", "Press {a} to continue, or press"},
-    {"B Button to delete this file.", "{b} to delete this file."},
-    {"Press the A Button to continue.", "Press {a} to continue."},
-    {"or press the A Button to continue without saving.", "or press {a} to continue without saving."},
-};
-
 const struct {
     const char* name;
     int label;
 } kPlaceholders[] = {
     {"use", NATIVE_LABEL_USE},     {"crouch", NATIVE_LABEL_CROUCH}, {"aim", NATIVE_LABEL_AIM},
     {"pause", NATIVE_LABEL_PAUSE}, {"hint", NATIVE_LABEL_HINT},     {"zoom", NATIVE_LABEL_SCOPE_ZOOM},
-    {"a", NATIVE_LABEL_MENU_A},    {"b", NATIVE_LABEL_MENU_B},
 };
 
 // Appends `text` to out[*at..], keeping room for the terminator.
@@ -133,13 +108,6 @@ namespace {
 
 int Rewritten(const char* text, char* out, int size, bool brief) {
     int at = 0;
-    for (auto& line : kLines) {
-        if (std::strcmp(text, line.from) == 0) {
-            Expand(out, size, &at, line.to, brief);
-            out[at] = 0;
-            return 1;
-        }
-    }
     bool changed = false;
     for (const char* p = text; *p != 0;) {
         const Rewrite* match = nullptr;
