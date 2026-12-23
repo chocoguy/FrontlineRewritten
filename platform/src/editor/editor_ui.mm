@@ -50,6 +50,7 @@
 
 #include "editor/editor_doc.h"
 #include "editor/editor_imports.h"
+#include "editor/editor_sky.h"
 #include "editor/editor_speech.h"
 #include "frontline/speech.h"
 #include "grade.h"
@@ -2373,9 +2374,20 @@ void ViewmodelWindow(const NativeEditorFrame* f, const PictureRect& pic) {
     }
 }
 
+// FRONTLINE_EDITOR_LEVEL=1 opens the Level window from the start (for display dumps).
 void LevelWindow(const NativeEditorFrame* f) {
-    ImGui::SetNextWindowPos(ImVec2(12, 750), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowCollapsed(true, ImGuiCond_FirstUseEver);
+    static const bool open = [] {
+        const char* v = std::getenv("FRONTLINE_EDITOR_LEVEL");
+        return v != nullptr && std::atoi(v) != 0;
+    }();
+    if (open) {
+        ImGui::SetNextWindowPos(ImVec2(440, 12), ImGuiCond_Once);
+        ImGui::SetNextWindowSize(ImVec2(480, 1000), ImGuiCond_Once);
+        ImGui::SetNextWindowFocus();
+    } else {
+        ImGui::SetNextWindowPos(ImVec2(12, 750), ImGuiCond_FirstUseEver);
+    }
+    ImGui::SetNextWindowCollapsed(!open, ImGuiCond_FirstUseEver);
     if (!ImGui::Begin("Level")) {
         ImGui::End();
         return;
@@ -2417,6 +2429,7 @@ void LevelWindow(const NativeEditorFrame* f) {
     ImGui::SameLine();
     ImGui::TextDisabled("(Save or Apply in Editor)");
     LightingControls(f, doc);
+    frontline::editor::SkyControls(f);
     GradeControls(f);
 
     ImGui::Checkbox("Show light volumes", &g_showVolumes);

@@ -190,13 +190,17 @@ static float3 Stars(float3 dir, float texel) {
     return sum;
 }
 
+// The air alone, with its glow around the sun or moon: what far clouds fade into.
+static float3 Air(float3 dir, constant Sky& sky) {
+    const float near = saturate(dot(dir, sky.sun.xyz));
+    return mix(sky.zenith.rgb, sky.horizon.rgb, pow(1.0 - max(dir.z, 0.0), 4.5)) +
+           sky.sunColor.rgb * sky.misc.w *
+               (pow(near, 5.0) * 0.035 + pow(near, 40.0) * 0.08 + pow(near, 400.0) * 0.16);
+}
+
 static float3 Behind(float3 dir, constant Sky& sky, texture3d<float> shape, texture3d<float> detail, float texel) {
-    const float up = max(dir.z, 0.0), cosine = dot(dir, sky.sun.xyz), near = saturate(cosine);
-    float3 color = mix(sky.zenith.rgb, sky.horizon.rgb, pow(1.0 - up, 4.5));
-    color += sky.extra.y * Stars(dir, texel) * saturate(dir.z * 5.0);
-    // The air's glow around the sun or moon, then its disk.
-    color += sky.sunColor.rgb * sky.misc.w *
-             (pow(near, 5.0) * 0.035 + pow(near, 40.0) * 0.08 + pow(near, 400.0) * 0.16);
+    const float cosine = dot(dir, sky.sun.xyz);
+    float3 color = Air(dir, sky) + sky.extra.y * Stars(dir, texel) * saturate(dir.z * 5.0);
     const float radius = sky.extra.w;
     if (radius > 0.0 && cosine > 0.9) {
         const float3 off = dir - sky.sun.xyz * cosine;
@@ -210,7 +214,9 @@ static float3 Behind(float3 dir, constant Sky& sky, texture3d<float> shape, text
             const float ball = sqrt(max(1.0 - far * far, 0.0));
             const float seas = smoothstep(0.42, 0.62, Layers(shape, at.xy * 0.13 + 0.21, 0.43));
             const float pits = Layers(shape, at.xy * 0.6 + 0.7, 0.11);
-            face = sky.sunColor.rgb * sky.blend.z * mix(1.0, 0.42, seas) * (0.75 + 0.5 * pits) * (0.55 + 0.45 * ball);
+            // (Whiter than its light looks on everything else.)
+            const float3 pale = mix(float3(dot(sky.sunColor.rgb, float3(0.3, 0.5, 0.2))), sky.sunColor.rgb, 0.3);
+            face = pale * sky.blend.z * mix(1.0, 0.42, seas) * (0.75 + 0.5 * pits) * (0.55 + 0.45 * ball);
             color *= 1.0 - in;
         }
         color += face * in;
@@ -297,8 +303,9 @@ static float3 SkyAt(float3 dir, constant Sky& sky, texture3d<float> shape, textu
         weight += share;
         through *= exp(-d * dt);
     }
+    through = saturate((through - 0.03) / 0.97);  // (where the steps stop, nothing's left)
     if (weight > 0.0) {
-        light = mix(behind * (1.0 - through), light, exp(-pow(distance / weight / sky.misc.y, 1.3)));
+        light = mix(Air(dir, sky) * (1.0 - through), light, exp(-pow(distance / weight / sky.misc.y, 1.3)));
     }
     return behind * through + light;
 }

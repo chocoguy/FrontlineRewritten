@@ -3,27 +3,134 @@
   "version": 1,
   "default": {},
   "stages": {
-    "3_2": {
-      "sun": [-0.49, 0.3, 0.82], "sunColor": [10.8, 10.4, 9.8], "glow": 0.35, "disk": 0.6,
-      "zenith": [0.018, 0.075, 0.24], "horizon": [0.2, 0.31, 0.45],
-      "ambientTop": [0.115, 0.18, 0.3], "ambientBottom": [0.04, 0.062, 0.105], "cover": 0.45,
-      "density": 50, "base": 1.1, "top": 3.6, "scale": 4.0, "haze": 34, "highCloud": 0.45,
-      "exposure": 0.8, "seed": 0.37
-    },
     "1_1": {
       "sun": [0.8, -0.45, 0.4], "sunColor": [2.7, 2.75, 2.8], "glow": 0.6, "disk": 0,
       "zenith": [0.095, 0.1, 0.13], "horizon": [0.15, 0.155, 0.165],
       "ambientTop": [0.16, 0.168, 0.2], "ambientBottom": [0.04, 0.042, 0.052], "cover": 0.7,
-      "density": 12, "base": 0.9, "top": 1.8, "scale": 3.0, "haze": 22, "highCloud": 0.5,
+      "density": 12, "base": 0.9, "top": 1.8, "scale": 3, "haze": 22, "highCloud": 0.5,
       "exposure": 0.74, "seed": 0.41
     },
     "1_2": "1_1",
+    "1_3": {
+      "sun": [0.63, -0.294, 0.719], "sunColor": [0.357, 0.588, 0.966], "glow": 0.5, "disk": 0.9,
+      "moon": 2.6, "zenith": [0.007, 0.027, 0.062], "horizon": [0.016, 0.03, 0.046],
+      "ambientTop": [0.008, 0.026, 0.052], "ambientBottom": [0.0032, 0.0105, 0.0225], "cover": 0.6,
+      "density": 26, "wear": 1.3, "base": 1, "top": 3.6, "scale": 5.2, "haze": 24,
+      "highCloud": 0.6, "stars": 0.5, "exposure": 0.95, "seed": 0.62
+    },
+    "1_4": {
+      "sun": [0.703, -0.439, 0.559], "sunColor": [0.323, 0.532, 0.874], "glow": 0.5, "disk": 0.9,
+      "moon": 2.8, "zenith": [0.011, 0.037, 0.078], "horizon": [0.026, 0.046, 0.068],
+      "ambientTop": [0.012, 0.034, 0.062], "ambientBottom": [0.004, 0.0125, 0.026], "cover": 0.54,
+      "density": 22, "base": 1, "top": 2.6, "scale": 3.6, "haze": 24, "highCloud": 0.7,
+      "stars": 0.25, "exposure": 0.95, "seed": 0.688
+    },
+    "2_1": {
+      "sun": [0.939, -0.033, 0.342], "sunColor": [4.6, 3.5, 2.35], "glow": 0.5, "disk": 0.6,
+      "zenith": [0.024, 0.062, 0.092], "horizon": [0.13, 0.115, 0.095],
+      "ambientTop": [0.048, 0.072, 0.092], "ambientBottom": [0.024, 0.029, 0.035], "cover": 0.57,
+      "density": 38, "base": 1.1, "top": 3.6, "scale": 4.6, "haze": 30, "highCloud": 0.5,
+      "exposure": 0.85, "blend": [1, 6], "seed": 0.83
+    },
     "2_2": {
-      "sun": [0.63, -0.13, 0.77], "sunColor": [0.5, 0.67, 0.9], "glow": 0.5, "disk": 0.9, "moon": 6,
-      "zenith": [0.004, 0.018, 0.047], "horizon": [0.014, 0.023, 0.036],
+      "sun": [0.63, -0.13, 0.77], "sunColor": [0.5, 0.67, 0.9], "glow": 0.5, "disk": 0.9,
+      "moon": 2.3, "zenith": [0.004, 0.018, 0.047], "horizon": [0.014, 0.023, 0.036],
       "ambientTop": [0.0065, 0.02, 0.042], "ambientBottom": [0.003, 0.008, 0.017], "cover": 0.58,
-      "density": 30, "base": 1.0, "top": 3.0, "scale": 4.4, "haze": 24, "highCloud": 0.45,
+      "density": 30, "base": 1, "top": 3, "scale": 4.4, "haze": 24, "highCloud": 0.45,
       "stars": 0.7, "exposure": 0.95, "seed": 0.29
-    }
+    },
+    "2_3": {
+      "sun": [0.644, -0.26, 0.719], "sunColor": [0.211, 0.347, 0.57], "glow": 0.5, "disk": 0.9,
+      "moon": 4.2, "zenith": [0.0012, 0.007, 0.021], "horizon": [0.003, 0.008, 0.014],
+      "ambientTop": [0.0018, 0.01, 0.024], "ambientBottom": [0.0008, 0.0033, 0.0085],
+      "cover": 0.62, "density": 34, "base": 1, "top": 3.4, "scale": 5, "haze": 24,
+      "highCloud": 0.35, "stars": 0.5, "exposure": 0.95, "seed": 0.354
+    },
+    "3_1": {
+      "sun": [-0.43, -0.478, 0.766], "sunColor": [0.045, 0.05, 0.066], "glow": 0.3, "disk": 0,
+      "moon": 0, "zenith": [0.0075, 0.0085, 0.0135], "horizon": [0.0086, 0.0097, 0.015],
+      "ambientTop": [0.0085, 0.0097, 0.015], "ambientBottom": [0.003, 0.0036, 0.0062],
+      "cover": 0.66, "density": 16, "base": 1, "top": 2.2, "scale": 4, "haze": 24,
+      "highCloud": 0.2, "stars": 0, "exposure": 0.95, "blend": [0, 8], "seed": 0.2
+    },
+    "3_2": {
+      "sun": [-0.49, 0.3, 0.82], "sunColor": [10.8, 10.4, 9.8], "glow": 0.35, "disk": 0.6,
+      "zenith": [0.018, 0.075, 0.24], "horizon": [0.2, 0.31, 0.45],
+      "ambientTop": [0.115, 0.18, 0.3], "ambientBottom": [0.04, 0.062, 0.105], "cover": 0.45,
+      "density": 50, "base": 1.1, "top": 3.6, "scale": 4, "haze": 34, "highCloud": 0.45,
+      "exposure": 0.8, "seed": 0.37
+    },
+    "3_3": {
+      "sun": [-0.48, -0.552, 0.682], "sunColor": [2.9, 2.65, 2.3], "glow": 0.7, "disk": 0,
+      "zenith": [0.25, 0.235, 0.21], "horizon": [0.38, 0.37, 0.375],
+      "ambientTop": [0.3, 0.28, 0.255], "ambientBottom": [0.1, 0.088, 0.075], "cover": 0.86,
+      "density": 15, "wear": 1.3, "base": 0.8, "top": 2.4, "scale": 3.8, "haze": 14,
+      "highCloud": 0.4, "exposure": 0.86, "blend": [1, 9], "seed": 0.27
+    },
+    "4_1": {
+      "sun": [-0.639, 0.271, 0.719], "sunColor": [0.62, 0.7, 0.84], "glow": 0.6, "disk": 0.9,
+      "moon": 2.2, "zenith": [0.0045, 0.0065, 0.0115], "horizon": [0.009, 0.013, 0.02],
+      "ambientTop": [0.0085, 0.0115, 0.0175], "ambientBottom": [0.0026, 0.0038, 0.0062],
+      "cover": 0.66, "density": 48, "wear": 1.2, "base": 1, "top": 5, "scale": 5.6, "haze": 24,
+      "highCloud": 0.3, "stars": 0.4, "exposure": 0.95, "seed": 0.438
+    },
+    "4_2": {
+      "sun": [0.18, -0.847, 0.5], "sunColor": [0.391, 0.644, 1.058], "glow": 0.5, "disk": 0.9,
+      "moon": 2.4, "zenith": [0.011, 0.039, 0.082], "horizon": [0.013, 0.034, 0.05],
+      "ambientTop": [0.013, 0.04, 0.074], "ambientBottom": [0.005, 0.0145, 0.028], "cover": 0.68,
+      "density": 30, "wear": 1.4, "base": 0.8, "top": 3, "scale": 4.2, "haze": 24,
+      "highCloud": 0.5, "stars": 0.2, "exposure": 0.95, "blend": [2, 9], "seed": 0.604
+    },
+    "4_3": {
+      "sun": [0.845, -0.074, 0.53], "sunColor": [2.3, 2.2, 2], "glow": 0.6, "disk": 0,
+      "zenith": [0.075, 0.08, 0.09], "horizon": [0.095, 0.1, 0.105],
+      "ambientTop": [0.105, 0.105, 0.105], "ambientBottom": [0.026, 0.027, 0.03], "cover": 0.68,
+      "density": 18, "wear": 1.1, "base": 0.9, "top": 2.6, "scale": 3.8, "haze": 20,
+      "highCloud": 0.5, "exposure": 0.8, "blend": [5, 11], "seed": 0.52
+    },
+    "5_1": {
+      "sun": [0.606, -0.283, 0.743], "sunColor": [0.34, 0.56, 0.92], "glow": 0.5, "disk": 0.9,
+      "moon": 2.7, "zenith": [0.007, 0.027, 0.062], "horizon": [0.016, 0.029, 0.044],
+      "ambientTop": [0.008, 0.026, 0.05], "ambientBottom": [0.0032, 0.0105, 0.0225], "cover": 0.48,
+      "density": 30, "base": 1, "top": 2.6, "scale": 3.8, "haze": 24, "highCloud": 0.6,
+      "stars": 0.9, "exposure": 0.95, "seed": 0.46
+    },
+    "5_2": {
+      "sun": [0.633, -0.366, 0.682], "sunColor": [0.391, 0.644, 1.058], "glow": 0.5, "disk": 0.9,
+      "moon": 2.4, "zenith": [0.007, 0.027, 0.062], "horizon": [0.016, 0.029, 0.044],
+      "ambientTop": [0.008, 0.026, 0.05], "ambientBottom": [0.0032, 0.0105, 0.0225], "cover": 0.6,
+      "density": 30, "base": 1, "top": 3.2, "scale": 4.6, "haze": 24, "highCloud": 0.4,
+      "stars": 0.7, "exposure": 0.95, "seed": 0.312
+    },
+    "5_3": {
+      "sun": [0.65, -0.545, 0.53], "sunColor": [0.323, 0.532, 0.874], "glow": 0.5, "disk": 0.9,
+      "moon": 2.8, "zenith": [0.009, 0.031, 0.068], "horizon": [0.022, 0.036, 0.052],
+      "ambientTop": [0.01, 0.03, 0.055], "ambientBottom": [0.003, 0.008, 0.017], "cover": 0.56,
+      "density": 24, "base": 1, "top": 2.4, "scale": 3.4, "haze": 24, "highCloud": 0.8,
+      "stars": 0.4, "exposure": 0.95, "seed": 0.77
+    },
+    "5_4": {
+      "sun": [0.308, -0.947, 0.087], "sunColor": [1.75, 0.92, 0.72], "glow": 1.4, "disk": 0,
+      "zenith": [0.045, 0.05, 0.075], "horizon": [0.15, 0.115, 0.13],
+      "ambientTop": [0.055, 0.06, 0.088], "ambientBottom": [0.024, 0.024, 0.036], "cover": 0.6,
+      "density": 26, "base": 1.3, "top": 2.8, "scale": 4.6, "haze": 38, "highCloud": 0.7,
+      "exposure": 0.95, "blend": [2.5, 10], "seed": 0.34
+    },
+    "6_1": {
+      "sun": [-0.498, -0.638, 0.588], "sunColor": [1.05, 1.17, 1.24], "glow": 0.4, "disk": 0,
+      "zenith": [0.046, 0.051, 0.056], "horizon": [0.13, 0.143, 0.15],
+      "ambientTop": [0.058, 0.066, 0.072], "ambientBottom": [0.0115, 0.0138, 0.0155],
+      "cover": 0.82, "density": 24, "wear": 1.2, "base": 0.6, "top": 2, "scale": 3.6, "haze": 15,
+      "highCloud": 0, "exposure": 0.85, "blend": [2, 15], "seed": 0.9
+    },
+    "6_2": "6_1",
+    "7_1": "1_1",
+    "7_2": "1_3",
+    "7_3": "5_3",
+    "7_4": "1_1",
+    "7_5": "1_3",
+    "7_6": "1_1",
+    "7_7": "1_1",
+    "7_8": "1_1"
   }
 }

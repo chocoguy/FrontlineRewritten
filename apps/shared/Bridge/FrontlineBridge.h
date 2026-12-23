@@ -39,6 +39,9 @@ void FrontlineSetAmbientOcclusion(bool on);
 // Flash lighting: gunfire and explosions light what's around them for a
 // moment.
 void FrontlineSetFlashLights(bool on);
+// Realistic sky: the GPU draws each stage's sky as it loads, instead of the
+// disc's painted one. On unless turned off.
+void FrontlineSetRealisticSky(bool on);
 // Unfair AI: on Hard, enemies with perfect aim, full awareness, extreme
 // aggression, rapid punches up close and three times the health.
 void FrontlineSetUnfairAI(bool on);

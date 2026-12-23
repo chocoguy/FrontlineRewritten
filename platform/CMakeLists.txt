@@ -9,6 +9,7 @@ add_library(frontline_platform STATIC
     src/editor/editor_catalog.mm
     src/editor/editor_doc.mm
     src/editor/editor_imports.mm
+    src/editor/editor_sky.mm
     src/editor/editor_speech.mm
     src/editor/editor_ui.mm
     src/game_hooks.cpp
@@ -90,6 +91,7 @@ set_source_files_properties(
     src/editor/editor_catalog.mm
     src/editor/editor_doc.mm
     src/editor/editor_imports.mm
+    src/editor/editor_sky.mm
     src/editor/editor_speech.mm
     src/editor/editor_ui.mm
     src/overlay.mm

@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -46,6 +47,7 @@ struct Job {
     SkyUniforms uniforms;
     NSArray<id<MTLTexture>>* faces;  // the disc's
     uint32_t size;
+    bool draft;
     id<MTLTexture> cube;
     dispatch_group_t done;
     std::atomic<bool> dropped{false};  // not wanted any more
@@ -56,8 +58,20 @@ struct Job {
 std::shared_ptr<Job> g_sky;  // the stage's, or null: the disc's
 std::shared_ptr<Job> g_kept;  // the last one, in case the next stage has the same
 
+std::shared_ptr<Job> g_next;  // the editor's, to take over when it's drawn
+
 NativeTexture g_faces[6];
 bool g_haveFaces;
+
+// What the editor asked for last, till the game thread takes it.
+std::mutex g_askedLock;
+struct {
+    bool any, drawn, draft;
+    Sky sky;
+    std::string stage;
+} g_asked;
+std::atomic<uint32_t> g_skiesSet;
+std::atomic<bool> g_hidden;
 
 uint64_t Mix(uint64_t h, const void* data, size_t size) {  // FNV-1a
     const uint8_t* p = static_cast<const uint8_t*>(data);
@@ -140,6 +154,10 @@ void Dump(const Job& job, id<MTLComputePipelineState> kernel, const char* what) 
     }
 }
 
+// The noise, kept while the editor has skies drawn one after another.
+id<MTLTexture> g_shapeKept, g_detailKept;
+std::mutex g_noiseLock;  // (one that's dropped may still be at it)
+
 id<MTLTexture> NoiseVolume(NSUInteger size) {
     MTLTextureDescriptor* desc = [MTLTextureDescriptor new];
     desc.textureType = MTLTextureType3D;
@@ -158,7 +176,15 @@ bool DrawTiles(Job& job) {
         return false;
     }
     const uint64_t start = NowNanos();
-    id<MTLTexture> shape = NoiseVolume(kShapeSize), detail = NoiseVolume(kDetailSize);
+    id<MTLTexture> shape, detail;
+    {
+        std::lock_guard lock(g_noiseLock);
+        shape = g_shapeKept, detail = g_detailKept;
+    }
+    const bool haveNoise = shape != nil && detail != nil;
+    if (!haveNoise) {
+        shape = NoiseVolume(kShapeSize), detail = NoiseVolume(kDetailSize);
+    }
     MTLTextureDescriptor* desc = [MTLTextureDescriptor textureCubeDescriptorWithPixelFormat:MTLPixelFormatRGB10A2Unorm
                                                                                        size:job.size
                                                                                   mipmapped:NO];
@@ -188,14 +214,18 @@ bool DrawTiles(Job& job) {
         before = last;
         last = commands;
     };
-    id<MTLCommandBuffer> commands = [g_queue commandBuffer];
-    id<MTLComputeCommandEncoder> e = [commands computeCommandEncoder];
-    [e setComputePipelineState:g_noise];
-    [e setTexture:shape atIndex:0];
-    [e setTexture:detail atIndex:1];
-    DispatchTiles(e, MTLSizeMake(kShapeSize, kShapeSize, kShapeSize));
-    [e endEncoding];
-    commit(commands);
+    id<MTLCommandBuffer> commands = nil;
+    id<MTLComputeCommandEncoder> e = nil;
+    if (!haveNoise) {
+        commands = [g_queue commandBuffer];
+        e = [commands computeCommandEncoder];
+        [e setComputePipelineState:g_noise];
+        [e setTexture:shape atIndex:0];
+        [e setTexture:detail atIndex:1];
+        DispatchTiles(e, MTLSizeMake(kShapeSize, kShapeSize, kShapeSize));
+        [e endEncoding];
+        commit(commands);
+    }
     for (uint32_t face = 0; face < 6; face++) {
         for (uint32_t at = 0; at < job.size * job.size && !job.dropped && !job.gpuFailed; at += kTile * kTile) {
             const uint32_t across = job.size / kTile, n = at / (kTile * kTile);
@@ -204,7 +234,7 @@ bool DrawTiles(Job& job) {
                                   .y = n / across * kTile,
                                   .size = job.size,
                                   .steps = kSteps,
-                                  .samples = job.size > 1024 ? 1u : 2u};
+                                  .samples = job.size > 1024 || job.draft ? 1u : 2u};
             @autoreleasepool {
                 commands = [g_queue commandBuffer];
                 e = [commands computeCommandEncoder];
@@ -233,9 +263,14 @@ bool DrawTiles(Job& job) {
         return false;
     }
     job.cube = cube;
+    {
+        std::lock_guard lock(g_noiseLock);
+        g_shapeKept = job.draft ? shape : nil;
+        g_detailKept = job.draft ? detail : nil;
+    }
     std::fprintf(stderr, "frontline: sky %s: %u a side in %.0f ms, %.0f of them the GPU's\n", job.stage.c_str(),
                  job.size, (NowNanos() - start) * 1e-6, job.busy.load() * 1e-6);
-    if (std::getenv("FRONTLINE_SKY_DUMP") != nullptr && g_unroll != nil && g_unrollDisc != nil) {
+    if (!job.draft && std::getenv("FRONTLINE_SKY_DUMP") != nullptr && g_unroll != nil && g_unrollDisc != nil) {
         Dump(job, g_unroll, "new");
         Dump(job, g_unrollDisc, "original");
     }
@@ -272,6 +307,73 @@ bool Ready() {
     return true;
 }
 
+// Starts drawing a sky from the faces there are; the one kept, if it's the same.
+// Null if it can't.
+std::shared_ptr<Job> Start(const Sky& sky, const char* stage, bool draft) {
+    Device();
+    const SkyUniforms uniforms = UniformsFor(sky);
+    const uint32_t size = draft ? 512 : 448 * RenderScale() > 1100 ? 2048 : 1024;
+    const bool replaced = ReplacementsOn();
+    uint64_t key = Mix(0xCBF29CE484222325ull, &uniforms, sizeof(uniforms));
+    key = Mix(key, &size, sizeof(size));
+    key = Mix(key, &replaced, sizeof(replaced));
+    for (const NativeTexture& t : g_faces) {
+        key = Mix(key, ADDR_TO_PTR(const uint8_t, t.texels), TextureLevelSize(t.format, t.width, t.height));
+    }
+    if (g_kept != nullptr && g_kept->key == key && !g_kept->dropped && !(Finished(*g_kept) && g_kept->failed)) {
+        return g_kept;  // a restart, or the stage before had the same
+    }
+    NSMutableArray<id<MTLTexture>>* faces = [NSMutableArray array];
+    for (const NativeTexture& t : g_faces) {
+        id<MTLTexture> texture = nil;
+        id<MTLSamplerState> sampler = nil;
+        bool bicubic = false;
+        if (!TextureFor(t, &texture, &sampler, &bicubic)) {
+            return nullptr;
+        }
+        [faces addObject:texture];
+    }
+    auto job = std::make_shared<Job>();
+    job->key = key;
+    job->stage = stage;
+    job->uniforms = uniforms;
+    job->faces = faces;
+    job->size = size;
+    job->draft = draft;
+    job->done = dispatch_group_create();
+    dispatch_group_async(job->done, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        job->failed = !DrawTiles(*job);
+        job->faces = nil;
+    });
+    return job;
+}
+
+// Takes what the editor asked for, and puts up what's been drawn for it.
+void TakePreview() {
+    if (g_next != nullptr && Finished(*g_next)) {
+        if (!g_next->failed) {
+            g_sky = g_kept = g_next;
+        }
+        g_next.reset();
+    }
+    std::lock_guard lock(g_askedLock);
+    if (!g_asked.any || !g_haveFaces) {
+        return;
+    }
+    if (g_next != nullptr) {
+        if (g_next->draft) {
+            return;  // it's quick, and has to be seen now and then
+        }
+        Drop(g_next);
+    }
+    g_asked.any = false;
+    if (!g_asked.drawn) {
+        g_sky.reset();
+        return;
+    }
+    g_next = Start(g_asked.sky, g_asked.stage.c_str(), g_asked.draft);
+}
+
 }  // namespace
 
 void CompileSky(id<MTLDevice> device) {
@@ -300,50 +402,35 @@ void CompileSky(id<MTLDevice> device) {
 }
 
 void SetSky(const Sky* sky, const char* stage) {
-    if (sky == nullptr || !g_haveFaces) {
-        g_sky.reset();
-        return;
+    g_skiesSet++;
+    {
+        std::lock_guard lock(g_askedLock);
+        g_asked.any = false;
     }
-    Device();
-    const SkyUniforms uniforms = UniformsFor(*sky);
-    const uint32_t size = 448 * RenderScale() > 1100 ? 2048 : 1024;
-    const bool replaced = ReplacementsOn();
-    uint64_t key = Mix(0xCBF29CE484222325ull, &uniforms, sizeof(uniforms));
-    key = Mix(key, &size, sizeof(size));
-    key = Mix(key, &replaced, sizeof(replaced));
-    for (const NativeTexture& t : g_faces) {
-        key = Mix(key, ADDR_TO_PTR(const uint8_t, t.texels), TextureLevelSize(t.format, t.width, t.height));
-    }
-    if (g_kept != nullptr && g_kept->key == key && !g_kept->dropped && !(Finished(*g_kept) && g_kept->failed)) {
-        g_sky = g_kept;  // a restart, or the stage before had the same
-        return;
-    }
-    NSMutableArray<id<MTLTexture>>* faces = [NSMutableArray array];
-    for (const NativeTexture& t : g_faces) {
-        id<MTLTexture> texture = nil;
-        id<MTLSamplerState> sampler = nil;
-        bool bicubic = false;
-        if (!TextureFor(t, &texture, &sampler, &bicubic)) {
-            g_sky.reset();
-            return;
-        }
-        [faces addObject:texture];
-    }
+    Drop(g_next);
     g_sky.reset();
-    Drop(g_kept);
-    auto job = std::make_shared<Job>();
-    job->key = key;
-    job->stage = stage;
-    job->uniforms = uniforms;
-    job->faces = faces;
-    job->size = size;
-    job->done = dispatch_group_create();
-    g_sky = g_kept = job;
-    dispatch_group_async(job->done, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        job->failed = !DrawTiles(*job);
-        job->faces = nil;
-    });
+    if (sky != nullptr && g_haveFaces) {
+        std::shared_ptr<Job> job = Start(*sky, stage, false);
+        if (job != g_kept) {
+            Drop(g_kept);
+            g_kept = job;
+        }
+        g_sky = job;
+    }
 }
+
+void PreviewSky(const Sky* sky, const char* stage, bool draft) {
+    std::lock_guard lock(g_askedLock);
+    g_asked.any = true;
+    g_asked.drawn = sky != nullptr;
+    g_asked.draft = draft;
+    g_asked.sky = sky != nullptr ? *sky : Sky();
+    g_asked.stage = stage;
+}
+
+uint32_t SkiesSet() { return g_skiesSet; }
+void SetSkyHidden(bool hidden) { g_hidden = hidden; }
+bool SkyHidden() { return g_hidden; }
 
 void ResetSky() {
     if (g_kept != nullptr) {
@@ -352,6 +439,7 @@ void ResetSky() {
         }
         dispatch_group_wait(g_kept->done, DISPATCH_TIME_FOREVER);
     }
+    Drop(g_next);
     g_sky.reset();
     g_haveFaces = false;
 }
@@ -370,7 +458,10 @@ extern "C" void NativeSkyFaces(const NativeTexture* const faces[6]) {
     }
 }
 
-extern "C" int NativeSkyReady(void) { return Ready() ? 1 : 0; }
+extern "C" int NativeSkyReady(void) {
+    TakePreview();
+    return !g_hidden && Ready() ? 1 : 0;
+}
 
 extern "C" void NativeSkyDraw(const float view[3][4]) {
     MTLViewport viewport = {};

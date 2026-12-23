@@ -26,9 +26,18 @@
 
 namespace frontline::sky {
 
+// A field of render::Sky, as the file names it.
+struct Field {
+    const char* name;
+    int count;  // 1, 2, or 3 for a color or a direction
+    float* (*at)(render::Sky&);
+};
+constexpr int kNumFields = 21;
+extern const Field kFields[kNumFields];
+
 struct Entry {
     std::string same;     // another stage's name, or "original"; else empty
-    unsigned fields = 0;  // which of the fields it sets, a bit each
+    unsigned fields = 0;  // which of kFields it sets, a bit each
     render::Sky values;
 };
 
@@ -40,7 +49,15 @@ struct File {
 // The file, or an empty one if there's none; false with `error` if there is one
 // and it can't be read.
 bool Read(File& file, std::string& error);
+// Saves it where the editor saves (false with `error` if it can't).
+bool Write(const File& file, std::string& error);
 
+// The entry stage `key` ("6_1", or "6_1.night") gets its sky from, and `*from`
+// its name: its own, its day's, or the one either names. Null for the disc's.
+Entry* EntryFor(File& file, const std::string& key, std::string* from);
+
+// An entry's sky, with the default's for what it leaves out.
+render::Sky SkyOf(const File& file, const Entry& entry);
 // The stage's sky from `file`; false for the disc's.
 bool Resolve(const File& file, int mission, int stage, render::Sky* out);
 

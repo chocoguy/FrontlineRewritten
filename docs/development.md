@@ -73,6 +73,7 @@ The code in `game/` and `sdk/` is ours to change directly; there's no GameCube b
   python3 tools/codecheck.py compare build/codecheck/before.json build/codecheck/after.json
   ```
 - **Sound:** record a run with `FRONTLINE_AUDIO_DUMP=<file.wav>`, headless too. `FRONTLINE_SOUND_TRACE=1` says where each sound is and what the walls, the distance and the room do to it. What to compare with and how is in [0009](architecture/0009-sound.md). How loud each stage is: `content/levels/sound.json`.
+- **Skies:** `python3 tools/sky_survey.py [stages]` draws each stage's sky beside the disc's into `build/sky_survey/index.html`, and fails on a seam or a change in brightness that's too big. `FRONTLINE_SKY=original` brings the disc's back. The skies are in `content/levels/sky.json`; how they work is in [0010](architecture/0010-sky.md).
 - **Behavior:** play it in the app. Headless traces help find out why (`FRONTLINE_AI_TRACE`, `FRONTLINE_WEAPON_TRACE`, `FRONTLINE_REGEN_TRACE`, `FRONTLINE_GRENADE_TRACE`, `FRONTLINE_HIT_TRACE`, and `FRONTLINE_SHOT_TRACE` for how well enemies shoot, in view and out of it).
 
 ## Tools
@@ -86,6 +87,7 @@ The code in `game/` and `sdk/` is ours to change directly; there's no GameCube b
 | `tools/drawcheck.py` | Names what drawing changed, from logs made with `FRONTLINE_DRAW_CHECK=1` (`smoke.py --draw-check` runs it) |
 | `tools/codecheck.py` | The code comparison above |
 | `tools/picture_diff.py` | How much two pictures differ, for comparing two builds' renderers |
+| `tools/sky_survey.py` | Every stage's sky before and after, with seams and brightness checked (above) |
 | `tools/render_bench.py` | What drawing costs, by stage, standing still and in a scripted fight ([renderer-plan.md](port/renderer-plan.md)) |
 | `tools/bsdis.py` | Disassembles the level scripts (`.cbs`/`.sin`) |
 | `tools/bpd.py` | Reads a level's placed objects (`.bpd`) |

@@ -136,6 +136,9 @@ enum Settings {
     static let ambientOcclusion = "ambientOcclusion"
     /// Gunfire and explosions light what's around them.
     static let flashLights = "flashLights"
+    /// The sky the GPU draws for each stage as it loads, not the disc's
+    /// painted one (on if unset).
+    static let realisticSky = "realisticSky"
     /// Unfair AI: Hard's enemies aim perfectly, sense everything, press the
     /// attack, punch rapidly up close and have three times the health.
     static let unfairAI = "unfairAI"
@@ -159,6 +162,11 @@ enum Settings {
     static let defaultMsaa = 4
     static let defaultFastSmoke = true
     static let defaultBicubicTextures = true
+    static let defaultRealisticSky = true
+
+    static func realisticSky(_ defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: realisticSky) == nil ? defaultRealisticSky : defaults.bool(forKey: realisticSky)
+    }
 
     static func bicubicTextures(_ defaults: UserDefaults) -> Bool {
         defaults.object(forKey: bicubicTextures) == nil ? defaultBicubicTextures
@@ -207,6 +215,7 @@ enum Settings {
         FrontlineSetBicubicTextures(bicubicTextures(defaults))
         FrontlineSetAmbientOcclusion(defaults.bool(forKey: ambientOcclusion))
         FrontlineSetFlashLights(defaults.bool(forKey: flashLights))
+        FrontlineSetRealisticSky(realisticSky(defaults))
         FrontlineSetUnfairAI(defaults.bool(forKey: unfairAI))
         FrontlineSetTimeOfDay(Int32(defaults.string(forKey: timeOfDay) == "night" ? 1 : 0))
         FrontlineSetPictureSize(Float(pictureSize(defaults)))

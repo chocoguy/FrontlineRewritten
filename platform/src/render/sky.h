@@ -48,6 +48,17 @@ struct Sky {
 // must have come.
 void SetSky(const Sky* sky, const char* stage);
 
+// The level editor's, from any thread: the same, from one of the next frames on.
+// The sky before stays until the new one is drawn; if they come faster than that,
+// only the last counts. `draft`: a small, quick one, for while a slider moves.
+void PreviewSky(const Sky* sky, const char* stage, bool draft);
+// Counts the skies set by the game: a stage's start or restart, which puts a
+// preview away.
+uint32_t SkiesSet();
+// Shows the disc's instead for now, to compare.
+void SetSkyHidden(bool hidden);
+bool SkyHidden();
+
 // Rebooting: one being drawn is given up.
 void ResetSky();
 

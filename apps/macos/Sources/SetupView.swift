@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The setup screen before the game starts: the picture (render resolution,
-/// widescreen, anti-aliasing, draw distance, lighting) and Unfair AI. The
+/// widescreen, anti-aliasing, draw distance, sky, lighting) and Unfair AI. The
 /// choices hold for the whole run, since the game can't change them once it's
 /// running.
 struct SetupView: View {
@@ -18,6 +18,7 @@ struct SetupView: View {
     @AppStorage(Settings.bicubicTextures) private var bicubic = Settings.defaultBicubicTextures
     @AppStorage(Settings.ambientOcclusion) private var occlusion = false
     @AppStorage(Settings.flashLights) private var flashLights = false
+    @AppStorage(Settings.realisticSky) private var realisticSky = Settings.defaultRealisticSky
     @AppStorage(Settings.unfairAI) private var unfairAI = false
     @AppStorage(Disc.key) private var discFolder = ""
 
@@ -58,6 +59,10 @@ struct SetupView: View {
                         ForEach(Settings.timesOfDay, id: \.value) { time in
                             Text(time.name).tag(time.value)
                         }
+                    }
+                    Picker("Sky", selection: $realisticSky) {
+                        Text("Original").tag(false)
+                        Text("Realistic").tag(true)
                     }
                     Picker("Lighting", selection: $corrected) {
                         Text("Original").tag(false)
@@ -114,7 +119,7 @@ struct SetupView: View {
             .formStyle(.grouped)
             // Scrolls only when the window is too short for all of it.
             .frame(width: 480)
-            .frame(minHeight: 300, idealHeight: 700, maxHeight: 700)
+            .frame(minHeight: 300, idealHeight: 738, maxHeight: 738)
 
             Button(action: play) {
                 Text("Play").frame(width: 120)
