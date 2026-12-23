@@ -201,9 +201,6 @@ int SNDBANKI_playtimbre(int bankIndex, int patchIndex, void* bank, SNDPLAYOPTS* 
             voice->chanAzimuth[i] = header->azimuth[i];
         }
         voice->unk_0x53 = opts->drylevel;
-        voice->fxSend[0] = header->unk_0x16;
-        voice->fxLevel[0] = fx;
-        SNDI_calcfxlevel(0, v);
         iSNDcalcvol(v);
         if (SNDPLATFORM_playtimbre(header, bank, v, opts->timemult, opts->unk_0x12, opts->lowpass, opts->highpass) >= 0) {
             break;

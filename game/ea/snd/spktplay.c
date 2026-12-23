@@ -110,9 +110,7 @@ extern "C" int SNDPKTPLAY_start(int player, SNDSAMPLEFORMAT* format, SNDSAMPLEAT
         voice->envNumSegs = 1;
         voice->envSeg = 0;
         voice->unk_0x52 = 0;
-        voice->fxSend[0] = attr->unk_0x5;
         voice->unk_0x53 = opts->drylevel;
-        voice->fxLevel[0] = opts->fxlevel;
         voice->unk_0x76 = attr->unk_0x6 * 100;
         voice->unk_0x22 = 0;
         voice->unk_0x23 = 0;
@@ -133,7 +131,6 @@ extern "C" int SNDPKTPLAY_start(int player, SNDSAMPLEFORMAT* format, SNDSAMPLEAT
         voice->linearPitch = 0;
         iSNDcalcpitch(v);
         iSNDcalcvol(v);
-        SNDI_calcfxlevel(0, v);
         result = SNDPLATFORM_packetplay(player, v, opts->timemult, opts->unk_0x12, opts->lowpass,
                                         opts->highpass, format, attr->data);
         if (result >= 0) {

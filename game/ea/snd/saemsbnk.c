@@ -149,25 +149,8 @@ void SNDAEMSI_updateplayerbank(AEMSCOMPDYNAMICPLAYER* d) {
             voice->distance = d->distance;
             SNDPLATFORM_set3dpos(v);
         }
-        if (d->in[5] != d->fx) {
-            d->fx = AEMS_clamp7fff(d->in[5]);
-            voice->fxLevel[0] = d->fx >> 8;
-            SNDI_calcfxlevel(0, v);
-            SNDPLATFORM_setfxlevel(v, 0);
-        }
-        if (d->in[8] != d->lowpass) {
-            d->lowpass = AEMS_clampu16(d->in[8]);
-            SNDPLATFORM_lowpass(v, d->lowpass);
-        }
-        if (d->in[9] != d->highpass) {
-            d->highpass = AEMS_clampu16(d->in[9]);
-            SNDPLATFORM_highpass(v, d->highpass);
-        }
-        if (d->in[1] != d->timemult) {
-            d->timemult = AEMS_clampu16(d->in[1]);
-            voice->timeMult = d->timemult;
-            SNDPLATFORM_timemult(v, d->timemult);
-        }
+        // Rewritten: no reverb, filters or time stretch (in[5], 8, 9 and 1): no
+        // module on the disc drives them (tools/audio.py).
         if ((ADDR_TO_PTR(MODULEBANK, comp->p[1]))->version >= 9 && d->in[10] != d->dry) {
             d->dry = AEMS_clamp7fff(d->in[10]);
             SNDCTRL_drylevel(d->handle, (s8)(d->dry >> 8));

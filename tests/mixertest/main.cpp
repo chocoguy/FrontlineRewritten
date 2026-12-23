@@ -12,22 +12,15 @@
 #include <vector>
 
 #include "mixer.h"
+#include "speakers.h"
+#include "test.h"
 
 using namespace frontline::sound;
 
-namespace {
-
 int g_failures;
+void EngineChecks();  // engine.cpp
 
-#define EXPECT(cond, ...)                      \
-    do {                                       \
-        if (!(cond)) {                         \
-            std::printf("  FAIL %s: ", #cond); \
-            std::printf(__VA_ARGS__);          \
-            std::printf("\n");                 \
-            g_failures++;                      \
-        }                                      \
-    } while (0)
+namespace {
 
 // The speakers' buffers.
 struct Out {
@@ -484,6 +477,69 @@ void FullQueue() {
     EXPECT(m->Ended(1), "an empty sound plays on");
 }
 
+void Speakers() {
+    std::printf("speakers\n");
+    enum { L = 1, R, C, LFE, LS, RS, LSD = 10, RSD, RL = 33, RR };
+    auto plan = [](std::vector<uint32_t> labels, bool surround = true) {
+        return PlanOutput(44100, labels.data(), (int)labels.size(), surround);
+    };
+    auto is = [](const Output& o, std::vector<int> speakers, bool center) {
+        if (!o.surround || o.center != center || o.channels != (int)speakers.size() || o.rate != 44100) {
+            return false;
+        }
+        for (size_t i = 0; i < speakers.size(); i++) {
+            if (o.speaker[i] != speakers[i]) {
+                return false;
+            }
+        }
+        return true;
+    };
+    enum { kL, kR, kC, kSub, kBL, kBR };
+    EXPECT(is(plan({L, R, C, LFE, LS, RS}), {kL, kR, kC, kSub, kBL, kBR}, true), "5.1");
+    EXPECT(is(plan({L, R, LFE, C, LS, RS}), {kL, kR, kSub, kC, kBL, kBR}, true), "5.1 as some HDMI has it");
+    EXPECT(is(plan({L, C, R, LS, RS, LFE}), {kL, kC, kR, kBL, kBR, kSub}, true), "5.1 as films have it");
+    EXPECT(is(plan({L, R, C, LFE, LS, RS, RL, RR}), {kL, kR, kC, kSub, kBL, kBR, -1, -1}, true), "7.1");
+    EXPECT(is(plan({L, R, C, LFE, RL, RR, LSD, RSD}), {kL, kR, kC, kSub, -1, -1, kBL, kBR}, true), "7.1 by other names");
+    EXPECT(is(plan({L, R, C, LFE, RL, RR}), {kL, kR, kC, kSub, kBL, kBR}, true), "5.1 with the pair behind");
+    EXPECT(is(plan({L, R, LS, RS}), {kL, kR, kBL, kBR}, false), "four speakers");
+    EXPECT(!plan({L, R}).surround && plan({L, R}).channels == 2, "stereo");
+    EXPECT(!plan({}).surround, "a device that says nothing");
+    EXPECT(!plan({L, R, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF}).surround, "a studio interface");
+    EXPECT(!plan({L, R, C, LFE, LS, 0}).surround, "one speaker behind only");
+    EXPECT(!plan({L, R, C, LFE, LS, RS}, false).surround, "not asked for");
+    EXPECT(plan({L, R, C, LFE, LS, RS}) == plan({L, R, C, LFE, LS, RS}), "equal");
+    EXPECT(!(plan({L, R, C, LFE, LS, RS}) == plan({L, R, LFE, C, LS, RS})), "not equal");
+
+    // Panning: each speaker alone at its own place, constant power between.
+    const struct {
+        double degrees;
+        int speaker;
+    } kAt[] = {{0, kC}, {30, kR}, {110, kBR}, {250, kBL}, {-110, kBL}, {330, kL}, {-30, kL}, {360, kC}, {750, kR}};
+    float pan[kSpeakers];
+    for (const auto& at : kAt) {
+        PanAround(at.degrees, pan);
+        for (int s = 0; s < kSpeakers; s++) {
+            EXPECT(std::fabs(pan[s] - (s == at.speaker)) < 1e-6f, "%.0f degrees: speaker %d has %f", at.degrees, s, pan[s]);
+        }
+    }
+    float before[kSpeakers];
+    PanAround(-1, before);
+    for (int d = 0; d < 720; d++) {
+        PanAround(d, pan);
+        double power = 0;
+        float jump = 0;
+        for (int s = 0; s < kSpeakers; s++) {
+            power += pan[s] * pan[s];
+            jump = std::max(jump, std::fabs(pan[s] - before[s]));
+        }
+        EXPECT(std::fabs(power - 1) < 1e-6, "%d degrees: power %f", d, power);
+        EXPECT(jump < 0.06f, "%d degrees: jumps by %f", d, jump);
+        std::memcpy(before, pan, sizeof(pan));
+    }
+    PanAround(180, pan);
+    EXPECT(std::fabs(pan[kBL] - pan[kBR]) < 1e-6f && pan[kBL] > 0.7f, "straight behind: %f %f", pan[kBL], pan[kBR]);
+}
+
 }  // namespace
 
 int main() {
@@ -493,9 +549,11 @@ int main() {
     Gains();
     Streams();
     Quality();
+    Speakers();
     FullQueue();
     Threads();
     ThreadedStream();
+    EngineChecks();
     std::printf(g_failures == 0 ? "all passed\n" : "%d failed\n", g_failures);
     return g_failures != 0;
 }

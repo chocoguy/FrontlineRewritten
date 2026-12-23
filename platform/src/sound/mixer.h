@@ -2,8 +2,8 @@
 // at the output's rate. Plain C++, so it's tested without the game
 // (tests/mixertest).
 //
-// Two threads at most: the game's (every call but Render) and the one that
-// mixes (Render). Commands and streams' samples go one way through queues with
+// Two threads at most: the game's and the one that mixes (or two that take
+// turns at it, under a lock: engine.h). Commands and streams' samples go one way through queues with
 // one writer and one reader; how far each voice has played comes back in an
 // atomic word. Neither side waits or allocates. The object is big (about 4 MB):
 // keep it in static memory.
@@ -45,8 +45,20 @@ public:
     // Carries out the waiting commands without mixing.
     void Commands();
 
+    // Another output rate; what plays goes on. On the mixing side.
+    void SetRate(double rate);
+
     // Silence, with empty queues. Neither side may be running.
     void Reset();
+
+    // Mixing side: how many voices play, and how long starts waited for the
+    // mixer since the last call (ms).
+    int Playing() const;
+    struct Waits {
+        int count;
+        double sum, most;
+    };
+    Waits TakeWaits();
 
 private:
     static constexpr int kBlock = 64;  // frames mixed at a time
@@ -69,7 +81,10 @@ private:
         uint32_t serial;    // kStart
         uint32_t ringRead;  // kStart: where a stream's samples begin
         union {
-            NativeSound sound;
+            struct {
+                NativeSound sound;
+                int64_t asked;  // when (ns)
+            };
             float volume;
             float pan[kSpeakers];
             double rate;
@@ -85,6 +100,7 @@ private:
         int lead;      // silence left before the first sample
         int position;  // the sample being heard; below 0 in the lead
         int samples, loopStart, loopEnd;
+        double rate;
         uint64_t phase, step;  // 32.32
         int silent;            // a stream's: how many of the buffer's last samples are no data
         int have;              // samples in the buffer; the one at the position is kBefore in
@@ -109,7 +125,8 @@ private:
     void MixTail(Voice& v, float* const* speakers, int offset, int frames);
     void Publish(Voice& v, int index, bool ended);
 
-    const double m_rate;
+    double m_rate;
+    Waits m_waits = {};
     const Resampling m_resampling;
 
     Voice m_voices[kVoices];

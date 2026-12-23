@@ -131,9 +131,6 @@ int SNDSTRMI_parseheader(int stream, STREAMCHUNKHDR* chunk) {
     }
     if (s->state != 1) {
         s->voice = SNDPKTPLAY_start(s->player, &s->format, &s->attr, &s->opts);
-        if (s->filter.unk_0x10 != NULL) {
-            SNDCTRL_filteradd(s->voice, &s->filter);
-        }
         s->state = 1;
     }
     return 0;
@@ -222,9 +219,6 @@ void SNDSTRMI_service() {
             s->newAttr.data[0] = NULL;
             SNDPKTPLAY_stop(s->player);
             s->voice = SNDPKTPLAY_start(s->player, &s->format, &s->attr, &s->opts);
-            if (s->filter.unk_0x10 != NULL) {
-                SNDCTRL_filteradd(s->voice, &s->filter);
-            }
             s->state = 1;
         }
         if (SNDSTRMI_isheld(s)) {

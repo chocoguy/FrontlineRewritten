@@ -14,8 +14,8 @@ Hand-maintained. Plan approved 2026-12-22. One mixer of ours replaces the emulat
 |---|---|---|
 | E5.0 | The survey, a kept build with recordings, Surround's lost sounds | done 2026-12-22 |
 | E5.1 | The new mixer, beside the old ones, compared with them | done 2026-12-22 |
-| E5.2 | Switch over; AX and EA's mixer go | |
-| E5.3 | Real 5.1 | |
+| E5.2 | Switch over; AX and EA's mixer go | done 2026-12-22 |
+| E5.3 | Real 5.1 | done 2026-12-22, not heard on real speakers |
 | E5.4 | Sounds stay put when the player turns | |
 | E5.5 | A stage's speech banks load up front (left from E4) | |
 | E5.6 | Walls and distance | |
@@ -123,3 +123,81 @@ The old AX mixer's resampling overflowed 32 bits between two samples far apart, 
 - `FRONTLINE_MIXER_TRACE=1` names each frame that's off by more than 8 (of 32,768).
 - `FRONTLINE_MIXER_DUMP=<prefix>` records both mixers side by side (`native.cpp` has the format). It writes about 1.5 MB a second.
 - `FRONTLINE_RESAMPLE=linear|sinc` overrides the resampler.
+
+## E5.2: the new mixer alone (2026-12-22)
+
+The game plays through the new mixer, on the output device's own thread and at its own rate. The emulated sound chip, EA's CPU mixer and everything only they used are gone: 63 of the sound library's source files and their headers. The switches to compare the two (`FRONTLINE_MIXER` and its like, `FRONTLINE_RESAMPLE`) went with them; `build/e5.1-reference` still has both.
+
+### How it runs
+
+- **`output.cpp`** opens Core Audio's output unit. Its thread asks for each buffer as the device needs it, and the mixer makes it there and then. Nothing is queued ahead, so a busy game or a slow frame can't leave a gap.
+- **`engine.cpp`** is what that thread runs: the mixer, the fold to two speakers, the limiter, and the recording and log.
+- **`clock.cpp`** gives EA's library its tick on the game's side, 100 times a second.
+- **When no device asks for sound** (headless, or it's gone or stalled for 200 ms) the clock mixes instead, unheard. Sounds have to go on ending, because scripts wait for them.
+- **Another device or rate** (headphones, AirPods): the unit is set up again on a queue of its own. A Mac that starts without any output gets sound once there is one.
+- **One lock** keeps apart a render, a change of rate, and letting go of a bank's samples. The game holds it for microseconds, and it lends the holder the waiting thread's priority. The game's ordinary calls don't take it.
+- **`snddrv.c`** is the whole driver now. Any of 64 voices plays any sound: before, speech, music and streams shared 8 and the other effects had 48.
+- **The limiter** works in float at any rate, with one gain for up to six channels. Same ceiling, lookahead and release as before.
+- **`aram.cpp`** keeps the sample memory, which animations use too.
+
+### Measured
+
+| | Before | Now |
+|---|---|---|
+| Waiting in our own code | 50 ms of buffer, 5–10 ms for the mixer | 5 ms on average, 11 at most |
+| Output rate | 32 kHz, converted by the system | the device's (48 kHz here) |
+| To mix a 10.7 ms buffer | | 0.1–0.3 ms, on the device's thread |
+
+The device's own buffer (10.7 ms) and the limiter's lookahead (1.5 ms) come on top. Movies' sound should also sit closer to the picture, since the game never knew about those 50 ms.
+
+### Checked
+
+- **On the real output device, silenced:** 1_1 and 6_2 for 30 s each, 94 buffers a second without a late one; a level change in each of four runs; and the output reopened in the middle of a level.
+- **Loudness** against E5.1's new mixer: within 0.2 dB in 1_1 and 6_2.
+- **`mixertest`** also runs the engine with a pretend device: four rates, a rate that changes under a sound, a device that stalls and comes back, and samples freed while it mixes. Under the Thread Sanitizer too, which does notice when the lock is taken out.
+- **`limitertest`** at 32 to 192 kHz and one to six channels.
+- **The ten test programs, and `smoke.py`** on the menus and all 19 stages.
+- The iOS and tvOS output compiles; it hasn't been run.
+- **Not checked:** by ear, and really changing devices (plugging in headphones, connecting AirPods).
+
+### Switches
+
+- `FRONTLINE_AUDIO=silent` runs the output device but plays silence; headless too, which otherwise opens none.
+- `FRONTLINE_AUDIO_LOG=1` now says how long new sounds waited, and how steadily the device asked. `FRONTLINE_AUDIO_TRACE=1` prints each sound's start.
+- `FRONTLINE_AUDIO_DUMP=<file.wav>`, `FRONTLINE_NO_AUDIO=1` and `FRONTLINE_LIMITER=off` work as before. The recording is at the device's rate.
+
+## E5.3: real 5.1 (2026-12-22)
+
+With the menu's **Surround** and an output that has speakers in front and behind, the game plays in 5.1. Otherwise Surround sounds exactly like Stereo: sounds are panned for two speakers, not mixed down from six.
+
+- **Which outputs count:** those whose channels the system labels as left, right and a surround pair (`PlanOutput`, `platform/src/sound/speakers.cpp`): 5.1 in any order, 7.1 (its side pair), and four speakers, where the center's share goes to left and right. HDMI devices say so themselves; others are set up in Audio MIDI Setup → Configure Speakers. A studio interface with many plain channels stays stereo.
+- **Placed sounds** go between the two nearest speakers at constant power: center 0°, front pair ±30°, back pair ±110°.
+- **Everything else stays in front:** music, movies and other stereo sounds in left and right; menus and the player's own gun between those two, not in the center speaker. They're the ones at azimuth 0 exactly, until E5.4 tags sounds properly.
+- **The subwoofer channel is silent.** Receivers send it the bass they take from the other speakers.
+- **The setting takes hold at once** now, in the middle of a level too, and so does a change of device. EA's library itself always works in stereo; `snddrv.c` places the sounds.
+
+### Checked
+
+- **A test sound around the player** in 1_1, recorded in six channels, at eight angles. The level's own sound is taken out:
+
+  | Degrees to the right | L | R | C | Back L | Back R |
+  |---|---|---|---|---|---|
+  | 45 | 769 | 15235 | 0 | 0 | 5193 |
+  | 90 | 266 | 5799 | 0 | 0 | 19572 |
+  | 135 | 0 | 521 | 0 | 5899 | 20482 |
+  | 180 | 0 | 814 | 0 | 15240 | 15242 |
+  | 225 | 940 | 944 | 0 | 20729 | 5972 |
+  | 270 | 6373 | 521 | 0 | 19923 | 0 |
+  | 315 | 16130 | 0 | 0 | 5256 | 0 |
+
+  Dead ahead it's between left and right, being at azimuth 0.
+- **`mixertest`:** seven speaker layouts and five that must stay stereo, the pan all the way round, and what each speaker gets with six, without a center, and with two.
+- **Core Audio** takes a channel for each speaker: tried on a temporary four-channel device made of this Mac's two outputs.
+- **Switching to Surround** in the middle of a level.
+- **The ten test programs, and `smoke.py`** on the menus and all 19 stages; 1_1, 3_3, 6_1 and 6_2 again in 5.1; and 6_2 with Surround on this Mac's own output, which stays stereo.
+- **Not checked:** on real 5.1 speakers. This Mac has only stereo outputs.
+
+### Switches
+
+- `FRONTLINE_SPEAKERS=6`, headless: the output has 5.1. With `FRONTLINE_SOUND_MODE=surround` the game uses it, and `FRONTLINE_AUDIO_DUMP` records six channels.
+- `FRONTLINE_SOUND_CIRCLE=round` plays an impact 5 m from the player every second, going round him to the right 45° at a time; a number keeps it at that many degrees. In the app it's a speaker test.

@@ -188,7 +188,6 @@ set(FRONTLINE_GAME_SOURCES
     audio/MusicStreams.c
     audio/Sound.cpp
     audio/Speak.cpp
-    audio/VoiceDriver.cpp
     audio/SoundSchedule.cpp
     audio/SoundTable.cpp
     # ui/
@@ -307,8 +306,6 @@ set(FRONTLINE_GAME_SOURCES
     ea/sys/timer.cpp
     ea/sys/timerthread.cpp
     # ea/snd/
-    ea/snd/coda.cpp
-    ea/snd/eaxadecf.cpp
     ea/snd/s3dlow.c
     ea/snd/saems.c
     ea/snd/saemsamb.c
@@ -330,73 +327,27 @@ set(FRONTLINE_GAME_SOURCES
     ea/snd/sbplay.c
     ea/snd/sbremove.c
     ea/snd/sbvalid.c
-    ea/snd/scalcfx.c
     ea/snd/sclcptch.c
     ea/snd/sclnt100.c
-    ea/snd/scrsfl.c
-    ea/snd/sctlfilt.c
     ea/snd/sctrldry.cpp
     ea/snd/sdata.c
-    ea/snd/sdecmut.c
-    ea/snd/sdfx.c
-    ea/snd/sdspmix.c
-    ea/snd/seffect.c
     ea/snd/sexithndl.c
-    ea/snd/sfamplf.c
-    ea/snd/sfbpffir8.c
-    ea/snd/sfecho.c
-    ea/snd/sfft24.c
-    ea/snd/sfhpffir8.c
-    ea/snd/sfilter.c
-    ea/snd/sfir.c
-    ea/snd/sfir8.c
-    ea/snd/sflpf.c
-    ea/snd/sflpffir8.c
-    ea/snd/sfmixer.c
-    ea/snd/sfreson.c
-    ea/snd/sfrsf.c
-    ea/snd/sfsplit.c
-    ea/snd/sfsrc.c
-    ea/snd/sfxlevel.c
-    ea/snd/sfxrev.c
-    ea/snd/sfxrevc.c
     ea/snd/sgetdata.c
     ea/snd/sgetpvol.c
     ea/snd/sgettag.c
-    ea/snd/shipass.c
-    ea/snd/sinit16.c
-    ea/snd/sinitut.c
-    ea/snd/sinitxa.c
     ea/snd/slib.c
     ea/snd/slinklst.c
-    ea/snd/slinkmix.c
-    ea/snd/slowpass.c
     ea/snd/smasterv.c
     ea/snd/smath64.c
     ea/snd/smemcpy.c
     ea/snd/smemhigh.cpp
     ea/snd/smemman.c
-    ea/snd/smixc.c
-    ea/snd/smixer.c
-    ea/snd/smixfram.c
-    ea/snd/smixfx.c
-    ea/snd/smixhip.c
-    ea/snd/smixlowp.c
-    ea/snd/smixptch.c
-    ea/snd/smixtmul.c
-    ea/snd/smixvec.c
     ea/snd/snddrv.c
-    ea/snd/SNDI_cos.c
-    ea/snd/SNDI_findprime.c
-    ea/snd/SNDI_mult16.c
-    ea/snd/SNDI_root1x.c
-    ea/snd/SNDI_sin.c
     ea/snd/sover.c
     ea/snd/spantoaz.c
     ea/snd/spat2hdr.c
     ea/snd/spatkey.c
     ea/snd/spitch.c
-    ea/snd/spktctoh.c
     ea/snd/spktplay.c
     ea/snd/splysdef.c
     ea/snd/spoutlat.c
@@ -410,12 +361,9 @@ set(FRONTLINE_GAME_SOURCES
     ea/snd/sst3dpos.c
     ea/snd/sstautov.c
     ea/snd/sstcrtap.c
-    ea/snd/sstfxlev.c
     ea/snd/sstgetpv.c
     ea/snd/sstgetrp.c
-    ea/snd/ssthighp.c
     ea/snd/ssthold.c
-    ea/snd/sstlowp.c
     ea/snd/sstop.c
     ea/snd/sstopall.c
     ea/snd/sstovrhd.c
@@ -426,27 +374,15 @@ set(FRONTLINE_GAME_SOURCES
     ea/snd/sstrstat.c
     ea/snd/sstsetgl.c
     ea/snd/sststat.c
-    ea/snd/ssttmul.c
     ea/snd/sstvol.c
     ea/snd/ssysinit.c
     ea/snd/ssysreal.c
     ea/snd/ssysserv.c
     ea/snd/stagpat.c
-    ea/snd/stimemul.c
     ea/snd/stimerem.c
     ea/snd/stpparse.c
-    ea/snd/stretch.c
-    ea/snd/supf.c
-    ea/snd/suplf.c
-    ea/snd/supmutf.c
-    ea/snd/supmutpf.c
-    ea/snd/suppf.c
-    ea/snd/supxaf.cpp
-    ea/snd/supxalf.cpp
-    ea/snd/supxapf.cpp
     ea/snd/susercb.c
     ea/snd/svol.c
-    ea/snd/sx87d16.c
     # msl/
     msl/qsort.c
     msl/rand.c
@@ -477,71 +413,25 @@ set(FRONTLINE_GAME_CXX_C_SOURCES
     ea/snd/sbplay.c
     ea/snd/sbremove.c
     ea/snd/sbvalid.c
-    ea/snd/scalcfx.c
     ea/snd/sclcptch.c
     ea/snd/sclnt100.c
-    ea/snd/scrsfl.c
-    ea/snd/sctlfilt.c
     ea/snd/sdata.c
-    ea/snd/sdecmut.c
-    ea/snd/sdfx.c
-    ea/snd/sdspmix.c
-    ea/snd/seffect.c
     ea/snd/sexithndl.c
-    ea/snd/sfamplf.c
-    ea/snd/sfbpffir8.c
-    ea/snd/sfecho.c
-    ea/snd/sfft24.c
-    ea/snd/sfhpffir8.c
-    ea/snd/sfilter.c
-    ea/snd/sfir.c
-    ea/snd/sfir8.c
-    ea/snd/sflpf.c
-    ea/snd/sflpffir8.c
-    ea/snd/sfmixer.c
-    ea/snd/sfreson.c
-    ea/snd/sfrsf.c
-    ea/snd/sfsplit.c
-    ea/snd/sfsrc.c
-    ea/snd/sfxlevel.c
-    ea/snd/sfxrev.c
-    ea/snd/sfxrevc.c
     ea/snd/sgetdata.c
     ea/snd/sgetpvol.c
     ea/snd/sgettag.c
-    ea/snd/shipass.c
-    ea/snd/sinit16.c
-    ea/snd/sinitut.c
-    ea/snd/sinitxa.c
     ea/snd/slib.c
     ea/snd/slinklst.c
-    ea/snd/slinkmix.c
-    ea/snd/slowpass.c
     ea/snd/smasterv.c
     ea/snd/smath64.c
     ea/snd/smemcpy.c
     ea/snd/smemman.c
-    ea/snd/smixc.c
-    ea/snd/smixer.c
-    ea/snd/smixfram.c
-    ea/snd/smixfx.c
-    ea/snd/smixhip.c
-    ea/snd/smixlowp.c
-    ea/snd/smixptch.c
-    ea/snd/smixtmul.c
-    ea/snd/smixvec.c
     ea/snd/snddrv.c
-    ea/snd/SNDI_cos.c
-    ea/snd/SNDI_findprime.c
-    ea/snd/SNDI_mult16.c
-    ea/snd/SNDI_root1x.c
-    ea/snd/SNDI_sin.c
     ea/snd/sover.c
     ea/snd/spantoaz.c
     ea/snd/spat2hdr.c
     ea/snd/spatkey.c
     ea/snd/spitch.c
-    ea/snd/spktctoh.c
     ea/snd/spktplay.c
     ea/snd/splysdef.c
     ea/snd/spoutlat.c
@@ -555,12 +445,9 @@ set(FRONTLINE_GAME_CXX_C_SOURCES
     ea/snd/sst3dpos.c
     ea/snd/sstautov.c
     ea/snd/sstcrtap.c
-    ea/snd/sstfxlev.c
     ea/snd/sstgetpv.c
     ea/snd/sstgetrp.c
-    ea/snd/ssthighp.c
     ea/snd/ssthold.c
-    ea/snd/sstlowp.c
     ea/snd/sstop.c
     ea/snd/sstopall.c
     ea/snd/sstovrhd.c
@@ -570,24 +457,15 @@ set(FRONTLINE_GAME_CXX_C_SOURCES
     ea/snd/sstrstat.c
     ea/snd/sstsetgl.c
     ea/snd/sststat.c
-    ea/snd/ssttmul.c
     ea/snd/sstvol.c
     ea/snd/ssysinit.c
     ea/snd/ssysreal.c
     ea/snd/ssysserv.c
     ea/snd/stagpat.c
-    ea/snd/stimemul.c
     ea/snd/stimerem.c
     ea/snd/stpparse.c
-    ea/snd/stretch.c
-    ea/snd/supf.c
-    ea/snd/suplf.c
-    ea/snd/supmutf.c
-    ea/snd/supmutpf.c
-    ea/snd/suppf.c
     ea/snd/susercb.c
     ea/snd/svol.c
-    ea/snd/sx87d16.c
     ui/studio/UISActionProcess.c
     ui/studio/UISEvent.c
     ui/studio/UISStack.c

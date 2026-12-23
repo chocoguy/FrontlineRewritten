@@ -90,7 +90,6 @@ extern "C" int SNDSYS_restore(void) {
     if (SNDSYS_inited() == 0) {
         return -14;
     }
-    SNDfxinitbus(0, 0, 0, -1, -1);
     if (sndgs.restoreHook0 != NULL) {
         sndgs.restoreHook0();
     }

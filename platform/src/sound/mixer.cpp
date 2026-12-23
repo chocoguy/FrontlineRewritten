@@ -1,10 +1,19 @@
 #include "mixer.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 
 namespace frontline::sound {
+
+namespace {
+
+int64_t Nanoseconds() {
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+}  // namespace
 
 Mixer::Mixer(double rate, Resampling resampling) : m_rate(rate), m_resampling(resampling) {
     BuildResampler();
@@ -22,6 +31,7 @@ void Mixer::Reset() {
     m_read.store(0, std::memory_order_relaxed);
     m_written.store(0, std::memory_order_release);
     m_lost = 0;
+    m_waits = {};
 }
 
 // The game's side ---------------------------------------------------------------
@@ -43,6 +53,7 @@ void Mixer::Start(int voice, const NativeSound& sound) {
     c.serial = ++m_serial[voice];
     c.ringRead = m_ringWritten[voice].load(std::memory_order_relaxed);
     c.sound = sound;
+    c.asked = Nanoseconds();
     Push(c);
 }
 
@@ -151,6 +162,7 @@ void Mixer::Do(const Command& c) {
         v.position = std::min(s.start, 0);
         v.lead = -v.position;
         v.phase = 0;
+        v.rate = s.rate;
         v.step = Step(s.rate);
         v.last = 0.0f;
         std::memset(v.buffer, 0, sizeof(float) * kBefore);
@@ -170,6 +182,10 @@ void Mixer::Do(const Command& c) {
         }
         v.on = true;
         Publish(v, c.voice, false);
+        const double waited = (double)(Nanoseconds() - c.asked) * 1e-6;
+        m_waits.count++;
+        m_waits.sum += waited;
+        m_waits.most = std::max(m_waits.most, waited);
         break;
     }
     case Command::kStop:
@@ -194,9 +210,31 @@ void Mixer::Do(const Command& c) {
         }
         break;
     case Command::kRate:
+        v.rate = c.rate;
         v.step = Step(c.rate);
         break;
     }
+}
+
+void Mixer::SetRate(double rate) {
+    m_rate = rate;
+    for (Voice& v : m_voices) {
+        v.step = Step(v.rate);
+    }
+}
+
+int Mixer::Playing() const {
+    int n = 0;
+    for (const Voice& v : m_voices) {
+        n += v.on;
+    }
+    return n;
+}
+
+Mixer::Waits Mixer::TakeWaits() {
+    const Waits waits = m_waits;
+    m_waits = {};
+    return waits;
 }
 
 void Mixer::Commands() {

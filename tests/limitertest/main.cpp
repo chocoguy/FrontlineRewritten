@@ -1,17 +1,18 @@
-// Checks Rewritten's soft limiter on the speakers' mix
-// (platform/src/audio_limiter.h) without the game:
+// Checks the soft limiter on the speakers' mix (platform/src/sound/limiter.h)
+// without the game, at several rates and channel counts:
 //   build/ninja/tests/limitertest/frontline_limitertest
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
 
-#include "audio_limiter.h"
+#include "limiter.h"
 
 namespace {
 
-using frontline::audio::Limiter;
+using frontline::sound::Limiter;
 
 int g_failures;
 
@@ -25,126 +26,122 @@ int g_failures;
         }                                      \
     } while (0)
 
-constexpr int kRate = 32000;
-constexpr int kDelay = Limiter::kLookahead - 1;
-constexpr int kBlock = 160;  // the mixer's 5 ms frames
+typedef std::vector<std::vector<float>> Signal;  // by channel
 
-struct Signal {
-    std::vector<int32_t> left, right;
-};
+int Delay(double rate) { return Limiter(rate).Lookahead() - 1; }
 
-// Runs `in` through a fresh limiter in the mixer's blocks.
-std::vector<int16_t> Run(const Signal& in, std::vector<float>* gains = nullptr) {
-    Limiter limiter;
-    size_t n = in.left.size();
-    std::vector<int16_t> out(n * 2);
-    for (size_t at = 0; at < n; at += kBlock) {
-        int count = (int)std::min<size_t>(kBlock, n - at);
-        int16_t block[kBlock][2];
-        for (int i = 0; i < count; i++) {
-            limiter.Process(&in.left[at + i], &in.right[at + i], &block[i], 1);
-            out[(at + i) * 2] = block[i][0];
-            out[(at + i) * 2 + 1] = block[i][1];
-            if (gains != nullptr) {
-                gains->push_back(limiter.Gain());
-            }
+// Runs `in` through a fresh limiter, in blocks of uneven sizes; a frame at a
+// time when the gains are wanted.
+Signal Run(Signal x, double rate, std::vector<float>* gains = nullptr) {
+    Limiter limiter(rate);
+    const size_t n = x[0].size();
+    for (size_t at = 0, k = 0; at < n; k++) {
+        const int count = gains != nullptr ? 1 : (int)std::min<size_t>(k % 3 == 0 ? 512 : 37 * (k % 3), n - at);
+        float* p[Limiter::kChannels];
+        for (size_t c = 0; c < x.size(); c++) {
+            p[c] = &x[c][at];
         }
+        limiter.Process(p, (int)x.size(), count);
+        if (gains != nullptr) {
+            gains->push_back(limiter.Gain());
+        }
+        at += count;
     }
-    return out;
+    return x;
 }
 
-Signal Sine(int frames, double amplitude, double hz, double rightScale = 1.0) {
-    Signal s;
-    for (int i = 0; i < frames; i++) {
-        double v = amplitude * std::sin(2 * M_PI * hz * i / kRate);
-        s.left.push_back((int32_t)std::lrint(v));
-        s.right.push_back((int32_t)std::lrint(v * rightScale));
+Signal Sine(int frames, double rate, double amplitude, double hz, std::vector<double> scales) {
+    Signal s(scales.size());
+    for (size_t c = 0; c < scales.size(); c++) {
+        for (int i = 0; i < frames; i++) {
+            s[c].push_back((float)(amplitude * scales[c] * std::sin(2 * M_PI * hz * i / rate)));
+        }
     }
     return s;
 }
 
-void QuietIsUnchanged() {
-    std::printf("quiet: delayed, not changed\n");
-    Signal s = Sine(kRate, 20000, 440);
-    std::vector<int16_t> out = Run(s);
+void QuietIsUnchanged(double rate) {
+    std::printf("%.0f Hz, quiet: delayed, not changed\n", rate);
+    const Signal in = Sine((int)rate, rate, 20000, 440, {1.0, 0.7});
+    const Signal out = Run(in, rate);
+    const int delay = Delay(rate);
     int differing = 0;
-    for (size_t i = kDelay; i < s.left.size(); i++) {
-        differing += out[i * 2] != s.left[i - kDelay] || out[i * 2 + 1] != s.right[i - kDelay];
+    for (size_t i = 0; i < in[0].size(); i++) {
+        for (int c = 0; c < 2; c++) {
+            differing += out[c][i] != (i < (size_t)delay ? 0.0f : in[c][i - delay]);
+        }
     }
-    EXPECT(differing == 0, "%d frames changed", differing);
-    for (int i = 0; i < kDelay; i++) {
-        EXPECT(out[i * 2] == 0 && out[i * 2 + 1] == 0, "frame %d before the delay isn't silent", i);
-    }
+    EXPECT(differing == 0, "%d samples changed", differing);
+    EXPECT(std::fabs(delay / rate - 0.0015) < 0.0001, "%d frames late", delay);
 }
 
-void LoudStaysUnderCeiling() {
-    std::printf("loud: never past the ceiling, never clipped\n");
+void LoudStaysUnderCeiling(double rate, int channels) {
+    std::printf("%.0f Hz, %d channels, loud: never past the ceiling\n", rate, channels);
     // Twice full scale, with a sudden step, square-ish bursts and noise.
-    Signal s = Sine(kRate, 65000, 100);
-    for (int i = kRate / 2; i < kRate / 2 + 400; i++) {
-        s.left[i] = (i & 8) ? 90000 : -90000;
-        s.right[i] = -s.left[i];
+    Signal s = Sine((int)rate, rate, 65000, 100, std::vector<double>(channels, 1.0));
+    const int n = (int)rate;
+    for (int i = n / 2; i < n / 2 + 400; i++) {
+        s[0][i] = (i & 8) ? 90000.0f : -90000.0f;
+        s[channels - 1][i] = -s[0][i];
     }
     srand(1);
-    for (int i = 0; i < kRate; i += 997) {
-        s.left[i] = (rand() % 200000) - 100000;
+    for (int i = 0; i < n; i += 997) {
+        s[channels / 2][i] = (float)(rand() % 200000 - 100000);
     }
-    std::vector<int16_t> out = Run(s);
-    int over = 0, clipped = 0;
-    for (int16_t v : out) {
-        over += std::abs((int)v) > (int)Limiter::kCeiling + 1;
-        clipped += v == 32767 || v == -32768;
+    const Signal out = Run(s, rate);
+    float most = 0.0f;
+    for (const auto& channel : out) {
+        for (float v : channel) {
+            most = std::max(most, std::fabs(v));
+        }
     }
-    EXPECT(over == 0, "%d samples past the ceiling", over);
-    EXPECT(clipped == 0, "%d samples clipped", clipped);
+    EXPECT(most <= Limiter::kCeiling * 1.0001f, "%f", most);
+    EXPECT(most > Limiter::kCeiling * 0.95f, "turned down too far: %f", most);
 }
 
 void Linked() {
-    std::printf("stereo: one gain for both channels\n");
-    Signal s = Sine(kRate / 4, 50000, 200, 0.25);
-    std::vector<int16_t> out = Run(s);
-    // The quiet right channel keeps its ratio to the loud left one.
+    std::printf("one gain for every channel\n");
+    const double rate = 48000;
+    const Signal out = Run(Sine(12000, rate, 50000, 200, {0.25, 1.0, 0.5, 0.0, -0.1, 0.8}), rate);
     int bad = 0;
-    for (size_t i = kDelay; i < s.left.size(); i++) {
-        int l = out[i * 2], r = out[i * 2 + 1];
-        if (std::abs(l) > 4000 && std::abs(r - l * 0.25) > 2) {
-            bad++;
-        }
+    for (size_t i = Delay(rate); i < out[0].size(); i++) {
+        bad += std::fabs(out[0][i] - out[1][i] * 0.25f) > 0.1f || std::fabs(out[4][i] + out[1][i] * 0.1f) > 0.1f ||
+               out[3][i] != 0.0f;
     }
     EXPECT(bad == 0, "%d frames with the channels turned down differently", bad);
 }
 
-void AttackAndRelease() {
-    std::printf("timing: down before the peak, back up over about 80 ms\n");
-    Signal s;
-    s.left.assign(2 * kRate, 1000);
-    s.right.assign(2 * kRate, 1000);
-    int peak = kRate / 4;
-    s.left[peak] = s.right[peak] = 61868;  // needs a gain of 1/2
+void AttackAndRelease(double rate) {
+    std::printf("%.0f Hz, timing: down before the peak, back up over about 80 ms\n", rate);
+    const int n = (int)rate, peak = n / 4, delay = Delay(rate);
+    Signal s(2, std::vector<float>(2 * n, 1000.0f));
+    s[0][peak] = s[1][peak] = 61868.0f;  // needs a gain of 1/2
     std::vector<float> gains;
-    std::vector<int16_t> out = Run(s, &gains);
-    // The peak comes out kDelay frames later, at no more than the ceiling.
-    EXPECT(std::abs(out[(peak + kDelay) * 2]) <= (int)Limiter::kCeiling + 1, "peak came out at %d",
-           out[(peak + kDelay) * 2]);
+    const Signal out = Run(s, rate, &gains);
+    EXPECT(std::fabs(out[0][peak + delay]) <= Limiter::kCeiling * 1.0001f, "peak came out at %f", out[0][peak + delay]);
     // Nothing turned down before the lookahead saw it.
     EXPECT(gains[peak - 1] == 1.0f, "gain %f before the peak", gains[peak - 1]);
     // About 63% of the way back after one release time constant, all the way after a few.
-    int release = (int)(Limiter::kReleaseSeconds * kRate);
-    float half = 0.5f, mid = gains[peak + kDelay + release];
-    EXPECT(mid > half + 0.25f && mid < half + 0.4f, "gain %f one time constant on", mid);
-    EXPECT(gains[peak + kDelay + 12 * release] == 1.0f, "gain %f long after", gains[peak + kDelay + 12 * release]);
+    const int release = (int)(Limiter::kReleaseSeconds * rate);
+    const float mid = gains[peak + delay + release];
+    EXPECT(mid > 0.75f && mid < 0.9f, "gain %f one time constant on", mid);
+    EXPECT(gains[peak + delay + 12 * release] == 1.0f, "gain %f long after", gains[peak + delay + 12 * release]);
     // And then exact again.
-    int last = 2 * kRate - 1;
-    EXPECT(out[last * 2] == 1000, "sample %d long after", out[last * 2]);
+    EXPECT(out[0][2 * n - 1] == 1000.0f, "sample %f long after", out[0][2 * n - 1]);
 }
 
 }  // namespace
 
 int main() {
-    QuietIsUnchanged();
-    LoudStaysUnderCeiling();
+    for (double rate : {32000.0, 44100.0, 48000.0, 192000.0}) {
+        QuietIsUnchanged(rate);
+        AttackAndRelease(rate);
+    }
+    for (int channels : {1, 2, 6}) {
+        LoudStaysUnderCeiling(48000, channels);
+    }
+    LoudStaysUnderCeiling(24000, 2);
     Linked();
-    AttackAndRelease();
     if (g_failures != 0) {
         std::printf("%d failures\n", g_failures);
         return 1;

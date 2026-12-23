@@ -14,9 +14,6 @@ extern "C" int SNDvol(int handle, int vol) {
             voice->vol = newVol;
             iSNDcalcvol(key);
             SNDPLATFORM_setvol(key);
-            if (voice->fxOut[0] > 0) {
-                SNDPLATFORM_setfxlevel(voice->chanVoice[0], 0);
-            }
         }
     }
     return v;

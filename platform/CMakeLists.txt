@@ -1,11 +1,9 @@
 # The platform layer: native replacements for the GameCube system libraries
-# (OS, DVD, VI, PAD, CARD, AX/AR/DSP) and the 32-bit address map.
+# (OS, DVD, VI, PAD, CARD, AR) and the 32-bit address map.
 
 add_library(frontline_platform STATIC
     src/address.cpp
-    src/audio.cpp
-    src/audio_limiter.cpp
-    src/audio_out.cpp
+    src/aram.cpp
     src/dvd.cpp
     src/editor/editor.mm
     src/editor/editor_catalog.mm
@@ -51,10 +49,14 @@ add_library(frontline_platform STATIC
     src/render/tint.cpp
     src/render/world.mm
     src/save.mm
+    src/sound/clock.cpp
     src/sound/decode.cpp
+    src/sound/engine.cpp
+    src/sound/limiter.cpp
     src/sound/mixer.cpp
-    src/sound/native.cpp
+    src/sound/output.cpp
     src/sound/resample.cpp
+    src/sound/speakers.cpp
     src/speech.mm
     src/settings.cpp
     src/text.mm
@@ -131,12 +133,12 @@ if(FRONTLINE_EDITOR)
         "FRONTLINE_SOURCE_TEXTURE_DUMP=\"${PROJECT_SOURCE_DIR}/build/textures\"")
 endif()
 target_link_libraries(frontline_platform PUBLIC
-    "-framework AudioToolbox" "-framework Metal" "-framework QuartzCore" "-framework Foundation"
+    "-framework AudioToolbox" "-framework CoreAudio" "-framework Metal" "-framework QuartzCore" "-framework Foundation"
     "-framework CoreGraphics" "-framework CoreText" "-framework ImageIO")
 
 # iOS and tvOS play through the shared audio session.
 if(FRONTLINE_UIKIT)
-    target_sources(frontline_platform PRIVATE src/audio_session.mm)
-    set_source_files_properties(src/audio_session.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    target_sources(frontline_platform PRIVATE src/sound/session.mm)
+    set_source_files_properties(src/sound/session.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
     target_link_libraries(frontline_platform PUBLIC "-framework AVFAudio")
 endif()

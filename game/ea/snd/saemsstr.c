@@ -272,14 +272,6 @@ void SNDAEMSI_updateplayerstream(AEMSCOMPDYNAMICPLAYER* d) {
                         d->distance = d->in[4];
                     }
                     SNDSTRM_3dpos(d->stream, d->azimuth, d->distance);
-                    d->fx = AEMS_clamp7fff(d->in[5]);
-                    SNDSTRM_fxlevel(d->stream, 0, d->fx >> 8);
-                    d->lowpass = AEMS_clampu16(d->in[8]);
-                    SNDSTRM_lowpass(d->stream, d->lowpass);
-                    d->highpass = AEMS_clampu16(d->in[9]);
-                    SNDSTRM_highpass(d->stream, d->highpass);
-                    d->timemult = AEMS_clampu16(d->in[1]);
-                    SNDSTRM_timemult(d->stream, d->timemult);
                     if ((ADDR_TO_PTR(MODULEBANK, comp->p[1]))->version >= 9) {
                         d->dry = AEMS_clamp7fff(d->in[10]);
                         SNDSTRM_drylevel(d->stream, (s8)(d->dry >> 8));
@@ -392,22 +384,6 @@ void SNDAEMSI_streamupdateattributes(AEMSCOMPDYNAMICPLAYER* d) {
             d->distance = d->in[4];
         }
         SNDSTRM_3dpos(d->stream, d->azimuth, d->distance);
-    }
-    if (d->in[5] != d->fx) {
-        d->fx = AEMS_clamp7fff(d->in[5]);
-        SNDSTRM_fxlevel(d->stream, 0, d->fx >> 8);
-    }
-    if (d->in[8] != d->lowpass) {
-        d->lowpass = AEMS_clampu16(d->in[8]);
-        SNDSTRM_lowpass(d->stream, d->lowpass);
-    }
-    if (d->in[9] != d->highpass) {
-        d->highpass = AEMS_clampu16(d->in[9]);
-        SNDSTRM_highpass(d->stream, d->highpass);
-    }
-    if (d->in[1] != d->timemult) {
-        d->timemult = AEMS_clampu16(d->in[1]);
-        SNDSTRM_timemult(d->stream, d->timemult);
     }
     if ((ADDR_TO_PTR(MODULEBANK, comp->p[1]))->version >= 9 && d->in[10] != d->dry) {
         d->dry = AEMS_clamp7fff(d->in[10]);

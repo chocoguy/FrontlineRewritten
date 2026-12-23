@@ -566,10 +566,6 @@ int SNDAEMS_asyncloadmodulebankdone(void);
 int SNDBANK_asyncload(const char* name, int offset, void* buffer, int size, void* (*alloc)(int));
 int SNDBANK_asyncdone(void);
 int SNDSTRM_3dpos(int stream, int azimuth, int distance);
-int SNDSTRM_fxlevel(int stream, int bus, int level);
-int SNDSTRM_lowpass(int stream, int freq);
-int SNDSTRM_highpass(int stream, int freq);
-int SNDSTRM_timemult(int stream, int mult);
 int SNDSTRM_drylevel(int stream, int level);
 }
 

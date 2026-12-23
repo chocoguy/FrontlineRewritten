@@ -320,11 +320,6 @@ unsigned int iSNDrandom();
 int randrange(int range);
 int iSNDsin(int angle);
 int SNDI_pantoazimuth(int pan);
-float SNDI_sin(float x);
-float SNDI_cos(float x);
-float SNDI_rootof1plusx(float x);
-int SNDI_findprime(int ms, int rate);
-int SNDI_findmult16(int ms, int rate);
 void SNDMEMI_init(void* mem, int size);
 int SNDMEMI_restore();
 void* SNDMEMI_allocz(int size);
@@ -356,8 +351,6 @@ void SNDARAM_setpool(unsigned int base, int size);
 int SNDARAM_alloc(int size);
 void SNDARAM_free(unsigned int addr);
 void SNDARAM_restore();
-int SNDDRV_getmastervoice(int voice);
-int SNDDRV_getsamplechan(int voice);
 int SNDI_parsetimbre(void** data, SNDIPATCHHEADER* header);
 void SNDI_patchtohdr(void* bank, TAGGEDPATCH* patch, SNDSAMPLEFORMAT* format, SNDSAMPLEATTR* attr,
                      SNDSAMPLEDESC* desc);
@@ -369,12 +362,8 @@ int SNDPLATFORM_asyncresolvetimbre(SNDIPATCHHEADER* header, char* aram, int* sta
 int SNDVOICEI_get(int handle);
 int SNDVOICEI_alloc(int channels, int priority, int* handle, int lo, int hi);
 void SNDVOICEI_free(int voice);
-void SNDI_calcfxlevel(int bus, int voice);
 int iSNDpatchkey(int voice, int* key);
-int SNDPLATFORM_fxinit(int bus, int type);
-int SNDPLATFORM_setfxlevel(int voice, int bus);
 void SNDPLATFORM_setdrylevel(int voice);
-SNDFXBUS* SNDCTRLI_getfxbus(int bus, int type);
 int SNDPLATFORM_packetoverhead();
 int SNDPLATFORM_packetplaycreate(int player, void* buffer);
 int SNDPLATFORM_packetplay(int player, int voice, int a, int b, int c, int d, SNDSAMPLEFORMAT* format,
@@ -382,27 +371,16 @@ int SNDPLATFORM_packetplay(int player, int voice, int a, int b, int c, int d, SN
 int SNDPLATFORM_packetplaydestroy(int player);
 void SNDPLATFORM_getvoicerange(int renderMode, int* lo, int* hi);
 void SNDPLATFORM_set3dpos(int voice);
-void SNDPLATFORM_lowpass(int voice, int freq);
-void SNDPLATFORM_highpass(int voice, int freq);
-int SNDPLATFORM_timemult(int voice, int mult);
 int SNDPLATFORM_getcurframe(int voice);
 int SNDPLATFORM_stop(int voice);
-int SNDPLATFORM_filteradd(int voice, SNDFILTERDEF* filter);
 
 extern "C" {
 void SNDSYS_entercritical(void);
 void SNDSYS_leavecritical(void);
 void SNDSYS_service(void);
 int SNDMEM_gethighwater(void);
-int SNDfxinitbus(int bus, int level, int type, int param1, int param2);
-int SNDfxmasterlevel(int bus, int level);
-int SNDfxlevel(int handle, int bus, int level);
 void SNDstopall(void);
 int SNDover(int handle);
-int SNDCTRL_filteradd(int handle, SNDFILTERDEF* filter);
-int SNDCTRL_lowpass(int handle, int freq);
-int SNDCTRL_highpass(int handle, int freq);
-int SNDCTRL_timemult(int handle, int mult);
 int SNDCTRL_drylevel(int handle, int level);
 int SND3dpos(int handle, int azimuth, int distance);
 int SND_attrsetdef(SNDSAMPLEATTR* attr);

@@ -29,6 +29,7 @@
 #include "core/EASystemBridge.h"
 #include "ea/real.h"
 #include "ea/snd/sserver.h"
+#include "ea/snd/snddrv.h"
 #include "math.h"
 #include "stdio.h"
 #include "stdlib.h"
@@ -776,7 +777,37 @@ void ResetOneShotBank() {
     }
 }
 
+// Rewritten: FRONTLINE_SOUND_CIRCLE plays an impact 5 m from the player every
+// second, to check where the speakers put it: going round him 45 degrees at a
+// time (=round), or always as many degrees to his right (=<degrees>).
+static void SoundCircle() {
+    static const char* s_circle = getenv("FRONTLINE_SOUND_CIRCLE");
+    static int s_frames, s_degrees;
+    CPlayerObject* player = s_circle != NULL ? g_scene.GetPlayer(0) : NULL;
+    if (player == NULL || ++s_frames % 60 != 0) {
+        return;
+    }
+    if (strcmp(s_circle, "round") == 0) {
+        s_degrees = (s_degrees + 45) % 360;
+    } else {
+        s_degrees = atoi(s_circle);
+    }
+    const float a = s_degrees * 0.017453293f;
+    CMatrix tm;
+    player->GetTMLocalToWorld(tm);
+    CVector3 pos(5.0f * sinf(a), 5.0f * cosf(a), 0.0f);
+    tm.TransformVector(pos, pos);
+    CVector3 at;
+    player->GetPosition(at);
+    pos.x += at.x;
+    pos.y += at.y;
+    pos.z += at.z;
+    fprintf(stderr, "[circle] %d degrees, azimuth %#x\n", s_degrees, GetAzimuth(pos, player));
+    PlayImpactSound(0xE, 1, pos, false);
+}
+
 void AEMS_Update() {
+    SoundCircle();
     if (g_AEMSOneShotLoadState == 1 && SNDAEMS_asyncloadmodulebankdone() > 0) {
         g_AEMSOneShotLoadState = 2;
         if (s_nextOneShotID != -1) {
@@ -893,13 +924,10 @@ static ESoundMode SoundModeOverride(ESoundMode mode) {
 
 static inline void ApplySoundMode(SNDSYSOPTS& opts, ESoundMode mode) {
     mode = SoundModeOverride(mode);
-    if (mode == SOUNDMODE_SURROUND) {
-        opts.caps.speakers = 3;
-    } else if (mode == SOUNDMODE_STEREO) {
-        opts.caps.speakers = 2;
-    } else {
-        opts.caps.speakers = 1;
-    }
+    // Rewritten: the library always works in stereo; the driver places sounds
+    // among the speakers there are.
+    opts.caps.speakers = 2;
+    SNDDRV_setoutput(mode == SOUNDMODE_MONO, mode == SOUNDMODE_SURROUND);
 }
 
 void SoundSetMode(ESoundMode mode) {

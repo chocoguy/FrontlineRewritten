@@ -91,13 +91,14 @@ void SaveMemoryState();
 void RestoreMemoryState();
 // - time.cpp: no alarms.
 void ResetAlarms();
-// - The other libraries (vi.cpp, pad.cpp, dvd.cpp, audio.cpp, and
-//   the renderer): callbacks, queues and work in flight dropped, the
+// - The other libraries (vi.cpp, pad.cpp, dvd.cpp, aram.cpp, sound/
+//   and the renderer): callbacks, queues and work in flight dropped, the
 //   devices as before the game's first call. Host threads keep running.
 void ResetVi();
 void ResetPad();
 void ResetDvd();
 void ResetAudio();
+void ResetAram();
 void ResetRenderer();
 void ResetLevelHold();  // a saved level's mods and time of day (settings.cpp)
 void ResetEditor();  // the level editor's frames, camera and selection (editor/editor.mm)

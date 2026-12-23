@@ -50,7 +50,9 @@ int main(int argc, char** argv) {
         return 2;
     }
     frontline::SetDiscRoot(argv[1]);
-    frontline::SetAudioOutput(false);  // FRONTLINE_AUDIO_DUMP still records it
+    // FRONTLINE_AUDIO_DUMP still records it. FRONTLINE_AUDIO=silent runs the output
+    // device as the app does, playing silence.
+    frontline::SetAudioOutput(std::getenv("FRONTLINE_AUDIO") != nullptr);
     int seconds = argc > 2 ? std::atoi(argv[2]) : 10;
     const char* dump = argc > 3 && std::strcmp(argv[3], "-") != 0 ? argv[3] : nullptr;
     if (argc > 4) {

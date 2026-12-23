@@ -1,6 +1,6 @@
 // The native mixer (platform/src/sound/; docs/port/native-audio-plan.md): what
-// EA's sound driver (game/ea/snd/snddrv.c, game/audio/VoiceDriver.cpp) plays
-// through instead of the console's DSP and EA's CPU mixer.
+// EA's sound driver (game/ea/snd/snddrv.c) plays through. It runs on the output
+// device's thread.
 //
 // A voice is a number below NATIVE_SOUND_VOICES, the library's own. It plays
 // one channel: a sample in memory, or a stream the game feeds. Calls queue
@@ -45,10 +45,9 @@ typedef struct {
     short loopHistory[2];    // ADPCM: the two samples before loopStart, the later first
 } NativeSound;
 
-// Which mixers run: FRONTLINE_MIXER=old|new|both. Both plays the old ones and
-// measures how the new one differs, from the same commands.
-enum { NATIVE_MIXER_OLD, NATIVE_MIXER_NEW, NATIVE_MIXER_BOTH };
-int NativeSoundMixer(void);
+// Opens the output (the first time) and from then on calls `tick` 100 times a
+// second, as an interrupt on the game's threads. NULL: no more.
+void NativeSoundClock(void (*tick)(void));
 
 // Starts a voice, silent until its volume and pan are set; what it played stops.
 void NativeSoundStart(int voice, const NativeSound* sound);
@@ -57,6 +56,15 @@ void NativeSoundStop(int voice, int ramp);
 void NativeSoundVolume(int voice, float volume, int ramp);
 void NativeSoundPan(int voice, const float pan[NATIVE_SPEAKERS], int ramp);
 void NativeSoundRate(int voice, double rate);
+
+// Asks for 5.1 when the output has the speakers for it, or for stereo. How many
+// speakers there are now: 2, or NATIVE_SPEAKERS. That changes on its own, with
+// the device; what plays keeps the pan it has, so set it again then. (A pan for
+// six is folded where there are two.)
+void NativeSoundSurround(int on);
+int NativeSoundSpeakers(void);
+// The six speakers' pan for a sound at an azimuth: 0 ahead, 0x4000 right.
+void NativeSoundPanAround(int azimuth, float pan[NATIVE_SPEAKERS]);
 
 // Streams: how many samples there is room for, and a packet of samples to play
 // after those fed before: big-endian PCM16, or EA-XA (the two samples before it,
@@ -74,12 +82,6 @@ void NativeSoundRelease(void);
 
 // The sample memory (ARAM) at an address.
 const void* NativeSoundMemory(unsigned int aram);
-
-// NATIVE_MIXER_BOTH: 160 frames the old mixers made of voices first..end-1, to
-// compare with the new one's; a voice that ended in them; a position they gave.
-void NativeSoundCompare(int first, int end, const int* left, const int* right, const int* surround);
-void NativeSoundCompareEnd(int voice);
-void NativeSoundComparePosition(int voice, int position);
 
 #ifdef __cplusplus
 }
