@@ -196,7 +196,7 @@ void TurnNext() {
 
 void Begin(int handle, const int* event) {
     const bool speech = (event[0] == 7 || event[0] == 14) && event[1] == 1;  // category 1: dialogue
-    s_next.speech = speech;
+    s_next.speech = speech || s_next.how.speech;
     const float echo = s_listener.set ? EchoOf(s_next, event) : 0.0f;
     const float boost = BoostOf(s_next, event);
     if ((s_listener.set && (s_next.turns || echo > 0.0f)) || boost != 1.0f) {

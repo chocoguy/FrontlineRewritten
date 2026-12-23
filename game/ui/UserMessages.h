@@ -98,6 +98,8 @@ SIZE_ASSERT(PopUpMessageHandler, 0x60C);
 // Free functions
 void DisplaySubtitle(const char*, float, CColor);  // 0x800B880C
 void UpdateSubtitles(float);  // 0x800B913C
+// Rewritten: takes down the subtitles, shown and waiting (the level restarts).
+void ClearSubtitles();
 void PromptUserMessage(char*, PopUpMessageHandler*, PopUpMessage*);  // 0x800B92C0
 int PromptUserMessage(unsigned int, PopUpMessageHandler*);  // 0x800B938C
 

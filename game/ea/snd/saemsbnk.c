@@ -1,5 +1,7 @@
 #include "ea/snd/aems.h"
 
+#include "audio/Placement.h"
+
 static inline int AEMS_clampu16(int v) {
     if (v < 0) {
         return 0;
@@ -32,6 +34,17 @@ static inline int AEMS_clampdist(int v) {
 
 // Rewritten: the last patch a bank player started (see aems.h).
 SNDAEMSNATIVEPLAY SNDAEMS_NativeLastPlay;
+
+// Rewritten: the patch an event is to play (see aems.h).
+static int s_patchHandle = -1;
+static int s_patchBank;
+static int s_patch;
+
+void SNDAEMS_NativePlayPatch(int handle, int bankId, int patch) {
+    s_patchHandle = handle;
+    s_patchBank = bankId;
+    s_patch = patch;
+}
 
 // Player for bank patches: start on the gate's rising edge, stop on 0 (2 holds), and while
 // playing follow the inputs and report time left and position.
@@ -72,6 +85,11 @@ void SNDAEMSI_updateplayerbank(AEMSCOMPDYNAMICPLAYER* d) {
                     opts.drylevel = d->dry >> 8;
                 }
                 bank = ADDR_TO_PTR(MODULEBANK, comp->p[1]);
+                if (s_patchHandle != -1 && s_patchHandle == frontline::placement::g_running &&
+                    s_patchBank == bank->bankId) {
+                    d->entry = (d->entry & ~0x3FFF) | s_patch;
+                    s_patchHandle = -1;
+                }
                 d->handle = SNDBANK_play(bank->rt->sfxBank, d->entry & 0x3FFF, &opts);
                 if (SNDAEMS_NativeLastPlay.watch == 0 || SNDAEMS_NativeLastPlay.watch == bank->bankId) {
                 SNDAEMS_NativeLastPlay.bankId = bank->bankId;

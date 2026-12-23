@@ -455,6 +455,9 @@ void Gameloop_Restart() {
     MUSIC_Stop();
     AmbientTrack_Select(0);
     ResetSpeechBank();
+    // Rewritten: a line said as the player died is over, and its subtitle with it.
+    ClearSubtitles();
+    NativeDeathTauntsPrepare(g_Shell.Get_currentMission(), g_bInMultiplayerMode, true);
     CPublisher::Reset();
     CDestructorQueue::Reset();
     CLight::ResetClass();

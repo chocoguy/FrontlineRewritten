@@ -545,6 +545,38 @@
       ]
     }
   ],
+  "deathTaunts" : [
+    [
+      "1_2:3:51",
+      "2_2:1:51",
+      "5_4:2:51"
+    ],
+    [
+      "2_2:9:11"
+    ],
+    [
+      "3_1:0:45"
+    ],
+    [
+      "3_2:0:34"
+    ],
+    [
+      "4_1:5:228"
+    ],
+    [
+      "4_1:0:24"
+    ],
+    [
+      "4_3:0:7"
+    ],
+    [
+      "5_4:3:47"
+    ],
+    [
+      "5_4:3:50"
+    ]
+  ],
+  "deathTauntsNote" : "what an enemy says as the player dies (docs/port/speech-plan.md, \"Death taunts\"): a list of phrases, each its recordings' ids; whatever the lines' tags",
   "fitNote" : "fit: tags a line needs the stage to have (empty: fits anywhere). person:<name> lines name someone; place:<name> a town or site; the rest are things in the scene (docks, bridge, pub, lab, ...) or a branch (navy, airforce). Stages' tags: \"stages\" below.",
   "format" : "frontline-speech-lines",
   "lines" : [

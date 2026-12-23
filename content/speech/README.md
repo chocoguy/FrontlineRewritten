@@ -26,8 +26,9 @@ new catalog, or lines added to lines.json).
 - **ScrBnk lines** play as AEMS event 7 with a category and a variant; most
   Load bank lines as event 0xE. **Voice-set lines** (`"pool": true`) come from
   a Load bank's event-15 categories, which draw one of their lines at random:
-  they can only be said through their voice set, not one by one, so the
-  director never picks one, even for a soldier it's given to.
+  the director never picks one, even for a soldier it's given to. The death
+  taunts can say one by name (`addresses.json` has its `"pool"`: stage, bank,
+  category, patch).
 
 ## Format
 
@@ -73,6 +74,10 @@ new catalog, or lines added to lines.json).
 - **sceneScripts**: parts of script names (any case) whose soldiers act in a
   scene of their own (the pub, the card players, interrogations, ...): the
   director never picks them for idle chat.
+- **deathTaunts**: what an enemy says as the player dies: a list of phrases,
+  each a list of its recordings' line ids (up to 4). Any tagged line under 3 s
+  will do, voice-set lines too, whatever its tags. Up to 32 phrases. After
+  adding one, run `tools/speech.py check`.
 - **voiceSets**: each Load bank's event-15 voice set (shouts by category:
   pain, death, shout, cover, grenade, suspicious, melee, alarm, ...). Every
   Load bank of a stage holds its own speaker's set; `voice` tags it.

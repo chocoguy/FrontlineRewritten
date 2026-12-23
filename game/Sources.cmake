@@ -149,6 +149,7 @@ set(FRONTLINE_GAME_SOURCES
     # ai/enhanced/
     ai/enhanced/Aim.cpp
     ai/enhanced/Cover.cpp
+    ai/enhanced/DeathTaunt.cpp
     ai/enhanced/Director.cpp
     ai/enhanced/Drops.cpp
     ai/enhanced/Grenades.cpp

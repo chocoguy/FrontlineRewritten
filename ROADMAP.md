@@ -28,7 +28,7 @@
 - GP21: Inaccuracies: Refer to Inaccuracies.md
 - GP22: In game trainer
 - GP23: Add ability to walk while aiming instead of starfing
-- GP24: Upon player death, play enemy taunt
+- ✅ GP24: Upon player death, play enemy taunt (Done, always on in single player except D-Day; see "Death taunts" in docs/port/speech-plan.md)
 
 
 

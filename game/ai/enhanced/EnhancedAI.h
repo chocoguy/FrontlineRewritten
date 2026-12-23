@@ -46,6 +46,14 @@ int NativeSpeechShoutRoute(BSObject* script);
 // keeps quiet for a while so it doesn't talk over a scene.
 void NativeSpeechSceneLine();
 
+// The player starts to die, single player (GP24, DeathTaunt.cpp): an enemy
+// near him taunts him.
+void NativeDeathTaunts();
+// Its next phrase is drawn and the bank loaded, which takes longer than a frame:
+// as the level loads (NativeSpeechLevelStart; before TLT_Init, the bank then
+// loads with the level's) and at each restart, while the screen is black.
+void NativeDeathTauntsPrepare(int mission, bool multiplayer, bool restart);
+
 // The AI object list: an object was added (CAIObject::Init, after its
 // one-time settings), removed, or the whole list was reset (level restart).
 void NativeAIAdded(CAIObject* ai);

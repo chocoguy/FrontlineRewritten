@@ -2043,6 +2043,19 @@ The approved plan gives enemies five ranks with matching looks, guns and squad b
 
 The user put the rest, including giving lines to specific soldiers stage by stage, on the back burner.
 
+**GP24 (2026-12-23): death taunts.** An enemy taunts the player as he dies, in missions 1–5. The design is in [speech-plan.md](speech-plan.md#death-taunts).
+- **How D-Day does it:** `Player_6_1`, a script class only 6_1 has, plays sound 40 (the call for a medic) right before `PlayerDeath`. Every other stage's `Player` only calls `PlayerDeath`, so the hook is in `BIFunc_PlayerDeath`.
+- **Found on the way:** loading a bank mid-level takes 20–36 ms whatever its size, so the next phrase is drawn and loaded as the level starts and at each restart.
+- **Subtitles outlived a restart:** they show for 5 s and nothing took them down. `ClearSubtitles` does now.
+- **Checked headless:**
+  - all eleven recordings: the right sample and subtitle;
+  - two deaths in each of the 19 stages: a taunt each time in missions 1–5, from an enemy when one was within 30 m and at the player otherwise; none in 6_1, which still played its medic line, or 6_2;
+  - eleven deaths in a row: all nine phrases before one came back;
+  - loudness: a line from 28.5 m starts about 3 dB below one at the player, and walls take 2.5 dB more;
+  - frame dumps: the subtitle fades with the screen and is gone after the restart;
+  - the ten test programs and `tools/smoke.py`.
+- **Not heard by the user yet.**
+
 ## Next
 
 1. Playtest with mouse and keyboard and list the game behavior issues left from Phase 1.

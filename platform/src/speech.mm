@@ -290,3 +290,64 @@ extern "C" int NativeLevelSpeech(int mission, int stage, const NativeSpeechAssig
     *out = s_assignments.empty() ? nullptr : s_assignments.data();
     return (int)s_assignments.size();
 }
+
+extern "C" const NativeDeathTaunt* NativeSpeechDeathTaunts(int* count) {
+    static NativeDeathTaunt s_phrases[NATIVE_DEATH_TAUNT_PHRASES];
+    static int s_count = -1;
+    if (s_count >= 0) {
+        *count = s_count;
+        return s_phrases;
+    }
+    s_count = 0;
+    std::string error;
+    @autoreleasepool {
+        NSDictionary* lines = ReadObject(SpeechPath("lines.json"), error);
+        NSDictionary* said = lines != nil ? Obj(ReadObject(SpeechPath("addresses.json"), error)[@"lines"]) : nil;
+        for (id item in Arr(lines[@"deathTaunts"])) {
+            if (s_count == NATIVE_DEATH_TAUNT_PHRASES) {
+                break;
+            }
+            NativeDeathTaunt& phrase = s_phrases[s_count];
+            std::memset(&phrase, 0, sizeof(phrase));
+            for (id name in Arr(item)) {
+                NSDictionary* how = Str(name) != nil ? Obj(said[name]) : nil;
+                // [stage, bank, event, category, variant, ...] or, in a voice
+                // set, [stage, bank, category, patch].
+                NSArray* source = Arr(Arr(how[@"sources"]).firstObject);
+                NSArray* pool = Arr(Arr(how[@"pool"]).firstObject);
+                NativeDeathTauntLine line;
+                std::memset(&line, 0, sizeof(line));
+                NativeSpeechSource& s = line.source;
+                if (source.count >= 5 && ParseStage(Str(source[0]), &s.mission, &s.stage)) {
+                    s.bank = [source[1] intValue];
+                    s.event = [source[2] intValue];
+                    s.category = [source[3] intValue];
+                    s.variant = [source[4] intValue];
+                } else if (pool.count >= 4 && ParseStage(Str(pool[0]), &s.mission, &s.stage)) {
+                    s.bank = [pool[1] intValue];
+                    s.event = 15;
+                    s.category = [pool[2] intValue];
+                    s.variant = [pool[3] intValue];
+                } else {
+                    std::fprintf(stderr, "frontline: speech: death taunt %s has no address\n",
+                                 Str(name) != nil ? Str(name).UTF8String : "?");
+                    continue;
+                }
+                if (phrase.numLines == NATIVE_DEATH_TAUNT_LINES) {
+                    break;
+                }
+                std::snprintf(line.id, sizeof(line.id), "%s", Str(name).UTF8String);
+                line.seconds = [how[@"seconds"] floatValue];
+                phrase.lines[phrase.numLines++] = line;
+            }
+            if (phrase.numLines > 0) {
+                s_count++;
+            }
+        }
+    }
+    if (!error.empty()) {
+        std::fprintf(stderr, "frontline: speech: %s; no death taunts\n", error.c_str());
+    }
+    *count = s_count;
+    return s_phrases;
+}

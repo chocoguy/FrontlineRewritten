@@ -77,6 +77,20 @@ On 3_3 this took 11 donor banks of the 24 allowed, about 1.6 MB of main memory f
 - **Orders lead the move:** the rush and the flush throw start 0.7 s after a line begins, or 0.3 s after a shout.
 - **Ranks decide:** a line is said only by the ranks tagged on it. Hold, search and assault lines, and most alarm lines, are NCOs' and officers', so an acting leader usually orders in silence. A leaderless squad gets no orders or alarm.
 
+## Death taunts
+
+GP24, built 2026-12-23. When the player dies, an enemy taunts him. D-Day's beach (6_1) always had a line there: its own player script calls for a medic. No other stage had one.
+
+- **Who:** the nearest living enemy within 30 m, from where he stands, with his face moving. With nobody that near, it's heard right at the player, as the medic line is.
+- **Where:** missions 1–5. D-Day keeps what the disc has: the medic line in 6_1, nothing in 6_2 (the user's choice).
+- **What:** the nine phrases the user picked, in `lines.json` `"deathTaunts"`, whatever those lines' tags. They come from a shuffled bag, so all are heard before one repeats; a new level starts a new bag. "Die, Allied Pig!" has three recordings, one drawn at random.
+- **Volume:** it fades with everything else over the 3 s of dying, as the medic line does (the user's choice). A line must be shorter than that (`check` says).
+- **Banks:** loading one takes 20–40 ms, so the next phrase is drawn and its bank loaded as the level starts and at each restart. A loaded bank stays for the stage.
+- **Subtitles** are taken down at the restart. They'd have stayed for 2 s of the new try. Most of the lines show theirs only with Subtitles on, as marked on the disc.
+- It doesn't need the director, but keeps it quiet for the usual 5 s.
+
+**Lines from a voice set:** four of the phrases exist only there, where the disc's sound modules draw at random. `ShoutLine` (`game/audio/Speak.cpp`) starts the set's event and swaps the drawn sample for the one asked for (`SNDAEMS_NativePlayPatch`), so place, subtitle and lip-sync work as for any shout. Walls take only as much from it as from dialogue. The director's own uncallable lines (under [Open](#open)) could be said the same way: `addresses.json` now has their `"pool"`.
+
 ## Idle chat
 
 Every 2 s the director looks for calm soldiers within 30 m of the player: no target, squad unaware, not in a scene (`"sceneScripts"`).
@@ -135,6 +149,7 @@ A tool that writes `lines.json` should use `editor_json` from `tools/speech.py`,
 | `FRONTLINE_SPEECH_ORDER_TEST=<s>:<order>[,...]` | the nearest squad's leader gives an order (`alarm`, `hold`, `search`, `assault`, `flush`); every order line is acknowledged |
 | `FRONTLINE_AI_PRESSED_TEST=<s>[,...]` | the player counts as reloading for 3 s from each second, and at no other time |
 | `FRONTLINE_SPEECH_TEST=<s>:<m>_<st>:<bank>:<cat>:<var>[-<last>][!]` | the nearest soldier says a line, or a range of them; `!` says it as a script would |
+| `FRONTLINE_DEATH_TEST=<s>[:<phrase>[.<recording>]][,...]` | kills the player that long after each start; the taunt is that phrase (from 1, in `lines.json`'s order). Traced as `[death]` by `FRONTLINE_SPEECH_TRACE` |
 | `FRONTLINE_SPEECH_TEST_STEP=<s>` | the time between a range's lines |
 | `FRONTLINE_SPEECH_LINES=<file>` | another `lines.json` |
 | `FRONTLINE_SPEECH_CATALOG=<file>` | writes the stage's line addresses (used by the tool) |
@@ -152,6 +167,7 @@ Headless, the editor draws only with `FRONTLINE_EDITOR_SHOW=1`, `FRONTLINE_DISPL
 | `sdk/frontline/speech.h`, `platform/src/speech.mm` | picks a stage's lines and assignments for the game |
 | `game/ai/enhanced/SpeechDirector.cpp` | the director; its timings are constants there |
 | `game/ai/enhanced/Speech.cpp` | the catalog and test modes |
+| `game/ai/enhanced/DeathTaunt.cpp` | the death taunts |
 | `game/ai/enhanced/Squad.cpp` | the squad moments that speak |
 | `game/audio/Speak.cpp` | says a line or a shout on a soldier; auditions |
 | `game/world/imports/Sounds.cpp` | loads and routes borrowed banks |
@@ -161,7 +177,7 @@ Headless, the editor draws only with `FRONTLINE_EDITOR_SHOW=1`, `FRONTLINE_DISPL
 
 **Known gaps** (found reading the code and data for this document, 2026-12-21):
 - **Cooks' threats never play.** The director looks for a melee line when a cook makes contact, but all 15 exist only inside voice sets.
-- **52 of the 244 usable lines can't be called**, for the same reason: mostly suspicious (19), melee (15), search (9) and hold (6). Playing one by its sample, as the editor's audition does, would reach them, but it would need the subtitle and position handled.
+- **52 of the 244 usable lines can't be called**, for the same reason: mostly suspicious (19), melee (15), search (9) and hold (6). `ShoutLine`, built for the [death taunts](#death-taunts), can say them; the director doesn't use it yet.
 - **The editor still offers those lines** for a soldier. One given to him isn't said; the trace says so.
 - **6_1 has no voice sets, so nobody there speaks**, not even subtitled lines. The director requires a voice before anything else. It still loads 6 banks there.
 - **The near-miss taunt is on the wrong soldiers:** near misses are only noticed by soldiers who don't have a target yet, so a startled man taunts instead of one in the fight.

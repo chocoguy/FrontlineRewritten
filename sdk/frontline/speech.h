@@ -95,6 +95,23 @@ typedef struct {
 // stays valid until the next call.
 int NativeLevelSpeech(int mission, int stage, const NativeSpeechAssignment** out);
 
+// What an enemy says as the player dies (lines.json "deathTaunts", GP24): the
+// phrases, each one or more recordings (lines), each where it can be said from.
+#define NATIVE_DEATH_TAUNT_PHRASES 32
+#define NATIVE_DEATH_TAUNT_LINES 4
+typedef struct {
+    char id[NATIVE_SPEECH_NAME];
+    float seconds;
+    NativeSpeechSource source;  // event 15: one of a voice set, `variant` its patch
+} NativeDeathTauntLine;
+typedef struct {
+    int numLines;
+    NativeDeathTauntLine lines[NATIVE_DEATH_TAUNT_LINES];
+} NativeDeathTaunt;
+
+// Platform: the phrases (*count of them; 0 without the files). Read once.
+const NativeDeathTaunt* NativeSpeechDeathTaunts(int* count);
+
 #ifdef __cplusplus
 }
 #endif

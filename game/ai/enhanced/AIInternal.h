@@ -212,6 +212,7 @@ void ResetSquads();
 // SpeechDirectorThink).
 void SpeechThink(float now, CAIObject* player);
 void SpeechDirectorThink(float now, CAIObject* player);
+void DeathTauntThink(CAIObject* player);  // DeathTaunt.cpp: its test and trace
 
 // SpeechDirector.cpp: what the squad brain asks a soldier to say. Each says
 // a line of the soldier's (lines.json) or a shout of his voice set (event

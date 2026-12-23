@@ -202,6 +202,17 @@ void UpdateSubtitles(float dt) {
     }
 }
 
+void ClearSubtitles() {
+    if (g_subtitle_queue_initialized) {
+        g_subtitle_queue.clear();
+    }
+    if (g_pPopUpMessageHandler[0] != NULL) {
+        for (PopUpMessage& m : g_pPopUpMessageHandler[0]->m_messages[PUM_PLACE_SUBTITLE]) {
+            m.Reset();
+        }
+    }
+}
+
 void PromptUserMessage(char* text, PopUpMessageHandler* handler, PopUpMessage* message) {
     u8 b = message->Get_b();
     u8 g = message->Get_g();

@@ -1124,6 +1124,10 @@ void BIFunc_PlayerDeath(int** sp, void* self) {
         player->StartDeathSequence();
         player->DropMPDumpObject();
     } else {
+        // Rewritten: an enemy has the last word.
+        if (g_scene.GetPlayer(0)->m_deathTime == 0.0f) {
+            NativeDeathTaunts();
+        }
         g_scene.GetPlayer(0)->StartDeathSequence();
     }
     BIFPop(sp);

@@ -1,0 +1,29 @@
+{
+  "format": "frontline-sky",
+  "version": 1,
+  "default": {},
+  "stages": {
+    "3_2": {
+      "sun": [-0.49, 0.3, 0.82], "sunColor": [10.8, 10.4, 9.8], "glow": 0.35, "disk": 0.6,
+      "zenith": [0.018, 0.075, 0.24], "horizon": [0.2, 0.31, 0.45],
+      "ambientTop": [0.115, 0.18, 0.3], "ambientBottom": [0.04, 0.062, 0.105], "cover": 0.45,
+      "density": 50, "base": 1.1, "top": 3.6, "scale": 4.0, "haze": 34, "highCloud": 0.45,
+      "exposure": 0.8, "seed": 0.37
+    },
+    "1_1": {
+      "sun": [0.8, -0.45, 0.4], "sunColor": [2.7, 2.75, 2.8], "glow": 0.6, "disk": 0,
+      "zenith": [0.095, 0.1, 0.13], "horizon": [0.15, 0.155, 0.165],
+      "ambientTop": [0.16, 0.168, 0.2], "ambientBottom": [0.04, 0.042, 0.052], "cover": 0.7,
+      "density": 12, "base": 0.9, "top": 1.8, "scale": 3.0, "haze": 22, "highCloud": 0.5,
+      "exposure": 0.74, "seed": 0.41
+    },
+    "1_2": "1_1",
+    "2_2": {
+      "sun": [0.63, -0.13, 0.77], "sunColor": [0.5, 0.67, 0.9], "glow": 0.5, "disk": 0.9, "moon": 6,
+      "zenith": [0.004, 0.018, 0.047], "horizon": [0.014, 0.023, 0.036],
+      "ambientTop": [0.0065, 0.02, 0.042], "ambientBottom": [0.003, 0.008, 0.017], "cover": 0.58,
+      "density": 30, "base": 1.0, "top": 3.0, "scale": 4.4, "haze": 24, "highCloud": 0.45,
+      "stars": 0.7, "exposure": 0.95, "seed": 0.29
+    }
+  }
+}

@@ -266,6 +266,15 @@ void NativeFlatEnd(void);
 void NativeScreenBegin(void);
 void NativeScreenEnd(void);
 
+// The sky the GPU draws instead of the disc's (platform/src/render/sky.h). The
+// game hands over the disc's faces as it makes its sky box, in its order (NULL as
+// that goes); the stage's settings after it start the drawing.
+void NativeSkyFaces(const NativeTexture* const faces[6]);
+// Whether the stage has one, waiting for it if it isn't finished. If not, the
+// game draws its own.
+int NativeSkyReady(void);
+void NativeSkyDraw(const float view[3][4]);
+
 // A movie's picture: a plane of 8-bit brightnesses, and two of half its size
 // each way for the blue and the red.
 typedef struct {

@@ -1,6 +1,7 @@
 // The sky box: six textured faces of a cube centred on the camera, drawn
 // with the view rotation only and no depth test/write. Faces turned away
-// from the camera are skipped.
+// from the camera are skipped. Rewritten: most stages have one drawn by the GPU
+// instead (frontline/scene.h NativeSkyReady), which goes through the first face's bin.
 #include "render/SkyBox.h"
 
 #include "render/SkyBoxRenderBin.h"
@@ -69,6 +70,10 @@ void CSkyBoxRenderBin::Link(CDmaTag* tags, CDmaPacket&) {
         const int face = data[1];
         f32 view[3][4];
         sky->m_view.GetGAMECUBEMatrix34(view);
+        if (sky->m_numVerts[face] == 0) {
+            NativeSkyDraw(view);
+            continue;
+        }
         NativeFlatBegin(NATIVE_PART_SKY, view);
         NativeFlatMaterial(&sky->m_textures[face].m_native, NATIVE_BRIGHT_ONCE);
         NativeCorner* corner = NativeFlatShape(sky->m_numVerts[face], 0);
@@ -133,6 +138,7 @@ CSkyBox* CSkyBox::GetInstance() {
 }
 
 void CSkyBox::DestroyInstance() {
+    NativeSkyFaces(NULL);
     if (sm_pSingleton != NULL) {
         delete sm_pSingleton;
     }
@@ -161,6 +167,13 @@ void CSkyBox::SetTextures() {
             m_textures[i].Set((ShapeFile*)m_files[i], false);
         }
     }
+    const NativeTexture* faces[NUM_FACES];
+    bool all = true;
+    for (int i = 0; i < NUM_FACES; i++) {
+        faces[i] = &m_textures[i].m_native;
+        all = all && m_files[i] != NULL;
+    }
+    NativeSkyFaces(all ? faces : NULL);
 }
 
 // The sky option off: the screen clears instead and no face draws.
@@ -183,6 +196,13 @@ void CSkyBox::Draw(CDrawContext& ctx) {
     CVector4 corners[8];
     for (int i = 0; i < 8; i++) {
         m_viewProj.Transform(corners[i], g_skyBoxVerts[i]);
+    }
+    if (NativeSkyReady()) {
+        SetFacesVisible(false);
+        g_skyBoxRenderBin[0].m_visible = true;
+        m_numVerts[0] = 0;  // (no corners: it's the GPU's)
+        sm_pRenderList->Render(g_skyBoxRenderBin[0], this);
+        return;
     }
     CVector3 forward;
     ctx.m_pCamera->GetForward(forward);

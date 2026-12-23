@@ -813,6 +813,29 @@ fragment float4 flat_fragment(FlatOut in [[stage_in]], constant FlatUniforms& u 
     return color;
 }
 
+// The sky the GPU drew (sky.mm): a box around the eye, each place on it a direction.
+struct SkyOut {
+    float4 pos [[position]];
+    float3 dir;
+};
+
+vertex SkyOut sky_vertex(uint vid [[vertex_id]], constant FlatUniforms& u [[buffer(1)]]) {
+    const float2 p = float2(vid % 6 == 1 || vid % 6 == 2 || vid % 6 == 4 ? 1.0 : -1.0, vid % 6 >= 2 && vid % 6 != 3 ? 1.0 : -1.0);
+    const uint face = vid / 6;
+    const float ahead = face < 3 ? 1.0 : -1.0;
+    SkyOut o;
+    o.dir = face % 3 == 0 ? float3(ahead, p) : face % 3 == 1 ? float3(p.x, ahead, p.y) : float3(p, ahead);
+    float3 eye;
+    o.pos = Placed(o.dir, u.view, u.proj, eye);
+    return o;
+}
+
+fragment float4 sky_fragment(SkyOut in [[stage_in]], constant FlatUniforms& u [[buffer(1)]],
+                             texturecube<float> sky [[texture(0)]], sampler s [[sampler(0)]]) {
+    const float4 color = Tinted(float4(sky.sample(s, in.dir).rgb, 1.0), u.tint);
+    return float4(Fogged(color.rgb, in.pos.z, u.fog, u.fogColor), 1.0);
+}
+
 // A movie: what its blue and red planes add to each color comes halved and
 // raised by a half in all (movie.mm).
 fragment float4 movie_fragment(FlatOut in [[stage_in]], constant FlatUniforms& u [[buffer(1)]],

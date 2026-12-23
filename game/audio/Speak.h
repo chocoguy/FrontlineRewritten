@@ -33,10 +33,10 @@ void NeedBank(int mission, int stage, int bank);
 // Whether `line` can be said in this level (its bank loaded).
 bool CanSay(const Line& line);
 
-// `speaker` (a soldier) says `line`: the sound follows him (g_SoundSchedule)
-// and moves his face. volume: 0 for the usual dialogue level. asScene: sent
-// as a script's own line would be (the director's tests). Returns the
-// sound's handle, or -1.
+// `speaker` (a soldier, or the player for a voice right at him) says `line`:
+// the sound follows him (g_SoundSchedule) and moves his face. volume: 0 for the
+// usual dialogue level. asScene: sent as a script's own line would be (the
+// director's tests). Returns the sound's handle, or -1.
 int Speak(ISceneNode* speaker, const Line& line, int volume = 0, bool asScene = false);
 
 // Voice-set categories (event 15; tools/speech.py VOICE_CATEGORIES).
@@ -55,6 +55,11 @@ enum {
 // routed to `donor` (event 15, variant 1: the category's main range, drawn at
 // random), as the soldier scripts' own shouts. Returns the handle, or -1.
 int Shout(ISceneNode* speaker, int donor, int category);
+
+// `speaker` says one line of a voice set: sample `patch` of the Load bank routed
+// to `donor`, which the set's category `category` may draw. As Shout, but for
+// the drawing. The speaker may be the player (a voice right at him).
+int ShoutLine(ISceneNode* speaker, int donor, int category, int patch);
 
 // Whether Speak or Shout is sending a line now (so the hooks that notice a
 // script's own dialogue can tell the director's apart).

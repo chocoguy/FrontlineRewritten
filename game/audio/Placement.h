@@ -38,8 +38,9 @@ struct How {
     bool loud;               // a shot or a blast: heard late from far off
     const ISceneNode* from;  // the object that makes it, which doesn't block it
     float clear;             // nor does what's this near it (m)
+    bool speech;             // words to be understood, though its event doesn't say so (dialogue's does)
     How(float height = 0.0f, const ISceneNode* from = 0, bool loud = false, float range = 1.0f)
-        : height(height), range(range), loud(loud), from(from), clear(0.3f) {}
+        : height(height), range(range), loud(loud), from(from), clear(0.3f), speech(false) {}
 };
 
 // How high above its position an object sounds: a soldier's mouth, or the

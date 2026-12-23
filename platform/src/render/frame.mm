@@ -35,6 +35,7 @@
 #include "picture.h"
 #include "replace.h"
 #include "scene_gpu.h"
+#include "sky.h"
 #include "textures.h"
 #include "types.h"
 #include "world.h"
@@ -125,6 +126,7 @@ void InitDevice() {
         g_sync = std::getenv("FRONTLINE_SYNC") != nullptr;
         g_hash = std::getenv("FRONTLINE_FRAME_HASH") != nullptr;
         CompileScene(g_device, g_queue);
+        CompileSky(g_device);
         FindReplacements();
     });
 }
@@ -602,6 +604,7 @@ void frontline::os::ResetRenderer() {
     g_previousFrame = nil;
     ResetEffects();
     ResetOutputs();
+    ResetSky();
     ResetTextures();
     ResetWorld();
     ResetObjects();

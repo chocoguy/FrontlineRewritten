@@ -278,6 +278,7 @@ void SpeechThink(float now, CAIObject* player) {
         RunCatalog(player);
     }
     SpeechDirectorThink(now, player);
+    DeathTauntThink(player);
     for (int k = 0; k < s_numTests; k++) {
         Test& t = s_tests[k];
         if (t.at <= 0.0f || now < t.at || t.line.variant > t.last) {
@@ -315,6 +316,7 @@ void NativeSpeechLevelStart(int mission, int stage, bool multiplayer) {
             nai::s_catalogStage = stage;
         }
     }
+    NativeDeathTauntsPrepare(mission, multiplayer || catalog != NULL, false);
     const char* env = getenv("FRONTLINE_SPEECH_TEST");
     if (multiplayer || env == NULL || !nai::ReadTests(env)) {
         return;

@@ -559,6 +559,11 @@ struct SNDAEMSNATIVEPLAY {
 // The bank id donor `donor` was added under, or -1.
 int SNDAEMS_NativeDonorBankId(int donor);
 extern SNDAEMSNATIVEPLAY SNDAEMS_NativeLastPlay;
+// Rewritten: event `handle` (just begun) plays patch `patch` of bank `bankId`
+// in place of the one its module draws, the first time a player of that bank
+// starts for it: one line of a voice set, whose module only draws at random. One
+// at a time; -1 forgets it. Set it with the sound system locked.
+void SNDAEMS_NativePlayPatch(int handle, int bankId, int patch);
 // Rewritten: runs the timer-updated modules once now (most players start on
 // the timer's pass after their event begins), for the speech catalog.
 void SNDAEMS_NativeTick();

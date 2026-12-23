@@ -45,6 +45,8 @@ add_library(frontline_platform STATIC
     src/render/replace.mm
     src/render/scene_gpu.mm
     src/render/scene_shader.cpp
+    src/render/sky.mm
+    src/render/sky_shader.cpp
     src/render/texture_decode.cpp
     src/render/textures.mm
     src/render/tint.cpp
@@ -60,6 +62,7 @@ add_library(frontline_platform STATIC
     src/sound/resample.cpp
     src/sound/reverb.cpp
     src/sound/speakers.cpp
+    src/sky_file.mm
     src/speech.mm
     src/settings.cpp
     src/text.mm
@@ -102,9 +105,11 @@ set_source_files_properties(
     src/render/perf.mm
     src/render/replace.mm
     src/render/scene_gpu.mm
+    src/render/sky.mm
     src/render/textures.mm
     src/render/world.mm
     src/save.mm
+    src/sky_file.mm
     src/speech.mm
     src/text.mm
     PROPERTIES COMPILE_OPTIONS "-fobjc-arc")

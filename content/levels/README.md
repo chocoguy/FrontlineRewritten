@@ -23,6 +23,11 @@ Color palette setting on Vivid, each stage's changes to it, and `"original"` for
 the original picture (D-Day). Its format is in `platform/src/grade.h`; the level editor's Level
 window tunes and saves it.
 
+`sky.json` is the skies the GPU draws as stages load (ROADMAP GR9): each stage's clouds, sun or moon,
+and colors. An entry can also be another stage's name, for the same sky, or `"original"`; a stage
+without one keeps the disc's. The format is in `platform/src/sky_file.h`, and what each field does in
+`platform/src/render/sky.h`.
+
 `sound.json` is how loud each stage is, in dB against the disc: everything (`all`), gunshots on top
 (`guns`), explosions and the scripts' distant guns (`blasts`), how much of the loudest tops is
 rounded off before the limiter turns everything down (`squeeze`: more is louder and rougher, up to

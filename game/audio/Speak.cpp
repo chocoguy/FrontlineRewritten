@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "audio/Placement.h"
 #include "audio/Sound.h"
 #include "audio/SoundSchedule.h"
 #include "audio/SoundTable.h"
@@ -95,7 +96,9 @@ int Speak(ISceneNode* speaker, const Line& line, int volume, bool asScene) {
     parms.m_randomMax = kPitch;
     parms.m_volume = (s16)(volume > 0 ? volume : kVolume);
     parms.m_rangeScale = kRangeScale;
-    // PlayScriptedSound makes the speaker the one whose face the line moves.
+    // PlayScriptedSound makes the speaker the one whose face the line moves;
+    // the player has none, nor should the last speaker's move.
+    AEMS_ClearObject();
     imports::RouteNextSound(route >= 0 ? route : -1);
     s_speaking = !asScene;
     int handle = PlayScriptedSound(speaker, pos, parms, -1, NULL);
@@ -103,7 +106,10 @@ int Speak(ISceneNode* speaker, const Line& line, int volume, bool asScene) {
     return Trace(speaker, line, route, handle);
 }
 
-int Shout(ISceneNode* speaker, int donor, int category) {
+namespace {
+
+// patch: the sample to say, or -1 for the module's own draw.
+int BeginShout(ISceneNode* speaker, int donor, int category, int patch) {
     if (speaker == NULL || donor < 0 || category < 1 || category > 10) {
         return -1;
     }
@@ -113,10 +119,25 @@ int Shout(ISceneNode* speaker, int donor, int category) {
     int event[6] = {15, category, 1, 0, kVolume, 0};
     int azimuthIndex, volumeIndex, pitchIndex, size;
     GetAEMSStructureValues(15, &azimuthIndex, &volumeIndex, &pitchIndex, &size);
+    AEMS_ClearObject();
     AEMS_SetObject(speaker->AsSoldierObject());
+    if (patch >= 0) {
+        // Words, unlike most of the set: the walls take less of them, as of dialogue.
+        CVector3 at;
+        speaker->GetPosition(at);
+        placement::How how(placement::HeightOf(speaker), speaker);
+        how.speech = true;
+        event[3] = placement::PlaceNext(at, g_scene.GetPlayer(0), how);
+    }
     imports::RouteNextSound(donor);
     s_speaking = true;
+    // Its module may run from the sound's own thread: not before it has its patch.
+    SNDSYS_entercritical();
     int handle = AEMS_BeginEvent(event);
+    if (patch >= 0) {
+        SNDAEMS_NativePlayPatch(handle, SNDAEMS_NativeDonorBankId(donor), patch);
+    }
+    SNDSYS_leavecritical();
     s_speaking = false;
     if (handle >= 0) {
         CVector3 pos;
@@ -128,6 +149,14 @@ int Shout(ISceneNode* speaker, int donor, int category) {
         fprintf(stderr, "[speech] %p shouts %d (voice route %d): handle %d\n", (void*)speaker, category, donor, handle);
     }
     return handle;
+}
+
+}  // namespace
+
+int Shout(ISceneNode* speaker, int donor, int category) { return BeginShout(speaker, donor, category, -1); }
+
+int ShoutLine(ISceneNode* speaker, int donor, int category, int patch) {
+    return patch < 0 ? -1 : BeginShout(speaker, donor, category, patch);
 }
 
 void Audition(int mission, int stage, int bank, int patch, bool stop, char* status, int size) {

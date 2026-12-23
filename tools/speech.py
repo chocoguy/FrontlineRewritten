@@ -397,7 +397,8 @@ def mission_tag(t):
 def addresses_doc(doc, catalog):
     """content/speech/addresses.json: for each line lines.json tags, its length and every
     source with how it is said (stage, bank, event, category, variant, and 1 if a script
-    of that stage already says it there); and per stage the
+    of that stage already says it there), and for a line only voice sets have, where it is
+    drawn from ("pool": stage, bank, event 15's category, patch); and per stage the
     Load banks with a full voice set (event 15, variant 1 draws each category's main range)."""
     out = {}
     for e in doc.get("lines", []):
@@ -410,6 +411,9 @@ def addresses_doc(doc, catalog):
                 ev, cat, var = s["says"][0]
                 sources.append([s["stage"], s["bank"], ev, cat, var, int(bool(s["scripted"]))])
         out[e["id"]] = {"seconds": c["seconds"], "sources": sources}
+        if not sources:
+            out[e["id"]]["pool"] = [[s["stage"], s["bank"], s["pool"][0][1], s["patch"]]
+                                    for s in c["sources"] if s["pool"]]
     full = set(VOICE_CATEGORIES.values())
     sets = collections.defaultdict(set)
     for v in doc.get("voiceSets", []):
@@ -515,6 +519,18 @@ def cmd_check(args):
         for k in ("first", "then"):
             if pat.get(k) not in categories:
                 bad(f"pattern {pat}: {k} isn't a category")
+    said = [lid for phrase in doc.get("deathTaunts", []) for lid in phrase]
+    if any(not phrase for phrase in doc.get("deathTaunts", [])):
+        bad("deathTaunts: a phrase without lines")
+    for lid in said:
+        if lid not in lines:
+            bad(f"deathTaunts: {lid} isn't a tagged line")
+        elif said.count(lid) > 1:
+            bad(f"deathTaunts: {lid} is listed twice")
+        elif lid in catalog and not any(s["says"] or s["pool"] for s in catalog[lid]["sources"]):
+            bad(f"deathTaunts: nothing plays {lid}")
+        elif lid in catalog and catalog[lid]["seconds"] > 3.0:
+            bad(f"deathTaunts: {lid} is longer than the 3 s the player takes to die")
     pools = {f"{s['stage']}:{s['bank']}" for c in catalog.values() for s in c["sources"] if s["pool"]}
     for v in doc.get("voiceSets", []):
         if v.get("source") not in pools:
