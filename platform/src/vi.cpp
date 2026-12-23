@@ -14,7 +14,9 @@
 #include <mach/mach_time.h>
 #include <pthread.h>
 
+#include <algorithm>
 #include <atomic>
+#include <cstdlib>
 
 #include "dolphin/vi.h"
 #include "frontline/platform.h"
@@ -69,7 +71,16 @@ uint64_t HostNanos(uint64_t ticks) {
 }
 
 // 1001/60 ms a retrace, kept exact over time by counting from the start.
-uint64_t RetraceNanos(uint64_t n) { return g_startNanos + n * 1001000000ull / 60; }
+// FRONTLINE_RETRACE_RATE=<n>, for timing the GPU: n in the console's place of 60
+// a second, so that it never waits and slows its clock. The game goes as fast.
+uint64_t NanosFor(uint64_t n) {
+    static const uint64_t rate = [] {
+        const char* env = std::getenv("FRONTLINE_RETRACE_RATE");
+        return (uint64_t)std::max(env != nullptr ? std::atoi(env) : 60, 1);
+    }();
+    return n * 1001000000ull / rate;
+}
+uint64_t RetraceNanos(uint64_t n) { return g_startNanos + NanosFor(n); }
 
 void Retrace(void*) {
     g_retraceCount++;
@@ -98,7 +109,7 @@ void* RetraceThread(void*) {
     mach_timebase_info_data_t tb;
     mach_timebase_info(&tb);
     for (uint64_t n = 1;; n++) {
-        uint64_t ns = n * 1001000000ull / 60;
+        uint64_t ns = NanosFor(n);
         mach_wait_until(g_startTicks + ns * tb.denom / tb.numer);
         frontline::os::RaiseInterrupt(Retrace, nullptr);
     }

@@ -8,6 +8,13 @@
 // at half their size, and a line names the view. FRONTLINE_WORLD_TOUR_NODES
 // says how many path nodes (default 24).
 //
+// FRONTLINE_WORLD_TOUR_AT=<x>,<y>,<z>[,<four compartments>[,<look>]][;...] goes to those
+// places instead, the eye right there, and draws each view with the disc's water
+// and then the GPU's (tools/water_survey.py). Both are saved whole, always.
+// Without compartments, the stage's start's. FRONTLINE_WORLD_TOUR_AT=stops[;...]
+// goes to the tour's own stops too, and saves only the views where the water
+// makes a difference.
+//
 // First it looks for what's newly in the way: every step between linked path
 // nodes, and lines of sight between nodes near each other, clear in the
 // compartments a loader there would have named, but blocked by another that's

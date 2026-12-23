@@ -8,6 +8,7 @@ add_executable(frontline_scenetest EXCLUDE_FROM_ALL main.cpp particles.mm water.
     "${PROJECT_SOURCE_DIR}/platform/src/render/scene_shader.cpp"
     "${PROJECT_SOURCE_DIR}/platform/src/render/water_map.cpp"
     "${PROJECT_SOURCE_DIR}/platform/src/render/water_shader.cpp"
+    "${PROJECT_SOURCE_DIR}/platform/src/render/water_waves.cpp"
     "${PROJECT_SOURCE_DIR}/platform/src/water_format.mm")
 target_include_directories(frontline_scenetest PRIVATE "${PROJECT_SOURCE_DIR}/platform/src" "${PROJECT_SOURCE_DIR}/sdk")
 set_source_files_properties(particles.mm water.mm "${PROJECT_SOURCE_DIR}/platform/src/water_format.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")

@@ -28,16 +28,21 @@ namespace {
 const u32 kLoaderCRC = 0x4D078F23;  // (world/ProximityTrigger.cpp)
 const int kMaxStops = 400;
 const int kLooks = 6;           // ways to look from each
-const int kHold = 5;            // frames each picture is drawn before it's read: they reach the screen late
+// Frames each picture is drawn before it's read: they reach the screen late.
+// FRONTLINE_WORLD_TOUR_HOLD: more, to time them (tools/water_survey.py --cost).
+const int kHold = getenv("FRONTLINE_WORLD_TOUR_HOLD") != NULL ? atoi(getenv("FRONTLINE_WORLD_TOUR_HOLD")) : 5;
 const float kEye = 1.6f;
 const float kApart = 4.0f;      // loaders of one set nearer than this are one stop
 const int kOff = 24;            // of 255: a pixel this different counts
+const int kOffWater = 4;        // (between two waters nothing else differs)
 const int kWorthSaving = 1000;  // one in this many pixels
+const int kWorthSavingWater = 50;
 
 struct Stop {
     char name[24];
     float at[3];
     CWorldObject::SCompartmentSet set;
+    int look;  // the only way to look, or -1 for all
 };
 Stop s_stops[kMaxStops];
 int s_numStops;
@@ -102,6 +107,7 @@ void Add(const char* name, const float at[3], const CWorldObject::SCompartmentSe
     stop.at[1] = at[1];
     stop.at[2] = (floor < 0.0f ? at[2] : at[2] + 0.5f - floor) + kEye;
     stop.set = set;
+    stop.look = -1;
     for (int i = 0; i < s_numStops; i++) {
         const Stop& other = s_stops[i];
         const float dx = other.at[0] - stop.at[0], dy = other.at[1] - stop.at[1], dz = other.at[2] - stop.at[2];
@@ -111,6 +117,28 @@ void Add(const char* name, const float at[3], const CWorldObject::SCompartmentSe
     }
     if (s_numStops < kMaxStops) {
         s_stops[s_numStops++] = stop;
+    }
+}
+
+// FRONTLINE_WORLD_TOUR_AT: its places, and whether the tour's own stops too.
+const char* s_asked = getenv("FRONTLINE_WORLD_TOUR_AT");
+const bool s_stopsToo = s_asked == NULL || strncmp(s_asked, "stops", 5) == 0;
+void PlanAsked() {
+    for (const char* p = s_asked; p != NULL && *p != 0 && s_numStops < kMaxStops;) {
+        Stop& stop = s_stops[s_numStops];
+        int set[4] = {0, 1, 2, 3};
+        stop.look = -1;
+        const int got = sscanf(p, "%f,%f,%f,%d,%d,%d,%d,%d", &stop.at[0], &stop.at[1], &stop.at[2], &set[0], &set[1],
+                               &set[2], &set[3], &stop.look);
+        if (got == 3 || got == 7 || got == 8) {
+            for (int i = 0; i < 4; i++) {
+                stop.set.m_ids[i] = (s16)set[i];
+            }
+            snprintf(stop.name, sizeof(stop.name), "at%d", s_numStops);
+            s_numStops++;
+        }
+        p = strchr(p, ';');
+        p = p != NULL ? p + 1 : NULL;
     }
 }
 
@@ -150,6 +178,10 @@ void Plan() {
                 Add(name, at, s_stops[i].set);
                 break;
             }
+        }
+        if (s_asked != NULL && numLoaders == firstLoader) {  // (a stage of one set)
+            snprintf(name, sizeof(name), "node%d", node);
+            Add(name, at, g_idSet);
         }
     }
     fprintf(stderr, "frontline: tour: %d stops, %d of them loaders, %d views\n", s_numStops, numLoaders - firstLoader,
@@ -277,24 +309,42 @@ u8* Read(int* width, int* height) {
     return rgba;
 }
 
-bool Off(const u8* a, const u8* b) {
-    return abs(a[0] - b[0]) > kOff || abs(a[1] - b[1]) > kOff || abs(a[2] - b[2]) > kOff;
+bool Off(const u8* a, const u8* b, int off) {
+    return abs(a[0] - b[0]) > off || abs(a[1] - b[1]) > off || abs(a[2] - b[2]) > off;
 }
 
 void Compare(const Stop& stop, int look, const u8* a, const u8* b, int width, int height) {
     int off = 0;
     for (int i = 0; i < width * height; i++) {
-        off += Off(a + i * 4, b + i * 4);
+        off += Off(a + i * 4, b + i * 4, s_asked != NULL ? kOffWater : kOff);
     }
-    if (off <= width * height / kWorthSaving) {
+    if (off <= width * height / (s_asked != NULL ? kWorthSavingWater : kWorthSaving) && s_stopsToo) {
         return;
     }
     const int mission = g_Shell.Get_currentMission(), stage = g_Shell.Get_currentStage();
-    fprintf(stderr, "frontline: tour: %d_%d %s look %d: %.1f%% differs, from %.1f %.1f %.1f with %d %d %d %d\n", mission,
-            stage, stop.name, look, off * 100.0 / (width * height), stop.at[0], stop.at[1], stop.at[2],
-            stop.set.m_ids[0], stop.set.m_ids[1], stop.set.m_ids[2], stop.set.m_ids[3]);
+    if (s_asked == NULL) {
+        fprintf(stderr, "frontline: tour: %d_%d %s look %d: %.1f%% differs, from %.1f %.1f %.1f with %d %d %d %d\n",
+                mission, stage, stop.name, look, off * 100.0 / (width * height), stop.at[0], stop.at[1], stop.at[2],
+                stop.set.m_ids[0], stop.set.m_ids[1], stop.set.m_ids[2], stop.set.m_ids[3]);
+    }
     char path[1024];
-    snprintf(path, sizeof(path), "%s/%d_%d_%s_%d.ppm", getenv("FRONTLINE_WORLD_TOUR"), mission, stage, stop.name, look);
+    const char* folder = getenv("FRONTLINE_WORLD_TOUR");
+    for (int water = 0; s_asked != NULL && water < 2; water++) {
+        snprintf(path, sizeof(path), "%s/%s_%d_%s.ppm", folder, stop.name, look, water == 0 ? "original" : "realistic");
+        FILE* f = fopen(path, "wb");
+        if (f == NULL) {
+            return;
+        }
+        fprintf(f, "P6\n%d %d\n255\n", width, height);
+        for (int i = 0; i < width * height; i++) {
+            fwrite((water == 0 ? a : b) + i * 4, 1, 3, f);
+        }
+        fclose(f);
+    }
+    if (s_asked != NULL) {
+        return;
+    }
+    snprintf(path, sizeof(path), "%s/%d_%d_%s_%d.ppm", folder, mission, stage, stop.name, look);
     FILE* f = fopen(path, "wb");
     if (f == NULL) {
         return;
@@ -326,8 +376,20 @@ bool Camera(float rows[3][3], float position[3]) {
     if (!s_planned) {
         s_planned = true;
         g_pWorld->Show(g_pWorld->ShownFor(g_pWorld->m_set, false));
-        CheckPaths();
-        Plan();
+        if (s_asked == NULL) {
+            CheckPaths();
+        }
+        if (s_stopsToo) {
+            Plan();
+        }
+        PlanAsked();
+        if (s_asked != NULL) {
+            for (int i = 0; i < s_numStops; i++) {
+                const Stop& stop = s_stops[i];
+                fprintf(stderr, "frontline: tour: %s is %.2f,%.2f,%.2f,%d,%d,%d,%d\n", stop.name, stop.at[0], stop.at[1],
+                        stop.at[2], stop.set.m_ids[0], stop.set.m_ids[1], stop.set.m_ids[2], stop.set.m_ids[3]);
+            }
+        }
     }
     if (s_frame == kHold) {
         s_old = Read(&s_width, &s_height);
@@ -341,16 +403,26 @@ bool Camera(float rows[3][3], float position[3]) {
         free(now);
         s_old = NULL;
         s_frame = 0;
-        if (++s_view == s_numStops * kLooks) {
-            fprintf(stderr, "frontline: tour: done\n");
-            s_view = -1;
-            g_pWorld->Show(g_pWorld->ShownFor(g_pWorld->m_set, false));
-            return false;
-        }
+        s_view++;
+    }
+    while (s_view < s_numStops * kLooks && s_stops[s_view / kLooks].look >= 0 &&
+           s_stops[s_view / kLooks].look != s_view % kLooks) {
+        s_view++;
+    }
+    if (s_view == s_numStops * kLooks) {
+        fprintf(stderr, "frontline: tour: done\n");
+        s_view = -1;
+        g_pWorld->Show(g_pWorld->ShownFor(g_pWorld->m_set, false));
+        return false;
     }
     const Stop& stop = s_stops[s_view / kLooks];
     if (s_frame == 0 || s_frame == kHold) {
-        g_pWorld->Show(g_pWorld->ShownFor(stop.set, s_frame == 0));
+        if (s_asked != NULL) {
+            fprintf(stderr, "frontline: tour: at %s look %d with the %s water\n", stop.name, s_view % kLooks,
+                    s_frame == 0 ? "disc's" : "new");
+        }
+        g_pWorld->Show(g_pWorld->ShownFor(stop.set, s_frame == 0 && s_asked == NULL));
+        NativeWaterHide(s_frame == 0 && s_asked != NULL);
     }
     s_frame++;
     const float yaw = (float)(s_view % kLooks) * 2.0f * 3.14159265f / kLooks;

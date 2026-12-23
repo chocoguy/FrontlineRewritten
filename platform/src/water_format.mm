@@ -17,10 +17,31 @@ const Field kFields[kNumFields] = {
     {"tolerance", 1, [](render::Water& w) { return &w.tolerance; }},
     {"reach", 1, [](render::Water& w) { return &w.reach; }},
     {"slope", 1, [](render::Water& w) { return &w.slope; }},
+    {"height", 1, [](render::Water& w) { return &w.sea.height; }},
+    {"length", 1, [](render::Water& w) { return &w.sea.length; }},
+    {"wind", 1, [](render::Water& w) { return &w.sea.wind; }},
+    {"chop", 1, [](render::Water& w) { return &w.sea.chop; }},
+    {"ripples", 1, [](render::Water& w) { return &w.sea.ripples; }},
+    {"whitecaps", 1, [](render::Water& w) { return &w.whitecaps; }},
+    {"reflect", 1, [](render::Water& w) { return &w.reflect; }},
+    {"mirrored", 1, [](render::Water& w) { return &w.mirrored; }},
+    {"murk", 1, [](render::Water& w) { return &w.murk; }},
+    {"surf", 1, [](render::Water& w) { return &w.surf; }},
+    {"surfLength", 1, [](render::Water& w) { return &w.surfLength; }},
+    {"wash", 1, [](render::Water& w) { return &w.wash; }},
     {"shallow", 3, [](render::Water& w) { return w.shallow; }},
     {"deep", 3, [](render::Water& w) { return w.deep; }},
+    {"crest", 3, [](render::Water& w) { return w.crest; }},
+    {"foam", 3, [](render::Water& w) { return w.foam; }},
 };
 static_assert(kNumFields <= 32);
+
+std::string MaterialName(render::WaterMaterial m) {
+    const int compartment = (int)(m >> 20) - 1;
+    char text[48];
+    std::snprintf(text, sizeof(text), "%s %u", (m >> 16 & 1) != 0 ? "alpha" : "opaque", m & 0xFFFF);
+    return (compartment >= 0 ? std::to_string(compartment) + ": " : "") + text;
+}
 
 namespace {
 
@@ -42,19 +63,21 @@ bool MaterialNamed(const char* name, render::WaterMaterial* out) {
     return alpha || std::strcmp(kind, "opaque") == 0;
 }
 
-std::string MaterialName(render::WaterMaterial m) {
-    const int compartment = (int)(m >> 20) - 1;
-    char text[48];
-    std::snprintf(text, sizeof(text), "%s %u", (m >> 16 & 1) != 0 ? "alpha" : "opaque", m & 0xFFFF);
-    return (compartment >= 0 ? std::to_string(compartment) + ": " : "") + text;
-}
-
 bool ReadList(NSString* name, id value, render::Water& water) {
     if (![value isKindOfClass:NSArray.class]) {
         return false;
     }
     const bool materials = [name isEqualToString:@"materials"], area = [name isEqualToString:@"area"];
+    const bool also = [name isEqualToString:@"also"];
+    std::vector<std::string>& meshes = [name isEqualToString:@"calm"] ? water.calm : water.hide;
     for (id item in (NSArray*)value) {
+        if (also) {
+            if (![item isKindOfClass:NSNumber.class]) {
+                return false;
+            }
+            water.also.push_back([(NSNumber*)item floatValue]);
+            continue;
+        }
         if (area) {
             float box[4];
             if (![item isKindOfClass:NSArray.class] || ((NSArray*)item).count != 4) {
@@ -75,7 +98,7 @@ bool ReadList(NSString* name, id value, render::Water& water) {
         }
         const char* text = [(NSString*)item UTF8String];
         if (!materials) {
-            water.hide.push_back(text);
+            meshes.push_back(text);
             continue;
         }
         render::WaterMaterial m;
@@ -101,7 +124,7 @@ bool ReadFields(NSDictionary* d, Entry& entry, const std::string& where, std::st
         id value = d[name];
         bool good;
         if (field == nullptr) {
-            good = [@[ @"materials", @"hide", @"area" ] containsObject:name] && ReadList(name, value, entry.values);
+            good = [@[ @"materials", @"hide", @"calm", @"area", @"also" ] containsObject:name] && ReadList(name, value, entry.values);
         } else {
             NSArray* numbers = [value isKindOfClass:NSArray.class] ? value : @[ value ];
             good = (int)numbers.count == field->count;
@@ -153,10 +176,16 @@ std::string FieldsText(const render::Water& values, unsigned fields, const std::
     if (!water.hide.empty()) {
         items.push_back(List("hide", water.hide, quoted));
     }
+    if (!water.calm.empty()) {
+        items.push_back(List("calm", water.calm, quoted));
+    }
     if (!water.area.empty()) {
         items.push_back(List("area", water.area, [](const render::WaterBox& b) {
             return "[" + Number(b.x0) + ", " + Number(b.y0) + ", " + Number(b.x1) + ", " + Number(b.y1) + "]";
         }));
+    }
+    if (!water.also.empty()) {
+        items.push_back(List("also", water.also, Number));
     }
     for (int i = 0; i < kNumFields; i++) {
         if ((fields >> i & 1) == 0) {
@@ -263,7 +292,9 @@ render::Water WaterOf(const File& file, const Entry& entry) {
     render::Water water = file.fallback, values = entry.values;
     water.materials = values.materials;
     water.hide = values.hide;
+    water.calm = values.calm;
     water.area = values.area;
+    water.also = values.also;
     for (int i = 0; i < kNumFields; i++) {
         const Field& f = kFields[i];
         for (int c = 0; (entry.fields >> i & 1) != 0 && c < f.count; c++) {

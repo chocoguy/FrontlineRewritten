@@ -65,6 +65,8 @@ void ResetSky();
 #ifdef __OBJC__
 // Starts compiling the shaders, in the background, as the device is made.
 void CompileSky(id<MTLDevice> device);
+// The stage's sky, or nil if the disc's is shown (or this one isn't drawn yet).
+id<MTLTexture> SkyCube();
 #endif
 
 // The shaders, and what they read, laid out as they declare it.

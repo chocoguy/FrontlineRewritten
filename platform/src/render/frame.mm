@@ -128,6 +128,7 @@ void InitDevice() {
         g_hash = std::getenv("FRONTLINE_FRAME_HASH") != nullptr;
         CompileScene(g_device, g_queue);
         CompileSky(g_device);
+        CompileWaves(g_device);
         FindReplacements();
     });
 }
@@ -348,6 +349,7 @@ void FrameDone() {
     if (g_shownSinceDraw) {
         FrameEnded();
     }
+    TakeWaterPreview();
     if (g_sync && g_lastCommitted != nil) {
         WaitDelivering(g_lastCommitted);
     } else if (g_previousFrame != nil) {

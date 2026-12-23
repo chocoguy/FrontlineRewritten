@@ -209,6 +209,9 @@ void CStaticMesh::Draw(CDrawContext& ctx, int) {
     if (g_config.noStaticMeshes || NativeWaterHides(m_water)) {
         return;
     }
+    if (m_water != 0) {
+        NativeWaterBoat(m_water, ctx.m_pWorld->m, (const float(*)[4])&m_pData->m_nodes->m_axisX);
+    }
     g_pContext = &ctx;
     g_bCacheLightParam = false;
     g_bAllowLighting = m_lighting;

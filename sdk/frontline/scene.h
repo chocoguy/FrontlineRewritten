@@ -290,6 +290,14 @@ void NativeWaterDraw(const float view[3][4]);
 // that's to be left out.
 unsigned NativeWaterMesh(const char* file);
 int NativeWaterHides(unsigned mesh);
+// A mesh that's drawn, at `world` (a CMatrix) with this box in its own space:
+// three axes, their fourths half its size that way, and its middle. The waves
+// are kept out of it if it's one of the stage's boats.
+void NativeWaterBoat(unsigned mesh, const float world[4][4], const float box[4][4]);
+// The game's time went on, in seconds, and the waves with it.
+void NativeWaterTick(float seconds);
+// Shows the disc's from the next frame on, to compare (developer only).
+void NativeWaterHide(int hide);
 
 // A movie's picture: a plane of 8-bit brightnesses, and two of half its size
 // each way for the blue and the red.

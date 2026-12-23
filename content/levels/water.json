@@ -3,10 +3,60 @@
   "version": 1,
   "default": {},
   "stages": {
+    "1_1": {
+      "materials": ["alpha 0", "opaque 11"], "also": [-5.9], "level": -5.3, "tolerance": 0.1,
+      "reach": 4, "slope": 0.8, "height": 0.2, "length": 6.5, "wind": 100, "chop": 0.9,
+      "ripples": 1, "whitecaps": 0, "reflect": 0.7, "murk": 1, "shallow": [0.11, 0.165, 0.165],
+      "deep": [0.075, 0.125, 0.135], "crest": [0.07, 0.12, 0.115], "foam": [0.55, 0.59, 0.6]
+    },
+    "1_3": {
+      "materials": ["alpha 0"], "level": -5.9, "tolerance": 0.2, "slope": 0.8, "height": 0.22,
+      "length": 7, "wind": 200, "chop": 0.8, "whitecaps": 0, "murk": 0.8,
+      "shallow": [0.05, 0.085, 0.12], "deep": [0.03, 0.06, 0.095], "crest": [0.04, 0.075, 0.1],
+      "foam": [0.3, 0.36, 0.42]
+    },
+    "1_4": {
+      "materials": ["alpha 0"], "level": -5, "slope": 0.8, "height": 0.22, "length": 7,
+      "wind": 200, "chop": 0.8, "whitecaps": 0, "murk": 0.8, "shallow": [0.05, 0.085, 0.12],
+      "deep": [0.03, 0.06, 0.095], "crest": [0.04, 0.075, 0.1], "foam": [0.3, 0.36, 0.42]
+    },
+    "2_1": {
+      "materials": ["alpha 7"], "also": [-44.5, -44.25], "level": -44.7, "tolerance": 0.12,
+      "reach": 3, "height": 0.04, "length": 2.5, "wind": 30, "chop": 0.6, "ripples": 0.7,
+      "whitecaps": 0, "reflect": 0.7, "murk": 0.9, "shallow": [0.13, 0.135, 0.09],
+      "deep": [0.085, 0.1, 0.075], "crest": [0.05, 0.06, 0.04]
+    },
+    "2_2": {
+      "materials": ["alpha 3"], "also": [8.55], "level": 4.04, "tolerance": 0.25, "reach": 2,
+      "slope": 1, "height": 0.04, "length": 2.5, "wind": 60, "chop": 0.6, "ripples": 0.8,
+      "whitecaps": 0, "reflect": 0.45, "mirrored": 1, "murk": 0.6, "shallow": [0.035, 0.045, 0.04],
+      "deep": [0.02, 0.032, 0.034], "crest": [0.025, 0.035, 0.035]
+    },
+    "3_1": {
+      "materials": ["opaque 136", "alpha 21"], "level": -7.25, "tolerance": 1.35, "reach": 6,
+      "height": 0.2, "length": 7, "wind": 90, "chop": 0.8, "whitecaps": 0, "murk": 1.5,
+      "shallow": [0.035, 0.045, 0.055], "deep": [0.02, 0.028, 0.04], "crest": [0.03, 0.04, 0.05],
+      "foam": [0.2, 0.22, 0.27]
+    },
+    "5_2": {
+      "materials": ["alpha 2"], "also": [-30.9], "level": -34.13, "reach": 2, "height": 0.03,
+      "length": 2, "wind": 0, "chop": 0.5, "ripples": 0.5, "whitecaps": 0, "reflect": 0.08,
+      "murk": 0.16, "shallow": [0.13, 0.13, 0.07], "deep": [0.09, 0.1, 0.06],
+      "crest": [0.02, 0.03, 0.02]
+    },
     "6_1": {
       "materials": ["opaque 167", "alpha 4"],
-      "hide": ["wavesurf", "wavefoam", "wavefoam02", "wavefoam03"], "area": [[-38.4, -142, 150.4, -112]],
-      "level": -22.7
+      "hide": ["wavesurf", "wavefoam", "wavefoam02", "wavefoam03"],
+      "calm": ["dday_higginsboat1", "dday_higginsboat2", "dday_higginsboat3", "dday_higginsboatempty"],
+      "area": [[-38.4, -142, 150.4, -112]], "level": -22.7, "reach": 9, "height": 1.05,
+      "length": 15, "wind": 70, "chop": 1.15, "whitecaps": 0.75, "murk": 1.6, "surf": 0.6,
+      "surfLength": 9, "wash": 0.4, "shallow": [0.17, 0.205, 0.21], "deep": [0.12, 0.15, 0.158],
+      "crest": [0.11, 0.15, 0.145]
+    },
+    "6_2": {
+      "materials": ["13: opaque 0"], "level": -7.26, "height": 1.05, "length": 15, "wind": 90,
+      "chop": 1.15, "whitecaps": 0.75, "surf": 0.6, "surfLength": 9, "wash": 0,
+      "shallow": [0.17, 0.205, 0.21], "deep": [0.12, 0.15, 0.158], "crest": [0.11, 0.15, 0.145]
     }
   }
 }

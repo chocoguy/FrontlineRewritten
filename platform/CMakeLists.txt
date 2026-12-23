@@ -12,6 +12,7 @@ add_library(frontline_platform STATIC
     src/editor/editor_sky.mm
     src/editor/editor_speech.mm
     src/editor/editor_ui.mm
+    src/editor/editor_water.mm
     src/game_hooks.cpp
     src/grade.mm
     src/loudness.mm
@@ -54,6 +55,8 @@ add_library(frontline_platform STATIC
     src/render/water.mm
     src/render/water_map.cpp
     src/render/water_shader.cpp
+    src/render/water_waves.cpp
+    src/render/water_waves.mm
     src/render/world.mm
     src/save.mm
     src/sound/clock.cpp
@@ -99,6 +102,7 @@ set_source_files_properties(
     src/editor/editor_sky.mm
     src/editor/editor_speech.mm
     src/editor/editor_ui.mm
+    src/editor/editor_water.mm
     src/overlay.mm
     src/ranks.mm
     src/render/display.mm
@@ -115,6 +119,7 @@ set_source_files_properties(
     src/render/sky.mm
     src/render/textures.mm
     src/render/water.mm
+    src/render/water_waves.mm
     src/render/world.mm
     src/save.mm
     src/sky_file.mm

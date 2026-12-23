@@ -74,6 +74,7 @@ The code in `game/` and `sdk/` is ours to change directly; there's no GameCube b
   ```
 - **Sound:** record a run with `FRONTLINE_AUDIO_DUMP=<file.wav>`, headless too. `FRONTLINE_SOUND_TRACE=1` says where each sound is and what the walls, the distance and the room do to it. What to compare with and how is in [0009](architecture/0009-sound.md). How loud each stage is: `content/levels/sound.json`.
 - **Skies:** `python3 tools/sky_survey.py [stages]` draws each stage's sky beside the disc's into `build/sky_survey/index.html`, and fails on a seam or a change in brightness that's too big. `FRONTLINE_SKY=original` brings the disc's back. The skies are in `content/levels/sky.json`; how they work is in [0010](architecture/0010-sky.md).
+- **Water:** `python3 tools/water_survey.py [stages]` puts each stage's water beside the disc's in `build/water_survey/index.html`, and fails if a stage has none or it's much brighter or darker. `--cost` times both on the GPU. `FRONTLINE_WATER=original` brings the disc's back. The water is in `content/levels/water.json`; how it works is in [0011](architecture/0011-water.md).
 - **Behavior:** play it in the app. Headless traces help find out why (`FRONTLINE_AI_TRACE`, `FRONTLINE_WEAPON_TRACE`, `FRONTLINE_REGEN_TRACE`, `FRONTLINE_GRENADE_TRACE`, `FRONTLINE_HIT_TRACE`, and `FRONTLINE_SHOT_TRACE` for how well enemies shoot, in view and out of it).
 
 ## Tools

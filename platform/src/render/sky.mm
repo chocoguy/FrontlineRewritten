@@ -428,6 +428,8 @@ void PreviewSky(const Sky* sky, const char* stage, bool draft) {
     g_asked.stage = stage;
 }
 
+id<MTLTexture> SkyCube() { return g_sky != nullptr && !g_hidden && Finished(*g_sky) && !g_sky->failed ? g_sky->cube : nil; }
+
 uint32_t SkiesSet() { return g_skiesSet; }
 void SetSkyHidden(bool hidden) { g_hidden = hidden; }
 bool SkyHidden() { return g_hidden; }

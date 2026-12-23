@@ -600,6 +600,7 @@ void CScene::Update(float dt) {
     }
     Advance(dt);
     FinishUpdate(dt);
+    NativeWaterTick(dt / 60.0f);
 }
 
 void CScene::FinishUpdate(float dt) {

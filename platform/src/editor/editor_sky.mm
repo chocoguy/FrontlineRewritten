@@ -15,6 +15,7 @@
 #include <map>
 #include <string>
 
+#include "editor/editor_widgets.h"
 #include "grade.h"
 #include "imgui.h"
 #include "render/sky.h"
@@ -80,19 +81,6 @@ unsigned Bit(const char* name) {
         }
     }
     std::abort();  // (a name that isn't in sky_file.mm's table)
-}
-
-void Tip(const char* text) {
-    if (ImGui::IsItemHovered()) {
-        ImGui::SetTooltip("%s", text);
-    }
-}
-
-bool Slider(const char* label, float* v, float lo, float hi, const char* tip, const char* format = "%.2f",
-            ImGuiSliderFlags flags = 0) {
-    const bool changed = ImGui::SliderFloat(label, v, lo, hi, format, flags);
-    Tip(tip);
-    return changed;
 }
 
 // The way to the sun as a compass bearing and a height.

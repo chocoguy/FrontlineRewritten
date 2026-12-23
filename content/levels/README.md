@@ -29,10 +29,10 @@ without one keeps the disc's. The format is in `platform/src/sky_file.h`, and wh
 `platform/src/render/sky.h`.
 
 `water.json` is the water the GPU draws instead of the disc's (ROADMAP GR10): for each stage that has
-some, its height, which of the disc's materials it replaces, the surf meshes to leave out, and its
+some, its height (or heights), which of the disc's materials it replaces, the surf meshes to leave out, and its
 look. An entry can also be another stage's name, or `"original"`; a stage without one keeps the
-disc's. The format is in `platform/src/water_file.h`, and what each field does in
-`platform/src/render/water.h`.
+disc's. The level editor's Level window tunes and saves the look. The format is in
+`platform/src/water_file.h`, and what each field does in `platform/src/render/water.h`.
 
 `sound.json` is how loud each stage is, in dB against the disc: everything (`all`), gunshots on top
 (`guns`), explosions and the scripts' distant guns (`blasts`), how much of the loudest tops is

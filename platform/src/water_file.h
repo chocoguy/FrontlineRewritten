@@ -13,7 +13,9 @@
 //         // another's by its number.
 //         "materials": ["opaque 167", "alpha 4"],
 //         "hide": ["wavesurf", "wavefoam"],     // meshes to leave out
+//         "calm": ["dday_higginsboat1"],        // boats, to keep dry
 //         "area": [[-39, -142, 151, -107]]      // boxes where only those were
+//         "also": [-20.1]                       // other heights some of it's at
 //       },
 //       "6_2": { "materials": ["13: opaque 0"], ... },
 //       "1_2": "1_1",           // the same water as another stage's
@@ -39,7 +41,8 @@ struct Field {
     int count;  // 1, or 3 for a color
     float* (*at)(render::Water&);
 };
-constexpr int kNumFields = 6;
+constexpr int kNumFields = 20;
+constexpr int kNumPlace = 4;  // the first ones: where the water is, not how it looks
 extern const Field kFields[kNumFields];
 
 struct Entry {
@@ -56,6 +59,8 @@ struct File {
 // The file's text, both ways (water_format.mm). False with `error` if it's not right.
 bool Parse(const std::string& text, File& file, std::string& error);
 std::string Format(const File& file);
+// A material as the file names it.
+std::string MaterialName(render::WaterMaterial material);
 
 // The file, or an empty one if there's none; false with `error` if there is one
 // and it can't be read.

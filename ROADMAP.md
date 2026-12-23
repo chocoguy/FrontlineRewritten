@@ -49,11 +49,11 @@
 - GR2: MetalFX Frame interpolation for 120hz gameplay
 - GR3: HDR Output
 - GR4: Shadow Maps
-- GR5: Volumetric smoke and fog, better looking water
+- GR5: Volumetric smoke and fog (its better looking water came with GR10)
 - ✅ GR7: A brighter more saturated color palette (Applies outside of the D-Day mission) (Done, always on; see docs/port/color-palette-plan.md)
 - GR8: Fully native text rendering using CoreText
 - ✅ GR9: Realistic Skybox (Done: the GPU draws each stage's clouds, sun or moon and stars as it loads; the Sky setting brings the original back; see docs/port/skybox-plan.md)
-- GR10: Realistic Water
+- ✅ GR10: Realistic Water (Done: the GPU draws each stage's sea, canals and rivers with moving waves, foam and surf; the Water setting brings the original back; see docs/port/water-plan.md)
 - GR11: Native muzzle Flash effects and explosion effects rather than relying on textures
 
 ### Menu

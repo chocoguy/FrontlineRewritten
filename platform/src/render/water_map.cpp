@@ -47,7 +47,9 @@ void Fill(const WaterTriangle& t, const WaterMap& map, F at) {
 
 // Along one row or column: the lowest of the parabolas standing on each cell
 // (Felzenszwalb and Huttenlocher's distance transform).
-void Lowest(const std::vector<float>& f, size_t n, std::vector<float>& out, std::vector<int>& v, std::vector<float>& z) {
+// `from`: the cell whose it is.
+void Lowest(const std::vector<float>& f, size_t n, std::vector<float>& out, std::vector<int>& from, std::vector<int>& v,
+            std::vector<float>& z) {
     int k = 0;
     v[0] = 0;
     z[0] = -std::numeric_limits<float>::infinity();
@@ -71,14 +73,17 @@ void Lowest(const std::vector<float>& f, size_t n, std::vector<float>& out, std:
         }
         const float d = (float)(q - v[(size_t)k]);
         out[(size_t)q] = d * d + f[(size_t)v[(size_t)k]];
+        from[(size_t)q] = v[(size_t)k];
     }
 }
 
-// How far each cell is from the nearest one that's in `set`, in the level's units.
-std::vector<float> Distance(const std::vector<uint8_t>& set, const WaterMap& map) {
+// How far each cell is from the nearest one that's in `set`, in the level's
+// units, and which that is.
+std::vector<float> Distance(const std::vector<uint8_t>& set, const WaterMap& map, std::vector<uint32_t>* nearest = nullptr) {
     const size_t w = map.width, h = map.height, most = std::max(w, h);
     std::vector<float> d(w * h), f(most), out(most), z(most + 1);
-    std::vector<int> v(most);
+    std::vector<int> v(most), from(most);
+    std::vector<uint32_t> row(nearest != nullptr ? w * h : 0);  // of the nearest in its column
     for (size_t i = 0; i < w * h; i++) {
         d[i] = set[i] ? 0.0f : kFar;
     }
@@ -86,19 +91,59 @@ std::vector<float> Distance(const std::vector<uint8_t>& set, const WaterMap& map
         for (size_t y = 0; y < h; y++) {
             f[y] = d[y * w + x];
         }
-        Lowest(f, h, out, v, z);
+        Lowest(f, h, out, from, v, z);
         for (size_t y = 0; y < h; y++) {
             d[y * w + x] = out[y];
+            if (nearest != nullptr) {
+                row[y * w + x] = (uint32_t)from[y];
+            }
         }
     }
     for (size_t y = 0; y < h; y++) {
         std::copy_n(d.begin() + (ptrdiff_t)(y * w), w, f.begin());
-        Lowest(f, w, out, v, z);
+        Lowest(f, w, out, from, v, z);
+        if (nearest != nullptr) {
+            for (size_t x = 0; x < w; x++) {
+                (*nearest)[y * w + x] = row[y * w + (size_t)from[x]] * (uint32_t)w + (uint32_t)from[x];
+            }
+        }
         for (size_t x = 0; x < w; x++) {
             d[y * w + x] = std::sqrt(out[x]) * map.cell;
         }
     }
     return d;
+}
+
+// Takes the pieces of `set` smaller than kSmallest out of it, but for those cut
+// off by the map's edge.
+void DropSmall(std::vector<uint8_t>& set, const WaterMap& map) {
+    const size_t w = map.width, h = map.height, least = (size_t)(kSmallest / (map.cell * map.cell));
+    std::vector<uint8_t> seen(set.size());
+    std::vector<size_t> piece;
+    for (size_t from = 0; from < set.size(); from++) {
+        if (!set[from] || seen[from]) {
+            continue;
+        }
+        piece.assign(1, from);
+        seen[from] = 1;
+        bool cut = false;
+        for (size_t i = 0; i < piece.size(); i++) {
+            const size_t at = piece[i], x = at % w, y = at / w;
+            cut |= x == 0 || y == 0 || x == w - 1 || y == h - 1;
+            const size_t beside[4] = {x > 0 ? at - 1 : at, x < w - 1 ? at + 1 : at, y > 0 ? at - w : at, y < h - 1 ? at + w : at};
+            for (const size_t next : beside) {
+                if (set[next] && !seen[next]) {
+                    seen[next] = 1;
+                    piece.push_back(next);
+                }
+            }
+        }
+        if (piece.size() < least && !cut) {
+            for (const size_t at : piece) {
+                set[at] = 0;
+            }
+        }
+    }
 }
 
 // How far each is inside the edge of `set`; negative outside.
@@ -127,6 +172,22 @@ const WaterMap::Cell& WaterMap::At(float px, float py) const {
 bool FlatAt(const float a[3], const float b[3], const float c[3], float level, float tolerance) {
     return std::fabs(a[2] - level) <= tolerance && std::fabs(b[2] - level) <= tolerance &&
            std::fabs(c[2] - level) <= tolerance;
+}
+
+bool HeightOf(const WaterTriangle& t, float level, const std::vector<float>& also, float tolerance, float* height) {
+    bool any = false;
+    const auto look = [&](float at) {
+        if (FlatAt(t.p[0], t.p[1], t.p[2], at, tolerance) &&
+            (!any || std::fabs(t.p[0][2] - at) < std::fabs(t.p[0][2] - *height))) {
+            *height = at;
+            any = true;
+        }
+    };
+    look(level);
+    for (const float at : also) {
+        look(at);
+    }
+    return any;
 }
 
 bool MakeWaterMap(const std::vector<WaterTriangle>& level, const std::vector<WaterTriangle>& water,
@@ -158,8 +219,15 @@ bool MakeWaterMap(const std::vector<WaterTriangle>& level, const std::vector<Wat
     const size_t count = (size_t)map->width * map->height;
 
     std::vector<uint8_t> wet(count), land(count), covered(count);
+    // How high the water stands: as at the nearest of the disc's.
+    std::vector<float> high(count, settings.level);
+    bool flat = true;
     for (const WaterTriangle& t : water) {
-        Fill(t, *map, [&](size_t i, float) { wet[i] = 1; });
+        flat &= t.p[0][2] == settings.level;
+        Fill(t, *map, [&](size_t i, float) {
+            wet[i] = 1;
+            high[i] = t.p[0][2];
+        });
     }
     for (const WaterBox& b : area) {
         for (const WaterTriangle& t : {WaterTriangle{{{b.x0, b.y0, 0}, {b.x1, b.y0, 0}, {b.x1, b.y1, 0}}},
@@ -167,10 +235,18 @@ bool MakeWaterMap(const std::vector<WaterTriangle>& level, const std::vector<Wat
             Fill(t, *map, [&](size_t i, float) { wet[i] = 1; });
         }
     }
+    if (!flat) {
+        std::vector<uint32_t> nearest(count);
+        Distance(wet, *map, &nearest);
+        const std::vector<float> own = high;
+        for (size_t i = 0; i < count; i++) {
+            high[i] = own[nearest[i]];
+        }
+    }
     std::vector<float> bed(count, -kFar);
     for (const WaterTriangle& t : level) {
         Fill(t, *map, [&](size_t i, float z) {
-            if (z < settings.level + kOver) {
+            if (z < high[i] + kOver) {
                 bed[i] = std::max(bed[i], z);
             } else {
                 covered[i] = 1;
@@ -178,9 +254,11 @@ bool MakeWaterMap(const std::vector<WaterTriangle>& level, const std::vector<Wat
         });
     }
     for (size_t i = 0; i < count; i++) {
-        land[i] = bed[i] > -kFar ? bed[i] >= settings.level : covered[i] && !wet[i];
+        land[i] = bed[i] > -kFar ? bed[i] >= high[i] : covered[i] && !wet[i];
     }
-    const std::vector<float> shore = Inside(land, *map);
+    std::vector<uint8_t> coast = land;
+    DropSmall(coast, *map);
+    std::vector<float> shore = Inside(coast, *map);
     // The disc's water stops where its shore begins; this one goes on under it.
     const std::vector<float> disc = Inside(wet, *map);
     for (size_t i = 0; i < count; i++) {
@@ -192,11 +270,37 @@ bool MakeWaterMap(const std::vector<WaterTriangle>& level, const std::vector<Wat
         WaterMap::Cell& c = map->cells[i];
         c.inside = std::clamp(inside[i], -kFar, kFar);
         c.shore = std::clamp(-shore[i], -kFar, kFar);
-        const float depth = bed[i] > -kFar ? settings.level - bed[i]
+        const float depth = bed[i] > -kFar ? high[i] - bed[i]
                             : land[i]      ? -kDeepest
                                            : std::max(c.shore, 0.0f) * settings.slope;
         c.depth = std::clamp(depth, -kDeepest, kDeepest);
-        c.unused = 0.0f;
+        c.over = high[i] - settings.level;
+    }
+    const size_t w = map->width;
+    std::vector<float> depths(count);
+    for (size_t i = 0; i < count; i++) {
+        depths[i] = map->cells[i].depth;
+    }
+    std::vector<uint8_t> beach(count);
+    for (size_t i = 0; i < count; i++) {
+        WaterMap::Cell& c = map->cells[i];
+        bool stands = land[i] && !coast[i];
+        const size_t beside[4] = {i % w > 0 ? i - 1 : i, i % w < w - 1 ? i + 1 : i, i >= w ? i - w : i, i + w < count ? i + w : i};
+        for (const size_t next : beside) {
+            const bool steep = std::fabs(depths[i] - depths[next]) > kSteep * map->cell;
+            stands |= steep;
+            beach[i] |= coast[i] && !coast[next] && !steep;
+        }
+        if (stands) {
+            c.depth = std::max(c.depth, kBeside);
+        }
+    }
+    // The surf runs in to where the land rises gently, not to a quay.
+    shore = Distance(beach, *map);
+    for (size_t i = 0; i < count; i++) {
+        if (!coast[i]) {
+            map->cells[i].shore = shore[i] - map->cell * 0.5f;
+        }
     }
     return true;
 }

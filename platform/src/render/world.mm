@@ -175,9 +175,13 @@ void FindWater() {
                 bool any = false;
                 const float* p = positions + (m->firstVertex + c.firstVertex) * 3;
                 for (uint32_t v = 0; v + 2 < c.numVertices; v++, p += 3) {
-                    const bool out = may && FlatAt(p, p + 3, p + 6, water->level, water->tolerance);
                     WaterTriangle t;
                     std::memcpy(t.p, p, sizeof(t.p));
+                    float height;
+                    const bool out = may && HeightOf(t, water->level, water->also, water->tolerance, &height);
+                    if (out) {
+                        t.p[0][2] = t.p[1][2] = t.p[2][2] = height;
+                    }
                     (out ? wet : level).push_back(t);
                     any |= out;
                     if (may) {

@@ -51,6 +51,7 @@
 #include "editor/editor_doc.h"
 #include "editor/editor_imports.h"
 #include "editor/editor_sky.h"
+#include "editor/editor_water.h"
 #include "editor/editor_speech.h"
 #include "frontline/speech.h"
 #include "grade.h"
@@ -2383,7 +2384,11 @@ void LevelWindow(const NativeEditorFrame* f) {
     if (open) {
         ImGui::SetNextWindowPos(ImVec2(440, 12), ImGuiCond_Once);
         ImGui::SetNextWindowSize(ImVec2(480, 1000), ImGuiCond_Once);
-        ImGui::SetNextWindowFocus();
+        static int s_front = 0;  // in front of the others as they open (always would close its lists)
+        if (s_front < 10) {
+            s_front++;
+            ImGui::SetNextWindowFocus();
+        }
     } else {
         ImGui::SetNextWindowPos(ImVec2(12, 750), ImGuiCond_FirstUseEver);
     }
@@ -2430,6 +2435,7 @@ void LevelWindow(const NativeEditorFrame* f) {
     ImGui::TextDisabled("(Save or Apply in Editor)");
     LightingControls(f, doc);
     frontline::editor::SkyControls(f);
+    frontline::editor::WaterControls(f);
     GradeControls(f);
 
     ImGui::Checkbox("Show light volumes", &g_showVolumes);
