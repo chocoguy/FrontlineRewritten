@@ -129,7 +129,9 @@ typedef struct {
     int weaponType;              // weapons: the weapon type (its index in weapbul_*.dat), or -1
     unsigned int crc;            // weapons: the weapon CRC, or 0 (either names the gun); records: the record's CRC
     unsigned int alias;          // records: the CRC the copy gets instead (0: its own); lets a stage
-                                 // have a donor's version of a CRC it already has
+                                 // have a donor's version of a CRC it already has. A weapon's (only
+                                 // weapons/NewGuns.h has them) makes it another gun, `weaponType`,
+                                 // which isn't the one `crc` names
     int player;                  // weapons: the player's first-person gun too (its record from the donor)
     int keepVoice;               // soldiers: speaks with the stage's own voice bank, not the donor's
                                  // (2_1's and 3_3's are their allies' voices); set by game features

@@ -6,6 +6,7 @@
 #define _GAME_PLAYER_H_
 
 #include "types.h"
+#include "weapons/NewGuns.h"
 #include "core/GameTypes.h"
 #include "world/MovingSceneNode.h"
 #include "world/SceneNode.h"
@@ -59,7 +60,7 @@ public:
         /* 0x10 */ f32 m_depth;
         /* 0x14 */ CAnimObject* m_pOther;
     };
-    enum { NUM_WEAPONS = 0x2D, MAX_CONTACTS = 0x80 };
+    enum { NUM_WEAPONS = newguns::kSlots, MAX_CONTACTS = 0x80 };  // the disc has 45 (NUM_STAT_WEAPONS)
 
     // What the original's inlined ISceneNode constructor does.
     void ClearSceneNodeData() {

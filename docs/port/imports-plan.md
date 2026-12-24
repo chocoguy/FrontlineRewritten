@@ -94,6 +94,7 @@ The game side is in `game/world/imports/`. The platform side reads the JSON (`pl
 - **Donor contents:** each donor's `levelfile.lfc` is read once, checked to be that stage's, and relocated with `TLT_RelocateLevelContents`, split out of `TLT_LoadLevelContentsFile`.
 - **The merged table:** `MergeRecords`, called in `TLT_Init` right after the stage's contents load, builds a new table. It holds the host's records, then the imported ones: soldiers and props copied from their donors, composed types built over their base (with their parts' strings written in), and player guns. The factories walk the table by type, so they pick imports up unchanged. The host's singletons (settings, sounds) stay first.
 - **CRCs:** a player gun's CRC comes from `weapbul_hard.dat` (the type's entry).
+- **A gun with an `alias`** (2026-12-23) is another gun than the one its record is from: the guns that aren't on the disc (`game/weapons/NewGuns.cpp`, [0014](../architecture/0014-new-models.md)). Its sounds and files are matched by its own type and alias, so a real one keeps the stage's. Overlays can't give a weapon one.
 - **The borrow set** gets every file-like string field of a built record.
 - **Per-record sources** (base, body, uniform, face, face texture, voice) are kept for the layers below: `PartsFor`, `ImportedFrom`, `VoiceStageFor`.
 - **Slots:** the anim-object slot count grows by the number of imported player guns (`GameLoop.cpp`).

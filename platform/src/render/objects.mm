@@ -15,6 +15,8 @@
 // The game's headers define BOOL as int; Objective-C's is bool.
 #define BOOL FRONTLINE_GAME_BOOL
 #include "frontline/hooks.h"
+#include "frontline/models.h"
+#include "frontline/platform.h"
 #include "frontline/scene.h"
 #include "geometry.h"
 #include "outputs.h"
@@ -50,6 +52,7 @@ std::vector<Mesh> g_meshes(1);  // by number; the first is none
 std::unordered_map<uint32_t, uint32_t> g_byList;  // their numbers by their lists' addresses
 std::vector<uint32_t> g_freeNumbers;
 std::vector<uint32_t> g_stickerMeshes;
+std::vector<id<MTLTexture>> g_modelMaterials;  // our models' (NativeModelPieces), by number
 
 // The pass being put together (NativeObjectsBegin to End). Kept between
 // passes for their memory.
@@ -483,6 +486,7 @@ void ResetObjects() {
     g_filling[0] = g_filling[1] = -1;
     g_meshes.assign(1, Mesh{});
     g_stickerMeshes.clear();
+    g_modelMaterials.clear();
     g_byList.clear();
     g_freeNumbers.clear();
     g_queue.clear();
@@ -709,6 +713,39 @@ extern "C" void NativeObjectSticker(NativeSticker sticker, unsigned mesh, int ob
     g_cull = 0;
     g_vertexColors = g_bicubic = false;
     NativeObjectPiece(mesh, object);
+}
+
+extern "C" int NativeModelPieces(const char* name, const NativeModelBone* bones, int numBones, NativeModelPiece* pieces) {
+    const models::Model* model = models::Named(name);
+    if (model == nullptr) {
+        return 0;
+    }
+    const size_t first = g_modelMaterials.size();
+    for (const models::Material& material : model->materials) {
+        g_modelMaterials.push_back(ModelPicture(*model, material));
+    }
+    int count = 0;
+    for (const models::Piece& piece : model->pieces) {
+        const NativeModelBone* bone =
+            std::find_if(bones, bones + numBones, [&](const NativeModelBone& b) { return piece.joint == b.joint; });
+        if (bone == bones + numBones || count == NATIVE_MAX_MODEL_PIECES) {
+            continue;  // (NativeModelRead's joints are these)
+        }
+        std::vector<SkinVertex> vertices = piece.vertices;
+        for (SkinVertex& v : vertices) {
+            v.bone = (uint8_t)bone->bone;
+        }
+        pieces[count++] = {Add(nullptr, nullptr, vertices, piece.indices), (unsigned)(first + (size_t)piece.material)};
+    }
+    return count;
+}
+
+extern "C" void NativeObjectModelMaterial(unsigned material) {
+    g_materials.push_back(material < g_modelMaterials.size() ? MaterialOf(g_modelMaterials[material], ModelSampler())
+                                                             : SceneMaterial{});
+    g_cull = 0;
+    g_vertexColors = false;
+    g_bicubic = BicubicTextures();
 }
 
 extern "C" void NativeObjectsEnd(void) {

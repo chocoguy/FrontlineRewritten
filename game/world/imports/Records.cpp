@@ -17,6 +17,7 @@
 #include "world/imports/DiscIndex.h"
 #include "world/imports/Imports.h"
 #include "world/imports/ImportsInternal.h"
+#include "weapons/NewGuns.h"
 
 namespace frontline {
 namespace imports {
@@ -293,7 +294,7 @@ LevelFileContentsStruct_* MergeRecords(LevelFileContentsStruct_* host, int hostC
                 continue;
             }
         }
-        u32 crc = type == kGun ? gunCrc : composed != NULL ? composed->crc : im.alias != 0 ? im.alias : im.crc;
+        u32 crc = type == kGun && im.alias == 0 ? gunCrc : composed != NULL ? composed->crc : im.alias != 0 ? im.alias : im.crc;
         if (Has(host, hostCount, type, crc) || Has(picked, n, type, crc)) {
             if (Tracing() || im.alias != 0 || composed != NULL) {
                 fprintf(stderr, "[imports] %d_%d already has %s %08X; %s\n", mission, stage, KindName(im.kind), crc,
@@ -346,6 +347,11 @@ LevelFileContentsStruct_* MergeRecords(LevelFileContentsStruct_* host, int hostC
             }
             fields[CrcField(type)].value = (int)crc;
             copy.fields = fields;
+            // One of ours (weapons/NewGuns.h) has a name of its own too.
+            const newguns::Gun* gun = type == kGun ? newguns::ByCrc(crc) : NULL;
+            if (gun != NULL && !SetString(fields[6], gun->name)) {
+                continue;
+            }
         }
         NativeImport from = im;
         from.fromMission = fromMission;

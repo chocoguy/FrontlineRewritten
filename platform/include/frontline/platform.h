@@ -157,6 +157,10 @@ void SetFullAutoSpringfield(bool on);
 // (FRONTLINE_SLAM_FIRE=0|1 overrides it).
 void SetSlamFire(bool on);
 
+// The carrot rifle (GPM8): an extra gun in every stage. It counts from the next
+// stage's start (FRONTLINE_CARROT_RIFLE=0|1 overrides it).
+void SetCarrotRifle(bool on);
+
 // The HUD: whether the compass, with the health meter and hit markers around
 // it, is drawn (shown unless turned off). It can change while the game runs
 // (FRONTLINE_COMPASS=0|1 overrides it).

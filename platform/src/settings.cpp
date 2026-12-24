@@ -38,6 +38,8 @@ std::atomic<float> g_fieldOfView{70.0f};
 std::atomic<bool> g_fullAutoSpringfield{false};
 // Slam fire (GPM7): the app's Settings, or the O key, change it while the game runs.
 std::atomic<bool> g_slamFire{false};
+// The carrot rifle (GPM8): the app's Settings; read as a stage starts.
+std::atomic<bool> g_carrotRifle{false};
 // The compass and its health meter show unless the app's Settings hide them.
 std::atomic<bool> g_showCompass{true};
 // The setup screen's, or the level editor's while it runs.
@@ -68,6 +70,15 @@ int SlamFireOverride() {
     static const int on = [] {
         const char* slam = std::getenv("FRONTLINE_SLAM_FIRE");
         return slam != nullptr ? (std::atoi(slam) != 0 ? 1 : 0) : -1;
+    }();
+    return on;
+}
+
+// FRONTLINE_CARROT_RIFLE=0|1: 0 off, 1 on, -1 when unset.
+int CarrotRifleOverride() {
+    static const int on = [] {
+        const char* carrot = std::getenv("FRONTLINE_CARROT_RIFLE");
+        return carrot != nullptr ? (std::atoi(carrot) != 0 ? 1 : 0) : -1;
     }();
     return on;
 }
@@ -179,6 +190,7 @@ void frontline::SetUnfairAI(bool on) { g_unfairAI = on; }
 void frontline::SetFieldOfView(float degrees) { g_fieldOfView.store(degrees, std::memory_order_relaxed); }
 void frontline::SetFullAutoSpringfield(bool on) { g_fullAutoSpringfield.store(on, std::memory_order_relaxed); }
 void frontline::SetSlamFire(bool on) { g_slamFire.store(on, std::memory_order_relaxed); }
+void frontline::SetCarrotRifle(bool on) { g_carrotRifle.store(on, std::memory_order_relaxed); }
 void frontline::SetShowCompass(bool on) { g_showCompass.store(on, std::memory_order_relaxed); }
 
 bool frontline::FastSmoke() { return Settled() && g_fastSmoke; }
@@ -237,6 +249,10 @@ extern "C" int NativeFullAutoSpringfield(void) {
 
 extern "C" int NativeSlamFire(void) {
     return SlamFireOverride() >= 0 ? SlamFireOverride() : g_slamFire.load(std::memory_order_relaxed) ? 1 : 0;
+}
+
+extern "C" int NativeCarrotRifle(void) {
+    return CarrotRifleOverride() >= 0 ? CarrotRifleOverride() : g_carrotRifle.load(std::memory_order_relaxed) ? 1 : 0;
 }
 
 extern "C" int NativeShowCompass(void) {

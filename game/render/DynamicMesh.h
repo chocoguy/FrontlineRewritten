@@ -8,6 +8,7 @@
 #include "anim/Skeleton.h"
 #include "world/Compartment.h"
 #include "render/RenderBin.h"
+#include "frontline/models.h"
 
 class CDMRenderBin;
 class CDMesh;
@@ -82,6 +83,9 @@ public:
     /* 0x30 */ CDMeshDisplayList* m_lists;
     /* 0x34 */ void* field_0x34;
     u32 m_native;  // the scene renderer's mesh of it (CDMesh::Init)
+    // A model of ours, drawn instead of it (CDMesh::HangModel).
+    int m_numPieces;
+    NativeModelPiece m_pieces[NATIVE_MAX_MODEL_PIECES];
 };
 SIZE_ASSERT(CPartBin, 0x38);
 typedef CPartBin CDMeshPart;
@@ -162,6 +166,10 @@ public:
     void BindTextures(CTexturePack*, char*);  // 0x800F6328
     void BindSkeleton(CharSkel_t*);  // 0x800F647C
     void Init(bool);  // 0x800F6634
+    // Between BindTextures and BindSkeleton: draws a model of ours (NativeModelRead)
+    // in place of all the parts but those in `kept`. False, and nothing changed, if
+    // it can't be. The mesh has to be that object's own.
+    bool HangModel(const char* name, const bool* kept, u32 numKept);
     static void InitClass(CRenderList*);  // 0x800F69E4
     // Room for a drawn object's matrices, until the frame is drawn.
     static float (*FrameMatrices(int count))[3][4];

@@ -27,6 +27,7 @@
 #include "world/LevelFile.h"
 #include "render/TexturePack.h"
 #include "weapons/IronSights.h"
+#include "weapons/NewGuns.h"
 #include "weapons/RewrittenWeapons.h"
 #include "math.h"
 #include "string.h"
@@ -303,7 +304,8 @@ void CPlayerWeaponObject::Draw(CDrawContext& ctx) {
     fov = NativeSightWeaponFov(this, fov);
 
     // (Ours has a time of its own for each shot.)
-    const bool ours = NativeFlashOurs(m_pWeapon->m_weaponType);
+    const int kind = newguns::ActsAs(m_pWeapon->m_weaponType);
+    const bool ours = NativeFlashOurs(kind);
     const bool flash = ours ? m_pWeapon->IsShotFresh() : (u8)m_pWeapon->GetMuzzleFlashStatus();
     if (flash && !m_pPlayer->m_scopeView && !g_cheats.field_0xB) {
         // The flash sprite, centred on the projected "Fire" point.
@@ -340,7 +342,7 @@ void CPlayerWeaponObject::Draw(CDrawContext& ctx) {
         }
         const float hi = 96.0f * size;
         if (ours) {
-            const NativeFlash shot = {m_pWeapon->m_weaponType,        cx + g_nativeHudShift, cy, hi * g_screen.m_widthScale,
+            const NativeFlash shot = {kind,                           cx + g_nativeHudShift, cy, hi * g_screen.m_widthScale,
                                       hi * g_screen.m_heightScale, m_pWeapon->m_shotAge, m_pWeapon->m_shot};
             g_pRenderList->Render(g_FlashBin, (void*)&shot);
         } else {
@@ -506,7 +508,8 @@ void CPlayerWeaponObject::UpdateWeaponTransforms() {
     camera->GetPosition(eyePos);
     m_pWeapon->m_aimOrigin = eyePos;
     m_pWeapon->m_aimDir = aim;
-    switch (m_pWeapon->m_weaponType) {
+    const int kind = newguns::ActsAs(m_pWeapon->m_weaponType);
+    switch (kind) {
     case 5:
     case 6:
     case 7:
@@ -556,10 +559,10 @@ void CPlayerWeaponObject::UpdateWeaponTransforms() {
         tm.Multiply(tm, m_tm);
         tm.Multiply(tm, camera->m_worldToCamera);
         m_flashPos = *(CVector3*)tm.m[3];
-        if (NativeFlashOurs(m_pWeapon->m_weaponType)) {
+        if (NativeFlashOurs(kind)) {
             // The gas burns a little ahead of the muzzle, or the gun would hide
             // the hottest of it. (The point's y is the barrel's.)
-            tm.TransformPoint(m_flashPos, CVector3(0.0f, NativeFlashAhead(m_pWeapon->m_weaponType), 0.0f));
+            tm.TransformPoint(m_flashPos, CVector3(0.0f, NativeFlashAhead(kind), 0.0f));
         }
     }
 }

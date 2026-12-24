@@ -98,8 +98,9 @@ void* LoadBorrowed(const char* path, int* size);
 // Stage <mission>_<stage>'s own copy of a file, read once a boot (later
 // calls return the same buffer, *alreadyLoaded set): for files an imported
 // record changes in place in a way that depends on its stage (a .dmf's
-// textures bound to its stage's pack). NULL if that stage lacks it.
-void* LoadFromStage(const char* path, int mission, int stage, int* size, bool* alreadyLoaded);
+// textures bound to its stage's pack). NULL if that stage lacks it. `owner`: 0
+// for everyone's copy, or a CRC whose copy is only its own.
+void* LoadFromStage(const char* path, int mission, int stage, int* size, bool* alreadyLoaded, u32 owner = 0);
 
 // Where a part of an imported soldier comes from: its stage, and that stage's
 // pack (loaded once a boot), or NULL for the stage being loaded's own pack

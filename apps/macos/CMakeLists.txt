@@ -76,6 +76,14 @@ if(_stickers)
     set_source_files_properties(${_stickers} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/stickers)
 endif()
 
+# Models of our own (content/models) go in Resources/models, beside the levels' folder
+# (platform/src/model_file.h).
+file(GLOB _models CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/content/models/*.glb")
+if(_models)
+    target_sources(FrontlineMac PRIVATE ${_models})
+    set_source_files_properties(${_models} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/models)
+endif()
+
 # The speech director's lines (content/speech: lines.json, addresses.json)
 # go in Resources/speech, where the game looks for them (platform/src/speech.mm).
 file(GLOB _speech CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/content/speech/*.json")

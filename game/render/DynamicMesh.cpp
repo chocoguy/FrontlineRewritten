@@ -154,6 +154,11 @@ void CDMRenderBin::Link(CDmaTag*, CDmaPacket&) {
                 mesh = character.worn.panels[i].part == part ? character.worn.panels[i].mesh : mesh;
             }
             NativeObjectPiece(mesh, character.object);
+            for (int i = 0; i < part->m_numPieces; i++) {
+                NativeObjectModelMaterial(part->m_pieces[i].material);
+                NativeObjectPiece(part->m_pieces[i].mesh, character.object);
+                any = false;  // (the next part sets its own again)
+            }
             anyStickers = anyStickers || character.worn.count != 0;
         }
     }
@@ -336,6 +341,7 @@ void CDMesh::Init(bool weapon) {
         }
         // (A morph mesh draws part 0 alone; the others are its targets.)
         part->m_native = 0;
+        part->m_numPieces = 0;
         if (i == 0 || !(m_flags & DMESH_MORPH)) {
             part->m_native = NativeSkinLoad(lists.data(), (int)lists.size(), m_positions, m_normals, m_texCoords);
         }
@@ -374,6 +380,36 @@ void CDMesh::Init(bool weapon) {
         }
     }
     m_flags |= DMESH_INIT;
+}
+
+bool CDMesh::HangModel(const char* name, const bool* kept, u32 numKept) {
+    enum { MAX_BONES = 128 };
+    NativeModelBone bones[MAX_BONES];
+    int numBones = 0;
+    for (int i = 0; i < m_numClusters && numBones < MAX_BONES; i++) {
+        if (m_clusters[i].m_weight == 0x1000) {  // (the joint's own, not blended)
+            bones[numBones].joint = m_jointNames[m_clusters[i].m_joint];
+            bones[numBones++].bone = i;
+        }
+    }
+    u32 first = 0;
+    while (first < m_numParts && first < numKept && kept[first]) {
+        first++;
+    }
+    if (first == m_numParts) {
+        return false;
+    }
+    CDMeshPart& on = m_parts[first];
+    on.m_numPieces = NativeModelPieces(name, bones, numBones, on.m_pieces);
+    if (on.m_numPieces == 0) {
+        return false;
+    }
+    for (u32 i = first; i < m_numParts; i++) {
+        if (i >= numKept || !kept[i]) {
+            m_parts[i].m_native = 0;
+        }
+    }
+    return true;
 }
 
 void CDMesh::InitClass(CRenderList* list) {

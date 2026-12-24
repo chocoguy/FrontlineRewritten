@@ -62,6 +62,8 @@ void FrontlineSetFullAutoSpringfield(bool on);
 // Slam fire: the Winchester 1897 fires each time its pump closes while the
 // trigger is held. It can change while the game runs.
 void FrontlineSetSlamFire(bool on);
+// The carrot rifle: an extra gun in every stage started from now on.
+void FrontlineSetCarrotRifle(bool on);
 // The HUD: whether the compass and its health meter are drawn. It can change
 // while the game runs.
 void FrontlineSetShowCompass(bool on);

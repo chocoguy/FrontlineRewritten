@@ -3,6 +3,7 @@
 #include "textures.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -305,6 +306,52 @@ id<MTLTexture> StickerPicture(int image) {
 }
 
 id<MTLSamplerState> StickerSampler() { return Sampler(NativeTexture{}, true); }
+
+id<MTLTexture> ModelPicture(const models::Model& model, const models::Material& material) {
+    __block uint32_t w = 1, h = 1;
+    __block std::vector<uint8_t> rgba;
+    if (material.picture >= 0) {
+        const std::vector<uint8_t>* file = &model.pictures[(size_t)material.picture];
+        __block bool read = false;
+        os::RunAside(^{
+            read = ReadPicture(*file, "a model's picture", &w, &h, rgba);
+        });
+        if (!read) {
+            w = h = 1;
+            rgba.assign(8, 128);
+        }
+    } else {
+        rgba.assign(8, 255);
+    }
+    // The file's colors are linear, and the game's as pictures have them.
+    auto screen = [](float v) { return v <= 0.0031308f ? 12.92f * v : 1.055f * std::pow(v, 1.0f / 2.4f) - 0.055f; };
+    auto light = [](float v) { return v <= 0.04045f ? v / 12.92f : std::pow((v + 0.055f) / 1.055f, 2.4f); };
+    for (int c = 0; c < 4; c++) {
+        const float by = std::clamp(material.color[c], 0.0f, 1.0f);
+        if (by == 1.0f) {
+            continue;
+        }
+        uint8_t table[256];
+        for (int v = 0; v < 256; v++) {
+            const float value = (float)v / 255.0f;
+            table[v] = (uint8_t)std::lround(255.0f * (c == 3 ? value * by : screen(light(value) * by)));
+        }
+        for (size_t i = (size_t)c; i < (size_t)w * h * 4; i += 4) {
+            rgba[i] = table[rgba[i]];
+        }
+    }
+    const uint32_t levels = LevelsOf(w, h);
+    id<MTLTexture> texture = NewTexture(w, h, levels);
+    [texture replaceRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:0 withBytes:rgba.data() bytesPerRow:w * 4];
+    MakeMips(texture, rgba.data(), w, h, levels, false);
+    return texture;
+}
+
+id<MTLSamplerState> ModelSampler() {
+    NativeTexture over = {};
+    over.repeatS = over.repeatT = 1;
+    return Sampler(over, true);
+}
 
 void ForgetStickerPictures() { g_stickers.clear(); }
 

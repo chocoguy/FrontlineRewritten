@@ -30,6 +30,7 @@
 #include "frontline/editor.h"
 #include "frontline/hooks.h"
 #include "weapons/IronSights.h"
+#include "weapons/NewGuns.h"
 #include "weapons/SightMath.h"
 
 // Where each gun's sights landed on screen when last drawn, by its State's
@@ -161,7 +162,8 @@ const Sights* FindSights(int type) {
             return &s;
         }
     }
-    return nullptr;
+    const int as = newguns::ActsAs(type);
+    return as != type ? FindSights(as) : nullptr;
 }
 
 bool EnvOn(const char* name) {

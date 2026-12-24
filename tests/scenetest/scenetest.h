@@ -20,3 +20,4 @@ void TestCover();
 void TestWater();    // water.mm
 void TestEffects();  // effects.mm
 void TestStickers();  // stickers.mm
+void TestModels();  // models.mm

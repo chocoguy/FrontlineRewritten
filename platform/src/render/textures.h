@@ -7,6 +7,7 @@
 #import <Metal/Metal.h>
 
 #include "frontline/scene.h"
+#include "model_file.h"
 
 namespace frontline::render {
 
@@ -20,6 +21,12 @@ bool TextureFor(const NativeTexture& from, id<MTLTexture> __strong* texture, id<
 id<MTLTexture> StickerPicture(int image);
 id<MTLSamplerState> StickerSampler();
 void ForgetStickerPictures();
+
+// What a material of `model` (one of ours, model_file.h) looks like: its picture
+// times its color, or just that; grey if the picture can't be read. And how it's
+// sampled: over and over past its edges.
+id<MTLTexture> ModelPicture(const models::Model& model, const models::Material& material);
+id<MTLSamplerState> ModelSampler();
 
 // Rebooting: the decoded textures go.
 void ResetTextures();

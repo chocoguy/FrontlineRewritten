@@ -72,6 +72,10 @@ int NativeFullAutoSpringfield(void);
 // (FRONTLINE_SLAM_FIRE=0|1).
 int NativeSlamFire(void);
 
+// The carrot rifle (GPM8): whether a stage that starts now has it, beside its own
+// guns (weapons/NewGuns.h; FRONTLINE_CARROT_RIFLE=0|1).
+int NativeCarrotRifle(void);
+
 // The HUD, from the app's Settings (shown unless turned off): whether the
 // compass, with the health meter and hit markers around it, is drawn.
 // Hidden, hits show as arcs around the crosshair (native/hit_markers.h). It

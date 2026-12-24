@@ -41,7 +41,7 @@
 - ✅ GPM5: Different reload animation for weapons when magazine is not empty (Done, always on in single player; see docs/port/rewritten-weapons-plan.md)
 - ✅ GPM6: Reloading a weapon when the magazine is not empty will show a N + 1 ammo count, to account for the round in the chamber (Done, always on in single player; see docs/port/rewritten-weapons-plan.md)
 - ✅ GPM7: Slam-Firing toggle for the Winchester 1897 Shotgun (Done, a live setting, O toggles it on the Mac; see docs/port/rewritten-weapons-plan.md)
-- GPM8: Add a new weapon: A carrot sniper rifle: This is the proof of concept for adding/editing new models down the line
+- ✅ GPM8: Add a new weapon: A carrot sniper rifle: This is the proof of concept for adding new models down the line (Done, a setting, off by default, for every single player stage; only new models are added, the disc's are never edited; see docs/port/new-models-plan.md)
 
 ### Graphics
  

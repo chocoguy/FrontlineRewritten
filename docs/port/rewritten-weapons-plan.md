@@ -134,6 +134,7 @@ The M1 Garand and the Springfield keep their whole reload. The Winchester has no
 - **The wait** is `kSlamFireWait` = 44 / 2 − 1 = 21 frames, so the 0x15 that restarts the animation comes just as the pump closes. Measured: a shot every 22 frames. At each shot the previous animation stands at 45 ticks (the pump done); without slam fire it's cut at 42.
 - **The HUD:** `NativeWeaponName` names the gun "Winchester 1897 (Slam Fire)" while it's on, and `NativeWeaponNameChanged` (in `UserInterface::Update`) shows the name again for 4.5 s when the setting flips with the shotgun in hand, as a weapon switch does.
 - **Unchanged:** a tap still fires one shot; the spread, damage, hammer and reloads are as above.
+- **GPM8's carrot rifle** (2026-12-23) goes by the Springfield's lines in these tables: they're looked up by the gun a type acts as (`Kind`, [0014](../architecture/0014-new-models.md)).
 
 ### Partial reloads
 - **The hook:** `NativeAnimChannelSkip`, in `AnimChanProcess` before a channel grows, acts on the player's gun's reload (8002) when the gun still holds rounds.

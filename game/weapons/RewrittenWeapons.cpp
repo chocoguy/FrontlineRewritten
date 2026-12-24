@@ -51,6 +51,7 @@
 #include "render/Sprite.h"
 #include "weapons/Weapon.h"
 #include "frontline/hooks.h"
+#include "weapons/NewGuns.h"
 #include "weapons/RewrittenWeapons.h"
 
 namespace {
@@ -160,6 +161,10 @@ const float kShotgunFiringTicks = 44.0f;
 const float kSlamFireSpeed = 2.0f;
 const float kSlamFireWait = kShotgunFiringTicks / kSlamFireSpeed - 1.0f;
 
+// The kind of gun it is, one of the above: ours (weapons/NewGuns.h) are the kind
+// they act as.
+int Kind(const CWeapon* weapon) { return newguns::ActsAs(weapon->m_weaponType); }
+
 // The player's `weapon` in single player.
 bool PlayersInRewritten(const CWeapon* weapon) {
     return !g_bInMultiplayerMode && weapon != NULL &&
@@ -172,7 +177,7 @@ const Rate* RateOf(const CWeapon* weapon) {
         return NULL;
     }
     for (const Rate& r : kRates) {
-        if (r.type == weapon->m_weaponType) {
+        if (r.type == Kind(weapon)) {
             return &r;
         }
     }
@@ -181,7 +186,7 @@ const Rate* RateOf(const CWeapon* weapon) {
 
 // The player's shotgun with slam fire on.
 bool SlamFiring(const CWeapon* weapon) {
-    return weapon != NULL && weapon->m_weaponType == kShotgun && NativeSlamFire() && PlayersInRewritten(weapon);
+    return weapon != NULL && Kind(weapon) == kShotgun && NativeSlamFire() && PlayersInRewritten(weapon);
 }
 
 bool SemiAuto(const CWeapon* weapon) {
@@ -279,7 +284,7 @@ float NativeRefireRate(const CWeapon* weapon) {
         return tuned;
     }
     // Full Auto Springfield is its own setting.
-    if (weapon != NULL && weapon->m_weaponType == kSpringfield && NativeFullAutoSpringfield() &&
+    if (weapon != NULL && Kind(weapon) == kSpringfield && NativeFullAutoSpringfield() &&
         PlayersInRewritten(weapon)) {
         return kFullAutoSpringfield;
     }
@@ -389,7 +394,7 @@ int NativeWeaponScriptRandom(int lo, int hi, int value) {
 int NativeClipSize(const CWeapon* weapon) {
     if (WeaponsOn()) {
         for (const Clip& c : kClips) {
-            if (c.type == weapon->m_weaponType) {
+            if (c.type == Kind(weapon)) {
                 return c.size;
             }
         }
@@ -403,7 +408,7 @@ int NativeClipLimit(const CWeapon* weapon) {
         return size;
     }
     for (int type : kChambered) {
-        if (type == weapon->m_weaponType) {
+        if (type == Kind(weapon)) {
             return size + 1;
         }
     }
@@ -468,7 +473,7 @@ void NativeLoadRifleCrosshair(void) {
 
 CSprite* NativeRifleCrosshair(const CWeapon* weapon) {
     if (weapon == NULL ||
-        (weapon->m_weaponType != kSpringfield && weapon->m_weaponType != kGewehr43)) {
+        (Kind(weapon) != kSpringfield && Kind(weapon) != kGewehr43)) {
         return NULL;
     }
     return s_rifleCrosshair;
@@ -597,7 +602,7 @@ int NativeWeaponNameChanged(const CPlayerObject* player) {
         std::fprintf(stderr, "[weapons] %.3f slam fire %s\n", Seconds(), now ? "on" : "off");
     }
     const CWeapon* held = changed && player != NULL ? HeldWeapon(player) : NULL;
-    return held != NULL && held->m_weaponType == kShotgun && PlayersInRewritten(held) ? 1 : 0;
+    return held != NULL && Kind(held) == kShotgun && PlayersInRewritten(held) ? 1 : 0;
 }
 
 // GPM4: the shotgun's hammer (joint Hammer_01, its x angle in 1/65536 turns).
@@ -614,7 +619,7 @@ int s_hammerJoint = -2;          // Hammer_01's index, looked up once a stage
 void NativeWeaponPose(CPlayerWeaponObject* weapon) {
     CWeapon* gun = weapon->m_pWeapon;
     CharSkel_t* skel = weapon->m_anim.m_pSkel;
-    if (gun == NULL || gun->m_weaponType != kShotgun || skel == NULL || !WeaponsOn()) {
+    if (gun == NULL || Kind(gun) != kShotgun || skel == NULL || !WeaponsOn()) {
         return;
     }
     if (s_hammerJoint == -2) {
@@ -648,7 +653,7 @@ const float kPelletDamage = 1.5f;      // times the table's (4/3/2 by difficulty
 }  // namespace
 
 float NativeWeaponSpread(const CWeapon* weapon, float spread) {
-    if (weapon->m_weaponType == kShotgun && spread > kShotgunSpread && WeaponsOn() && PlayersInRewritten(weapon)) {
+    if (Kind(weapon) == kShotgun && spread > kShotgunSpread && WeaponsOn() && PlayersInRewritten(weapon)) {
         return kShotgunSpread;
     }
     return spread;
@@ -700,7 +705,7 @@ const TacticalReload kTacticalReloads[] = {
 
 const TacticalReload* TacticalOf(const CPlayerWeaponObject* weapon) {
     for (const TacticalReload& t : kTacticalReloads) {
-        if (t.type == weapon->m_pWeapon->m_weaponType) {
+        if (t.type == Kind(weapon->m_pWeapon)) {
             return &t;
         }
     }

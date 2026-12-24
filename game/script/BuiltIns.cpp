@@ -70,6 +70,7 @@
 #include "core/GameLoop.h"
 #include "weapons/WeaponFactory.h"
 #include "weapons/PlayerWeaponObject.h"
+#include "weapons/NewGuns.h"
 #include "weapons/ThrownBullet.h"
 #include "world/PropertyData.h"
 #include "script/ScriptEvents.h"
@@ -1249,7 +1250,12 @@ void BIFunc_PlayAnimationNoTranslation(int** sp, void* self) {
 }
 
 void BIFunc_PlayAnimationOnOther(int** sp, void*) {
-    (ADDR_TO_PTR(CAnimObject, BIFArg(sp, 3)))->SetAnimationState(BIFArg(sp, 0), 1.0f, BIFArg(sp, 1), ADDR_TO_PTR(void, BIFArg(sp, 2)));
+    CAnimObject* other = ADDR_TO_PTR(CAnimObject, BIFArg(sp, 3));
+    int state = BIFArg(sp, 0);
+    if (const CPlayerWeaponObject* gun = other->AsPlayerWeaponObject()) {
+        state = newguns::FiringState(gun->m_pPlayer, state, BIFArg(sp, 2));
+    }
+    other->SetAnimationState(state, 1.0f, BIFArg(sp, 1), ADDR_TO_PTR(void, BIFArg(sp, 2)));
     BIFPop(sp);
 }
 

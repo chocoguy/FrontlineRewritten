@@ -12,6 +12,7 @@
 #include "frontline/overlay.h"
 #include "frontline/ranks.h"
 #include "world/imports/Imports.h"
+#include "weapons/NewGuns.h"
 #include "render/BlobShadows.h"
 #include "ai/AIFilter.h"
 #include "ui/ControllerConfig.h"
@@ -217,6 +218,8 @@ void Gameloop_Init(GameloopProgressFn progress, CSprite*, CSprite* sprite) {
     // Rewritten: what the stage borrows from other stages (world/imports/Imports.h);
     // the features' level-start hooks below may add to it.
     frontline::imports::LevelStart(mission, stage, g_bInMultiplayerMode);
+    // Rewritten: the guns that aren't on the disc (weapons/NewGuns.h).
+    newguns::LevelStart(mission, stage, g_bInMultiplayerMode);
     // Rewritten: enemy ranks import the guns they need (frontline/ranks.h).
     NativeRanksLevelStart(mission, stage, g_bInMultiplayerMode);
     // Rewritten: speech banks borrowed from other stages (ai/enhanced/Speech.cpp).

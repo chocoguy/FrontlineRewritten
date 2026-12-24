@@ -21,6 +21,7 @@ struct SettingsView: View {
     @AppStorage(Settings.fieldOfView) private var fieldOfView = 70.0
     @AppStorage(Settings.fullAutoSpringfield) private var fullAutoSpringfield = false
     @AppStorage(Settings.slamFire) private var slamFire = false
+    @AppStorage(Settings.carrotRifle) private var carrotRifle = false
     @AppStorage(Settings.showCompass) private var showCompass = true
     @AppStorage(Settings.widescreen) private var widescreen = false
     @State private var showingPadBindings = false
@@ -49,6 +50,9 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
                 Toggle("Winchester slam fire", isOn: $slamFire)
                 Text("Held, the Winchester 1897 fires each time its pump closes, about twice as fast. O turns it on and off while you play.")
+                    .foregroundStyle(.secondary)
+                Toggle("Carrot Rifle", isOn: $carrotRifle)
+                Text("A sniper rifle made of a carrot, beside your other guns in every single-player stage. Applies from the next stage you start.")
                     .foregroundStyle(.secondary)
             }
             ModsSection()

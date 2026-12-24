@@ -157,7 +157,7 @@ bool Compare(const char* what, State& saved, State& now) {
 // The guns, health and objectives, which the level's scripts hand out at its
 // start.
 void RestoreGuns(CPlayerObject* player, const State& state) {
-    for (int i = 0; i < NUM_STAT_WEAPONS; i++) {
+    for (int i = 0; i < newguns::kSlots; i++) {
         CPlayerWeaponObject* slot = player->m_weapons[i];
         if (slot == NULL || slot->m_pWeapon == NULL || !state.guns[i].there) {
             continue;
@@ -179,7 +179,10 @@ void RestoreGuns(CPlayerObject* player, const State& state) {
             data[2] = 0;
         }
     } else if (state.gun >= 0 && state.gun != player->m_curWeapon) {
-        player->CycleWeapon(1, state.gun);
+        // (One of ours isn't there with its setting off: then any he has.)
+        if (!player->CycleWeapon(1, state.gun) && state.gun >= newguns::kFirst && player->m_curWeapon < 0) {
+            player->CycleWeapon(1, -1);
+        }
     }
 }
 
@@ -248,7 +251,7 @@ void Capture(State& state) {
     const int* data = ScriptData(player);
     state.health = data != NULL ? data[0] : 1;
     state.gun = player->m_curWeapon;
-    for (int i = 0; i < NUM_STAT_WEAPONS; i++) {
+    for (int i = 0; i < newguns::kSlots; i++) {
         const CPlayerWeaponObject* slot = player->m_weapons[i];
         if (slot != NULL && slot->m_pWeapon != NULL) {
             state.guns[i].there = true;
@@ -310,12 +313,12 @@ bool Fields(save::Archive& ar, State& state) {
     ar.Real("eyeHeight", state.eyeHeight, 1.1f, 0.0f, 2.0f);  // 0 crouched
     ar.Flag("crouched", state.crouched, false);
     ar.Int("health", state.health, 100, 1, 1000);
-    ar.Int("gun", state.gun, -1, -1, NUM_STAT_WEAPONS - 1);
+    ar.Int("gun", state.gun, -1, -1, newguns::kSlots - 1);
     ar.End();
 
     // By weapon number, only the ones the level has.
     ar.Begin("guns");
-    for (int i = 0; i < NUM_STAT_WEAPONS; i++) {
+    for (int i = 0; i < newguns::kSlots; i++) {
         Gun& gun = state.guns[i];
         if (!reading && !gun.there) {
             continue;

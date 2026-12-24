@@ -77,6 +77,7 @@ The code in `game/` and `sdk/` is ours to change directly; there's no GameCube b
 - **Water:** `python3 tools/water_survey.py [stages]` puts each stage's water beside the disc's in `build/water_survey/index.html`, and fails if a stage has none or it's much brighter or darker. `--cost` times both on the GPU. `FRONTLINE_WATER=original` brings the disc's back. The water is in `content/levels/water.json`; how it works is in [0011](architecture/0011-water.md).
 - **Effects:** `python3 tools/effects_survey.py [blasts]` puts each blast and fire beside the disc's at the same moment in `build/effects_survey/index.html`, and fails if one hides much more or less than the disc's, or draws nothing. `--cost` times both on the GPU. `FRONTLINE_EFFECTS=original` brings the disc's back. To see one in play, `FRONTLINE_EFFECT_AT=GrenadeExplosion+GrenadeSmoke,0,8,0` sets any off in front of the player; `FRONTLINE_EFFECT_AT=placed:DmitriParticle12` with `FRONTLINE_LOOK_FROM=89,-54,-1.5,-90` lights a fire standing in 1_1 and looks at it; `FRONTLINE_FLASH_AT=12+19+26,-1,4,0,90` fires guns' flashes, by weapon type. The looks are in `content/levels/effects.json`; how they work is in [0012](architecture/0012-effects.md).
 - **Patches and rank insignia:** `python3 tools/stickers.py check` validates `content/levels/stickers.json` and the overlays' `"insignia"` blocks against the disc, and says if a picture doesn't fit a body that wears it. `survey [stage]` lists who wears what. With `FRONTLINE_STICKER_TRACE=1`, `compare <log>` checks a run against it. `FRONTLINE_STICKER_LOOK=422,60,1.4,25` draws from beside a soldier, by his record. How they work is in [0013](architecture/0013-stickers.md).
+- **Models of our own:** `python3 tools/models.py check` says what's in each file in `content/models` and whether the game can use it. `FRONTLINE_CARROT_RIFLE=1` has the carrot rifle in every stage, and `FRONTLINE_GIVE_GUNS=1` hands over every gun at once. How they work, and how to add a gun, is in [0014](architecture/0014-new-models.md).
 - **Behavior:** play it in the app. Headless traces help find out why (`FRONTLINE_AI_TRACE`, `FRONTLINE_WEAPON_TRACE`, `FRONTLINE_REGEN_TRACE`, `FRONTLINE_GRENADE_TRACE`, `FRONTLINE_HIT_TRACE`, and `FRONTLINE_SHOT_TRACE` for how well enemies shoot, in view and out of it).
 
 ## Tools
@@ -92,6 +93,8 @@ The code in `game/` and `sdk/` is ours to change directly; there's no GameCube b
 | `tools/picture_diff.py` | How much two pictures differ, for comparing two builds' renderers |
 | `tools/sky_survey.py` | Every stage's sky before and after, with seams and brightness checked (above) |
 | `tools/render_bench.py` | What drawing costs, by stage, standing still and in a scripted fight ([renderer-plan.md](port/renderer-plan.md)) |
+| `tools/models.py` | What's in a model of ours, and whether the game can use it (above) |
+| `tools/carrot_rifle.py` | Makes the carrot rifle's model, `content/models/carrot_rifle.glb` ([new-models-plan.md](port/new-models-plan.md)) |
 | `tools/bsdis.py` | Disassembles the level scripts (`.cbs`/`.sin`) |
 | `tools/bpd.py` | Reads a level's placed objects (`.bpd`) |
 | `tools/compartments.py` | The pieces a level's walls and collision come in, and whether any that share a place lack a rule (`check`; [load-levels-plan.md](port/load-levels-plan.md)) |

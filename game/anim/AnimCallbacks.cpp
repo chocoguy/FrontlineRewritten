@@ -24,6 +24,7 @@
 #include "math/Matrix.h"
 #include "player/PlayerObject.h"
 #include "math/Trig.h"
+#include "weapons/NewGuns.h"
 
 // `arg` comes from AnimStStartState as an int: natively a 32-bit address (or
 // a float's or a CRC's bits) in a 64-bit register, so convert it.
@@ -492,9 +493,10 @@ int CAnimCallbacks::weapon_cb(AnimFileStateAnimList_t* anims, unsigned short sta
                               AnimObjHdr_t* hdr, AnimChannel_t* chans, void* userData,
                               unsigned long event, void* arg, float frames) {
     if (event == ANIMST_EVENT_START) {
+        const u32 weapon = (u32)newguns::ActsAs((int)ARG_ADDR(arg));
         u32 i;
         for (i = 0; i < anims->count; i++) {
-            if (ARG_ADDR(arg) == ((AnimPlugWeapon_t*)anims->anims[i].plugin)->weapon) {
+            if (weapon == ((AnimPlugWeapon_t*)anims->anims[i].plugin)->weapon) {
                 break;
             }
         }

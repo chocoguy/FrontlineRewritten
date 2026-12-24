@@ -19,6 +19,7 @@
 #define _GAME_LEVELSTATE_H_
 
 #include "types.h"
+#include "weapons/NewGuns.h"
 #include "ui/ShellMenu.h"
 #include "world/WorldObject.h"
 #include "frontline/save.h"
@@ -54,7 +55,7 @@ struct State {
     bool crouched;
     int health;
     int gun;  // in hand, by EWeaponTypes; -1 none
-    Gun guns[NUM_STAT_WEAPONS];
+    Gun guns[newguns::kSlots];
 
     Objective objectives[kMaxObjectives];
     int highestObjective;

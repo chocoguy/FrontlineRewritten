@@ -20,6 +20,8 @@ add_library(frontline_platform STATIC
     src/grade.mm
     src/loudness.mm
     src/key_icons.mm
+    src/model_file.mm
+    src/model_format.mm
     src/mods.cpp
     src/mtx.cpp
     src/overlay.mm
@@ -117,6 +119,8 @@ set_source_files_properties(
     src/editor/editor_water.mm
     src/effects_file.mm
     src/effects_format.mm
+    src/model_file.mm
+    src/model_format.mm
     src/overlay.mm
     src/ranks.mm
     src/render/display.mm

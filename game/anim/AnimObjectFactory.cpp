@@ -15,6 +15,7 @@
 #include "collision/VolBox.h"
 #include "world/LevelFile.h"
 #include "world/imports/Imports.h"
+#include "weapons/NewGuns.h"
 #include "render/Stickers.h"
 #include "core/Endian.h"
 #include "core/Memory.h"
@@ -209,18 +210,20 @@ CAnimObject* CAnimObjectFactory::AllocateObject(unsigned long crc, EObjectClass 
 // stage's pack gets that stage's own copy, since binding writes the textures
 // into the mesh (world/imports/Imports.h); everything else comes from the
 // repository as before.
+// `owner` is LoadFromStage's.
 static void* LoadDefinitionMesh(const frontline::imports::PartSource* part, const char* name, int* size,
-                                bool* loaded) {
+                                bool* loaded, u32 owner = 0) {
     if (part != NULL && part->pack != NULL) {
-        return frontline::imports::LoadFromStage(name, part->mission, part->stage, size, loaded);
+        return frontline::imports::LoadFromStage(name, part->mission, part->stage, size, loaded, owner);
     }
     return TLT_LoadFromRepository(name, size, loaded);
 }
 
 // Rewritten: an imported first-person gun binds with its own stage's pack,
 // but its arm (the parts using "GI_256", or D-Day's "Norm_256") is the
-// player's sleeve, so it takes the level's own arm texture instead.
-static void BindImportedGun(CDMesh* mesh, CTexturePack* pack, CTexturePack* levelPack) {
+// player's sleeve, so it takes the level's own arm texture instead. One of ours
+// (weapons/NewGuns.h; else NULL) is just the arms, with its own model in them.
+static void BindImportedGun(CDMesh* mesh, CTexturePack* pack, CTexturePack* levelPack, const newguns::Gun* ours) {
     enum { kMaxParts = 64 };
     bool arm[kMaxParts];
     u32 n = mesh->m_numParts < kMaxParts ? mesh->m_numParts : kMaxParts;
@@ -229,6 +232,9 @@ static void BindImportedGun(CDMesh* mesh, CTexturePack* pack, CTexturePack* leve
         arm[i] = stricmp(name, "GI_256") == 0 || stricmp(name, "Norm_256") == 0;
     }
     mesh->BindTextures(pack, NULL);
+    if (ours != NULL && !mesh->HangModel(ours->model, arm, n)) {
+        printf("WARNING! \"%s\" couldn't be put in the player's hands.\n", ours->model);
+    }
     CTexture* levelArm = NULL;
     if (levelPack != NULL) {
         levelArm = levelPack->FindTexture((char*)"GI_256");
@@ -260,7 +266,10 @@ void CAnimObjectFactory::InitPlayerWeaponFromLevelContentsStruct(LevelFileConten
     CTexturePack* pack = imported && parts.body.pack != NULL ? parts.body.pack : m_pTextures;
     m_defs[index].m_pPack = pack;
     char* meshFile = RES_STRING(res, 1);
-    m_defs[index].m_pMesh = (CDMesh*)LoadDefinitionMesh(imported ? &parts.body : NULL, meshFile, &size, &loaded);
+    // (One of ours changes the mesh: no real one shares it.)
+    const newguns::Gun* ours = newguns::ByCrc(m_defs[index].m_crc);
+    m_defs[index].m_pMesh = (CDMesh*)LoadDefinitionMesh(imported ? &parts.body : NULL, meshFile, &size, &loaded,
+                                                        ours != NULL ? ours->crc : 0);
     CDMesh* mesh = m_defs[index].m_pMesh;
     if (mesh != NULL && !MeshFormatOK(mesh)) {
         printf("WARNING! \"%s\" has an incompatible format for this executable. File ignored.\n", meshFile);
@@ -273,7 +282,7 @@ void CAnimObjectFactory::InitPlayerWeaponFromLevelContentsStruct(LevelFileConten
             CharRelocateSkeleton(m_defs[index].m_pSkel);
         }
         if (pack != m_pTextures) {
-            BindImportedGun(m_defs[index].m_pMesh, pack, m_pTextures);
+            BindImportedGun(m_defs[index].m_pMesh, pack, m_pTextures, ours);
         } else {
             m_defs[index].m_pMesh->BindTextures(pack, NULL);
         }

@@ -374,30 +374,43 @@ uint64_t ReplacementFor(uint32_t format, uint32_t width, uint32_t height, const 
     return s_paths.count(key) != 0 ? key : 0;
 }
 
-bool ReadPicture(const std::string& path, uint32_t* width, uint32_t* height, std::vector<uint8_t>& rgba) {
+// (`source` is let go.)
+static bool Decoded(CGImageSourceRef source, const char* name, uint32_t* width, uint32_t* height,
+                    std::vector<uint8_t>& rgba) {
     bool ok = false;
-    @autoreleasepool {
-        NSURL* url = [NSURL fileURLWithPath:@(path.c_str())];
-        CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)url, nullptr);
-        CGImageRef image = source != nullptr ? CGImageSourceCreateImageAtIndex(source, 0, nullptr) : nullptr;
-        if (source != nullptr) {
-            CFRelease(source);
+    CGImageRef image = source != nullptr ? CGImageSourceCreateImageAtIndex(source, 0, nullptr) : nullptr;
+    if (source != nullptr) {
+        CFRelease(source);
+    }
+    if (image != nullptr) {
+        const uint32_t w = (uint32_t)CGImageGetWidth(image), h = (uint32_t)CGImageGetHeight(image);
+        if (w != 0 && h != 0 && w <= 16384 && h <= 16384) {
+            rgba.assign((size_t)w * h * 4 * 2, 0);
+            ok = CopyRows(image, rgba.data(), w, h) || DrawRows(image, rgba.data(), w, h);
+            *width = w;
+            *height = h;
         }
-        if (image != nullptr) {
-            const uint32_t w = (uint32_t)CGImageGetWidth(image), h = (uint32_t)CGImageGetHeight(image);
-            if (w != 0 && h != 0 && w <= 16384 && h <= 16384) {
-                rgba.assign((size_t)w * h * 4 * 2, 0);
-                ok = CopyRows(image, rgba.data(), w, h) || DrawRows(image, rgba.data(), w, h);
-                *width = w;
-                *height = h;
-            }
-            CGImageRelease(image);
-        }
+        CGImageRelease(image);
     }
     if (!ok) {
-        std::fprintf(stderr, "frontline: textures: can't read %s\n", path.c_str());
+        std::fprintf(stderr, "frontline: textures: can't read %s\n", name);
     }
     return ok;
+}
+
+bool ReadPicture(const std::string& path, uint32_t* width, uint32_t* height, std::vector<uint8_t>& rgba) {
+    @autoreleasepool {
+        NSURL* url = [NSURL fileURLWithPath:@(path.c_str())];
+        return Decoded(CGImageSourceCreateWithURL((__bridge CFURLRef)url, nullptr), path.c_str(), width, height, rgba);
+    }
+}
+
+bool ReadPicture(const std::vector<uint8_t>& file, const char* name, uint32_t* width, uint32_t* height,
+                 std::vector<uint8_t>& rgba) {
+    @autoreleasepool {
+        NSData* data = [NSData dataWithBytes:file.data() length:file.size()];
+        return Decoded(CGImageSourceCreateWithData((__bridge CFDataRef)data, nullptr), name, width, height, rgba);
+    }
 }
 
 bool LoadReplacement(uint64_t key, uint32_t* width, uint32_t* height, std::vector<uint8_t>& rgba) {

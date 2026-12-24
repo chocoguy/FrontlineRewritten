@@ -17,6 +17,7 @@ Phase 0 made these calls before any porting started. Each one records the proble
 | [0011](0011-water.md) | Water | One moving surface drawn by the GPU in place of all of a stage's water, by a map made from the level as it loads. Only the picture changes, and the disc's own is always there to fall back on. |
 | [0012](0012-effects.md) | Flashes, explosions and fires | The game keeps the disc's particles, and the GPU draws its own fire, smoke, earth and water where they are, from sheets it makes as the program starts. |
 | [0013](0013-stickers.md) | Patches and rank insignia | Small pictures on a few of the body's own triangles, given soldier by soldier by uniform, stage and rank. No texture is changed. |
+| [0014](0014-new-models.md) | Models and guns of our own | A new gun is a glTF file hung on a disc gun's hands, and a weapon type past the disc's 45 that acts as that gun. Nothing of the disc's is changed. |
 
 ## Repo shape
 
@@ -28,7 +29,7 @@ FrontlineRewritten/
 │                  frontline/ (the hooks between them)
 ├── platform/      the GameCube system libraries' replacements (OS, audio, pads), the saves, and the renderer, on Metal
 ├── apps/          the Mac, iPhone/iPad and Apple TV apps, the headless runner, the installer
-├── content/       Rewritten's own data (level overlays, the color grade, the skies, how loud each stage is, the uniforms' patches and ranks)
+├── content/       Rewritten's own data (level overlays, the color grade, the skies, how loud each stage is, the uniforms' patches and ranks, models of our own)
 ├── tests/         native tests and the disc data check
 ├── tools/         extract_dol.py, smoke.py, codecheck.py, bsdis.py, bpd.py, extract_textures.py, ...
 ├── orig/          your disc (gitignored)

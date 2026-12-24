@@ -195,8 +195,7 @@ void LoadSoundBanks() {
 int GunRoute(int weaponType, u32 crc) {
     for (int i = 0; i < NumImports(); i++) {
         const NativeImport& im = ImportAt(i);
-        if (im.kind == NATIVE_IMPORT_WEAPON && im.fromMission != 0 &&
-            (im.weaponType == weaponType || (im.crc != 0 && im.crc == crc))) {
+        if (im.fromMission != 0 && IsGun(im, weaponType, crc)) {
             for (int b = 0; b < g_numBanks; b++) {
                 if (g_banks[b].field == kFieldGunBank && g_banks[b].mission == im.fromMission &&
                     g_banks[b].stage == im.fromStage) {

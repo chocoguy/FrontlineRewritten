@@ -1,6 +1,7 @@
 // CWeaponFactory: the level's weapon types and the weapon pool.
 #include "weapons/WeaponFactory.h"
 #include "weapons/Weapon.h"
+#include "weapons/NewGuns.h"
 #include "render/StaticMesh.h"
 #include "world/StaticObjectFactory.h"
 #include "render/Sprite.h"
@@ -111,7 +112,9 @@ void CWeaponFactory::LoadWeaponParameters() {
         }
     }
     m_numTypes = ReadLE<int>(file);
-    m_props = (WeaponProperties_struct*)new u8[m_numTypes * sizeof(WeaponProperties_struct)];
+    // Rewritten: ours come after the disc's (weapons/NewGuns.h).
+    const int added = newguns::NumAdded(m_numTypes);
+    m_props = (WeaponProperties_struct*)new u8[(m_numTypes + added) * sizeof(WeaponProperties_struct)];
     s16 at = 0xC;
     int loaded = 0;
     while (loaded < m_numTypes) {
@@ -135,6 +138,8 @@ void CWeaponFactory::LoadWeaponParameters() {
         }
     }
     TLT_CloseFile(file);
+    newguns::AddProperties(m_props, m_numTypes);
+    m_numTypes += added;
 }
 
 void EndianSwap(WeaponProperties_struct& p) {

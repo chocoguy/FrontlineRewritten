@@ -181,6 +181,7 @@ set(FRONTLINE_GAME_SOURCES
     weapons/IronSights.cpp
     weapons/PlayerWeaponObject.cpp
     weapons/ProjectileBullet.cpp
+    weapons/NewGuns.cpp
     weapons/RewrittenWeapons.cpp
     weapons/ThrownBullet.cpp
     weapons/ThrownObject.cpp

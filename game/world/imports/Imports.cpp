@@ -38,6 +38,7 @@ int g_numAllowed;
 struct Borrowed {
     char name[kNameLength];
     int mission, stage;
+    u32 owner;  // LoadFromStage's
     void* data;
     int size;
 };
@@ -145,7 +146,7 @@ void LevelStart(int mission, int stage, bool multiplayer) {
 void AllowWeaponFiles(int type, u32 crc, const char* model, const char* icon) {
     for (int i = 0; i < g_numImports; i++) {
         const NativeImport& im = g_imports[i];
-        if (im.kind == NATIVE_IMPORT_WEAPON && (im.weaponType == type || (im.crc != 0 && im.crc == crc))) {
+        if (IsGun(im, type, crc)) {
             char why[48];
             if (model != NULL && model[0] != 0) {
                 snprintf(why, sizeof(why), "weapon type %d's model", type);
@@ -202,6 +203,7 @@ void* LoadBorrowed(const char* path, int* size) {
     strcpy(b.name, allowed->name);
     b.mission = 0;
     b.stage = 0;
+    b.owner = 0;
     b.data = data;
     b.size = bytes;
     if (Tracing()) {
@@ -214,12 +216,12 @@ void* LoadBorrowed(const char* path, int* size) {
     return data;
 }
 
-void* LoadFromStage(const char* path, int mission, int stage, int* size, bool* alreadyLoaded) {
+void* LoadFromStage(const char* path, int mission, int stage, int* size, bool* alreadyLoaded, u32 owner) {
     const char* name = BaseName(path);
     *alreadyLoaded = false;
     for (int i = 0; i < g_numBorrowed; i++) {
         const Borrowed& b = g_borrowed[i];
-        if (b.mission == mission && b.stage == stage && stricmp(b.name, name) == 0) {
+        if (b.mission == mission && b.stage == stage && b.owner == owner && stricmp(b.name, name) == 0) {
             *alreadyLoaded = true;
             if (size != NULL) {
                 *size = b.size;
@@ -253,6 +255,7 @@ void* LoadFromStage(const char* path, int mission, int stage, int* size, bool* a
     strcpy(b.name, name);
     b.mission = mission;
     b.stage = stage;
+    b.owner = owner;
     b.data = data;
     b.size = bytes;
     if (Tracing()) {

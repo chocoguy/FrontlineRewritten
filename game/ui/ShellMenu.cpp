@@ -885,7 +885,7 @@ void CShellMenu::Set_enemiesKilled(unsigned int count, bool) {
     AddStat(m_levelStats.m_enemiesKilled, count);
     CPlayerObject* player = g_scene.GetPlayer(0);
     if (player->GetCurrentWeapon() != NULL) {
-        AddStat(m_levelStats.m_weaponKills[player->GetCurrentWeapon()->m_weaponType], count);
+        AddStat(m_levelStats.m_weaponKills[newguns::ActsAs(player->GetCurrentWeapon()->m_weaponType)], count);
     }
 }
 

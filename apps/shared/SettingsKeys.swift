@@ -32,6 +32,10 @@ enum Settings {
     /// in play. Applies while the game runs.
     static let slamFire = "slamFire"
 
+    /// The carrot rifle (GPM8): an extra gun in every single-player stage. A
+    /// stage has it or not from its start.
+    static let carrotRifle = "carrotRifle"
+
     /// The HUD: the compass, with the health meter and hit markers
     /// around it (shown if unset). Hidden, hits show as arcs around the
     /// crosshair instead. Applies while the game runs.
@@ -245,6 +249,7 @@ enum Settings {
         FrontlineSetFieldOfView(Float(fieldOfView(defaults)))
         FrontlineSetFullAutoSpringfield(defaults.bool(forKey: fullAutoSpringfield))
         FrontlineSetSlamFire(defaults.bool(forKey: slamFire))
+        FrontlineSetCarrotRifle(defaults.bool(forKey: carrotRifle))
         FrontlineSetShowCompass(showCompass(defaults))
         for mod in mods {
             FrontlineSetModOn(mod.index, defaults.bool(forKey: mod.defaultsKey))

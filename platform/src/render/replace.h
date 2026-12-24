@@ -31,6 +31,9 @@ uint64_t ReplacementFor(uint32_t format, uint32_t width, uint32_t height, const 
 // conversion): width x height x 4 bytes at the front of `rgba`, which is
 // sized twice that so mipmaps can be made in it. False if it can't be read.
 bool ReadPicture(const std::string& path, uint32_t* width, uint32_t* height, std::vector<uint8_t>& rgba);
+// The same for a picture in memory (PNG or JPEG); `name` is for the log.
+bool ReadPicture(const std::vector<uint8_t>& file, const char* name, uint32_t* width, uint32_t* height,
+                 std::vector<uint8_t>& rgba);
 bool LoadReplacement(uint64_t key, uint32_t* width, uint32_t* height, std::vector<uint8_t>& rgba);
 
 }  // namespace frontline::render

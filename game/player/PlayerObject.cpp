@@ -401,7 +401,7 @@ void CPlayerObject::SetFinishedLevelData() {
     g_Shell.SetPlayersFinishedLevelSuccessfully(mission, stage);
     g_Shell.SetPlayersFinishedLevelHealth(mission, stage,
                                           (float)*(int*)m_pScriptObject->m_gameObject->GetScriptData());
-    for (int i = 0; i < NUM_WEAPONS; i++) {
+    for (int i = 0; i < NUM_STAT_WEAPONS; i++) {  // (the shell has no room for ours)
         CPlayerWeaponObject* slot = m_weapons[i];
         if (slot == NULL) {
             continue;
@@ -724,6 +724,11 @@ int CPlayerObject::GetWeaponInfoByCRC(int crc, int* name, int* pickup) {
     }
     if (pickup == NULL) {
         pickup = &dummy;
+    }
+    if (const newguns::Gun* gun = newguns::ByCrc((u32)crc)) {
+        *name = -1;
+        *pickup = -1;
+        return gun->type;
     }
     switch ((u32)crc) {
     case 0x5C95B07A:
@@ -2269,6 +2274,7 @@ int CPlayerObject::Init() {
                 m_weapons[type]->m_selectable = 0;
                 m_weapons[type]->SetLocalBoundingVolume((ISceneNode::EVolumeType)3, &m_localBox);
                 m_weapons[type]->SetWorldBoundingVolume((ISceneNode::EVolumeType)3, &m_worldBox);
+                newguns::Load(this, type);
             }
         }
         int mission;
@@ -2281,7 +2287,7 @@ int CPlayerObject::Init() {
             stage = g_Shell.Get_currentStage();
         }
         if ((u8)g_Shell.ShouldIUsePlayersFinishedLevelData(mission, stage)) {
-            for (int i = 0; i < NUM_WEAPONS; i++) {
+            for (int i = 0; i < NUM_STAT_WEAPONS; i++) {
                 if (m_weapons[i] != NULL) {
                     m_weapons[i]->AddAmo(g_Shell.GetPlayersFinishedLevelAmmo(mission, stage - 1, (EWeaponTypes)i));
                 }
@@ -2701,7 +2707,7 @@ void CPlayerObject::Draw(CDrawContext& ctx) {
     if (scope) {
         int w = g_pScreen->GetWidth();
         int h = g_pScreen->GetHeight();
-        int type = weapon->m_weaponType;
+        int type = newguns::ActsAs(weapon->m_weaponType);
         int left = (float)w * g_viewport.m_left;
         int top = (float)h * g_viewport.m_top;
         int right = (float)w * g_viewport.m_right;
@@ -2822,7 +2828,7 @@ void CPlayerObject::Draw(CDrawContext& ctx) {
             v[2].v = 1.0f;
             v[3].u = 1.0f;
             current->m_pSprite0->DrawPoly(v, 4, (CSprite::EPolyPrimType)5);
-            if (weapon->m_weaponType == 0xF) {
+            if (type == 0xF) {
                 // Reticle: a vertical and a horizontal line.
                 v[1].x = cx + 1;
                 v[2].x = cx + 1;
@@ -2843,7 +2849,7 @@ void CPlayerObject::Draw(CDrawContext& ctx) {
                 v[3].x = left;
                 v[3].y = cy + 1;
                 current->m_pSprite0->DrawPoly(v, 4, (CSprite::EPolyPrimType)5);
-            } else if (weapon->m_weaponType == 0x1E) {
+            } else if (type == 0x1E) {
                 // The second overlay inside the scope.
                 int inset;
                 if (g_NumPlayers == 2) {
@@ -3070,6 +3076,7 @@ int CPlayerObject::BeginUpdate(float dt) {
     }
     // Rewritten's iron sights: the view zooms as the gun rises.
     NativeAimView(this);
+    newguns::Update(this);
     m_wasZoomed = m_zoomed;
     int zoomInput = g_inputMgr.GetValue(m_controllerPort, INPUT_ZOOM);
     if (GetCurrentPlayerWeapon() != NULL && (g_cheats.field_0x2 ? 3 : GetCurrentPlayerWeapon()->m_hideMode) != 0 &&
