@@ -19,6 +19,7 @@
 #include "frontline/platform.h"
 #include "frontline/scene.h"
 #include "geometry.h"
+#include "os/os_internal.h"
 #include "outputs.h"
 #include "perf.h"
 #include "scene_gpu.h"
@@ -208,7 +209,12 @@ void CheckId(const NativeObject& o) {
     }
 }
 
+bool g_keepReplaced;  // KeepReplacedMeshes
+
 void Free(uint32_t number) {
+    if (g_keepReplaced) {
+        return;
+    }
     Mesh& m = g_meshes[number];
     Block& b = g_blocks[m.block];
     if (--b.live == 0 && (int)m.block != g_filling[b.skinned]) {
@@ -223,6 +229,7 @@ void Free(uint32_t number) {
 template <class Vertex>
 uint32_t Add(const void* list, const std::vector<float>* positions, const std::vector<Vertex>& vertices,
              const std::vector<uint32_t>& indices) {
+    os::NoteLoad(os::kLoadMesh);
     const uint32_t key = PTR_TO_ADDR(list);
     const auto old = key != 0 ? g_byList.find(key) : g_byList.end();
     if (old != g_byList.end()) {
@@ -466,6 +473,11 @@ void DrawMotion(const MotionPass& pass) {
     }
 }
 
+void ForgetThings() {
+    g_things[0].Clear();
+    g_things[1].Clear();
+}
+
 void ThingsAreLast() {
     g_thisFrame ^= 1;
     g_things[g_thisFrame].Clear();
@@ -479,7 +491,10 @@ void ForgetStickers() {
     ForgetStickerPictures();
 }
 
+void KeepReplacedMeshes() { g_keepReplaced = true; }
+
 void ResetObjects() {
+    g_keepReplaced = false;
     g_things[0].Clear();
     g_things[1].Clear();
     g_blocks.clear();

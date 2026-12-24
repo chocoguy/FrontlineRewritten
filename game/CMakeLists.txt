@@ -89,6 +89,12 @@ target_link_options(frontline_game PRIVATE
     "LINKER:-unexported_symbol,__ZnamPc"
     "LINKER:-unexported_symbol,__ZdlPv"
     "LINKER:-unexported_symbol,__ZdaPv"
+    # And the C++ library's templates: dyld would merge those that both images
+    # have into the platform's, whose memory is the system's. A list the game
+    # grew there wouldn't be in its own memory, which a quick save copies
+    # (platform/src/os/rewind.cpp).
+    "LINKER:-unexported_symbol,__ZNSt3__1*"
+    "LINKER:-unexported_symbol,__ZNKSt3__1*"
     # The platform layer's functions are the executable's (frontline_game_host).
     "LINKER:-undefined,dynamic_lookup")
 

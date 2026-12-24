@@ -53,6 +53,17 @@ void NativeDeathTaunts();
 // as the level loads (NativeSpeechLevelStart; before TLT_Init, the bank then
 // loads with the level's) and at each restart, while the screen is black.
 void NativeDeathTauntsPrepare(int mission, bool multiplayer, bool restart);
+// Going back in time (core/Rewind.cpp) would have him hear the same one each
+// time. So what's been said is kept across it (Keep before, PutBack after), and if
+// one was since the save, another is drawn.
+enum { NATIVE_DEATH_TAUNT_MEMORY = 32 };
+struct NativeDeathTauntsSaid {
+    int bag[NATIVE_DEATH_TAUNT_MEMORY];
+    int inBag, last;
+    bool drawn;  // the next one still waits to be said
+};
+void NativeDeathTauntsKeep(NativeDeathTauntsSaid& said);
+void NativeDeathTauntsPutBack(const NativeDeathTauntsSaid& said, int mission);
 
 // The AI object list: an object was added (CAIObject::Init, after its
 // one-time settings), removed, or the whole list was reset (level restart).

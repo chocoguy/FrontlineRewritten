@@ -87,6 +87,7 @@ The game saves by itself after each stage, and you can keep as many named saves 
 | Scope zoom | Wheel |
 | Hint from HQ / frag counts | H / hold Tab |
 | Pause / continue | Esc |
+| Quick save / quick load | F3 / F4 (with fn on most Mac keyboards). Gone when the level ends |
 
 | Menus | Keys |
 |---|---|

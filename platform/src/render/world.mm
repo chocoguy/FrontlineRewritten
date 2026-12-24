@@ -373,6 +373,7 @@ using namespace frontline;
 using namespace frontline::render;
 
 extern "C" void NativeWorldLoad(const void* owner, const NativeStrip* strips, int count, unsigned* chunks) {
+    os::NoteLoad(os::kLoadWorld);
     NativeWorldFree(owner);
     const uint64_t start = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
     auto mesh = std::make_unique<Mesh>();

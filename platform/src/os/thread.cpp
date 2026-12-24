@@ -594,6 +594,48 @@ void Unlock() { pthread_mutex_unlock(&g_lock); }
 
 uint64_t SpinWaitNanos() { return g_spinWaitNanos.load(std::memory_order_relaxed); }
 
+bool HelpersAsleep() {
+    const uint8_t* stacks = StackPool();
+    const uint8_t* end = static_cast<uint8_t*>(ArenaHi());
+    pthread_mutex_lock(&g_lock);
+    bool asleep = g_running != nullptr && g_running->queueMutex.head == nullptr;
+    int count = 0;
+    for (OSThread* t = g_active.head; t != nullptr && asleep; t = t->linkActive.next) {
+        if (t == g_running) {
+            continue;
+        }
+        const auto* queue = reinterpret_cast<const uint8_t*>(static_cast<OSThreadQueue*>(t->queue));
+        asleep = ++count <= kMaxHelpers && t->state == OS_THREAD_STATE_WAITING && queue != nullptr &&
+                 (queue < stacks || queue >= end) && t->mutex == nullptr && t->queueMutex.head == nullptr;
+    }
+    pthread_mutex_unlock(&g_lock);
+    return asleep;
+}
+
+void ListHelpers(Helpers* out) {
+    std::memset(out, 0, sizeof(*out));
+    pthread_mutex_lock(&g_lock);
+    for (OSThread* t = g_active.head; t != nullptr && out->count < kMaxHelpers; t = t->linkActive.next) {
+        if (t != g_running) {
+            out->thread[out->count] = t;
+            out->queue[out->count++] = static_cast<OSThreadQueue*>(t->queue);
+        }
+    }
+    pthread_mutex_unlock(&g_lock);
+}
+
+bool InHelper(const Helpers& helpers, const void* p) {
+    for (int i = 0; i < helpers.count; i++) {
+        const auto* context = reinterpret_cast<const uint8_t*>(&helpers.thread[i]->context);
+        if (p >= context && p < context + sizeof(OSContext)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool FreesWaiting() { return g_freesPending.load() > 0; }
+
 void SetHalted(bool halted) { g_haltedNow.store(halted, std::memory_order_release); }
 
 bool CanLeaveHere() {

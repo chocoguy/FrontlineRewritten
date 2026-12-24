@@ -56,6 +56,10 @@ The code in `game/` and `sdk/` is ours to change directly; there's no GameCube b
   ```sh
   python3 tools/smoke.py --draw-check
   ```
+  After adding something a level keeps while it's played, or touching the OS layer or the mixer, add `--rewind`: every stage quick saves and goes back, makes a checkpoint, dies and goes on from there, and its memory must come back byte for byte ([0015](architecture/0015-rewind.md)):
+  ```sh
+  python3 tools/smoke.py --rewind --seconds 60
+  ```
 - **Pictures,** after touching the renderer: keep the build from before (`apps/headless/frontline_headless` and `game/FrontlineGame.so`), and have both draw one moment, three times each. The closest pair should differ in single pixels, not clusters ([0006](architecture/0006-renderer.md)). Two runs don't always stop at the same moment, so a soldier's pose or the camera's sway can differ. A stopped game hides its HUD: look at that, and at a movie, in a running one:
   ```sh
   FRONTLINE_WARP=1_1:hard FRONTLINE_FREEZE_AT=7 FRONTLINE_DISPLAY_RATE=30 FRONTLINE_DISPLAY_DUMP=<folder> build/release/apps/headless/frontline_headless <disc> 11

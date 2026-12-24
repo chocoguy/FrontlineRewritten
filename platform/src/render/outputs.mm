@@ -536,6 +536,12 @@ void ForgetOutputs() {
     g_layerDrawn = g_layerLeftOver = g_haveLast = false;
 }
 
+void ForgetLastFrame() {
+    g_lastViews.clear();
+    g_haveLast = false;
+    ForgetThings();
+}
+
 void ResetOutputs() {
     g_views.clear();
     g_lastViews.clear();

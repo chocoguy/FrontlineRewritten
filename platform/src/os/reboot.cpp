@@ -22,8 +22,6 @@
 // put back the same way, and stays stopped until the app starts it again
 // (Resume), as a cold boot with the settings the app set since.
 
-#include <mach-o/dyld.h>
-#include <mach-o/loader.h>
 #include <pthread.h>
 #include <time.h>
 #include <sys/mman.h>
@@ -34,25 +32,17 @@
 #include <cstring>
 
 #include "frontline/platform.h"
-#include "frontline/address.h"
+#include "game_memory.h"
 #include "os_internal.h"
-
-namespace frontline {
-extern const char* g_gameImagePath;  // address.cpp
-}
 
 namespace frontline::os {
 namespace {
 
-constexpr size_t kPage = 0x4000;
-constexpr uint32_t kArenaGuard = 0x10000;  // address.cpp: the arena starts this far into the window
-
-struct Segment {
-    uint8_t* addr;
-    size_t size;
+struct Saved {
+    Segment at;
     uint8_t* copy;
 };
-Segment g_segments[8];
+Saved g_segments[kMaxSegments];
 int g_numSegments;
 
 uint8_t* g_arenaLo;  // the arena's usable range, as ArenaInit gave it
@@ -71,63 +61,22 @@ pthread_cond_t g_haltDone = PTHREAD_COND_INITIALIZER;
 bool g_halted;
 unsigned g_reboots;
 
+// (With the game linked into the executable there's no image to put back: the
+// exec fallback reboots.)
 void SaveImage() {
-    const mach_header_64* header = nullptr;
-    intptr_t slide = 0;
-    for (uint32_t i = 0; i < _dyld_image_count(); i++) {
-        if (g_gameImagePath != nullptr && std::strcmp(_dyld_get_image_name(i), g_gameImagePath) == 0) {
-            header = reinterpret_cast<const mach_header_64*>(_dyld_get_image_header(i));
-            slide = _dyld_get_image_vmaddr_slide(i);
-        }
+    Segment segments[kMaxSegments];
+    g_numSegments = GameSegments(segments);
+    for (int i = 0; i < g_numSegments; i++) {
+        g_segments[i] = {segments[i], static_cast<uint8_t*>(std::malloc(segments[i].size))};
+        std::memcpy(g_segments[i].copy, segments[i].addr, segments[i].size);
     }
-    if (header == nullptr) {
-        return;  // linked into the executable: no image to put back (the exec fallback reboots)
-    }
-    auto* cmd = reinterpret_cast<const load_command*>(header + 1);
-    for (uint32_t i = 0; i < header->ncmds; i++) {
-        if (cmd->cmd == LC_SEGMENT_64) {
-            auto* seg = reinterpret_cast<const segment_command_64*>(cmd);
-            const bool writable = (seg->initprot & VM_PROT_WRITE) != 0;
-            const bool sealed = std::strcmp(seg->segname, "__DATA_CONST") == 0 ||
-                                std::strcmp(seg->segname, "__AUTH_CONST") == 0 ||
-                                std::strcmp(seg->segname, SEG_LINKEDIT) == 0;
-            if (writable && !sealed && seg->vmsize != 0 && g_numSegments < 8) {
-                Segment& s = g_segments[g_numSegments++];
-                s.addr = reinterpret_cast<uint8_t*>(seg->vmaddr + slide);
-                s.size = seg->vmsize;
-                s.copy = static_cast<uint8_t*>(std::malloc(s.size));
-                std::memcpy(s.copy, s.addr, s.size);
-            }
-        }
-        cmd = reinterpret_cast<const load_command*>(reinterpret_cast<const uint8_t*>(cmd) + cmd->cmdsize);
-    }
-}
-
-bool AllZero(const uint8_t* p) {
-    const uint64_t* w = reinterpret_cast<const uint64_t*>(p);
-    for (size_t i = 0; i < kPage / 8; i++) {
-        if (w[i] != 0) {
-            return false;
-        }
-    }
-    return true;
 }
 
 void SaveArena() {
-    g_arenaLo = reinterpret_cast<uint8_t*>(g_nativeArenaBase + kArenaGuard);
-    g_arenaSize = g_nativeArenaSize - kArenaGuard;
-    const size_t pages = g_arenaSize / kPage;
-    char* resident = static_cast<char*>(std::malloc(pages));
-    if (mincore(g_arenaLo, g_arenaSize, resident) != 0) {
-        std::memset(resident, 1, pages);  // look at every page
-    }
-    g_arenaPages = static_cast<uint32_t*>(std::malloc(pages * sizeof(uint32_t)));
-    for (size_t i = 0; i < pages; i++) {
-        if ((resident[i] & 1) && !AllZero(g_arenaLo + i * kPage)) {
-            g_arenaPages[g_numArenaPages++] = (uint32_t)i;
-        }
-    }
-    std::free(resident);
+    g_arenaLo = ArenaPages();
+    g_arenaSize = NumArenaPages() * kPage;
+    g_arenaPages = static_cast<uint32_t*>(std::malloc(NumArenaPages() * sizeof(uint32_t)));
+    g_numArenaPages = UsedArenaPages(g_arenaPages, NumArenaPages());
     g_arenaCopy = static_cast<uint8_t*>(std::malloc(g_numArenaPages * kPage));
     for (size_t i = 0; i < g_numArenaPages; i++) {
         std::memcpy(g_arenaCopy + i * kPage, g_arenaLo + (size_t)g_arenaPages[i] * kPage, kPage);
@@ -161,11 +110,12 @@ void* Rebooter(void*) {
     ResetRenderer();
     ResetLevelHold();
     ResetEditor();
+    ResetRewind();
     ResetThreads();
     RestoreMemoryState();
     RestoreArena();
     for (int i = 0; i < g_numSegments; i++) {
-        std::memcpy(g_segments[i].addr, g_segments[i].copy, g_segments[i].size);
+        std::memcpy(g_segments[i].at.addr, g_segments[i].copy, g_segments[i].at.size);
     }
     g_reboots++;
     if (trace) {
@@ -201,7 +151,7 @@ void TakeSnapshot(int (*gameMain)()) {
     if (std::getenv("FRONTLINE_REBOOT_TRACE") != nullptr) {
         size_t image = 0;
         for (int i = 0; i < g_numSegments; i++) {
-            image += g_segments[i].size;
+            image += g_segments[i].at.size;
         }
         std::fprintf(stderr, "frontline: reboot snapshot: %zu KB of the game image, %zu KB of the arena\n",
                      image / 1024, g_numArenaPages * kPage / 1024);

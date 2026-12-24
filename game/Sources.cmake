@@ -16,6 +16,7 @@ set(FRONTLINE_GAME_SOURCES
     core/Memory.cpp
     core/Profiler.cpp
     core/Publisher.cpp
+    core/Rewind.cpp
     core/SaveGame.cpp
     core/ScratchPad.cpp
     core/System.cpp

@@ -12,7 +12,10 @@ that there's no GameCube build to match. It checks that nothing crashes:
 
 A run passes if it lasts its time without crashing or hanging. With
 --draw-check it must also draw without changing the game (FRONTLINE_DRAW_CHECK,
-named by tools/drawcheck.py): the logs are checked together at the end.
+named by tools/drawcheck.py): the logs are checked together at the end. With
+--rewind each stage also quick saves and goes back, completes an objective for a
+checkpoint, dies and goes on from there, and loads the quick save once more
+(FRONTLINE_REWIND); each time the memory must be as it was.
 
     python3 tools/smoke.py                       # boot + missions 1-6, into build/smoke/<time>
     python3 tools/smoke.py --stages 1_1 6_1 --seconds 30
@@ -45,6 +48,11 @@ MULTIPLAYER = ["7_1", "7_2", "7_3", "7_4", "7_5", "7_6", "7_7", "7_8"]
 # --draw-check's stages: walk, look round, aim and fire, so there's more to draw.
 PLAY_INPUT = "8:SUP+12,22:@LOOKRIGHT+1,24:SUP+8,33:@AIM+3,34:@FIRE+1,37:SUP+10,48:@LOOKLEFT+2,51:SUP+10"
 
+# --rewind's, in seconds of the stage. The checkpoint can take 22 s to come, in a fight.
+REWINDS = "4:save,6:load,9:objective,33:die,39.5:load"
+# D-Day waits for a button before it starts.
+NO_CHECKPOINT = ["6_1"]
+
 # The EA logo, title and intro skipped, then the main menu's entries (Play,
 # Personal Records, Credits, Options, Multiplayer) and back.
 BOOT_INPUT = "3:START,7:START,11:START,15:RIGHT,18:RIGHT,21:RIGHT,24:RIGHT,27:LEFT,30:LEFT,33:LEFT,36:LEFT"
@@ -66,6 +74,15 @@ def lasted(log: Path, seconds: int) -> bool:
     return f"[headless] {seconds} s:" in log.read_text(errors="replace")
 
 
+def rewound(log: Path, stage: str) -> bool:
+    """Both quick loads and the return after dying happened, and each put back every byte."""
+    lines = log.read_text(errors="replace").splitlines()
+    checks = [line for line in lines if line.startswith("[rewind] check:")]
+    loads = [sum(line.startswith(f"[rewind] slot {slot} loaded") for line in lines) for slot in (0, 1)]
+    return (loads[0] == 2 and (loads[1] > 0 or stage in NO_CHECKPOINT) and all(": 0 pages and 0 bytes differ" in line for line in checks)
+            and not any(line.startswith("frontline: rewind:") for line in lines))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--build", default="build/release", help="the build folder (default build/release)")
@@ -76,6 +93,8 @@ def main() -> int:
     parser.add_argument("--jobs", type=int, default=4, help="stages run at once (default 4)")
     parser.add_argument("--draw-check", action="store_true",
                         help="also check that drawing changes nothing in the game (docs/architecture/0005)")
+    parser.add_argument("--rewind", action="store_true",
+                        help="also quick save and load in each stage (docs/port/quicksave-plan.md); 60 s at least")
     parser.add_argument("--out", help="where the logs go (default build/smoke/<time>)")
     args = parser.parse_args()
 
@@ -110,8 +129,10 @@ def main() -> int:
         env = {"FRONTLINE_WARP": f"{name}:hard"}
         if args.draw_check:
             env.update(FRONTLINE_DRAW_CHECK="1", FRONTLINE_INPUT=PLAY_INPUT)
+        if args.rewind:
+            env.update(FRONTLINE_REWIND=REWINDS, FRONTLINE_REWIND_CHECK="1", FRONTLINE_REWIND_TRACE="1")
         code = run(headless, image, disc, args.seconds, log, env)
-        return name, code, code == 0 and lasted(log, args.seconds)
+        return name, code, code == 0 and lasted(log, args.seconds) and (not args.rewind or rewound(log, name))
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
         for name, code, ok in pool.map(stage, stages):

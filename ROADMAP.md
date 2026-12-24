@@ -9,7 +9,7 @@
 
 ### Gameplay
 
-- GP1: Quicksave feature (Mac Exclusive)
+- ✅ GP1: Quicksave feature (Mac Exclusive) (Done: F3 saves and F4 loads, kept in memory until the level ends; see docs/port/quicksave-plan.md)
 - GP2: Increased enemy/allied count in scenes (Most notably the D-Day mission)
 - GP3: Unlimited bullet holes, Corpses don't disappear like the original
 - ✅ GP4: Aim down real iron sights instead of zoom on crosshairs (Done, always on in single player; see docs/port/iron-sights-plan.md)
@@ -21,7 +21,8 @@
 - ✅ GP12: Swap to a Regenerating health system instead of health pick ups. (Done, always on in single player; see docs/port/regen-health-plan.md)
 - ⛔️ GP13: Enemies grenade spam you like COD World at War, Grenades also have an increased blast radius (Built, then parked in the restructure: the code is kept, switched off in `NativeEnemyGrenades()`; see docs/port/enemy-grenades-plan.md)
 - GP14: Allies added to more missions
-- GP15: Checkpoint system
+- ✅ GP15: Checkpoint system (Done: one at each completed objective, and dying returns there; kept in memory until the level ends; see docs/port/quicksave-plan.md)
+- GP25: Checkpoints that survive quitting (On disk: every soldier, script and door saved by name; what it takes is listed in docs/port/save-plan.md)
 - GP17: Disguise system underused, should complete entire levels with diguise
 - GP18: "Random" mod, THe whole game but everything is random (Random voice lines, random uniforms, etc..)
 - ⚠️ GP20: Enhanced Enemy speech system, enemies can hold conversations and the unused dialogue is implemented (Built, always on in single player; on the back burner with open items: giving lines to specific soldiers, tuning by ear; see docs/port/speech-plan.md)

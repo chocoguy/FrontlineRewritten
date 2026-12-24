@@ -4,6 +4,7 @@
 
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
+#include <TargetConditionals.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -241,6 +242,13 @@ void FrontlineEditorMouseButton(int button, bool down);
 void FrontlineEditorScrolled(float dx, float dy);
 void FrontlineEditorKey(int keyCode, bool down);
 void FrontlineEditorText(const char* utf8);
+
+#if TARGET_OS_OSX
+// The quick save: keeps this moment of the level being played, or goes back to
+// the one kept (the Mac app's F3 and F4). Any thread.
+void FrontlineQuickSave(void);
+void FrontlineQuickLoad(void);
+#endif
 
 // Rewritten's texture replacements: whether a folder of them was found, and
 // turning them off and on live to compare with the originals (the Mac app's

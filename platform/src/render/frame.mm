@@ -599,6 +599,13 @@ id<MTLTexture> FrameTexture(uint32_t address) {
 
 using namespace frontline::render;
 
+void frontline::os::RendererRewinds() { KeepReplacedMeshes(); }
+
+void frontline::os::RendererRewound() {
+    CheckTextures();
+    ForgetLastFrame();
+}
+
 // Rebooting (os/reboot.cpp): the textures and meshes go, since the next run's
 // are elsewhere and would only add to them. The pipelines, which take longest
 // to make, stay; so do the frames shown.

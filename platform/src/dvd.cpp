@@ -276,6 +276,7 @@ BOOL DVDReadAsyncPrio(DVDFileInfo* fileInfo, void* addr, s32 length, s32 offset,
         std::fprintf(stderr, "frontline: too many disc reads queued\n");
         std::abort();
     }
+    frontline::os::NoteLoad(frontline::os::kLoadDisc);
     *slot = {fileInfo, addr, length, offset, prio, INT32_MIN, g_seq++, true};
     fileInfo->callback = callback;
     fileInfo->cb.state = 1;  // busy
@@ -307,6 +308,13 @@ const char* frontline::os::DiscHostPath(const char* discPath) {
     }
     const s32 n = DVDConvertPathToEntrynum(discPath);
     return n >= 0 ? g_entries[n].host : nullptr;
+}
+
+bool frontline::os::DvdQuiet() {
+    pthread_mutex_lock(&g_lock);
+    const bool quiet = g_inFlight == 0 && !g_reading;
+    pthread_mutex_unlock(&g_lock);
+    return quiet;
 }
 
 // Rebooting (os/reboot.cpp): reads not started are dropped, and the one being

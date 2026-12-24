@@ -8,6 +8,7 @@
 #include <mach/mach_time.h>
 #include <pthread.h>
 
+#include <atomic>
 #include <cerrno>
 #include <cstdio>
 #include <ctime>
@@ -26,6 +27,8 @@ OSAlarm* g_alarmHead;  // sorted by fire time; under the scheduler lock
 pthread_cond_t g_alarmChanged = PTHREAD_COND_INITIALIZER;
 pthread_mutex_t g_alarmWait = PTHREAD_MUTEX_INITIALIZER;
 bool g_alarmInterruptQueued;
+
+std::atomic<OSTime> g_takenBack;  // by rewinds
 
 uint64_t HostNanoseconds() {
     if (g_timebase.denom == 0) {
@@ -136,10 +139,31 @@ void* ClockThread(void*) {
 
 }  // namespace
 
-OSTime Now() {
+OSTime RunTime() {
     uint64_t ns = HostNanoseconds();
     return (OSTime)((__uint128_t)ns * kTimerHz / 1000000000u);
 }
+
+OSTime Now() { return RunTime() - g_takenBack.load(std::memory_order_relaxed); }
+
+// The alarms are the game's, in its memory, linked to each other there. With
+// the time put back too, each is due when it was going to be.
+struct SavedTime {
+    OSAlarm* alarms;
+    OSTime now;
+};
+
+RewindPart TimeRewind() {
+    return {sizeof(SavedTime),
+            [](void* copy) { *static_cast<SavedTime*>(copy) = {g_alarmHead, Now()}; },
+            [](const void* copy) {
+                const SavedTime& saved = *static_cast<const SavedTime*>(copy);
+                g_alarmHead = saved.alarms;
+                g_takenBack.store(RunTime() - saved.now, std::memory_order_relaxed);
+            }};
+}
+
+void WakeAlarmClock() { WakeClock(); }
 
 void StartAlarms() {
     static bool started;

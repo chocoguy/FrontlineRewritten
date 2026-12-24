@@ -355,6 +355,13 @@ id<MTLSamplerState> ModelSampler() {
 
 void ForgetStickerPictures() { g_stickers.clear(); }
 
+void CheckTextures() {
+    for (auto& [key, entry] : g_decoded) {
+        entry.made = 0;
+        entry.checked = 0;
+    }
+}
+
 void ResetTextures() {
     g_stickers.clear();
     g_decoded.clear();

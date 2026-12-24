@@ -12,6 +12,8 @@
 
 #include "dolphin/os.h"
 #include "frontline/platform.h"
+#include "frontline/rewind.h"
+#include "os/os_internal.h"
 #include "types.h"
 
 namespace {
@@ -229,6 +231,95 @@ void TestCancelAndRecreate() {
     alarm(0);
 }
 
+// Going back in time (platform/src/os/rewind.cpp), with the test's statics left
+// alone, as there's no game image: the heap, the alarms, the time and the threads.
+struct RewindBlock {
+    int value;
+    OSAlarm alarm;
+};
+std::atomic<int> g_rang;
+
+void TestRewind() {
+    frontline::os::g_rewindNeedsImage = false;
+    static OSMessageQueue queue;
+    static OSMessage slot;
+    static int received;
+    OSInitMessageQueue(&queue, &slot, 1);
+    Create(0, [](void*) -> void* {
+        OSMessage msg;
+        for (;;) {
+            OSReceiveMessage(&queue, &msg, OS_MESSAGE_BLOCK);
+            received++;
+        }
+    }, 10);
+    OSResumeThread(&g_threads[0]);
+
+    void* lo = OSInitAlloc(OSGetArenaLo(), OSGetArenaHi(), 1);
+    OSHeapHandle heap = OSCreateHeap(lo, (u8*)lo + 0x100000);
+    auto* a = static_cast<RewindBlock*>(OSAllocFromHeap(heap, sizeof(RewindBlock)));
+    a->value = 1;
+    EXPECT(!NativeRewindHas(NATIVE_REWIND_QUICK) && !NativeRewindLoad(NATIVE_REWIND_QUICK), "a copy before any");
+    // One that has yet to ring, 100 ms from the save.
+    g_rang = 0;
+    OSCreateAlarm(&a->alarm);
+    OSSetAlarm(&a->alarm, OSMillisecondsToTicks(100), [](OSAlarm*, OSContext*) { g_rang++; });
+    const OSTime saved = OSGetTime();
+    EXPECT(NativeRewindSave(NATIVE_REWIND_QUICK), "not saved");
+
+    for (int round = 0; round < 3; round++) {
+        void* b = OSAllocFromHeap(heap, 0x20000);
+        std::memset(b, 0xEE, 0x20000);
+        a->value = 2;
+        SleepMs(150);
+        EXPECT(g_rang == round + 1, "rang %d times before load %d", g_rang.load(), round);
+        EXPECT(NativeRewindLoad(NATIVE_REWIND_QUICK), "not loaded");
+        const OSTime since = OSTicksToMilliseconds(OSGetTime() - saved);
+        EXPECT(since >= 0 && since < 50, "%lld ms after the save, by the clock", since);
+        EXPECT(a->value == 1, "value %d", a->value);
+        EXPECT(static_cast<u8*>(b)[0x10000] == 0, "what came later is still there");
+        void* again = OSAllocFromHeap(heap, 0x20000);
+        EXPECT(again == b, "the heap gives %p, not %p", again, b);
+        OSFreeToHeap(heap, again);
+        // The helper is awake for work as ever.
+        received = 0;
+        OSSendMessage(&queue, (OSMessage)1, OS_MESSAGE_BLOCK);
+        EXPECT(received == 1, "the helper got %d messages", received);
+    }
+    SleepMs(150);
+    EXPECT(g_rang == 4, "rang %d times in all", g_rang.load());
+
+    // A thread waiting on something of its own is in the middle of something.
+    static OSThreadQueue* own;
+    Create(2, [](void*) -> void* {
+        OSThreadQueue mine;
+        OSInitThreadQueue(&mine);
+        own = &mine;
+        OSSleepThread(&mine);
+        return nullptr;
+    }, 10);
+    OSResumeThread(&g_threads[2]);
+    EXPECT(!NativeRewindSave(NATIVE_REWIND_QUICK), "saved with a thread half done");
+    EXPECT(!NativeRewindLoad(NATIVE_REWIND_QUICK), "loaded with a thread half done");
+    EXPECT(NativeRewindHas(NATIVE_REWIND_QUICK), "a save that failed took the last one with it");
+    OSWakeupThread(own);
+    EXPECT(NativeRewindLoad(NATIVE_REWIND_QUICK), "not loaded once it was done");
+
+    // The quick save brings its own checkpoint back.
+    a->value = 10;
+    EXPECT(NativeRewindSave(NATIVE_REWIND_CHECKPOINT), "no checkpoint");
+    a->value = 11;
+    EXPECT(NativeRewindSave(NATIVE_REWIND_QUICK), "not saved over");
+    a->value = 12;
+    EXPECT(NativeRewindSave(NATIVE_REWIND_CHECKPOINT), "no second checkpoint");
+    EXPECT(NativeRewindLoad(NATIVE_REWIND_CHECKPOINT) && a->value == 12, "at %d, not the second", a->value);
+    EXPECT(NativeRewindLoad(NATIVE_REWIND_QUICK) && a->value == 11, "at %d, not the quick save", a->value);
+    EXPECT(NativeRewindLoad(NATIVE_REWIND_CHECKPOINT) && a->value == 10, "at %d, not the first", a->value);
+    EXPECT(NativeRewindLoad(NATIVE_REWIND_QUICK) && a->value == 11, "at %d, the quick save went", a->value);
+    OSCancelThread(&g_threads[0]);
+    frontline::os::ResetRewind();
+    EXPECT(!NativeRewindHas(NATIVE_REWIND_QUICK) && !NativeRewindHas(NATIVE_REWIND_CHECKPOINT), "copies stay");
+}
+
 int TestMain() {
     TestStackAddresses();
     TestValueRoundTrip();
@@ -239,6 +330,7 @@ int TestMain() {
     TestPeriodicAndDisable();
     TestMutexInheritance();
     TestCancelAndRecreate();
+    TestRewind();
     std::printf("ostest: %s (%d failures)\n", g_failures ? "FAILED" : "ok", g_failures);
     std::exit(g_failures ? 1 : 0);
 }

@@ -77,6 +77,7 @@ bool NeedsFinish();
 void FinishFrame(id<MTLTexture> target);
 
 void ForgetOutputs();  // the picture is made anew
+void ForgetLastFrame();  // the next one follows no other: nothing has moved
 void ResetOutputs();   // rebooting: there's no last frame
 
 }  // namespace frontline::render

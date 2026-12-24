@@ -26,9 +26,11 @@ add_library(frontline_platform STATIC
     src/mtx.cpp
     src/overlay.mm
     src/os/crash.cpp
+    src/os/game_memory.cpp
     src/os/memory.cpp
     src/os/misc.cpp
     src/os/reboot.cpp
+    src/os/rewind.cpp
     src/os/thread.cpp
     src/os/time.cpp
     src/pad.cpp

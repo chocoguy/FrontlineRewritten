@@ -28,6 +28,10 @@ void ForgetStickerPictures();
 id<MTLTexture> ModelPicture(const models::Model& model, const models::Material& material);
 id<MTLSamplerState> ModelSampler();
 
+// Going back in time (os/rewind.cpp): memory holds what it did before, so what
+// was known of it isn't any more. Each is looked at again at its next draw.
+void CheckTextures();
+
 // Rebooting: the decoded textures go.
 void ResetTextures();
 

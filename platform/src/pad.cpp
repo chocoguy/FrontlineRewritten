@@ -253,7 +253,7 @@ void ApplyScript(PADStatus* status) {
     if (g_scriptLength == 0) {
         return;
     }
-    float t = (float)frontline::os::Now() / OS_TIMER_CLOCK;
+    float t = (float)frontline::os::RunTime() / OS_TIMER_CLOCK;
     u32 held = 0;
     for (int i = 0; i < g_scriptLength; i++) {
         if (!g_script[i].native && t >= g_script[i].time && t < g_script[i].time + g_script[i].duration) {
@@ -297,7 +297,7 @@ void ApplyNativeScript(NativeInput* input) {
     if (g_scriptLength < 0) {
         LoadScript();
     }
-    float t = (float)frontline::os::Now() / OS_TIMER_CLOCK;
+    float t = (float)frontline::os::RunTime() / OS_TIMER_CLOCK;
     float last = g_scriptLastTake < 0 ? t : g_scriptLastTake.load();
     g_scriptLastTake = t;
     for (int i = 0; i < g_scriptLength; i++) {
@@ -606,6 +606,12 @@ u32 SIProbe(s32 chan) {
 void SISetSamplingRate(u32) {}
 
 }  // extern "C"
+
+void frontline::os::StopRumble() {
+    for (u32& motor : g_motor) {
+        motor = PAD_MOTOR_STOP;
+    }
+}
 
 // Rebooting (os/reboot.cpp): the game's callback and rumble go; the app's
 // input stays.

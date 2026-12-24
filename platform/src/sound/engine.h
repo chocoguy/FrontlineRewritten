@@ -11,6 +11,7 @@
 // NativeSoundRelease.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 #include "frontline/sound.h"
@@ -33,6 +34,16 @@ void Render(float* const* speakers, int frames);
 // The game's clock, kTicksPerSecond times a second: mixes if the device
 // doesn't, writes the recording out and prints the log.
 void Tick();
+
+// Going back in time (os/rewind.cpp): the mixer with everything that plays, as a
+// flat block of MixerSize() bytes. What it leaves off with fades out over a few
+// milliseconds as what it goes on with fades in. The samples must still be where
+// they were.
+size_t MixerSize();
+void SaveMixer(void* copy);
+void LoadMixer(const void* copy);  // between these two, which keep the mixing waiting
+void HoldMixer();
+void LetMixerGo();
 
 // Silence, for the in-place reboot (no game thread is running).
 void ResetEngine();

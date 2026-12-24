@@ -61,7 +61,8 @@ struct Saved {
     Heap heaps[kMaxHeaps];
     int numHeaps;
     OSHeapHandle currHeap;
-} g_saved;
+};
+Saved g_saved;
 
 Cell* Unlink(Cell* list, Cell* cell) {
     if (cell->next != nullptr) {
@@ -129,6 +130,11 @@ void* AllocThreadStack(uint32_t size) {
     g_stackTop -= size;
     mprotect(g_stackTop, kPage, PROT_NONE);  // a guard page below each stack
     return g_stackTop;
+}
+
+uint8_t* StackPool() {
+    InitArena();
+    return g_stackLimit;
 }
 
 }  // namespace frontline::os
@@ -232,21 +238,32 @@ void OSFreeToHeap(OSHeapHandle handle, void* ptr) {
 
 namespace frontline::os {
 
-void SaveMemoryState() {
+static void Save(Saved& to) {
     InitArena();
-    g_saved.arenaLo = g_arenaLo;
-    g_saved.arenaHi = g_arenaHi;
-    std::memcpy(g_saved.heaps, g_heaps, sizeof(g_heaps));
-    g_saved.numHeaps = g_numHeaps;
-    g_saved.currHeap = __OSCurrHeap;
+    to.arenaLo = g_arenaLo;
+    to.arenaHi = g_arenaHi;
+    std::memcpy(to.heaps, g_heaps, sizeof(g_heaps));
+    to.numHeaps = g_numHeaps;
+    to.currHeap = __OSCurrHeap;
 }
 
+static void Restore(const Saved& from) {
+    g_arenaLo = from.arenaLo;
+    g_arenaHi = from.arenaHi;
+    std::memcpy(g_heaps, from.heaps, sizeof(g_heaps));
+    g_numHeaps = from.numHeaps;
+    __OSCurrHeap = from.currHeap;
+}
+
+RewindPart MemoryRewind() {
+    return {sizeof(Saved), [](void* copy) { Save(*static_cast<Saved*>(copy)); },
+            [](const void* copy) { Restore(*static_cast<const Saved*>(copy)); }};
+}
+
+void SaveMemoryState() { Save(g_saved); }
+
 void RestoreMemoryState() {
-    g_arenaLo = g_saved.arenaLo;
-    g_arenaHi = g_saved.arenaHi;
-    std::memcpy(g_heaps, g_saved.heaps, sizeof(g_heaps));
-    g_numHeaps = g_saved.numHeaps;
-    __OSCurrHeap = g_saved.currHeap;
+    Restore(g_saved);
     // The stacks come again from the top (the arena's pages, guards included,
     // are new).
     g_stackTop = static_cast<uint8_t*>(ArenaHi());

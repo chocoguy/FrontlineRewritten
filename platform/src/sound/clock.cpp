@@ -53,6 +53,13 @@ extern "C" void NativeSoundClock(void (*tick)(void)) {
     pthread_detach(thread);
 }
 
+frontline::os::RewindPart frontline::os::SoundRewind() {
+    return {frontline::sound::MixerSize(), frontline::sound::SaveMixer, frontline::sound::LoadMixer};
+}
+
+void frontline::os::HoldSound() { frontline::sound::HoldMixer(); }
+void frontline::os::LetSoundGo() { frontline::sound::LetMixerGo(); }
+
 // Rebooting (os/reboot.cpp): no game code is called until the library starts
 // again. The clock and the output run on, playing silence.
 void frontline::os::ResetAudio() {

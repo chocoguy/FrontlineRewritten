@@ -37,6 +37,7 @@
 #include "core/SaveGame.h"
 #include "core/GameLoop.h"
 #include "core/LevelState.h"
+#include "core/Rewind.h"
 #include "math/MathFun.h"
 #include "math/MatrixStack.h"
 #include "math/Matrix.h"
@@ -705,18 +706,21 @@ int main() {
         g_Pause.SetState((PauseState)3);
     }
 
-    // The level, restarted after each death until it is finished or quit.
-    for (;;) {
-        g_scene.GetPlayer(0)->m_ui.m_letterbox = 0;
-        g_Shell.ResetCurrentLevelStats();
-        levelstate::Restore();
-        CFader::SetControl(&g_FadeIn);
-        if (!g_inputMgr.VerifyAnalog()) {
-            g_inputMgr.Reset();
-            for (int i = 0; i < 100000; i++) {
-                g_inputMgr.Update(0.0f);
-                if (g_inputMgr.IsReady()) {
-                    break;
+    // The level, restarted after each death until it is finished or quit, or
+    // gone on with from the last checkpoint.
+    for (bool goingOn = false;;) {
+        if (!goingOn) {
+            g_scene.GetPlayer(0)->m_ui.m_letterbox = 0;
+            g_Shell.ResetCurrentLevelStats();
+            levelstate::Restore();
+            CFader::SetControl(&g_FadeIn);
+            if (!g_inputMgr.VerifyAnalog()) {
+                g_inputMgr.Reset();
+                for (int i = 0; i < 100000; i++) {
+                    g_inputMgr.Update(0.0f);
+                    if (g_inputMgr.IsReady()) {
+                        break;
+                    }
                 }
             }
         }
@@ -729,6 +733,7 @@ int main() {
             SendRenderList();
             PROFILE_END(PROFBIN_FRAME);
             PROFILE_UPDATE();
+            rewinding::Point(GetFrameDelta());
         }
         g_uiGameState &= ~GAMESTATE_IN_LEVEL;
         g_inputMgr.ResetActuatorState(0);
@@ -738,6 +743,11 @@ int main() {
         g_Shell.CalculateLevelStats();
         if (levelDone || (g_uiGameState & GAMESTATE_NO_RETRY) || g_bInMultiplayerMode) {
             break;
+        }
+
+        goingOn = rewinding::ToCheckpoint();
+        if (goingOn) {
+            continue;
         }
 
         // Retry: black screen with a message for two frames, then restart.

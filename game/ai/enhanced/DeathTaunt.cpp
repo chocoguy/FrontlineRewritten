@@ -257,3 +257,25 @@ void NativeDeathTauntsPrepare(int mission, bool multiplayer, bool restart) {
         frontline::speech::NeedBank(src.mission, src.stage, src.bank);
     }
 }
+
+void NativeDeathTauntsKeep(NativeDeathTauntsSaid& said) {
+    using namespace nai;
+    static_assert(sizeof(s_bag) <= sizeof(said.bag));
+    memset(&said, 0, sizeof(said));
+    memcpy(said.bag, s_bag, sizeof(s_bag));
+    said.inBag = s_inBag;
+    said.last = s_last;
+    said.drawn = s_nextPhrase >= 0;
+}
+
+void NativeDeathTauntsPutBack(const NativeDeathTauntsSaid& said, int mission) {
+    using namespace nai;
+    if (said.drawn && said.inBag == s_inBag && said.last == s_last) {
+        return;  // nothing was said since
+    }
+    memcpy(s_bag, said.bag, sizeof(s_bag));
+    s_inBag = said.inBag;
+    s_last = said.last;
+    s_nextPhrase = -1;
+    NativeDeathTauntsPrepare(mission, false, true);
+}

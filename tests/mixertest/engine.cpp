@@ -94,6 +94,79 @@ void EngineChecks() {
     }
     StartEngine(true);
 
+    {  // Going back to a moment: it goes on just as it did from there, however
+       // much else has played since. Mixed here, so both hear the same.
+        SetDeviceRate(48000);
+        std::vector<uint8_t> ramp(2 * 4000);
+        for (size_t i = 0; i < 4000; i++) {
+            const int16_t v = (int16_t)(i * 37 % 4001 - 2000);
+            ramp[i * 2] = (uint8_t)(v >> 8);
+            ramp[i * 2 + 1] = (uint8_t)v;
+        }
+        std::vector<float> left(480), right(480);
+        float* speakers[2] = {left.data(), right.data()};
+        auto listen = [&](std::vector<float>* heard) {
+            for (int i = 0; i < 40; i++) {
+                NativeSoundFeed(2, ramp.data(), std::min(480, NativeSoundSpace(2)), 0);
+                Render(speakers, 480);
+                if (heard != nullptr) {
+                    heard->insert(heard->end(), left.begin(), left.end());
+                }
+            }
+        };
+        NativeRoom room = {0.3f, 1.0f, 0.5f, 12.0f, 0};
+        NativeSoundRoom(&room);
+        Play(0, quarter, 32000);  // ends on the way
+        NativeSoundSend(0, 0.5f, 0);
+        NativeSound loop = {};
+        loop.format = NATIVE_SOUND_ADPCM;
+        loop.data = quarter.data();
+        loop.samples = 8008;
+        loop.loopStart = 100;
+        loop.loopEnd = 5000;
+        loop.rate = 22050;
+        NativeSoundStart(1, &loop);
+        NativeSoundVolume(1, 0.3f, 0);
+        NativeSoundPan(1, kLeft, 0);
+        NativeSound stream = {};
+        stream.format = NATIVE_SOUND_STREAM;
+        stream.rate = 32000;
+        NativeSoundStart(2, &stream);
+        NativeSoundVolume(2, 0.5f, 8000);
+        NativeSoundPan(2, kLeft, 0);
+        for (int i = 0; i < 10; i++) {
+            NativeSoundFeed(2, ramp.data(), 480, 0);
+            Render(speakers, 480);
+        }
+        NativeSoundVolume(1, 0.6f, 16000);  // under way, and not yet heard of
+        std::vector<uint8_t> copy(MixerSize());
+        SaveMixer(copy.data());
+        std::vector<float> first, second;
+        listen(&first);
+        const bool ended = NativeSoundEnded(0);
+        for (int v = 0; v < 8; v++) {
+            Play(v, quarter, 20000 + v * 3000);
+            NativeSoundVolume(v, 0.1f, 0);  // (the limiter isn't put back: it mustn't have work)
+        }
+        listen(nullptr);
+        HoldMixer();
+        LoadMixer(copy.data());
+        LetMixerGo();
+        EXPECT(!NativeSoundEnded(0) && !NativeSoundEnded(1), "sounds that played have ended");
+        listen(&second);
+        EXPECT(ended && NativeSoundEnded(0), "it doesn't end as before");
+        // Past the crossfade, and what the limiter looks ahead.
+        size_t different = 0;
+        float loud = 0.0f, most = 0.0f;
+        for (size_t i = 480; i < first.size(); i++) {
+            different += first[i] != second[i];
+            loud = std::max(loud, std::fabs(first[i]));
+            most = std::max(most, std::fabs(first[i] - second[i]));
+        }
+        EXPECT(different == 0, "%zu of %zu samples differ, by up to %g of %g", different, first.size(), most, loud);
+        EXPECT(loud > 0.02f, "it's all silence");
+        ResetEngine();
+    }
     {  // It plays at the device's rate, whatever that is, and takes its time.
         for (double rate : {48000.0, 44100.0, 24000.0, 96000.0}) {
             SetDeviceRate(rate);

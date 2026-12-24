@@ -4,6 +4,8 @@ Hand-maintained. Plan approved 2026-12-22 and all steps built the same day; the 
 
 ## The user's decisions (2026-12-22)
 
+**Changed 2026-12-24:** checkpoints don't survive quitting either, for now. GP1 and GP15 are done in memory ([quicksave-plan.md](quicksave-plan.md)); the lists for GP15 below are what checkpoints on disk would take.
+
 - **Old memory card saves aren't converted.** The `Memory Card A` folder is ignored, not deleted.
 - **Autosave plus as many named manual saves as wanted.**
 - **New in-game Save and Load screens,** text and glyphs only, drawn through a small layer CoreText (GR8) can take over.

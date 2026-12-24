@@ -17,10 +17,16 @@ namespace frontline::render {
 void DrawMotion(const MotionPass& pass);
 // The frame is over: it's the last one now.
 void ThingsAreLast();
+// There was no last frame.
+void ForgetThings();
 
 // The stickers' meshes and pictures go (frontline/stickers.h): the next level
 // makes its own.
 void ForgetStickers();
+
+// Going back in time (os/rewind.cpp): from now on a mesh that's replaced stays,
+// with its number, until the reboot, since the game may come to know it again.
+void KeepReplacedMeshes();
 
 // Rebooting, with the GPU done: every mesh is forgotten.
 void ResetObjects();

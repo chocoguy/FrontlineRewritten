@@ -33,7 +33,8 @@ void RunAside(void (^work)(void));
 void SleepLocked(OSThreadQueue* queue);
 void WakeupLocked(OSThreadQueue* queue);
 
-// The OS timer's clock: 40.5 MHz ticks since the platform started.
+// The OS timer's clock: 40.5 MHz ticks since the platform started, less what a
+// rewind took back.
 OSTime Now();
 
 // The alarm list (alarm.cpp): fires due alarms, from an interrupt.
@@ -45,6 +46,8 @@ void InstallCrashHandler();
 // Heap memory for the game's threads' stacks, carved from the top of the arena
 // before the game sees it (arena.cpp).
 void* AllocThreadStack(uint32_t size);
+// Where those stacks begin: the arena's top, which the game never gets.
+uint8_t* StackPool();
 
 // Host nanoseconds game threads have spent in SPIN_WAIT (waiting for the
 // retrace, mostly), for FRONTLINE_PERF.
@@ -107,6 +110,65 @@ void ResetEditor();  // the level editor's frames, camera and selection (editor/
 // makes its picture and pipelines again if the run's settings changed.
 void ForgetLoaderBlock();
 void ForgetRenderSettings();
+
+// Going back in time inside a level (rewind.cpp).
+//
+// It needs a quiet moment, when nothing is under way that the game's memory
+// doesn't hold:
+// - dvd.cpp: no read asked for or on its way back;
+// - thread.cpp: every game thread but the running one asleep where it waits for
+//   work (not on a queue on some stack), nobody holding a mutex, and no memory
+//   waiting to be freed at a safe point.
+bool DvdQuiet();
+bool HelpersAsleep();
+bool FreesWaiting();
+// Those other threads, and where they wait. Their native state is in their
+// OSThreads, which a rewind must leave alone.
+constexpr int kMaxHelpers = 8;
+struct Helpers {
+    int count;
+    OSThread* thread[kMaxHelpers];
+    void* queue[kMaxHelpers];
+};
+void ListHelpers(Helpers* out);
+bool InHelper(const Helpers& helpers, const void* p);
+// What a part of the platform keeps for the game: a flat block of `size` bytes
+// that `save` fills in and `load` puts back. Both run on the game thread, with
+// the scheduler's lock held and interrupts off.
+struct RewindPart {
+    size_t size;
+    void (*save)(void* copy);
+    void (*load)(const void* copy);
+};
+RewindPart MemoryRewind();  // the OS heaps and arena bounds
+RewindPart TimeRewind();    // the alarms, and what time it is
+RewindPart AramRewind();    // the animations' pool
+RewindPart SoundRewind();   // the mixer, with everything that plays
+void WakeAlarmClock();      // after a load, without the lock
+// The sound banks' samples (aram.cpp), shared by the copies that have the same.
+struct Banks;
+Banks* KeepBanks();  // as they are now; null: no memory
+void DropBanks(Banks* banks);
+void PutBackBanks(const Banks* banks);
+size_t BanksSize(const Banks* banks);
+// The mixer reads them on its own thread (sound/clock.cpp): it waits from one
+// to the other. SoundRewind's load must be between them.
+void HoldSound();
+void LetSoundGo();
+void StopRumble();
+// The renderer (render/frame.mm): there's a copy now, so what the game had may
+// come back; and it has.
+void RendererRewinds();
+void RendererRewound();
+// Copies go, and nothing is asked for: rebooting.
+void ResetRewind();
+extern bool g_rewindNeedsImage;  // (the tests have no game image, and only look at the arena)
+// What may be loaded, for its trace to count what still is during play.
+enum LoadKind { kLoadDisc, kLoadMesh, kLoadWorld, kLoadBank, kLoadAnimation, kNumLoadKinds };
+void NoteLoad(LoadKind kind);
+// The OS timer's clock as it would be had the game never gone back: for
+// scripted input, which goes by the run's time.
+OSTime RunTime();
 
 // mods.cpp: a saved level's mods instead of the app's; -1 none.
 void HoldMods(long mods);

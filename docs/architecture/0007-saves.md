@@ -45,4 +45,5 @@ Save and Load are ours, not the disc's (`game/ui/SaveScreens.cpp`). A screen fil
 - **Converting memory card saves:** not wanted. The old folder is left where it is.
 - **Keeping the memory block, with a version:** each version would need the old layout kept in code, to read a file nobody can look into.
 - **A binary format:** a save is a few KB, so there's nothing to win, and readable files made most of the tests possible.
+- **Decided since (2026-12-24):** checkpoints are kept in memory only, as a copy of it ([0015](0015-rewind.md)). The `level` section stays a developer's proof, for checkpoints on disk one day.
 - **A level save as a copy of memory:** it's full of addresses that mean nothing in another run. Fine for GP1, which stays in the same run, not for a checkpoint.

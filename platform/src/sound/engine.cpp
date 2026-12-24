@@ -52,6 +52,11 @@ bool g_device;
 Output g_output;
 Master g_master;
 float g_speakers[kSpeakers][kBlock];
+// A jump to another moment (LoadMixer): the level each speaker was left at, and
+// how much of the crossfade is still to come.
+constexpr int kJumpFrames = 256;
+float g_lastLevel[kSpeakers], g_leftAt[kSpeakers];
+int g_jump;
 
 std::atomic<uint32_t> g_buffers;  // the device has asked for
 std::atomic<int> g_numSpeakers{2};
@@ -172,6 +177,15 @@ void RenderLocked(float* const* output, int frames) {
             std::memset(g_speakers[s], 0, n * sizeof(float));
         }
         g_mixer->Render(speakers, n);
+        for (int i = 0; i < n && g_jump > 0; i++, g_jump--) {
+            const float old = (float)g_jump / kJumpFrames;
+            for (int s = 0; s < kSpeakers; s++) {
+                g_speakers[s][i] += (g_leftAt[s] - g_speakers[s][i]) * old;
+            }
+        }
+        for (int s = 0; s < kSpeakers; s++) {
+            g_lastLevel[s] = g_speakers[s][n - 1];
+        }
 
         float* out[kSpeakers];
         for (int s = 0; s < numSpeakers; s++) {
@@ -331,6 +345,39 @@ void Tick() {
     if (g_log && ++ticks % kTicksPerSecond == 0) {
         PrintHealth(device);
     }
+}
+
+// The rate it was at, then the mixer's bytes: it's one flat object, whose only
+// pointers are to samples.
+constexpr size_t kMixerAt = 64;
+static_assert(kMixerAt % alignof(Mixer) == 0 || alignof(Mixer) > 64);
+
+size_t MixerSize() { return kMixerAt + sizeof(Mixer); }
+
+void SaveMixer(void* copy) {
+    Locked lock;
+    const double rate = g_mixer != nullptr ? g_output.rate : 0.0;
+    std::memcpy(copy, &rate, sizeof(rate));
+    if (g_mixer != nullptr) {
+        std::memcpy(static_cast<uint8_t*>(copy) + kMixerAt, g_storage, sizeof(Mixer));
+    }
+}
+
+void HoldMixer() { os_unfair_lock_lock(&g_lock); }
+void LetMixerGo() { os_unfair_lock_unlock(&g_lock); }
+
+void LoadMixer(const void* copy) {
+    double rate;
+    std::memcpy(&rate, copy, sizeof(rate));
+    if (g_mixer == nullptr || rate == 0.0) {
+        return;
+    }
+    std::memcpy(g_storage, static_cast<const uint8_t*>(copy) + kMixerAt, sizeof(Mixer));
+    if (rate != g_output.rate) {
+        g_mixer->SetRate(g_output.rate);  // another device since
+    }
+    std::copy(g_lastLevel, g_lastLevel + kSpeakers, g_leftAt);
+    g_jump = kJumpFrames;
 }
 
 void ResetEngine() {

@@ -1,6 +1,7 @@
 // Pause: the pause screen, the mission objectives listed on it, and the
 // pause-screen cheat codes.
 #include "ui/Pause.h"
+#include "core/Rewind.h"
 #include "render/Font.h"
 #include "render/Sprite.h"
 #include "render/Screen.h"
@@ -75,6 +76,11 @@ bool GetObjectiveStatus(unsigned int number) {
 }
 
 void SetObjectiveStatus(unsigned int number, bool done) {
+    // Rewritten: a checkpoint for each the player completes (core/Rewind.h).
+    const SObjective& objective = theObjectiveList.m_entries[number - 1];
+    if (done && !objective.m_done && objective.m_text != NULL) {
+        checkpoint::Ask();
+    }
     theObjectiveList.m_entries[number - 1].m_done = done;
     if (done) {
         g_Shell.CompletedAnotherObjective();

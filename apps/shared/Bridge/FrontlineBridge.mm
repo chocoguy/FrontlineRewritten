@@ -183,6 +183,10 @@ void FrontlineEditorScrolled(float dx, float dy) { frontline::EditorScrolled(dx,
 void FrontlineEditorKey(int keyCode, bool down) { frontline::EditorKey(keyCode, down); }
 void FrontlineEditorText(const char* utf8) { frontline::EditorText(utf8); }
 
+#if TARGET_OS_OSX
+void FrontlineQuickSave(void) { frontline::QuickSave(); }
+void FrontlineQuickLoad(void) { frontline::QuickLoad(); }
+#endif
 bool FrontlineTextureReplacementsAvailable(void) { return frontline::TextureReplacementsAvailable(); }
 bool FrontlineTextureReplacementsOn(void) { return frontline::TextureReplacementsOn(); }
 void FrontlineSetTextureReplacementsOn(bool on) { frontline::SetTextureReplacementsOn(on); }

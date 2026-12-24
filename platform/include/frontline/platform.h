@@ -275,6 +275,12 @@ void EditorMouseButton(int button, bool down);
 void EditorScrolled(float dx, float dy);
 void EditorKey(int macKeyCode, bool down);
 void EditorText(const char* utf8);
+// The quick save (the Mac app's F3 and F4): asks the level being played to keep
+// this moment, or to go back to the one kept. The game does it at its next
+// frame, if it can. Nothing in the menus. Any thread.
+void QuickSave();
+void QuickLoad();
+
 // Rewritten's texture replacements (platform/src/render/replace.mm): PNGs in
 // the texture dump's layout that stand in for the disc's textures, matched by
 // content. Available when a folder of them was found (FRONTLINE_TEXTURES, the
