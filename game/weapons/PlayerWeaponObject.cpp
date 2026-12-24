@@ -11,8 +11,12 @@
 #include "world/Scene.h"
 #include "render/Camera.h"
 #include "render/DrawContext.h"
+#include "render/Light.h"
+#include "render/LightVolumeManager.h"
 #include "core/DrawCheck.h"
 #include "render/ParticleSystem.h"
+#include "render/RenderList.h"
+#include "render/ScreenSpace.h"
 #include "render/Sprite.h"
 #include "render/Screen.h"
 #include "render/Viewport.h"
@@ -26,6 +30,7 @@
 #include "weapons/RewrittenWeapons.h"
 #include "math.h"
 #include "string.h"
+#include "frontline/scene.h"
 
 // Shell casing types with their own ejection.
 #define SHELL_PISTOL 0xF2C8FB78
@@ -37,6 +42,27 @@
 static CMatrix g_Cam2clip;
 // The weapon's near plane, as a fraction of the camera's.
 static float g_fNearMultiplier = 0.05f;
+
+// The flash the GPU draws (frontline/scene.h NativeFlash), where the disc's
+// sprite goes in the order: over the scene, under the weapon.
+class CFlashBin : public CRenderBin {
+public:
+    CFlashBin() { m_type = 7; }
+    virtual int Render(CDmaPacket& packet, void* flash) {
+        *(NativeFlash*)packet.m_ptr = *(const NativeFlash*)flash;
+        packet.m_ptr += sizeof(NativeFlash);
+        return 0;
+    }
+    virtual void Link(CDmaTag* tags, CDmaPacket&) {
+        const CScreenSpace screen;
+        for (CDmaTag* tag = tags; tag != NULL; tag = tag->m_next) {
+            NativeFlashDraw((const NativeFlash*)tag->m_data, screen.m_view);
+        }
+    }
+    virtual ~CFlashBin() {}
+};
+static CFlashBin g_FlashBin;
+static CRenderList* g_pRenderList;
 
 int CPlayerWeaponObject::IsVisible(CDrawContext&) const {
     return IsDrawEnabled();
@@ -55,10 +81,13 @@ void CPlayerWeaponObject::Destroy() {
     g_AnimObjFactory.ReleaseObject(this);
 }
 
-void CPlayerWeaponObject::InitClass() {}
+void CPlayerWeaponObject::InitClass(CRenderList* renderList) {
+    g_pRenderList = renderList;
+    renderList->Register(g_FlashBin);
+}
 
 void SetMuzzleStatusForPlayer(bool) {
-    g_scene.GetPlayer(0)->GetCurrentWeapon()->m_muzzleFlash = 1;
+    g_scene.GetPlayer(0)->GetCurrentWeapon()->StartFlash();
 }
 
 void CPlayerWeaponObject::SetWeaponName(const char* name) {
@@ -193,6 +222,50 @@ bool CPlayerWeaponObject::IsSelectable() const {
     return m_selectable;
 }
 
+// The disc's flash: its picture, `hi` either side of (cx, cy) and turned by `spin`.
+static void DrawFlashSprite(CSprite* sprite, float cx, float cy, float hi, float spin) {
+    const float lo = -hi;
+    _spritepolyvert verts[4] = {
+        {0.0f, 0.0f, 0.0f, 0.0f, 1.0f, {0x80, 0x80, 0x80, 0x55}},
+        {1.0f, 0.0f, 0.0f, 0.0f, 1.0f, {0x80, 0x80, 0x80, 0x55}},
+        {1.0f, 1.0f, 0.0f, 0.0f, 1.0f, {0x80, 0x80, 0x80, 0x55}},
+        {0.0f, 1.0f, 0.0f, 0.0f, 1.0f, {0x80, 0x80, 0x80, 0x55}},
+    };
+    verts[0].x = lo;
+    verts[0].y = lo;
+    verts[1].x = hi;
+    verts[1].y = lo;
+    verts[2].x = hi;
+    verts[2].y = hi;
+    verts[3].x = lo;
+    verts[3].y = hi;
+    _spritepolyvert* v = verts;
+    for (int i = 0; i < 4; i++, v++) {
+        MathFunRotateAboutY(&v->x, &v->y, spin);
+        v->x = v->x * g_screen.m_widthScale;
+        v->x = v->x + cx;
+        v->y = v->y * g_screen.m_heightScale;
+        v->y = v->y + cy;
+    }
+    sprite->DrawPoly(verts, 4, (CSprite::EPolyPrimType)5);
+}
+
+// Smoke is lit as the weapon in hand is.
+static void LightSmoke(const BPDLightVolume* volume) {
+    if (volume == NULL || volume->numLights == 0) {
+        return;
+    }
+    float light[3] = {0.0f, 0.0f, 0.0f};
+    const BPDLight* l = volume->lights;
+    for (int i = 0; i < volume->numLights; i++, l++) {
+        const float share = l->type == BPD_LIGHT_AMBIENT ? 1.0f : 0.6f;  // (the others come from one side)
+        for (int c = 0; c < 3; c++) {
+            light[c] += share * l->intensity * l->color[c];
+        }
+    }
+    NativeSmokeLight(light);
+}
+
 // Draws the weapon with its own field of view (and a near plane close to
 // the eye), plus the 2D muzzle flash sprite.
 void CPlayerWeaponObject::Draw(CDrawContext& ctx) {
@@ -202,6 +275,7 @@ void CPlayerWeaponObject::Draw(CDrawContext& ctx) {
     if (m_hidden) {
         return;
     }
+    LightSmoke(GetLightVolume());
     if (g_bInMultiplayerMode && m_pSleeveTexture != NULL) {
         m_anim.BindSleeveTexture(m_pSleeveTexture);
     }
@@ -228,16 +302,21 @@ void CPlayerWeaponObject::Draw(CDrawContext& ctx) {
     // Iron sights: raised, the gun keeps its hip view while the world zooms.
     fov = NativeSightWeaponFov(this, fov);
 
-    if ((u8)m_pWeapon->GetMuzzleFlashStatus() && !m_pPlayer->m_scopeView && !g_cheats.field_0xB) {
+    // (Ours has a time of its own for each shot.)
+    const bool ours = NativeFlashOurs(m_pWeapon->m_weaponType);
+    const bool flash = ours ? m_pWeapon->IsShotFresh() : (u8)m_pWeapon->GetMuzzleFlashStatus();
+    if (flash && !m_pPlayer->m_scopeView && !g_cheats.field_0xB) {
         // The flash sprite, centred on the projected "Fire" point.
         float left = (float)g_screen.GetWidth() * g_viewport.m_left;
         float top = (float)g_screen.GetHeight() * g_viewport.m_top;
         CVector4 clip;
         // Rewritten's iron sights draw the raised gun with its own view, not
         // the zoomed scene's, so the flash goes where that view puts the muzzle.
+        // (Ours always does: it's too small to hide being beside it, as the
+        // disc's is with a wide field of view.)
         CMatrix flashProj;
         flashProj = g_Cam2clip;
-        if (NativeSightRaised(this) > 0.0f && g_NumPlayers != 2) {
+        if ((ours || NativeSightRaised(this) > 0.0f) && g_NumPlayers != 2) {
             const CCamera* view = (const CCamera*)ctx.m_pCamera;
             flashProj.Perspective(tan(fov) * g_nativeWideScale, tan(fov * CCamera::ASPECT_4x3),
                                   g_fNearMultiplier * view->m_near, view->m_far);
@@ -252,38 +331,21 @@ void CPlayerWeaponObject::Draw(CDrawContext& ctx) {
             sy = 0.5f * sy;
         }
         clip.y = sy;
-        float cx = (4.0f + (320.0f + clip.x)) * g_viewport.m_width + left;
+        float cx = ((ours ? 0.0f : 4.0f) + (320.0f + clip.x)) * g_viewport.m_width + left;
         float cy = (224.0f + sy) * g_viewport.m_height + top;
         float size = m_flashScale;
         size *= NativeSightFlashScale(this);  // smaller in front of the raised sights
         if (g_bInMultiplayerMode) {
             size *= 0.5f;
         }
-        float lo = -96.0f * size;
-        float hi = -lo;
-        _spritepolyvert verts[4] = {
-            {0.0f, 0.0f, 0.0f, 0.0f, 1.0f, {0x80, 0x80, 0x80, 0x55}},
-            {1.0f, 0.0f, 0.0f, 0.0f, 1.0f, {0x80, 0x80, 0x80, 0x55}},
-            {1.0f, 1.0f, 0.0f, 0.0f, 1.0f, {0x80, 0x80, 0x80, 0x55}},
-            {0.0f, 1.0f, 0.0f, 0.0f, 1.0f, {0x80, 0x80, 0x80, 0x55}},
-        };
-        verts[0].x = lo;
-        verts[0].y = lo;
-        verts[1].x = hi;
-        verts[1].y = lo;
-        verts[2].x = hi;
-        verts[2].y = hi;
-        verts[3].x = lo;
-        verts[3].y = hi;
-        _spritepolyvert* v = verts;
-        for (int i = 0; i < 4; i++, v++) {
-            MathFunRotateAboutY(&v->x, &v->y, m_flashSpin);
-            v->x = v->x * g_screen.m_widthScale;
-            v->x = v->x + cx;
-            v->y = v->y * g_screen.m_heightScale;
-            v->y = v->y + cy;
+        const float hi = 96.0f * size;
+        if (ours) {
+            const NativeFlash shot = {m_pWeapon->m_weaponType,        cx + g_nativeHudShift, cy, hi * g_screen.m_widthScale,
+                                      hi * g_screen.m_heightScale, m_pWeapon->m_shotAge, m_pWeapon->m_shot};
+            g_pRenderList->Render(g_FlashBin, (void*)&shot);
+        } else {
+            DrawFlashSprite(m_pPlayer->m_pMuzzleFlashSprite, cx, cy, hi, m_flashSpin);
         }
-        m_pPlayer->m_pMuzzleFlashSprite->DrawPoly(verts, 4, (CSprite::EPolyPrimType)5);
     }
 
     const CCamera* camera = (const CCamera*)ctx.m_pCamera;
@@ -494,6 +556,11 @@ void CPlayerWeaponObject::UpdateWeaponTransforms() {
         tm.Multiply(tm, m_tm);
         tm.Multiply(tm, camera->m_worldToCamera);
         m_flashPos = *(CVector3*)tm.m[3];
+        if (NativeFlashOurs(m_pWeapon->m_weaponType)) {
+            // The gas burns a little ahead of the muzzle, or the gun would hide
+            // the hottest of it. (The point's y is the barrel's.)
+            tm.TransformPoint(m_flashPos, CVector3(0.0f, NativeFlashAhead(m_pWeapon->m_weaponType), 0.0f));
+        }
     }
 }
 

@@ -47,6 +47,10 @@ void SetSightsFlags(int flags);
 // listener (NativeEditorTakeAudition).
 void Audition(int mission, int stage, int bank, int patch, bool stop);
 
+// The Effects section: has the game set effects off before the camera, or stop
+// (NativeEditorTakeEffect).
+void PlayEffect(const NativeEditorEffect& effect);
+
 // The Speech window's line details (editor_ui.mm): the soldiers of the open
 // stage given line `id` ("" none), and giving it to the soldier selected in
 // the game view (false: no soldier selected).

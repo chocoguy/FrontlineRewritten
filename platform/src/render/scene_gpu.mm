@@ -10,6 +10,8 @@
 // The game's headers define BOOL as int; Objective-C's is bool.
 #define BOOL FRONTLINE_GAME_BOOL
 #include "os/os_internal.h"
+#include "effect_looks.h"
+#include "flashes.h"
 #include "outputs.h"
 #include "textures.h"
 #include "water.h"
@@ -45,7 +47,8 @@ void CompileScene(id<MTLDevice> device, id<MTLCommandQueue> queue) {
             MTLCompileOptions* options = [MTLCompileOptions new];
             options.mathMode = math;
             NSError* error = nil;
-            *to = [device newLibraryWithSource:[NSString stringWithFormat:@"%s%s", kSceneShaderSource, kWaterShaderSource]
+            *to = [device newLibraryWithSource:[NSString stringWithFormat:@"%s%s%s%s%s", kSceneShaderSource, kWaterShaderSource,
+                                                                             kNoiseShaderSource, kFlashShaderSource, kLookShaderSource]
                                        options:options
                                          error:&error];
             if (*to == nil) {

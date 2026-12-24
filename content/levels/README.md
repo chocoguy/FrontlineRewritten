@@ -34,6 +34,15 @@ look. An entry can also be another stage's name, or `"original"`; a stage withou
 disc's. The level editor's Level window tunes and saves the look. The format is in
 `platform/src/water_file.h`, and what each field does in `platform/src/render/water.h`.
 
+`effects.json` is the muzzle flashes and explosions the GPU draws instead of the disc's pictures (ROADMAP
+GR11): which of the disc's particle effects, by name, are drawn as what, and how big, bright and thick
+they are. An entry can also be another effect's name; an effect without one keeps the disc's picture.
+Those standing in a level have no name, so `"picture <hash>"` is all that show that picture.
+The format is in `platform/src/effects_file.h`, and what each field does in
+`platform/src/render/effect_looks.h`. Its `flashes` are the guns', by weapon type: `size` in the
+player's hands, `world` in anyone else's (`platform/src/render/flashes.h`). The editor's Level window changes
+it all as it's drawn (**Effects**), and `tools/effects_survey.py` checks it.
+
 `sound.json` is how loud each stage is, in dB against the disc: everything (`all`), gunshots on top
 (`guns`), explosions and the scripts' distant guns (`blasts`), how much of the loudest tops is
 rounded off before the limiter turns everything down (`squeeze`: more is louder and rougher, up to

@@ -8,11 +8,14 @@ add_library(frontline_platform STATIC
     src/editor/editor.mm
     src/editor/editor_catalog.mm
     src/editor/editor_doc.mm
+    src/editor/editor_effects.mm
     src/editor/editor_imports.mm
     src/editor/editor_sky.mm
     src/editor/editor_speech.mm
     src/editor/editor_ui.mm
     src/editor/editor_water.mm
+    src/effects_file.mm
+    src/effects_format.mm
     src/game_hooks.cpp
     src/grade.mm
     src/loudness.mm
@@ -31,11 +34,17 @@ add_library(frontline_platform STATIC
     src/ranks.mm
     src/render/color_grade.cpp
     src/render/display.mm
+    src/render/effect_looks.cpp
     src/render/effect_shader.cpp
     src/render/effects.mm
+    src/render/effect_sheets.mm
+    src/render/flash_shader.cpp
+    src/render/flashes.mm
     src/render/flat.mm
     src/render/frame.mm
     src/render/geometry.cpp
+    src/render/look_shader.cpp
+    src/render/sheet_shader.cpp
     src/render/mode.cpp
     src/render/movie.mm
     src/render/objects.mm
@@ -98,15 +107,20 @@ set_source_files_properties(
     src/editor/editor.mm
     src/editor/editor_catalog.mm
     src/editor/editor_doc.mm
+    src/editor/editor_effects.mm
     src/editor/editor_imports.mm
     src/editor/editor_sky.mm
     src/editor/editor_speech.mm
     src/editor/editor_ui.mm
     src/editor/editor_water.mm
+    src/effects_file.mm
+    src/effects_format.mm
     src/overlay.mm
     src/ranks.mm
     src/render/display.mm
     src/render/effects.mm
+    src/render/effect_sheets.mm
+    src/render/flashes.mm
     src/render/flat.mm
     src/render/frame.mm
     src/render/movie.mm

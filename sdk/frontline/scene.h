@@ -233,10 +233,24 @@ typedef struct {
     float growth;             // how much bigger they are when they die: 1 is twice
     float angle, angleRange;  // turned by when they die
     float start[4], startRange[4], end[4], endRange[4];  // color, 0 to 255
+    unsigned effect;  // which of the disc's it is (platform/src/render/effect_looks.h)
+    float floor;      // the ground's height under it, or NATIVE_NO_FLOOR
 } NativeEmitter;
+#define NATIVE_NO_FLOOR -1e9f
+int NativeEffectNeedsFloor(unsigned effect);  // whether that's used
+// An effect's id by its name on the disc ("GrenadeSmoke").
+unsigned NativeEffectId(const char* name);
+// One of the effects the stage has, for the tools that show their names.
+void NativeEffectNamed(const char* name);
+// Shows the disc's effects and flashes from the next frame on, to compare
+// (developer only).
+void NativeEffectsHide(int hide);
 // Drawing them: Begin, then the systems far to near, and End.
 void NativeEmittersBegin(const float view[3][4]);
 void NativeEmitterAdd(const NativeEmitter* emitter);
+// The light where the player is, for the smoke that's ours, until it's called
+// again: what falls on a thing from all round. (The disc's is as bright anywhere.)
+void NativeSmokeLight(const float light[3]);
 void NativeEmittersEnd(void);
 
 // What's flat and made anew each frame: the sky's faces, bullet holes, tracers,
@@ -271,6 +285,28 @@ void NativeFlatEnd(void);
 // collected and drawn at the end, as few draws as it can be.
 void NativeScreenBegin(void);
 void NativeScreenEnd(void);
+
+// The player's muzzle flash, drawn by the GPU (platform/src/render/flashes.h):
+// whether this gun's is, by its weapon type, or the disc's picture is to be. It
+// goes on the screen, under the weapon in hand.
+typedef struct {
+    int gun;
+    float x, y, halfWidth, halfHeight;  // as large as the disc's
+    float age;                          // frames since the shot
+    float shot;                         // the shot's own number, 0 to 1
+} NativeFlash;
+int NativeFlashOurs(int gun);
+float NativeFlashAhead(int gun);  // how far before the muzzle it is, in meters
+void NativeFlashDraw(const NativeFlash* flash, const float view[3][4]);
+// Everyone else's, and a mounted gun's: at its muzzle in the scene, among the
+// particles of the view being drawn, which it's drawn with (NativeEmittersEnd).
+typedef struct {
+    int gun;
+    float muzzle[3], barrel[3];  // where it is, and which way it points
+    float age, shot;             // as above
+} NativeShot;
+void NativeShotAdd(const NativeShot* shot);
+int NativeShotsWaiting(void);  // whether there are any, so the particles are to be drawn
 
 // The sky the GPU draws instead of the disc's (platform/src/render/sky.h). The
 // game hands over the disc's faces as it makes its sky box, in its order (NULL as

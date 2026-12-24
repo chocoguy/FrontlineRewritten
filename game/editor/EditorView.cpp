@@ -23,6 +23,7 @@
 #include "ui/ShellMenu.h"
 #include "script/ScriptTypes.h"
 #include "render/Camera.h"
+#include "world/EffectsTour.h"
 #include "world/WorldTour.h"
 #include "math/Matrix.h"
 #include "script/ObjectCreation.h"
@@ -307,6 +308,7 @@ extern "C" void NativeEditorBeginDraw(void) {
             }
         }
     }
+    effectstour::Step(camera, NativeEditorFrozen() != 0);
     if (g_frame != NULL) {
         camera->m_worldToCamera.GetGAMECUBEMatrix34(g_frame->view);
         g_frame->projX = camera->m_projection.m[0][0];

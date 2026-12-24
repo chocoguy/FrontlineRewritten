@@ -34,7 +34,7 @@ RENDERER = [
     r"^world/Compartment\.cpp:",  # the world's bins, matrices and light links
     r"^world/Corpses\.cpp:.*s_(drawPass|lastDrawn)",  # which bodies are out of view, to make room among them
     r"^weapons/ProjectileBullet\.cpp:.*g_(pContext|BulletBin|WorldToCamera|Eye|pFog|NearPlane|FarPlane)",
-    r"^weapons/PlayerWeaponObject\.cpp:.*g_Cam2clip",
+    r"^weapons/PlayerWeaponObject\.cpp:.*g_(Cam2clip|FlashBin)",
     r"^weapons/IronSights\.cpp:_g_nativeSightsDrawn$",
     r"^weapons/IronSights\.cpp:__MergedGlobals$",  # its FRONTLINE_SIGHT_* switches, read on first use
     r"^weapons/RewrittenWeapons\.cpp:.*NativeWeaponName.*(renamed|slam)",  # the name being drawn

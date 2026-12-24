@@ -35,6 +35,7 @@
 #include "picture.h"
 #include "replace.h"
 #include "scene_gpu.h"
+#include "effect_sheets.h"
 #include "sky.h"
 #include "textures.h"
 #include "types.h"
@@ -128,6 +129,7 @@ void InitDevice() {
         g_hash = std::getenv("FRONTLINE_FRAME_HASH") != nullptr;
         CompileScene(g_device, g_queue);
         CompileSky(g_device);
+        MakeSheets(g_device);
         CompileWaves(g_device);
         FindReplacements();
     });
@@ -525,6 +527,10 @@ MTLRenderPipelineDescriptor* PipelineFor(Blend blend, Target target) {
         att.sourceRGBBlendFactor = att.destinationRGBBlendFactor = MTLBlendFactorOne;
         att.rgbBlendOperation = MTLBlendOperationReverseSubtract;
         break;
+    case Blend::kGlow:
+        att.sourceRGBBlendFactor = MTLBlendFactorOne;
+        att.destinationRGBBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
+        break;
     case Blend::kDarken:
         att.sourceRGBBlendFactor = MTLBlendFactorZero;
         att.destinationRGBBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
@@ -561,7 +567,7 @@ MTLRenderPipelineDescriptor* PipelineFor(Blend blend, Target target) {
         att.pixelFormat = MTLPixelFormatRGBA16Float;
         att.sourceAlphaBlendFactor = MTLBlendFactorZero;
         att.destinationAlphaBlendFactor =
-            blend == Blend::kAlpha ? MTLBlendFactorOneMinusSourceAlpha : MTLBlendFactorOne;
+            blend == Blend::kAlpha || blend == Blend::kGlow ? MTLBlendFactorOneMinusSourceAlpha : MTLBlendFactorOne;
         return desc;
     case Target::kPicture: break;
     }

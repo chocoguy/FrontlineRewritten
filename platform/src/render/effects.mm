@@ -86,12 +86,15 @@ void DrawCover(id<MTLRenderCommandEncoder> e, id<MTLRenderPipelineState> pipelin
 // all of it. So it's used from more screens covered in cutscenes, where the
 // scene is light, than in play, with the weapon in hand to come.
 HeldParticles g_held;
-uint32_t g_divisor;  // the picture's pixels along a side of a buffer pixel (0 or 1: no buffer)
+uint32_t g_divisor;  // the picture's pixels along a side of a buffer pixel (1: only for what's soft)
 bool g_buffered;     // the last frame's went to the buffer
 // The buffer is used from this many screens covered, and until they cover less
 // than the second (so a scene near the line doesn't flicker between the two).
 constexpr double kBufferFrom[2] = {11.8, 4.7};  // [with the weapon in hand to come]
 constexpr double kBufferUntil = 0.7;            // (times the above)
+// Blasts of ours always are, unless they're too small to matter: there the scene's
+// depth can be read, so they fade out at a wall and aren't cut off by it.
+constexpr double kSoftFrom = 0.08;
 
 id<MTLTexture> g_smoke, g_smokeDepth;
 id<MTLRenderPipelineState> g_smokeDepthPipeline, g_smokeOver, g_smokeSubtract;
@@ -304,7 +307,7 @@ void SetUpEffects() {
         g_aoReach = Tuned("FRONTLINE_AO_REACH", g_aoReach);
     }
     g_ao = AmbientOcclusion();
-    g_divisor = 0;
+    g_divisor = 1;
     if (FastSmoke()) {
         // Two thirds of the way from the picture's size to the console's: 594
         // lines at 1080p, 792 at 1440p and 4K, and none at 720p. (At a quarter
@@ -366,12 +369,14 @@ void ResolveParticles(bool weaponNext) {
         buffer = false;
         break;
     case kBuffer:
+        buffer = true;
         break;
     case kCompare:
         buffer = buffer && g_otherSecond;
         break;
     default:
-        buffer = buffer && screens >= kBufferFrom[weaponNext] * (g_buffered ? kBufferUntil : 1.0);
+        buffer = (buffer && screens >= kBufferFrom[weaponNext] * (g_buffered ? kBufferUntil : 1.0)) ||
+                 (held.soft && screens >= kSoftFrom);
         break;
     }
     g_buffered = buffer;

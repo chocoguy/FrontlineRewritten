@@ -7,14 +7,20 @@
 #include "core/Main.h"
 #include "ui/ShellMenu.h"
 #include "collision/VolBox.h"
+#include "collision/VolFiber.h"
+#include "collision/Collision.h"
+#include "collision/CollisionContact.h"
 #include "render/Camera.h"
 #include "render/Color.h"
 #include "render/DrawContext.h"
 #include "core/GameConfig.h"
 #include "core/Memory.h"
 #include "math/Plane.h"
+#include "player/PlayerObject.h"
 #include "render/RenderList.h"
+#include "world/EffectsTour.h"
 #include "world/Scene.h"
+#include "world/WorldObject.h"
 #include "render/Screen.h"
 #include "math.h"
 #include "stdlib.h"
@@ -591,6 +597,7 @@ static inline void SortRange(f32* lo, f32* hi) {
 // Places the system from its level data, converts its particle acceleration
 // to system space (in the shared data) and finds its texture bin.
 CPropertyParticleSystem::CPropertyParticleSystem(MOH_particle_Struct* info) {
+    m_floor = NATIVE_NO_FLOOR;
     m_sysVel.x = 0.0f;
     m_sysVel.y = 0.0f;
     m_sysVel.z = 0.0f;
@@ -760,7 +767,27 @@ void CInstancedParticleSystem::SetSeed(int seed) {
 }
 
 // Moves the system; its vectors are kept in system space.
+// The height of the ground under `at`, from half a meter above it to three
+// below; NATIVE_NO_FLOOR if there's none, as when something goes off in the air.
+static f32 FloorUnder(const CVector3& at) {
+    if (g_pScene->m_world == NULL) {
+        return NATIVE_NO_FLOOR;
+    }
+    CLine3 line;
+    line.SetSE(CVector3(at.x, at.y, at.z + 0.5f), CVector3(at.x, at.y, at.z - 3.0f));
+    CVolFiber probe(line);
+    CCollision clsn;
+    const IVolume* world = g_pScene->m_world->GetWorldBoundingVolume((ISceneNode::EVolumeType)0);
+    if (world->TestCollision(probe, clsn, true) == CLSN_NONE || clsn.m_pContacts == NULL) {
+        return NATIVE_NO_FLOOR;
+    }
+    return clsn.m_pContacts->m_point.z;
+}
+
 void CInstancedParticleSystem::SetLocalToWorld(const CMatrix& m) {
+    if (NativeEffectNeedsFloor(GetEffectId())) {
+        m_floor = FloorUnder(*(const CVector3*)m.m[3]);
+    }
     m_localToWorld = m;
     CMatrix worldToLocal;
     worldToLocal.FastInverse(m_localToWorld);
@@ -783,7 +810,34 @@ void CParticleSystemManager::Init() {
 }
 
 bool CParticleSystemManager::IsUsed() {
-    return m_pChildren != NULL;
+    return m_pChildren != NULL || NativeShotsWaiting();  // (muzzle flashes are drawn with them)
+}
+
+// FRONTLINE_FLASH_AT=<gun>[+<gun>...],<right>,<ahead>,<up>,<degrees>[,<seconds>]
+// fires guns' flashes (by weapon type) in front of the camera, a meter apart and
+// turned that far from pointing away, every second or that many (0: held still):
+// to see them without anyone firing. Only drawn: the game goes on as without it.
+static void ShowFlashAt(const CMatrix& worldToCamera, float time) {
+    static const char* s_at = getenv("FRONTLINE_FLASH_AT");
+    const char* place = s_at != NULL ? strchr(s_at, ',') : NULL;
+    if (place == NULL) {
+        return;
+    }
+    float x = 0.0f, y = 5.0f, z = 0.0f, degrees = 90.0f, seconds = 1.0f;
+    sscanf(place, ",%f,%f,%f,%f,%f", &x, &y, &z, &degrees, &seconds);
+    const float every = 60.0f * seconds, turn = degrees / 57.29578f;
+    const int turns = every > 0.0f ? (int)(time / every) : 0;
+    const float age = every > 0.0f ? time - every * turns : 0.0f;
+    CMatrix camera;
+    camera.FastInverse(worldToCamera);
+    for (const char* gun = s_at; gun < place; gun += strcspn(gun, "+,") + 1, x += 1.0f) {
+        CVector3 muzzle, barrel;
+        camera.TransformPoint(muzzle, CVector3(x, z, -y));
+        camera.TransformVector(barrel, CVector3(sin(turn), 0.0f, -cos(turn)));
+        const NativeShot shot = {atoi(gun), {muzzle.x, muzzle.y, muzzle.z}, {barrel.x, barrel.y, barrel.z},
+                                 age, (float)((unsigned)(turns * 7919 + atoi(gun) * 131) % 1000) / 1000.0f};
+        NativeShotAdd(&shot);
+    }
 }
 
 // Picks up the camera, then queues the visible systems far to near.
@@ -793,18 +847,19 @@ void CParticleSystemManager::Draw(CDrawContext& ctx) {
     ctx.m_pCamera->GetUpward(g_YAxis);
     ctx.m_pCamera->GetForward(g_ZAxis);
     g_WorldToCamera = *ctx.m_pView;
+    ShowFlashAt(g_WorldToCamera, m_time);
     g_pFog = (CFog*)ctx.field_0xD8;
     g_NearPlane = ((CCamera*)ctx.m_pCamera)->m_near;
     g_FarPlane = ((CCamera*)ctx.m_pCamera)->m_far;
     CParticlePool<CInstancedParticleSystem>::node* i;
     for (i = m_instanced.m_used; i != NULL; i = i->next) {
-        if (i->obj.IsVisible(ctx)) {
+        if (i->obj.IsVisible(ctx) && !effectstour::Hides(&i->obj)) {
             InsertSorted(*this, &i->obj);
         }
     }
     CParticlePool<CPropertyParticleSystem>::node* p;
     for (p = m_property.m_used; p != NULL; p = p->next) {
-        if (p->obj.IsVisible(ctx)) {
+        if (p->obj.IsVisible(ctx) && !effectstour::Hides(&p->obj)) {
             InsertSorted(*this, &p->obj);
         }
     }
@@ -827,12 +882,75 @@ int CParticleSystem::IsActive() const {
 }
 
 // Advances time and every system; finished systems go back to their pool.
+// FRONTLINE_EFFECT_AT=<name>[+<name>...],<right>,<ahead>,<up>[,<seconds>] plays
+// effects by their names on the disc, that far from the player and as he's
+// turned, every four seconds or that many: to see one without playing to it.
+// (Each takes a random number, so the game goes on otherwise than without it.)
+// FRONTLINE_EFFECT_AT=placed:<name>[+<name>...] lights those standing in the level
+// instead, once and where they are, that a script would later (tools/bpd.py has
+// their names).
+static void LightPlaced(const char* names) {
+    for (const char* name = names; *name != 0;) {
+        const int length = (int)strcspn(name, "+");
+        void* data = effectstour::Placed(name, length);
+        const bool made = data != NULL && CParticleSystem::Create(data) != NULL;
+        fprintf(stderr, "[effect] %.*s%s\n", length, name, made ? "" : ": there's none, or no room");
+        name += length + (name[length] != 0 ? 1 : 0);
+    }
+}
+static void PlayEffectAt() {
+    static const char* s_at = getenv("FRONTLINE_EFFECT_AT");
+    static int s_frames;
+    if (s_at != NULL && strncmp(s_at, "placed:", 7) == 0) {
+        if (++s_frames == 60) {
+            LightPlaced(s_at + 7);
+        }
+        return;
+    }
+    CPlayerObject* player = s_at != NULL ? g_pScene->GetPlayer(0) : NULL;
+    const char* place = player != NULL ? strchr(s_at, ',') : NULL;
+    if (place == NULL) {
+        return;
+    }
+    float x = 0.0f, y = 5.0f, z = 0.0f, seconds = 4.0f;
+    sscanf(place, ",%f,%f,%f,%f", &x, &y, &z, &seconds);
+    const int every = seconds > 0.1f ? (int)(60.0f * seconds) : 6;
+    if (++s_frames % every != 0) {
+        return;
+    }
+    CMatrix facing;
+    player->GetTMLocalToWorld(facing);
+    CVector3 offset(x, y, 0.0f);
+    facing.TransformVector(offset, offset);
+    CVector3 pos;
+    player->GetPosition(pos);
+    CMatrix tm;
+    tm.BuildTrans(CVector3(pos.x + offset.x, pos.y + offset.y, pos.z + z));
+    for (const char* name = s_at; name < place;) {
+        char one[64];
+        const size_t length = strcspn(name, "+,");
+        snprintf(one, sizeof(one), "%.*s", (int)length, name);
+        CParticleSystem* ps = CParticleSystem::Create(NativeEffectId(one));
+        fprintf(stderr, "[effect] %s at %.1f %.1f %.1f%s\n", one, tm.m[3][0], tm.m[3][1], tm.m[3][2],
+                ps != NULL ? "" : ": there's none, or no room");
+        if (ps != NULL) {
+            ps->SetLocalToWorld(tm);
+        }
+        name += length + 1;
+    }
+}
+
 int CParticleSystemManager::BeginUpdate(float dt) {
     g_bPaused = dt > 0.0f;
     m_time += dt;
+    PlayEffectAt();
     UpdatePool(m_instanced, dt);
     UpdatePool(m_property, dt);
     return 0;
+}
+
+void CParticleSystem::Advance(float frames) {
+    g_ParticleSystemManager.BeginUpdate(frames);
 }
 
 int CParticleSystem::HasRotation() const {
@@ -977,6 +1095,8 @@ bool CParticleSystem::Describe(NativeEmitter& e, NativeMatrix& place, std::vecto
         from.emitterAge += emitterAgeStep;
     }
 
+    e.effect = GetEffectId();
+    e.floor = GetFloor();
     e.texture = &m_pBin->m_texture.m_native;
     int renderType = GetRenderType();
     e.blend = renderType == 0   ? NATIVE_PARTICLES_ADD

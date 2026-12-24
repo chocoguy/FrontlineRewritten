@@ -422,8 +422,8 @@ void NativeWeaponFired(const CWeapon* weapon) {
         std::fprintf(stderr, "[weapons] %.3f nest bullet %p\n", Seconds(), (void*)weapon->m_pHolder);
     }
     if (TraceOn() && weapon->m_pHolder != NULL && weapon->m_pHolder->AsPlayerObject() != NULL) {
-        std::fprintf(stderr, "[weapons] %.3f shot type %d: clip %d, next in %.1f frames\n", Seconds(),
-                     weapon->m_weaponType, weapon->m_clipAmmo, NativeRefireRate(weapon));
+        std::fprintf(stderr, "[weapons] %.3f shot type %d: clip %d, next in %.1f frames, flash %.3f\n", Seconds(),
+                     weapon->m_weaponType, weapon->m_clipAmmo, NativeRefireRate(weapon), weapon->m_shot);
     }
     if (SemiAuto(weapon)) {
         TriggerOf(weapon->m_pHolder->AsPlayerObject())->spent = true;

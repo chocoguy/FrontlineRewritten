@@ -75,6 +75,23 @@ public:
     /* 0x2D4 */ ISceneNode* m_pHolder;
     /* 0x2D8 */ BSGO_Dummy m_bsgo;  // for proximity triggers once dropped
     f32 m_flashSpin;  // the muzzle flash's turn about the barrel this frame
+    // The last shot, for a flash of its own (frontline/scene.h NativeFlash). Its time
+    // starts over with each, as m_flashTime doesn't.
+    f32 m_shot;     // its own number, 0 to 1
+    f32 m_shotAge;  // frames since
+    void StartShot() {
+        m_shot = m_flashSpin / 6.2831855f;  // (as random, and it takes no number more)
+        m_shotAge = 0.0f;
+    }
+    void StartFlash() {
+        m_muzzleFlash = true;
+        StartShot();
+    }
+    // Whether that one's flash can still show (its look may be over sooner).
+    bool IsShotFresh() const { return m_shotAge <= m_flashDuration; }
+    // Has the GPU draw that flash at a muzzle in the scene, as long as it shows
+    // (`muzzle`'s y is the barrel). False if this gun's is the disc's.
+    bool DrawShot(const CDrawContext& ctx, const CMatrix& muzzle) const;
     virtual CWeapon* AsWeaponObject();  // 0x800D4F28
     virtual void GetPosition(CVector3&) const;  // 0x800D4F2C
     virtual int Init();  // 0x800D4F40

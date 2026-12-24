@@ -14,12 +14,15 @@ bool ReplacementsOn();
 // can read the folder, and holds up whoever opens it until that's answered.
 void FindReplacements();
 
-// The replacement for a texture in memory, or 0 if it has none: its content
-// key, as tools/extract_textures.py writes it to index.json (the first 8
-// bytes of a SHA-1 of the shape format, size, top level's texels and, for
-// the color-index formats, the palette's type and 16 or 256 entries).
+// The content key of a texture in memory, as tools/extract_textures.py writes
+// it to index.json (the first 8 bytes of a SHA-1 of the shape format, size, top
+// level's texels and, for the color-index formats, the palette's type and 16 or
+// 256 entries); 0 if it has none.
 //   format: NATIVE_TEXTURE_*; texels: the top level, big-endian as loaded;
 //   palette, tlutFormat: the color-index formats' palette (else null, 0)
+uint64_t ContentKey(uint32_t format, uint32_t width, uint32_t height, const uint8_t* texels, const uint8_t* palette,
+                    uint32_t tlutFormat);
+// The same if there's a replacement for it, or 0.
 uint64_t ReplacementFor(uint32_t format, uint32_t width, uint32_t height, const uint8_t* texels,
                         const uint8_t* palette, uint32_t tlutFormat);
 

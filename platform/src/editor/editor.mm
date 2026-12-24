@@ -534,6 +534,30 @@ extern "C" int NativeEditorTakeAudition(NativeEditorAudition* out) {
 }
 
 namespace {
+pthread_mutex_t g_effectLock = PTHREAD_MUTEX_INITIALIZER;
+bool g_effectWanted;
+NativeEditorEffect g_effect;
+}  // namespace
+
+void frontline::editor::PlayEffect(const NativeEditorEffect& effect) {
+    pthread_mutex_lock(&g_effectLock);
+    g_effect = effect;
+    g_effectWanted = true;
+    pthread_mutex_unlock(&g_effectLock);
+}
+
+extern "C" int NativeEditorTakeEffect(NativeEditorEffect* out) {
+    pthread_mutex_lock(&g_effectLock);
+    const bool wanted = g_effectWanted;
+    if (wanted) {
+        *out = g_effect;
+        g_effectWanted = false;
+    }
+    pthread_mutex_unlock(&g_effectLock);
+    return wanted ? 1 : 0;
+}
+
+namespace {
 pthread_mutex_t g_sightsLock = PTHREAD_MUTEX_INITIALIZER;
 bool g_sightsWanted;
 NativeEditorSights g_sights;
@@ -605,6 +629,7 @@ extern "C" void NativeEditorPublish(void) {}
 extern "C" int NativeEditorTakeLighting(NativeLevelLighting*) { return 0; }
 extern "C" int NativeEditorTakeSights(NativeEditorSights*) { return 0; }
 extern "C" int NativeEditorTakeAudition(NativeEditorAudition*) { return 0; }
+extern "C" int NativeEditorTakeEffect(NativeEditorEffect*) { return 0; }
 extern "C" int NativeEditorSightsFlags(void) { return 0; }
 
 #endif

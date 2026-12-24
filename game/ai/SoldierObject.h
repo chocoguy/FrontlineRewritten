@@ -136,6 +136,7 @@ public:
     u8 m_mmgFlash;  // m_pMMGWeapon's flash shows on m_pMMG this frame
     /* 0x4486 */ u8 unk_0x4486[0x2];
     /* 0x4488 */ CStaticObject* m_pMMG;
+    CMatrix m_mmgMuzzle;  // its muzzle, as of the last shot
     /* 0x448C */ CWeapon* m_pMMGWeapon;  // fires mounted machine guns
     /* 0x4490 */ f32 m_burstTimer;  // hits within it count as one burst
     /* 0x4494 */ int m_burstHits;

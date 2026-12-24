@@ -41,7 +41,7 @@
 - ✅ GPM5: Different reload animation for weapons when magazine is not empty (Done, always on in single player; see docs/port/rewritten-weapons-plan.md)
 - ✅ GPM6: Reloading a weapon when the magazine is not empty will show a N + 1 ammo count, to account for the round in the chamber (Done, always on in single player; see docs/port/rewritten-weapons-plan.md)
 - ✅ GPM7: Slam-Firing toggle for the Winchester 1897 Shotgun (Done, a live setting, O toggles it on the Mac; see docs/port/rewritten-weapons-plan.md)
-- GPM8: Add a new weapon: A carrot sniper rifle
+- GPM8: Add a new weapon: A carrot sniper rifle: This is the proof of concept for adding/editing new models down the line
 
 ### Graphics
  
@@ -54,7 +54,7 @@
 - GR8: Fully native text rendering using CoreText
 - ✅ GR9: Realistic Skybox (Done: the GPU draws each stage's clouds, sun or moon and stars as it loads; the Sky setting brings the original back; see docs/port/skybox-plan.md)
 - ✅ GR10: Realistic Water (Done: the GPU draws each stage's sea, canals and rivers with moving waves, foam and surf; the Water setting brings the original back; see docs/port/water-plan.md)
-- GR11: Native muzzle Flash effects and explosion effects rather than relying on textures
+- ✅ GR11: Native muzzle Flash effects and explosion effects rather than relying on textures (Done: the GPU draws flashes, explosions, fires, smoke and splashes; the Effects setting brings the original back; see docs/port/effects-plan.md)
 
 ### Menu
 All of these tasks are tied to the new menu system

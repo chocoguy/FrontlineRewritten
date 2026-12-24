@@ -70,7 +70,7 @@ public:
     virtual int IsVisible(CDrawContext&) const;  // 0x800A79A0
     void SetSleeveTexture(char*);  // 0x800A79CC
     virtual void Destroy();  // 0x800A7A34
-    static void InitClass();  // 0x800A7A60
+    static void InitClass(CRenderList*);  // 0x800A7A60
     void SetWeaponName(const char*);  // 0x800A7AA4
     void CreateEjectedShell(int);  // 0x800A7ADC
     virtual int IsDrawEnabled() const;  // 0x800A7F80

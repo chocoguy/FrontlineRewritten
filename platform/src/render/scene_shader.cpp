@@ -639,13 +639,16 @@ struct Emitter {
     float4 size;
     float growth, angle, angleRange;
     uint turning, rate, emission;
-    uint material, pad;
+    uint material, kind;
+    float4 look, tint, height, more;
 };
 
 struct ParticleUniforms {
     float proj[8];
     float4 fog;
     float4 fogColor;
+    float4 light;
+    uint divisor, pad[3];
 };
 
 // The original's random numbers: seed = seed * 0x41C64E6D + 0x3039, of which

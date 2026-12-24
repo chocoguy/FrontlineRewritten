@@ -19,6 +19,7 @@
 #include "collision/VolFiber.h"
 #include "math/Matrix.h"
 #include "world/Scene.h"
+#include "render/DrawContext.h"
 #include "world/WorldObject.h"
 #include "player/PlayerObject.h"
 #include "world/HierObject.h"
@@ -29,6 +30,7 @@
 #include "math/MathFun.h"
 #include "core/Main.h"
 #include "ui/ShellMenu.h"
+#include "frontline/scene.h"
 
 // The basis axis perpendicular to `v` (rotation axis for the spread).
 static inline void Perpendicular(const CVector3& v, CVector3& out) {
@@ -66,6 +68,18 @@ int CWeapon::Init() {
 // The flash shows for m_flashDuration, then turns off.
 int CWeapon::GetMuzzleFlashStatus() const {
     return m_muzzleFlash;
+}
+
+bool CWeapon::DrawShot(const CDrawContext& ctx, const CMatrix& muzzle) const {
+    if (!NativeFlashOurs(m_weaponType)) {
+        return false;
+    }
+    if (IsShotFresh() && !ctx.m_keyLight) {
+        const f32(*m)[4] = muzzle.m;
+        const NativeShot shot = {m_weaponType, {m[3][0], m[3][1], m[3][2]}, {m[1][0], m[1][1], m[1][2]}, m_shotAge, m_shot};
+        NativeShotAdd(&shot);
+    }
+    return true;
 }
 
 void CWeapon::SetInfiniteAmo(bool infinite) {
@@ -162,8 +176,11 @@ void CWeapon::FireBullet() {
             if (m_fuse >= 0.0) {
                 thrown->SetDetonationTime(m_fuse);
             }
+            if ((m_weaponType >= 0x1E && m_weaponType <= 0x20) || m_weaponType == 0x2C) {
+                StartShot();  // a launcher's or a tank's (its holder sets m_muzzleFlash)
+            }
         } else {
-            m_muzzleFlash = true;
+            StartFlash();
         }
     }
     if (!g_cheats.field_0x1) {
@@ -382,6 +399,9 @@ void CWeapon::Update(float dt, bool paused) {
             m_flashTime = 0.0f;
         }
     }
+    if (!m_fired && m_shotAge <= m_flashDuration) {
+        m_shotAge += dt;
+    }
     m_flashSpin = MathFunCosmeticReal(0.0f, 6.28f);
 }
 
@@ -462,6 +482,8 @@ void CWeapon::Init(EWeaponTypes type, WeaponProperties_struct* props, ISceneNode
     m_muzzleFlash = false;
     m_flashTime = 0.0f;
     m_flashSpin = 0.0f;
+    m_shot = 0.0f;
+    m_shotAge = m_flashDuration + 1.0f;
     m_bDropped = false;
     m_speedScale = 1.0f;
     if (ammo > m_pProperties->m_maxAmmo) {

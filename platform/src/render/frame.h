@@ -78,6 +78,7 @@ enum class Blend : uint8_t {
                 // the pixel as passes it (alpha to coverage)
     kAlpha,     // by its alpha
     kAdd,       // its color, by its alpha, added
+    kGlow,      // its color added, over as much of what's there as its alpha lets through
     kSubtract,  // its color taken away
     kDarken,    // what's there, less its alpha of it
 };

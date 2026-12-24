@@ -142,6 +142,9 @@ enum Settings {
     /// The sea and rivers the GPU draws, not the disc's still, tiled ones (on
     /// if unset).
     static let realisticWater = "realisticWater"
+    /// Muzzle flashes and explosions the GPU draws, not the disc's small
+    /// pictures (on if unset).
+    static let realisticEffects = "realisticEffects"
     /// Unfair AI: Hard's enemies aim perfectly, sense everything, press the
     /// attack, punch rapidly up close and have three times the health.
     static let unfairAI = "unfairAI"
@@ -167,6 +170,7 @@ enum Settings {
     static let defaultBicubicTextures = true
     static let defaultRealisticSky = true
     static let defaultRealisticWater = true
+    static let defaultRealisticEffects = true
 
     static func realisticSky(_ defaults: UserDefaults) -> Bool {
         defaults.object(forKey: realisticSky) == nil ? defaultRealisticSky : defaults.bool(forKey: realisticSky)
@@ -174,6 +178,11 @@ enum Settings {
 
     static func realisticWater(_ defaults: UserDefaults) -> Bool {
         defaults.object(forKey: realisticWater) == nil ? defaultRealisticWater : defaults.bool(forKey: realisticWater)
+    }
+
+    static func realisticEffects(_ defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: realisticEffects) == nil
+            ? defaultRealisticEffects : defaults.bool(forKey: realisticEffects)
     }
 
     static func bicubicTextures(_ defaults: UserDefaults) -> Bool {
@@ -225,6 +234,7 @@ enum Settings {
         FrontlineSetFlashLights(defaults.bool(forKey: flashLights))
         FrontlineSetRealisticSky(realisticSky(defaults))
         FrontlineSetRealisticWater(realisticWater(defaults))
+        FrontlineSetRealisticEffects(realisticEffects(defaults))
         FrontlineSetUnfairAI(defaults.bool(forKey: unfairAI))
         FrontlineSetTimeOfDay(Int32(defaults.string(forKey: timeOfDay) == "night" ? 1 : 0))
         FrontlineSetPictureSize(Float(pictureSize(defaults)))

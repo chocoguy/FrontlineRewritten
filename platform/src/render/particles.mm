@@ -7,17 +7,24 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <unordered_map>
 #include <vector>
 
 // The game's headers define BOOL as int; Objective-C's is bool.
 #define BOOL FRONTLINE_GAME_BOOL
+#include "effect_looks.h"
+#include "effect_sheets.h"
 #include "effects.h"
+#include "flashes.h"
+#include "picture.h"
 #include "frontline/hooks.h"
 #include "geometry.h"
 #include "outputs.h"
 #include "perf.h"
+#include "replace.h"
 #include "scene_gpu.h"
 #include "scene_shader.h"
+#include "types.h"
 #undef BOOL
 
 namespace frontline::render {
@@ -33,6 +40,9 @@ struct Draw {
     uint32_t particles;
     uint8_t blend;
     bool bicubic;
+    bool ours;  // drawn by its look
+    uint32_t emitter;
+    int shot = -1;  // or it's this muzzle flash instead
 };
 std::vector<Draw> g_draws;
 std::vector<SceneEmitter> g_emitters;
@@ -40,14 +50,117 @@ std::vector<NativeEmission> g_emissions;
 std::vector<SceneMaterial> g_materials;
 std::vector<NativeEmitter> g_given;          // to be sampled at the end
 std::vector<std::array<float, 16>> g_places;  // (theirs, which `world` points at)
+std::vector<ShotUniforms> g_flashes;  // the muzzle flashes, far to near, to go among them
+size_t g_nextFlash;
+std::vector<ShotUniforms> g_shots;  // the flashes in the pass
 ParticleUniforms g_uniforms;
+float g_light[4] = {1.0f, 1.0f, 1.0f, 1.0f};  // (NativeSmokeLight)
 uint32_t g_fog, g_particles;
+bool g_soft;  // some fade out where they meet the scene
 float g_camera[3][4];
 const NativeTexture* g_texture;
 uint64_t g_started;
 bool g_bicubic;
 MTLViewport g_viewport;
 MTLScissorRect g_scissor;
+
+void AddShot(const ShotUniforms& shot) {
+    g_draws.push_back({.shot = (int)g_shots.size()});
+    g_shots.push_back(shot);
+}
+
+// Puts the muzzle flashes that are farther than `distance` (squared) next.
+void AddFlashes(float distance) {
+    for (; g_nextFlash < g_flashes.size(); g_nextFlash++) {
+        const float* at = g_flashes[g_nextFlash].at;
+        if (at[0] * at[0] + at[1] * at[1] + at[2] * at[2] < distance) {
+            return;
+        }
+        AddShot(g_flashes[g_nextFlash]);
+    }
+}
+
+// A flash that's a particle effect on the disc (a plane's, a script's), or that one
+// goes off with, as one of ours, `half` as many meters wide.
+void AddFlashEffect(const EffectLook& look, const NativeEmitter& e, float half) {
+    FlashLook flash;
+    flash.world = half;
+    flash.ahead = flash.jet = 0.0f;  // (which way it points isn't known)
+    flash.ball = 0.75f, flash.reach = 0.4f;  // (a burst, not a star: it's often far off)
+    flash.light = look.light;
+    flash.frames = look.frames;
+    std::memcpy(flash.tint, look.tint, sizeof(flash.tint));
+    // (A blast's goes off on the ground, which would cut it in half.)
+    const float lift = e.floor > NATIVE_NO_FLOOR ? 0.35f * flash.world : 0.0f;
+    const NativeEmission& from = e.emissions[0];  // (a frame old when it's first drawn)
+    const NativeShot shot = {-1, {e.world[3][0], e.world[3][1], e.world[3][2] + lift}, {}, std::max(from.age * 60.0f - 1.0f, 0.0f),
+                             (float)((unsigned)from.seed >> 8 & 0xFFFF) / 65536.0f};
+    ShotUniforms u = {};
+    if (PlaceShot(flash, shot, g_camera, &u)) {
+        AddShot(u);
+    }
+}
+
+// Whether a look has a shader, and what that needs.
+bool CanDraw(const EffectLook& look, int blend) {
+    switch (look.kind) {
+    case EffectKind::kPuff:
+    case EffectKind::kChunks: return blend == NATIVE_PARTICLES_BLEND;
+    case EffectKind::kFlash: return true;
+    default: return SheetsReady();
+    }
+}
+
+// The look of one standing in a level, by its picture. (Those that only add light
+// are the disc's: a glow, not smoke.)
+const EffectLook* PlacedLook(const NativeEmitter& e) {
+    static std::unordered_map<uint64_t, uint32_t> known;  // by where the picture is, and when it was made
+    if (e.blend != NATIVE_PARTICLES_BLEND || e.texture == nullptr || e.texture->texels == 0) {
+        return nullptr;
+    }
+    const NativeTexture& t = *e.texture;
+    const auto [at, fresh] = known.try_emplace((uint64_t)t.texels << 32 | t.made, 0);
+    if (fresh) {
+        at->second = PictureId(ContentKey(t.format, t.width, t.height, ADDR_TO_PTR(const uint8_t, t.texels),
+                                          t.palette != 0 ? ADDR_TO_PTR(const uint8_t, t.palette) : nullptr, t.paletteFormat));
+    }
+    return LookOf(at->second);
+}
+
+// The share of an effect's particles a look has drawn. One that goes on and on has
+// so many at a time by how often they come and how long they live.
+float ShareOf(const EffectLook& look, const NativeEmitter& e) {
+    if (look.most <= 0.0f || e.numEmissions < 2) {
+        return look.share;
+    }
+    const NativeEmission &oldest = e.emissions[0], &newest = e.emissions[e.numEmissions - 1];
+    if (oldest.t <= 0.0f) {
+        return look.share;
+    }
+    const float life = std::round(60.0f * oldest.age / oldest.t);  // in frames
+    const float apart = std::max(std::round(60.0f * (oldest.age - newest.age) / (float)(e.numEmissions - 1)), 1.0f);
+    return std::min(look.share, look.most * apart / (std::max(life, 1.0f) * (float)e.rate));
+}
+
+// Leaves a share of an effect's particles: so many of each emission, or whole
+// emissions out too. Which ones goes by their seeds, so they're the same from
+// frame to frame. The first few always stay, or a blast would start in pieces.
+void Thin(NativeEmitter& e, float share, std::vector<NativeEmission>& kept) {
+    const float wanted = std::clamp(share, 0.0f, 1.0f) * (float)e.rate;
+    const int each = std::max((int)std::lround(wanted), 1);
+    const float emissions = std::min(wanted / (float)each, 1.0f);
+    kept.clear();
+    for (int i = 0; i < e.numEmissions; i++) {
+        const NativeEmission& from = e.emissions[i];
+        const uint32_t mixed = ((uint32_t)from.seed ^ (uint32_t)from.seed >> 15) * 0x9E3779B1u;
+        if (from.emitterAge < 0.04f || (float)(mixed >> 16) < emissions * 65536.0f) {
+            kept.push_back(from);
+        }
+    }
+    e.rate = each;
+    e.emissions = kept.data();
+    e.numEmissions = (int)kept.size();
+}
 
 // Six indices for every four vertices, for as many particles as a draw has had.
 id<MTLBuffer> g_quads;
@@ -77,7 +190,7 @@ void Encode(id<MTLRenderCommandEncoder> e, uint32_t divisor, uint32_t repeat) {
         Upload(g_emissions.data(), (uint32_t)(g_emissions.size() * sizeof(NativeEmission)), &emissionAt);
     id<MTLBuffer> materials =
         Upload(g_materials.data(), (uint32_t)(g_materials.size() * sizeof(SceneMaterial)), &materialAt);
-    if (emitters == nil || emissions == nil || materials == nil) {
+    if (!g_emitters.empty() && (emitters == nil || emissions == nil || materials == nil)) {
         return;
     }
     MTLViewport viewport = g_viewport;
@@ -92,6 +205,12 @@ void Encode(id<MTLRenderCommandEncoder> e, uint32_t divisor, uint32_t repeat) {
         scissor.x /= divisor, scissor.y /= divisor;
         scissor.width = x1 - scissor.x, scissor.height = y1 - scissor.y;
     }
+    g_uniforms.divisor = divisor;
+    NSString* look = @"look_fragment";
+    if (divisor != 0) {
+        [e setFragmentTexture:g_picture.depth atIndex:2];
+        look = g_picture.samples > 1 ? @"look_soft_ms" : @"look_soft";
+    }
     [e setDepthStencilState:DepthState(true, false)];
     [e setCullMode:MTLCullModeNone];
     [e setViewport:viewport];
@@ -101,21 +220,42 @@ void Encode(id<MTLRenderCommandEncoder> e, uint32_t divisor, uint32_t repeat) {
     [e setVertexBytes:&g_uniforms length:sizeof(g_uniforms) atIndex:kParticleUniforms];
     [e setFragmentBytes:&g_uniforms length:sizeof(g_uniforms) atIndex:kParticleUniforms];
     [e setFragmentBuffer:materials offset:materialAt atIndex:kParticleMaterials];
+    [e setFragmentBuffer:emitters offset:emitterAt atIndex:kParticleEmitters];
+    if (SheetsReady()) {
+        [e setFragmentTexture:FireSheets() atIndex:0];
+        [e setFragmentTexture:SmokeSheets() atIndex:1];
+        [e setFragmentTexture:ThrownSheets() atIndex:3];
+    }
     PipelineKey key;
     key.fog = g_fog;
     key.target = divisor != 0 ? Target::kParticles : Target::kPicture;
-    int blend = -1, bicubic = -1;
+    int blend = -1, bicubic = -1, ours = -1;
     for (uint32_t r = 0; r < repeat; r++) {
         for (uint32_t i = 0; i < g_draws.size(); i++) {
             const Draw& d = g_draws[i];
-            if (d.blend != blend || d.bicubic != bicubic) {
+            if (d.shot >= 0) {
+                PipelineKey glow = key;
+                glow.blend = Blend::kGlow, glow.bicubic = false;
+                [e setRenderPipelineState:ScenePipeline(glow, @"shot_vertex", @"shot_fragment")];
+                [e setVertexBytes:&g_shots[(size_t)d.shot] length:sizeof(ShotUniforms) atIndex:4];
+                [e setFragmentBytes:&g_shots[(size_t)d.shot] length:sizeof(ShotUniforms) atIndex:4];
+                [e drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4];
+                PerfDrew(2);
+                blend = bicubic = ours = -1;
+                continue;
+            }
+            if (d.blend != blend || d.bicubic != bicubic || d.ours != ours) {
                 blend = d.blend;
                 bicubic = key.bicubic = d.bicubic;
-                key.blend = blend == NATIVE_PARTICLES_ADD        ? Blend::kAdd
+                ours = d.ours;
+                key.blend = ours                                 ? Blend::kGlow
+                            : blend == NATIVE_PARTICLES_ADD      ? Blend::kAdd
                             : blend == NATIVE_PARTICLES_SUBTRACT ? Blend::kSubtract
                                                                  : Blend::kAlpha;
                 const bool take = key.blend == Blend::kSubtract && divisor == 0 && FloatPicture();
-                [e setRenderPipelineState:ScenePipeline(key, @"particle_vertex", take ? @"particle_taken" : @"particle_fragment")];
+                [e setRenderPipelineState:ours != 0 ? ScenePipeline(key, @"look_vertex", look)
+                                                    : ScenePipeline(key, @"particle_vertex",
+                                                                    take ? @"particle_taken" : @"particle_fragment")];
             }
             [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle
                           indexCount:d.particles * 6
@@ -124,7 +264,7 @@ void Encode(id<MTLRenderCommandEncoder> e, uint32_t divisor, uint32_t repeat) {
                    indexBufferOffset:0
                        instanceCount:1
                           baseVertex:0
-                        baseInstance:i];
+                        baseInstance:d.emitter];
             PerfDrew(d.particles * 2);
         }
     }
@@ -182,21 +322,56 @@ extern "C" void NativeEmittersBegin(const float view[3][4]) {
     std::memcpy(g_uniforms.proj, g_view.projection, sizeof(g_view.projection));
     std::memcpy(g_uniforms.fog, g_view.fog, sizeof(g_view.fog));
     std::memcpy(g_uniforms.fogColor, g_view.fogColor, sizeof(g_view.fogColor));
+    std::memcpy(g_uniforms.light, g_light, sizeof(g_light));
     g_fog = g_view.fogType;
+    TakeEffectLooksPreview();
+    TakeFlashLooksPreview();
+    TakeShots(view, g_flashes);
+    g_nextFlash = 0;
+    g_soft = false;
+    g_shots.clear();
+}
+
+extern "C" void NativeSmokeLight(const float light[3]) {
+    constexpr float kDay = 0.82f, kLeast = 0.3f, kMost = 1.1f;  // (1_1's, outdoors; it's never quite dark)
+    for (int c = 0; c < 3; c++) {
+        g_light[c] = std::clamp(light[c] / kDay, kLeast, kMost);
+    }
 }
 
 extern "C" void NativeEmitterAdd(const NativeEmitter* from) {
-    const NativeEmitter& e = *from;
-    const uint32_t particles = e.rate > 0 ? (uint32_t)(e.rate * e.numEmissions) : 0;
+    NativeEmitter e = *from;
+    uint32_t particles = e.rate > 0 ? (uint32_t)(e.rate * e.numEmissions) : 0;
     if (particles == 0) {
         return;
+    }
+    SceneEmitter to = {};
+    Compose(e.world, g_camera, to.place);
+    AddFlashes(to.place[0][3] * to.place[0][3] + to.place[1][3] * to.place[1][3] + to.place[2][3] * to.place[2][3]);
+    const EffectLook* look = e.effect != 0 ? LookOf(e.effect) : PlacedLook(e);
+    if (look != nullptr && CanDraw(*look, e.blend)) {
+        if (look->size <= 0.0f) {
+            return;
+        }
+        if (look->kind == EffectKind::kFlash) {
+            AddFlashEffect(*look, e, look->size * 0.5f * (e.width + e.widthRange) * (1.0f + e.growth));
+            return;
+        }
+    }
+    const bool ours = look != nullptr && CanDraw(*look, e.blend);
+    const float share = ours ? ShareOf(*look, e) : 1.0f;
+    if (share < 1.0f) {
+        static std::vector<NativeEmission> kept;
+        Thin(e, share, kept);
+        particles = (uint32_t)(e.rate * e.numEmissions);
+        if (particles == 0) {
+            return;
+        }
     }
     if (g_materials.empty() || e.texture != g_texture) {
         g_materials.push_back(MaterialFor(e.texture, &g_bicubic));
         g_texture = e.texture;
     }
-    SceneEmitter to = {};
-    Compose(e.world, g_camera, to.place);
     auto copy = [](float* into, const float* values, int count) { std::memcpy(into, values, (size_t)count * 4); };
     copy(to.right, e.right, 3), copy(to.up, e.up, 3), copy(to.forward, e.forward, 3);
     copy(to.pos, e.pos, 3), copy(to.posRange, e.posRange, 3);
@@ -210,15 +385,37 @@ extern "C" void NativeEmitterAdd(const NativeEmitter* from) {
     to.rate = (uint32_t)e.rate;
     to.emission = (uint32_t)g_emissions.size();
     to.material = (uint32_t)g_materials.size() - 1;
+    if (ours) {
+        to.look[0] = look->size, to.look[1] = look->light, to.look[2] = look->cover, to.look[3] = look->ground;
+        copy(to.tint, look->tint, 3);
+        to.tint[3] = look->burst;
+        to.kind = (uint32_t)look->kind;
+        to.more[0] = look->own, to.more[1] = look->spray;
+        // Where `most` leaves many out, the rest hide what those did (they're larger).
+        to.more[2] = look->most > 0.0f ? std::max(0.2f * look->share / share, 1.0f) : 1.0f;
+        g_soft |= look->kind != EffectKind::kPuff && look->kind != EffectKind::kChunks;
+        if (look->ground > 0.0f && e.floor > NATIVE_NO_FLOOR) {
+            for (int i = 0; i < 4; i++) {
+                to.height[i] = e.world[i][2];
+            }
+            to.height[3] -= e.floor;
+        } else {
+            to.height[3] = 1e6f;
+        }
+    }
     g_emitters.push_back(to);
     g_emissions.insert(g_emissions.end(), e.emissions, e.emissions + e.numEmissions);
-    g_draws.push_back({particles, (uint8_t)e.blend, g_bicubic});
+    g_draws.push_back({particles, (uint8_t)e.blend, g_bicubic, ours, (uint32_t)g_emitters.size() - 1});
+    if (ours && look->flash > 0.0f) {
+        AddFlashEffect(*look, *from, look->flash);
+    }
     g_given.push_back(e);
     std::memcpy(g_places.emplace_back().data(), e.world, 64);
     g_particles += particles;
 }
 
 extern "C" void NativeEmittersEnd(void) {
+    AddFlashes(0.0f);
     if (!g_draws.empty() && !InOtherView() && ViewRect(&g_viewport, &g_scissor)) {
         uint32_t most = 0;
         bool subtracts = false;
@@ -232,7 +429,8 @@ extern "C" void NativeEmittersEnd(void) {
         held.particles = g_particles;
         held.subtracts = subtracts;
         held.scissor = g_scissor;
-        held.pixels = FastSmokeOn() ? Cover() : 0;
+        held.soft = g_soft;
+        held.pixels = FastSmokeOn() || g_soft ? Cover() : 0;
         held.draw = ^(id<MTLRenderCommandEncoder> encoder, uint32_t divisor, uint32_t repeat) {
             Encode(encoder, divisor, repeat);
         };

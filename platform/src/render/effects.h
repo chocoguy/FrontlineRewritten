@@ -17,10 +17,11 @@ struct HeldParticles {
     double pixels;  // of the picture's that they cover, added up
     MTLScissorRect scissor;
     bool subtracts;  // some take color away
+    bool soft;       // some fade out where they meet the scene, which only the buffer's can see
     uint32_t systems, particles;
 };
 void HoldParticles(const HeldParticles& particles);
-// Whether they may go into the buffer, so `pixels` is needed.
+// Whether they may go into the buffer for being many, so `pixels` is needed.
 bool FastSmokeOn();
 
 // The solid scene is drawn: works out its occlusion.

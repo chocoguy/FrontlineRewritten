@@ -362,9 +362,40 @@ void Compare(const Stop& stop, int look, const u8* a, const u8* b, int width, in
     fclose(f);
 }
 
+// The way `yaw` (in radians, 0 along x) from there, level.
+void Look(const float at[3], float yaw, float rows[3][3], float position[3]) {
+    const float c = cosf(yaw), s = sinf(yaw);
+    const float basis[3][3] = {{s, -c, 0.0f}, {c, s, 0.0f}, {0.0f, 0.0f, 1.0f}};  // right, front, up
+    memcpy(rows, basis, sizeof(basis));
+    memcpy(position, at, 3 * sizeof(float));
+}
+
+// FRONTLINE_LOOK_FROM (WorldTour.h). False without it.
+bool LookFrom(float rows[3][3], float position[3]) {
+    static const char* s_from = getenv("FRONTLINE_LOOK_FROM");
+    static int s_frame;
+    if (s_from == NULL || g_pWorld == NULL) {
+        return false;
+    }
+    float at[4];
+    if (s_frame >= 60 && s_from[strcspn(s_from, ";")] == ';') {
+        s_from += strcspn(s_from, ";") + 1;
+        s_frame = 0;
+    }
+    if (sscanf(s_from, "%f,%f,%f,%f", &at[0], &at[1], &at[2], &at[3]) != 4) {
+        return false;
+    }
+    s_frame++;
+    Look(at, at[3] * 3.14159265f / 180.0f, rows, position);
+    return true;
+}
+
 }  // namespace
 
 bool Camera(float rows[3][3], float position[3]) {
+    if (LookFrom(rows, position)) {
+        return true;
+    }
     static const bool s_on = getenv("FRONTLINE_WORLD_TOUR") != NULL;
     static bool s_planned;
     static int s_view, s_frame;  // the view, and the frames drawn of it: the old picture, then the new
@@ -425,11 +456,7 @@ bool Camera(float rows[3][3], float position[3]) {
         NativeWaterHide(s_frame == 0 && s_asked != NULL);
     }
     s_frame++;
-    const float yaw = (float)(s_view % kLooks) * 2.0f * 3.14159265f / kLooks;
-    const float c = cosf(yaw), s = sinf(yaw);
-    const float basis[3][3] = {{s, -c, 0.0f}, {c, s, 0.0f}, {0.0f, 0.0f, 1.0f}};  // right, front, up
-    memcpy(rows, basis, sizeof(basis));
-    memcpy(position, stop.at, sizeof(stop.at));
+    Look(stop.at, (float)(s_view % kLooks) * 2.0f * 3.14159265f / kLooks, rows, position);
     return true;
 }
 

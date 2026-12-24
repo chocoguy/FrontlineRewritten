@@ -4,6 +4,7 @@
 // into pointers, creates the placed objects' scripts, finds the mounted
 // machine guns, and picks player start points.
 #include "world/PropertyData.h"
+#include "frontline/scene.h"
 #include "ai/AIFilter.h"
 #include "script/ScriptGameObject.h"
 #include "world/SceneNode.h"
@@ -702,6 +703,11 @@ int PatchUpAllPropertyData(BPDHeader* header) {
     }
     PatchTweakers(header->m_tweakers0, header->m_numTweakers0, header);
     PatchTweakers(header->m_tweakers1, header->m_numTweakers1, header);
+    for (int i = 0; i < header->m_numTweakers1; i++) {  // (every stage's are the same)
+        if (header->m_tweakers1[i * 2] != NULL) {
+            NativeEffectNamed((const char*)(void*)header->m_tweakers1[i * 2]);
+        }
+    }
     if (header->m_polyPaths != NULL) {
         offsetPtr(header->m_polyPaths, (int)PTR_TO_ADDR(header));
         u8* path = (u8*)header->m_polyPaths;

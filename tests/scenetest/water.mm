@@ -131,7 +131,7 @@ void TestFile() {
         EXPECT((w.materials == std::vector<WaterMaterial>{NATIVE_WATER_MATERIAL(-1, 0, 167), NATIVE_WATER_MATERIAL(13, 1, 4)}),
                "its materials");
         EXPECT(w.hide.size() == 1 && w.calm.size() == 2 && w.sea.height == 0.9f && w.area.size() == 1 && w.area[0].y1 == -112.0f &&
-                   w.also == std::vector<float>{-20.5f, 3.0f},
+                   (w.also == std::vector<float>{-20.5f, 3.0f}),
                "its lists");
     }
     for (const char* bad : {R"("levle": 1)", R"("level": "a")", R"("level": [1, 2])", R"("materials": ["glass 3"])",

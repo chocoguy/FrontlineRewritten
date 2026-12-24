@@ -45,6 +45,9 @@ void FrontlineSetRealisticSky(bool on);
 // Realistic water: the GPU draws the sea and rivers, with waves, instead of
 // the disc's still, tiled ones. On unless turned off.
 void FrontlineSetRealisticWater(bool on);
+// Realistic effects: the GPU draws muzzle flashes and explosions, instead of
+// the disc's small pictures. On unless turned off.
+void FrontlineSetRealisticEffects(bool on);
 // Unfair AI: on Hard, enemies with perfect aim, full awareness, extreme
 // aggression, rapid punches up close and three times the health.
 void FrontlineSetUnfairAI(bool on);

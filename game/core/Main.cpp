@@ -178,8 +178,8 @@ static void InitCORE(int arg) {
     CPlayerObject::InitClass(&g_screen, &g_camera);
     CSkyBox::InitClass(&theRenderList, &g_screen);
     CProjectileBullet::InitClass(&theRenderList, &g_screen);
-    CPlayerWeaponObject::InitClass();
     CParticleSystem::InitClass(&theRenderList, &g_screen, &g_scene);
+    CPlayerWeaponObject::InitClass(&theRenderList);  // (its flash goes over the particles)
     CLight::InitClass(&g_scene);
     CFont::InitClass(&theRenderList, &g_screen);
     CBulletDecalManager::InitClass(&theRenderList, &g_screen);

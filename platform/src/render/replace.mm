@@ -330,11 +330,10 @@ bool ReplacementsOn() {
     return !s_paths.empty() && s_on.load(std::memory_order_relaxed);
 }
 
-uint64_t ReplacementFor(uint32_t format, uint32_t width, uint32_t height, const uint8_t* texels,
-                        const uint8_t* palette, uint32_t tlutFormat) {
+uint64_t ContentKey(uint32_t format, uint32_t width, uint32_t height, const uint8_t* texels, const uint8_t* palette,
+                    uint32_t tlutFormat) {
     const uint32_t shapeFormat = ShapeFormat(format);
-    if (shapeFormat == 0 || texels == nullptr || (s_shapeFilter && s_shapes.count(ShapeKey(shapeFormat, width,
-                                                                                           height)) == 0)) {
+    if (shapeFormat == 0 || texels == nullptr) {
         return 0;
     }
     const bool indexed = format == kTexC4 || format == kTexC8;
@@ -363,6 +362,15 @@ uint64_t ReplacementFor(uint32_t format, uint32_t width, uint32_t height, const 
     for (int i = 0; i < 8; i++) {
         key = key << 8 | digest[i];
     }
+    return key;
+}
+
+uint64_t ReplacementFor(uint32_t format, uint32_t width, uint32_t height, const uint8_t* texels,
+                        const uint8_t* palette, uint32_t tlutFormat) {
+    if (s_shapeFilter && s_shapes.count(ShapeKey(ShapeFormat(format), width, height)) == 0) {
+        return 0;
+    }
+    const uint64_t key = ContentKey(format, width, height, texels, palette, tlutFormat);
     return s_paths.count(key) != 0 ? key : 0;
 }
 

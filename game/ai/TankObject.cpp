@@ -13,6 +13,7 @@
 #include "render/ParticleSystem.h"
 #include "math/MathFun.h"
 #include "string.h"
+#include "frontline/scene.h"
 
 #define HARDPOINT_MUZZLE 0xE6E804D5
 #define WEAPON_CRC_NONE 0xFB9630C9
@@ -125,10 +126,11 @@ void CTankObject::Draw(CDrawContext& ctx) {
             continue;
         }
         CStaticObject* flash = m_weapons[slot]->m_pMuzzleFlash;
-        if (flash == NULL || !(u8)m_weapons[slot]->GetMuzzleFlashStatus()) {
+        const bool ours = NativeFlashOurs(m_weapons[slot]->m_weaponType);  // the GPU's
+        if (flash == NULL || (!ours && !(u8)m_weapons[slot]->GetMuzzleFlashStatus())) {
             continue;
         }
-        if (((int)m_weapons[slot]->m_flashTime & 3) != 0) {
+        if (!ours && ((int)m_weapons[slot]->m_flashTime & 3) != 0) {
             continue;
         }
         CMatrix tm;
@@ -141,6 +143,9 @@ void CTankObject::Draw(CDrawContext& ctx) {
             tm = part->m_tm;
             part->GetAttachPointMatrix(HARDPOINT_MUZZLE, muzzle);
             tm.Multiply(muzzle, tm);
+            if (m_weapons[slot]->DrawShot(ctx, tm)) {
+                continue;
+            }
             tm.RotateY(angle);
             if (m_weapons[slot]->m_weaponType == 0x2C) {
                 CMatrix scale;

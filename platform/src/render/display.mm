@@ -172,6 +172,10 @@ void DumpCheck(const frontline::DisplayedFrame& frame, id<MTLTexture> drawable, 
     next = next == 0 ? time + every : next + every;
     char path[1024];
     std::snprintf(path, sizeof(path), "%s/display%03u.ppm", folder, ++dumps);
+    static const bool trace = std::getenv("FRONTLINE_EFFECTS_TRACE") != nullptr;
+    if (trace) {
+        std::fprintf(stderr, "[dump] display%03u.ppm\n", dumps);  // (to find a flash's pictures)
+    }
     WritePicture(frame, drawable.pixelFormat, (uint32_t)drawable.width, (uint32_t)drawable.height,
                  [frontline::render::Queue() commandBuffer], path);
 }

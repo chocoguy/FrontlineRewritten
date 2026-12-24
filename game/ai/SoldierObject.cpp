@@ -38,6 +38,7 @@
 #include "math.h"
 #include "stdlib.h"
 #include "string.h"
+#include "frontline/scene.h"
 
 // The mesh hard point bullets and muzzle flashes come from.
 #define HARDPOINT_MUZZLE 0xE6E804D5
@@ -889,44 +890,48 @@ int CSoldierObject::BeginUpdate(float dt) {
     return 0;
 }
 
-// The weapon's muzzle flash at the held gun's muzzle (or the mounted gun's),
-// randomly spun about the barrel. Flashes on alternate frames.
+// A mounted gun's muzzle.
+static void MountMuzzle(const CStaticObject* gun, CMatrix& tm) {
+    StaticMesh* data = gun->m_pMesh->m_pData;
+    int n = data->m_numHardPoints;
+    StaticMeshHardPoint* hp = data->m_hardPoints;
+    tm = gun->m_tm;
+    for (int i = 0; i < n; i++, hp++) {
+        if (hp->m_id == HARDPOINT_MUZZLE) {
+            tm.Multiply(hp->m_tm, tm);
+            break;
+        }
+    }
+}
+
+// The weapon's muzzle flash at the held gun's muzzle (or the mounted gun's):
+// the GPU's, or the disc's, randomly spun about the barrel, on alternate frames.
 void CSoldierObject::DrawMuzzleFlash(CDrawContext& ctx, CWeapon* weapon, bool mmg) {
     CDrawContext local(ctx);
     CStaticObject* flash = weapon->m_pMuzzleFlash;
-    if (flash == NULL || (!(u8)weapon->GetMuzzleFlashStatus() && !mmg)) {
-        return;
-    }
-    float spin = weapon->m_flashSpin;
-    if (((int)weapon->m_flashTime & 3) != 0 && !mmg) {
+    const bool ours = NativeFlashOurs(weapon->m_weaponType);
+    const bool shows = ours  ? weapon->IsShotFresh()
+                       : mmg ? m_mmgFlash != 0
+                             : (u8)weapon->GetMuzzleFlashStatus() && ((int)weapon->m_flashTime & 3) == 0;
+    if (flash == NULL || !shows) {
         return;
     }
     CMatrix tm;
-    if (!mmg) {
+    if (mmg) {
+        tm = m_mmgMuzzle;
+    } else {
         CMatrix bone;
         bone = m_bones[m_anim.m_pSkel->matrices[m_emitterPoint].joint];
         tm.Multiply(bone, m_tm);
         CMatrix attach;
         attach = m_attachTM[m_emitterPoint];
         tm.Multiply(attach, tm);
-        CMatrix muzzle;
-        muzzle = m_emitterTM;
-        muzzle.RotateY(spin);
-        tm.Multiply(muzzle, tm);
-    } else {
-        CStaticObject* gun = m_pMMG;
-        StaticMesh* data = gun->m_pMesh->m_pData;
-        int n = data->m_numHardPoints;
-        StaticMeshHardPoint* hp = data->m_hardPoints;
-        tm = gun->m_tm;
-        for (int i = 0; i < n; i++, hp++) {
-            if (hp->m_id == HARDPOINT_MUZZLE) {
-                tm.Multiply(hp->m_tm, tm);
-                break;
-            }
-        }
-        tm.RotateY(spin);
+        tm.Multiply(m_emitterTM, tm);
     }
+    if (weapon->DrawShot(ctx, tm)) {
+        return;
+    }
+    tm.RotateY(weapon->m_flashSpin);
     local.m_objectSlot = mmg ? DRAW_SLOT_MOUNT_FLASH : DRAW_SLOT_FLASH;
     flash->DrawAt(local, tm);
 }
@@ -1004,6 +1009,9 @@ void CSoldierObject::FinishUpdate(float dt) {
         m_pFloatingObject->SetTMLocalToWorld(m);
     }
     m_mmgFlash = m_mmgFired && turnsGun;
+    if (m_mmgFlash) {
+        MountMuzzle(m_pMMG, m_mmgMuzzle);
+    }
     if (!m_mmgFired) {
         m_pMMG = NULL;
     }
@@ -1062,7 +1070,9 @@ void CSoldierObject::Draw(CDrawContext& ctx) {
         }
         }
     }
-    if (m_mmgFlash && m_pMMGWeapon != NULL) {
+    // (The GPU's can outlast the frame he fired in. His weapons' time only passes
+    // while he holds one: BeginUpdate.)
+    if (m_pMMGWeapon != NULL && (m_mmgFlash || (m_pMMGWeapon->IsShotFresh() && m_pWeapons[m_curWeapon] != NULL))) {
         DrawMuzzleFlash(local, m_pMMGWeapon, true);
     }
     m_shadow.Draw(ctx);

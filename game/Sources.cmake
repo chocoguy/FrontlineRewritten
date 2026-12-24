@@ -56,6 +56,7 @@ set(FRONTLINE_GAME_SOURCES
     world/StaticObject.cpp
     world/StaticObjectFactory.cpp
     world/WorldObject.cpp
+    world/EffectsTour.cpp
     world/WorldTour.cpp
     world/WorldVolume.cpp
     world/imports/DiscIndex.cpp

@@ -15,6 +15,10 @@
 // goes to the tour's own stops too, and saves only the views where the water
 // makes a difference.
 //
+// FRONTLINE_LOOK_FROM=<x>,<y>,<z>,<degrees>[;...], on its own: the picture is drawn
+// from there while the game goes on where the player is, from each place for 60
+// frames and from the last for good: to see a fire burn far from the start.
+//
 // First it looks for what's newly in the way: every step between linked path
 // nodes, and lines of sight between nodes near each other, clear in the
 // compartments a loader there would have named, but blocked by another that's

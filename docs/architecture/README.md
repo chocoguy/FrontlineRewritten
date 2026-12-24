@@ -15,6 +15,7 @@ Phase 0 made these calls before any porting started. Each one records the proble
 | [0009](0009-sound.md) | Sound | EA's event system picks the sounds and one mixer of ours plays them, on the device's thread. The level around the player shapes them: walls, distance, echoes. |
 | [0010](0010-sky.md) | Sky | The GPU draws each stage's sky once, as it loads, from a page of numbers. It stands still over the disc's horizon, and the disc's own is always there to fall back on. |
 | [0011](0011-water.md) | Water | One moving surface drawn by the GPU in place of all of a stage's water, by a map made from the level as it loads. Only the picture changes, and the disc's own is always there to fall back on. |
+| [0012](0012-effects.md) | Flashes, explosions and fires | The game keeps the disc's particles, and the GPU draws its own fire, smoke, earth and water where they are, from sheets it makes as the program starts. |
 
 ## Repo shape
 

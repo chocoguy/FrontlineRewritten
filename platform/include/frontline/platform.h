@@ -109,6 +109,10 @@ void SetSaveChangeCallback(SaveChangeCallback callback);
 //   realistic water: the stage's sea or river is drawn by the GPU
 //     (platform/src/render/water.h), for the stages content/levels/water.json
 //     has; on unless turned off. FRONTLINE_WATER=original|realistic overrides it.
+//   realistic effects: muzzle flashes and explosions are drawn by the GPU, not
+//     from the disc's pictures, those content/levels/effects.json has
+//     (platform/src/render/effect_looks.h); on unless turned off.
+//     FRONTLINE_EFFECTS=original|realistic overrides it.
 //   Unfair AI: Hard's enemies aim perfectly, sense everything, press the
 //     attack and take a third of the damage (game/native/ai/)
 //   time of day: which version of each stage plays, where a stage has one
@@ -130,6 +134,7 @@ void SetAmbientOcclusion(bool on);
 void SetFlashLights(bool on);
 void SetRealisticSky(bool on);
 void SetRealisticWater(bool on);
+void SetRealisticEffects(bool on);
 void SetUnfairAI(bool on);
 enum { kTimeOfDayOriginal = 0, kTimeOfDayNight = 1 };
 void SetTimeOfDay(int time);
@@ -181,6 +186,9 @@ bool RealisticSky();
 
 // Whether stages get the water the GPU draws.
 bool RealisticWater();
+
+// Whether flashes and explosions are the GPU's.
+bool RealisticEffects();
 
 // Samples a pixel the renderer draws with.
 int MsaaSamples();

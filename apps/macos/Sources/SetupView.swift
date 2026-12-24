@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The setup screen before the game starts: the picture (render resolution,
-/// widescreen, anti-aliasing, draw distance, sky, water, lighting) and Unfair AI.
+/// widescreen, anti-aliasing, draw distance, sky, water, effects, lighting) and Unfair AI.
 /// The choices hold for the whole run, since the game can't change them once it's
 /// running.
 struct SetupView: View {
@@ -20,6 +20,7 @@ struct SetupView: View {
     @AppStorage(Settings.flashLights) private var flashLights = false
     @AppStorage(Settings.realisticSky) private var realisticSky = Settings.defaultRealisticSky
     @AppStorage(Settings.realisticWater) private var realisticWater = Settings.defaultRealisticWater
+    @AppStorage(Settings.realisticEffects) private var realisticEffects = Settings.defaultRealisticEffects
     @AppStorage(Settings.unfairAI) private var unfairAI = false
     @AppStorage(Disc.key) private var discFolder = ""
 
@@ -66,6 +67,10 @@ struct SetupView: View {
                         Text("Realistic").tag(true)
                     }
                     Picker("Water", selection: $realisticWater) {
+                        Text("Original").tag(false)
+                        Text("Realistic").tag(true)
+                    }
+                    Picker("Effects", selection: $realisticEffects) {
                         Text("Original").tag(false)
                         Text("Realistic").tag(true)
                     }

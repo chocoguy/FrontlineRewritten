@@ -2889,8 +2889,12 @@ void CPlayerObject::Draw(CDrawContext& ctx) {
         }
         NativeOverlayMargins(current->m_pSprite0, left, top, right, bottom);
     }
-    if (m_onMG && m_pMGWeapon != m_pMGCannon && (u8)m_pMGWeapon->GetMuzzleFlashStatus() && !g_cheats.field_0xB &&
-        g_pStaticObjectMuzzleFlashPlayer != NULL) {
+    CMatrix muzzle;
+    if (m_onMG && m_pMGWeapon != m_pMGCannon && g_pStaticObjectMuzzleFlashPlayer != NULL) {
+        g_pStaticObjectMuzzleFlashPlayer->GetTMLocalToWorld(muzzle);
+    }
+    if (m_onMG && m_pMGWeapon != m_pMGCannon && !g_cheats.field_0xB && g_pStaticObjectMuzzleFlashPlayer != NULL &&
+        !m_pMGWeapon->DrawShot(ctx, muzzle) && (u8)m_pMGWeapon->GetMuzzleFlashStatus()) {
         ctx.m_objectSlot = DRAW_SLOT_MOUNT_FLASH;
         g_pStaticObjectMuzzleFlashPlayer->Draw(ctx);
     }

@@ -252,6 +252,16 @@ typedef struct {
     char speechStatus[128];  // the Speech window's last audition (game/audio/Speak.cpp)
 } NativeEditorFrame;
 
+// The Effects section's Play: particle effects by their names on the disc, with +
+// between them, or a gun's flash (its weapon type, or -1), that far before the
+// camera, again every so many seconds (0: once).
+typedef struct {
+    char effects[512];
+    int gun;
+    float ahead, up, seconds;
+    int stop;
+} NativeEditorEffect;
+
 // The Speech window's audition: sample `patch` of stage <mission>_<stage>'s
 // bank `bank` (0 the ScrBnk, n Load<n>.abk), played at the listener, or stop
 // (1) the one playing. A bank the level hasn't loaded is loaded then.
@@ -283,6 +293,8 @@ int NativeEditorTakeSights(NativeEditorSights* out);
 int NativeEditorSightsFlags(void);
 // An audition the Speech window wants, once: 1 and *out, or 0. On the game thread.
 int NativeEditorTakeAudition(NativeEditorAudition* out);
+// What the Effects section wants played, once: 1 and *out, or 0. On the game thread.
+int NativeEditorTakeEffect(NativeEditorEffect* out);
 
 // Game hooks (game/native/editor_view.cpp), around the single player's
 // g_scene.Draw in GameLoop (Moh2.cpp).

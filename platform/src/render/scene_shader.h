@@ -160,13 +160,18 @@ struct SceneEmitter {
     float size[4];  // width and its range, height and its range
     float growth, angle, angleRange;
     uint32_t turning, rate, emission;  // (the first of its emissions)
-    uint32_t material, pad;
+    uint32_t material, kind;  // (an EffectKind)
+    float look[4], tint[4];   // (effect_looks.h) size, light, cover, ground; tint, burst
+    float height[4];          // how far a place in its space is above the ground: times this, and the last added
+    float more[4];            // own, spray, and how many of its own thickness one is
 };
-static_assert(sizeof(SceneEmitter) == 320);
+static_assert(sizeof(SceneEmitter) == 384);
 
 struct ParticleUniforms {
     float proj[8];
     float fog[4], fogColor[4];
+    float light[4];  // on smoke, 1 being a clear day's
+    uint32_t divisor, pad[3];  // the picture's pixels along a side of the buffer's, into that
 };
 
 // Buffers.

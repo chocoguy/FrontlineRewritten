@@ -52,6 +52,7 @@
 #include "editor/editor_imports.h"
 #include "editor/editor_sky.h"
 #include "editor/editor_water.h"
+#include "editor/editor_effects.h"
 #include "editor/editor_speech.h"
 #include "frontline/speech.h"
 #include "grade.h"
@@ -2436,6 +2437,7 @@ void LevelWindow(const NativeEditorFrame* f) {
     LightingControls(f, doc);
     frontline::editor::SkyControls(f);
     frontline::editor::WaterControls(f);
+    frontline::editor::EffectsControls(f);
     GradeControls(f);
 
     ImGui::Checkbox("Show light volumes", &g_showVolumes);

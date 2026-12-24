@@ -141,6 +141,8 @@ public:
     virtual void UpdateBoundingBox();  // 0x8007FBE8
     virtual int IsVisible(CDrawContext&);  // 0x8007F7EC
     virtual void ValidateBoundingBox(bool);  // 0x8007EFC8
+    virtual u32 GetEffectId() const = 0;  // its name's CRC-32
+    virtual f32 GetFloor() const = 0;     // the ground's height under it (NATIVE_NO_FLOOR: none, or not needed)
 
     /* 0x20 */ CVector3 m_boxMin;  // system space, including system motion
     /* 0x30 */ CVector3 m_boxMax;
@@ -172,6 +174,7 @@ public:
     static void Register(void*, int);  // 0x80080D9C
     static void Register(ShapeFile*);  // 0x80080DB0
     static void Reset();  // 0x80080EC4
+    static void Advance(float frames);  // all of them, with the rest of the game stopped (world/EffectsTour.h)
     static void InitClass(CRenderList*, CScreen*, CScene*);  // 0x80080FC8
     virtual ~CParticleSystem();  // 0x800811B4
 
@@ -216,6 +219,8 @@ public:
     virtual int GetEmmisionRate() const;  // 0x8007F340
     virtual int GetRenderType() const;  // 0x8007F34C
     virtual int GetSeed() const;  // 0x8007F358
+    virtual u32 GetEffectId() const { return m_pInfo->id; }
+    virtual f32 GetFloor() const { return m_floor; }
     virtual ~CPropertyParticleSystem();  // 0x8007F364
     CPropertyParticleSystem(MOH_particle_Struct*);  // 0x8007F3D0
 
@@ -223,6 +228,7 @@ public:
     /* 0xD0 */ CVector3 m_sysVel;    // emitter velocity (system space)
     /* 0xE0 */ CVector3 m_sysAccel;  // emitter acceleration
     /* 0xF0 */ MOH_particle_Struct* m_pInfo;
+    f32 m_floor;
 };
 
 // A copy of a level system started on demand by id (e.g. impacts). It keeps
