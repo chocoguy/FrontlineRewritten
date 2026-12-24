@@ -3,7 +3,7 @@
 #include "ui/ShellMenu.h"
 #include "ui/ControllerConfig.h"
 #include "ui/studio/IStudioFuncs.h"
-#include "ui/SaveScreens.h"
+#include "ui/OwnScreens.h"
 #include "core/Main.h"
 #include "render/Screen.h"
 #include "core/ConfigFile.h"
@@ -28,6 +28,7 @@
 #include "string.h"
 #include <stddef.h>
 
+#include "frontline/controls.h"
 #include "frontline/hooks.h"
 #include "frontline/save.h"
 #include "frontline/swap.h"
@@ -527,10 +528,11 @@ void CShellMenu::ShellInit(unsigned long frames) {
         break;
     }
     default:
-        splashName = "data/start.gsh";
+        splashName = NULL;  // starting up: black (the disc's says "Loading": data/start.gsh)
         break;
     }
-    CSprite* splash = new CSprite(splashName, (CSprite::ESpriteLoadType)1, (ERenderPriority)0x34);
+    CSprite* splash =
+        splashName != NULL ? new CSprite(splashName, (CSprite::ESpriteLoadType)1, (ERenderPriority)0x34) : NULL;
     _spritepolyvert verts[4] = {
         {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, {0xFF, 0xFF, 0xFF, 0xFF}},
         {1.0f, 0.0f, 640.0f, 0.0f, 0.0f, {0xFF, 0xFF, 0xFF, 0xFF}},
@@ -538,7 +540,9 @@ void CShellMenu::ShellInit(unsigned long frames) {
         {0.0f, 1.0f, 0.0f, 448.0f, 0.0f, {0xFF, 0xFF, 0xFF, 0xFF}},
     };
     for (int i = 0; i < 2; i++) {
-        splash->DrawPoly(verts, 4, CSprite::POLY_TRIANGLE_FAN);
+        if (splash != NULL) {
+            splash->DrawPoly(verts, 4, CSprite::POLY_TRIANGLE_FAN);
+        }
         UpdateREAL();
         WaitRenderList();
         WaitScreen();
@@ -619,8 +623,8 @@ void CShellMenu::SetMoviePlaytime() {
 void CShellMenu::ShellUpdate(unsigned long frames) {
     field_0x19A7 = 0;
     if (m_shellOn) {
-        if (savescreens::IsOpen()) {
-            savescreens::Update((float)frames);  // (over the menus, which wait)
+        if (ownscreens::IsOpen()) {
+            ownscreens::Update((float)frames);  // (over the menus, which wait)
         } else {
             m_studio.iSirenUpdate(frames);
         }
@@ -674,8 +678,8 @@ void CShellMenu::ShellUpdate(unsigned long frames) {
 
 void CShellMenu::ShellDraw(unsigned long frames) {
     if (m_shellOn) {
-        if (savescreens::IsOpen()) {
-            savescreens::Draw();
+        if (ownscreens::IsOpen()) {
+            ownscreens::Draw();
         } else {
             m_studio.iSirenDrawProcessFnc(frames);
         }
@@ -725,7 +729,7 @@ void CShellMenu::TurnShellOn() {
 }
 
 void CShellMenu::ShutdownShell() {
-    savescreens::Shutdown();
+    ownscreens::Shutdown();
     if (m_pFont != NULL) {
         delete m_pFont;
     }
@@ -766,7 +770,8 @@ void CShellMenu::Set_currentStage(unsigned int stage) {
 }
 
 u8 CShellMenu::Get_currentControllerSetting() {
-    return m_controllerSetting;
+    // The controls screen binds buttons to what they do, on top of the first layout.
+    return NativeControlsReady() ? 1 : m_controllerSetting;
 }
 
 u8 CShellMenu::Get_currentDifficulty() {

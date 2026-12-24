@@ -39,7 +39,7 @@ struct PadBindingsView: View {
                         profile = PadBindings.Profile()
                         PadBindings.save(profile, for: kind)
                     }
-                    Text("By default the buttons map by position, as on the GameCube controller: the triggers are L and R, a shoulder button is Z, and Menu is START.")
+                    Text("By default the buttons map by position, as on the GameCube controller: the triggers are L and R, a shoulder button is Z, and Menu is START. In the menus they always do.")
                         .foregroundStyle(.secondary)
                 }
             }
@@ -56,6 +56,10 @@ struct PadBindingsView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .GCControllerDidDisconnect)) { _ in
             refresh()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
+            .receive(on: RunLoop.main)) { _ in
+            profile = PadBindings.profile(for: kind)  // (the game's controls screen changes them too)
         }
     }
 

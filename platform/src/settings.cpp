@@ -40,8 +40,6 @@ std::atomic<bool> g_fullAutoSpringfield{false};
 std::atomic<bool> g_slamFire{false};
 // The carrot rifle (GPM8): the app's Settings; read as a stage starts.
 std::atomic<bool> g_carrotRifle{false};
-// The compass and its health meter show unless the app's Settings hide them.
-std::atomic<bool> g_showCompass{true};
 // The setup screen's, or the level editor's while it runs.
 std::atomic<int> g_timeOfDay{frontline::kTimeOfDayOriginal};
 std::atomic<int> g_heldTimeOfDay{-1};  // a saved level's (NativeHoldLevel); -1 none
@@ -79,15 +77,6 @@ int CarrotRifleOverride() {
     static const int on = [] {
         const char* carrot = std::getenv("FRONTLINE_CARROT_RIFLE");
         return carrot != nullptr ? (std::atoi(carrot) != 0 ? 1 : 0) : -1;
-    }();
-    return on;
-}
-
-// FRONTLINE_COMPASS=0|1: 0 hidden, 1 shown, -1 when unset.
-int CompassOverride() {
-    static const int on = [] {
-        const char* compass = std::getenv("FRONTLINE_COMPASS");
-        return compass != nullptr ? (std::atoi(compass) != 0 ? 1 : 0) : -1;
     }();
     return on;
 }
@@ -191,7 +180,6 @@ void frontline::SetFieldOfView(float degrees) { g_fieldOfView.store(degrees, std
 void frontline::SetFullAutoSpringfield(bool on) { g_fullAutoSpringfield.store(on, std::memory_order_relaxed); }
 void frontline::SetSlamFire(bool on) { g_slamFire.store(on, std::memory_order_relaxed); }
 void frontline::SetCarrotRifle(bool on) { g_carrotRifle.store(on, std::memory_order_relaxed); }
-void frontline::SetShowCompass(bool on) { g_showCompass.store(on, std::memory_order_relaxed); }
 
 bool frontline::FastSmoke() { return Settled() && g_fastSmoke; }
 
@@ -253,10 +241,6 @@ extern "C" int NativeSlamFire(void) {
 
 extern "C" int NativeCarrotRifle(void) {
     return CarrotRifleOverride() >= 0 ? CarrotRifleOverride() : g_carrotRifle.load(std::memory_order_relaxed) ? 1 : 0;
-}
-
-extern "C" int NativeShowCompass(void) {
-    return CompassOverride() >= 0 ? CompassOverride() : g_showCompass.load(std::memory_order_relaxed) ? 1 : 0;
 }
 
 // Enemy grenades (GP13) are parked for now: every enemy keeps the original

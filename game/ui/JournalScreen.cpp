@@ -1,0 +1,208 @@
+// The briefings' journals (ui/JournalScreen.h).
+#include "ui/JournalScreen.h"
+
+#include <string.h>
+
+#include "frontline/hooks.h"
+#include "player/InputManager.h"
+#include "ui/GameMessage.h"
+#include "ui/TextScreen.h"
+#include "ui/studio/UISTypes.h"
+
+using namespace ownscreens;
+using namespace textscreen;
+
+namespace journal {
+namespace {
+
+// The shell's screen for each stage's journal, by the disc's folders
+// (ui/studio/ShellGroup.cpp).
+const struct {
+    unsigned char screen, mission, stage;
+} kJournals[] = {
+    {30, 1, 1}, {19, 1, 2}, {20, 1, 3}, {36, 1, 4}, {21, 2, 1}, {22, 2, 2}, {23, 2, 3}, {24, 3, 1}, {25, 3, 2},
+    {26, 3, 3}, {27, 4, 1}, {28, 4, 2}, {29, 4, 3}, {31, 5, 1}, {32, 5, 2}, {33, 5, 3}, {34, 5, 4},
+};
+
+// Places, from the mockup: the lines' baselines.
+const float kFirstLine = 69.0f, kUntitled = 90.0f, kPitch = 29.5f;
+const float kUnderTitles = 41.0f;  // from the last title to the text
+const float kLastLine = 352.0f;    // the bank note is below, on the left
+const float kRoom = 490.0f;
+const float kButtons = 415.0f, kNext = 233.0f, kBack = 397.0f;
+const float kSmallest = 0.6f;  // the text's size, times the mockup's
+
+int s_mission, s_stage;  // 0: closed
+int s_page, s_pages;
+float s_size;
+TextScreen s_screen;
+
+const char* Part(int page, int part) { return NativeTextBriefing(s_mission, s_stage, page, part); }
+
+// How many lines `text` takes in `room`, and how long its last one is.
+int CountLines(TextPainter& painter, const char* text, float room, int* last) {
+    int count = 0;
+    for (int from = 0; text[from] != 0; count++) {
+        if (text[from] == '\n') {
+            from++;
+            continue;
+        }
+        const int end = painter.Break(STYLE_PAGE, text, from, room);
+        *last = end - from;
+        for (from = end; text[from] == ' ';) {
+            from++;
+        }
+    }
+    return count;
+}
+
+// A little less room, if that saves the last line from being a word or so.
+float RoomFor(TextPainter& painter, const char* text) {
+    const int enough = 14;
+    int last = 0;
+    const int count = CountLines(painter, text, kRoom, &last);
+    for (float room = kRoom; last < enough && count > 2 && room > 0.85f * kRoom; room -= 5.0f) {
+        int shorter = 0;
+        if (CountLines(painter, text, room, &shorter) == count && shorter >= enough) {
+            return room;
+        }
+    }
+    return kRoom;
+}
+
+// Lays a page's text out from `y` on, on `screen` if there's one. Returns the last
+// line's baseline.
+float LayText(const char* text, float y, float size, TextScreen* screen) {
+    TextPainter& painter = ShellPainter();
+    painter.SetPageSize(PAGE_TEXT * size);
+    const float room = RoomFor(painter, text);
+    float last = y;
+    for (int from = 0; text[from] != 0;) {
+        if (text[from] == '\n') {
+            y += 0.5f * kPitch * size;  // a paragraph
+            from++;
+            continue;
+        }
+        const int end = painter.Break(STYLE_PAGE, text, from, room);
+        if (screen != NULL) {
+            char line[TextScreen::MAX_TEXT];
+            const int length = end - from < (int)sizeof(line) - 1 ? end - from : (int)sizeof(line) - 1;
+            memcpy(line, text + from, length);
+            line[length] = 0;
+            screen->Text(STYLE_PAGE, TINT_NORMAL, ALIGN_CENTER, PAPER_MIDDLE, y, line);
+        }
+        last = y;
+        y += kPitch * size;
+        from = end;
+        while (text[from] == ' ') {
+            from++;
+        }
+    }
+    return last;
+}
+
+// The titles, and where the text starts under them.
+float LayTitles(int page, TextScreen* screen) {
+    float y = kFirstLine;
+    float text = kUntitled;
+    for (int i = 0; i < NATIVE_BRIEFING_TEXT; i++) {
+        const char* title = Part(page, i);
+        if (title != NULL && title[0] != 0) {
+            if (screen != NULL) {
+                screen->Text(STYLE_LABEL, TINT_NORMAL, ALIGN_CENTER, PAPER_MIDDLE, y, title);
+            }
+            text = y + kUnderTitles;
+            y += kPitch;
+        }
+    }
+    return text;
+}
+
+// The largest size every page fits at, so it's the same on all of them.
+float FitPages() {
+    float size = 1.0f;
+    for (int page = 0; page < s_pages; page++) {
+        const float top = LayTitles(page, NULL);
+        while (size > kSmallest && LayText(Part(page, NATIVE_BRIEFING_TEXT), top, size, NULL) > kLastLine) {
+            size -= 0.01f;
+        }
+    }
+    return size;
+}
+
+void Close() { s_mission = 0; }
+
+// As the disc's script does it: the mission, and which controller plays it.
+void Begin(int event) {
+    int port = 0;
+    while (port < 3 && g_inputMgr.GetValue(port, event) == 0) {
+        port++;
+    }
+    UISParam_t params[3], result;
+    params[0].value = s_mission;
+    params[1].value = s_stage;
+    params[2].value = port + 1;
+    Close();
+    GameMessage(0x82, 0, 0, 3, params, &result);  // GM_LOAD_MISSION
+    GameMessage(0, 0, 0, 0, NULL, &result);       // GM_KILL_SHELL
+}
+
+bool TakeScreen(unsigned screen, int) {
+    for (const auto& journal : kJournals) {
+        if (journal.screen != screen) {
+            continue;
+        }
+        s_mission = journal.mission;
+        s_stage = journal.stage;
+        s_pages = 0;
+        while (Part(s_pages, NATIVE_BRIEFING_TEXT) != NULL) {
+            s_pages++;
+        }
+        if (s_pages == 0) {
+            Close();
+            return false;
+        }
+        s_page = 0;
+        s_size = FitPages();
+        s_screen.Clear();
+        return true;
+    }
+    return false;
+}
+
+bool IsJournalOpen() { return s_mission != 0; }
+
+void UpdateJournal(float) {
+    // Start begins the mission from any page.
+    const bool last = s_page == s_pages - 1;
+    if (Pressed(START) || (Pressed(A) && last)) {
+        Sound(SOUND_SELECT);
+        Begin(Pressed(START) ? START : A);
+        return;
+    }
+    if ((Pressed(A) || Pressed(RIGHT)) && !last) {
+        Sound(SOUND_MOVE);
+        s_page++;
+    } else if (Pressed(B) && s_page == 0) {
+        Sound(SOUND_BACK);
+        Close();
+        GoTo(SCREEN_MAIN_MENU);
+        return;
+    } else if ((Pressed(B) || Pressed(LEFT)) && s_page > 0) {
+        Sound(SOUND_MOVE);
+        s_page--;
+    }
+    s_screen.Clear();
+    s_screen.SetPageSize(PAGE_TEXT * s_size);
+    LayText(Part(s_page, NATIVE_BRIEFING_TEXT), LayTitles(s_page, &s_screen), s_size, &s_screen);
+    s_screen.Button(GLYPH_A, kNext, kButtons, s_page == s_pages - 1 ? "Begin Level" : "Next Page");
+    s_screen.Button(GLYPH_B, kBack, kButtons, s_page == 0 ? "Exit Journal" : "Previous Page");
+}
+
+void DrawJournal() { s_screen.Draw(ShellPainter()); }
+
+}  // namespace
+
+const Screen g_screen = {TakeScreen, IsJournalOpen, UpdateJournal, DrawJournal, Close};
+
+}  // namespace journal

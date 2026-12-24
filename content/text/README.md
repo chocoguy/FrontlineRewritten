@@ -1,11 +1,14 @@
 # Text overrides
 
 Rewritten's changes to the game's text, applied as it loads; the disc's files are never changed.
-Both files are UTF-8 JSON. Leave an entry out to keep the original.
+The files are UTF-8 JSON. Leave an entry out to keep the original.
 
 - `strings.json`: the message table (`DATA/chars.bum`, one table for every stage): objectives
   and their "done" lines, HQ hints, pickup and action prompts, multiplayer messages.
 - `subtitles.json`: the voice lines' subtitles (inside each stage's sound banks, `*.abk`).
+- `briefings.json`: the briefings' pages, by the stage's disc folder. A page has its `text` and up to three
+  `titles`; `\n` in the text starts a paragraph. They're sized to fit; keep a page under 600 characters
+  (`game/ui/JournalScreen.cpp`). A stage left out shows the disc's own journal.
 
 `tools/dump_text.py` writes every original string and subtitle to `build/text/`, in these files'
 own format, so entries can be copied across. Run with `FRONTLINE_TEXT_TRACE=1` to log each
@@ -42,7 +45,8 @@ rewritten for the keyboard after an override, if they keep the same wording.
 A line is matched by its exact original text, as shown in the language chosen in the options
 (spaces included: some originals end in one). `"stages"` entries, named by the disc folder
 (`4_1` is `DATA/4/4_1`; folder numbers aren't the menus' mission order), win over `"lines"`.
-An empty replacement hides the line. Long lines wrap as the originals do, four lines at once.
+An empty replacement hides the line. Lines wrap at about 76 characters, and four show at once
+(`game/ui/SubtitleLog.cpp`), so keep one under 300.
 D-Day (6_1) has no subtitles on the disc.
 
 ## Where the game reads them

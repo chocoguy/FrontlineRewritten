@@ -248,7 +248,7 @@ static void DrawBinding(CFont* font, int row, s8 binding, float xOffset) {
     switch (buttonType[row]) {
     case 0:
     case 1: {
-        FONT_getrecta(font->m_font, text, &x, &y, &w, &h);
+        font->Measure(text, &x, &y, &w, &h);
         int spot = ButtonHotBoxLoc[binding];
         if (binding != 7) {
             font->DrawText(-(0.5f * w - hotSpotXLoc[spot]) + xOffset, -(0.5f * h - hotSpotYLoc[spot]) + -5.0f, text);
@@ -256,7 +256,7 @@ static void DrawBinding(CFont* font, int row, s8 binding, float xOffset) {
         break;
     }
     case 2: {
-        FONT_getrecta(font->m_font, text, &x, &y, &w, &h);
+        font->Measure(text, &x, &y, &w, &h);
         int spot = AxisPlusHotBoxLoc[binding];
         if (binding != 5) {
             font->DrawText(-(0.5f * w - hotSpotXLoc[spot]) + xOffset, -(0.5f * h - hotSpotYLoc[spot]) + -5.0f, text);
@@ -294,7 +294,7 @@ void CDualConfig::DisplayControlsForNewConfigRendererer() {
             }
             char* text = movementText[r];
             float x, ty, w, h;
-            FONT_getrecta(m_menuFont->m_font, text, &x, &ty, &w, &h);
+            m_menuFont->Measure(text, &x, &ty, &w, &h);
             x = -(w * 0.5f - 320.0f);
             m_menuFont->DrawText(x, 0.5f + (312.0f * g_screen.m_heightScale + y), text);
             if (r == m_selected) {
@@ -366,7 +366,7 @@ void CDualConfig::DisplayControlsForNewConfigRendererer() {
         switch (buttonType[sel]) {
         case 0:
         case 1: {
-            FONT_getrecta(m_bindingFont->m_font, text, &x, &y2, &w, &h);
+            m_bindingFont->Measure(text, &x, &y2, &w, &h);
             int spot = ButtonHotBoxLoc[binding];
             if (binding != 7) {
                 m_bindingFont->DrawText(-(0.5f * w - hotSpotXLoc[spot]), -(0.5f * h - hotSpotYLoc[spot]) + -5.0f, text);
@@ -374,7 +374,7 @@ void CDualConfig::DisplayControlsForNewConfigRendererer() {
             break;
         }
         case 2: {
-            FONT_getrecta(m_bindingFont->m_font, text, &x, &y2, &w, &h);
+            m_bindingFont->Measure(text, &x, &y2, &w, &h);
             int spot = AxisPlusHotBoxLoc[binding];
             if (binding != 5) {
                 m_bindingFont->DrawText(-(0.5f * w - hotSpotXLoc[spot]), -(0.5f * h - hotSpotYLoc[spot]) + -5.0f, text);

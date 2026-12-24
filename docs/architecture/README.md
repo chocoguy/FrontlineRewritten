@@ -19,6 +19,7 @@ Phase 0 made these calls before any porting started. Each one records the proble
 | [0013](0013-stickers.md) | Patches and rank insignia | Small pictures on a few of the body's own triangles, given soldier by soldier by uniform, stage and rank. No texture is changed. |
 | [0014](0014-new-models.md) | Models and guns of our own | A new gun is a glTF file hung on a disc gun's hands, and a weapon type past the disc's 45 that acts as that gun. Nothing of the disc's is changed. |
 | [0015](0015-rewind.md) | Going back in time | The quick save and checkpoints copy all of the game's memory at the end of a frame and put it back in the same run. |
+| [0016](0016-text.md) | Text and menus | The disc's menus stay and run as they did. Core Text draws their words, our pictures stand in for theirs, and a few whole screens are ours. |
 
 ## Repo shape
 
@@ -30,7 +31,7 @@ FrontlineRewritten/
 │                  frontline/ (the hooks between them)
 ├── platform/      the GameCube system libraries' replacements (OS, audio, pads), the saves, and the renderer, on Metal
 ├── apps/          the Mac, iPhone/iPad and Apple TV apps, the headless runner, the installer
-├── content/       Rewritten's own data (level overlays, the color grade, the skies, how loud each stage is, the uniforms' patches and ranks, models of our own)
+├── content/       Rewritten's own data (level overlays, the color grade, the skies, how loud each stage is, the uniforms' patches and ranks, models of our own, the font, the HUD's pictures, the changed text and the briefings)
 ├── tests/         native tests and the disc data check
 ├── tools/         extract_dol.py, smoke.py, codecheck.py, bsdis.py, bpd.py, extract_textures.py, ...
 ├── orig/          your disc (gitignored)

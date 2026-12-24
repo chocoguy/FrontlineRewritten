@@ -48,6 +48,7 @@
 #include "weapons/PlayerWeaponObject.h"
 #include "weapons/ProjectileBullet.h"
 #include "core/Publisher.h"
+#include "ui/SubtitleLog.h"
 #include "ui/UserMessages.h"
 #include "core/EASystemBridge.h"
 #include "render/RenderList.h"
@@ -473,7 +474,6 @@ static void GameLoop() {
     }
     DebugProfTimerPause(1);
 
-    UpdateSubtitles(dt);
     unsigned long frames = dt;
     g_Pause.PauseUpdate(frames);
     if (g_bInMultiplayerMode) {
@@ -485,6 +485,7 @@ static void GameLoop() {
         for (int i = 0; i < g_NumPlayers; i++) {
             g_pPopUpMessageHandler[g_scene.GetPlayer(i)->field_0x768]->Update(dt);
         }
+        subtitles::Update(dt);
     }
 
     // The update is done: from here the frame is drawn, which changes nothing

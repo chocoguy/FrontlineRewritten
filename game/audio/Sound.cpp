@@ -16,7 +16,7 @@
 #include "weapons/ThrownBullet.h"
 #include "ui/ShellMenu.h"
 #include "render/Screen.h"
-#include "ui/UserMessages.h"
+#include "ui/SubtitleLog.h"
 #include "world/LevelFile.h"
 #include "world/imports/Imports.h"
 #include "audio/Speak.h"
@@ -82,13 +82,6 @@ int gMusicProjectID = -1;
 void* gMusicBuf;
 int gMusicBufSize;
 void* gMusicMap;
-
-// Subtitle colors: white, yellow, green.
-static CColor _subtitle_rgb[3] = {
-    CColor(0xFF, 0xFF, 0xFF, 0x80),
-    CColor(0xFF, 0xFF, 0x00, 0x80),
-    CColor(0x00, 0xFF, 0x00, 0x80),
-};
 
 // Debug output (compiled out).
 static void msg(char*, ...) {}
@@ -300,7 +293,7 @@ static void _userdata_client(SNDUSERDATACBINFO* info) {
                 fprintf(stderr, "[speech] subtitle (%s, color %u): %s\n", optional ? "optional" : "always", color, text);
             }
             if (strlen(text) != 0 && (optional == 0 || (g_Shell.field_0x218 & SHELL_SUBTITLES))) {
-                DisplaySubtitle(text, 5.0f, _subtitle_rgb[color]);
+                subtitles::Show(text);
             }
             break;
         }
@@ -317,7 +310,7 @@ static void _userdata_client(SNDUSERDATACBINFO* info) {
                             (unsigned)multi.m_color, text);
                 }
                 if (strlen(text) != 0 && (multi.m_optional == 0 || (g_Shell.field_0x218 & SHELL_SUBTITLES))) {
-                    DisplaySubtitle(text, 5.0f, _subtitle_rgb[multi.m_color]);
+                    subtitles::Show(text);
                 }
             }
             return;

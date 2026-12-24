@@ -26,7 +26,6 @@ struct SetupView: View {
     @AppStorage(Settings.unfairAI) private var unfairAI = false
     @AppStorage(Settings.fieldOfView) private var fieldOfView = 70.0
     @AppStorage(Settings.fullAutoSpringfield) private var fullAutoSpringfield = false
-    @AppStorage(Settings.showCompass) private var showCompass = true
     @AppStorage(Settings.pictureSize) private var pictureSize = 1.0
     @AppStorage(Settings.touchControls) private var touchControls = Settings.touchAuto
     @AppStorage(Settings.touchOpacity) private var touchOpacity = 0.6
@@ -151,10 +150,6 @@ struct SetupView: View {
                 (degrees, degrees == 70 ? "70° (original)" : "\(Int(degrees))°")
             })
             Toggle("Full Auto Springfield", isOn: $fullAutoSpringfield)
-            Toggle(isOn: $showCompass) {
-                Text("Compass and health meter")
-                Text("Off hides the compass and its health meter; hits then show as red arcs around the crosshair.")
-            }
             Toggle(isOn: $unfairAI) {
                 Text("Unfair AI")
                 Text("On Hard: enemies aim perfectly, know where you are, attack relentlessly, punch rapidly up close and have three times the health.")

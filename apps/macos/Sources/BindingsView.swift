@@ -47,6 +47,10 @@ struct ControlsSection: View {
         .onDisappear {
             editor.cancel()
         }
+        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
+            .receive(on: RunLoop.main)) { _ in
+            editor.reload()  // (the game's controls screen changes them too)
+        }
     }
 
     private func slotButton(_ action: Bindings.Action, _ slot: Int) -> some View {
@@ -87,6 +91,7 @@ final class BindingsEditor: ObservableObject {
 
     func begin(_ action: String, _ index: Int) {
         cancel()
+        reload()
         note = nil
         capturing = Slot(action: action, index: index)
         GCKeyboard.coalesced?.keyboardInput?.keyChangedHandler = { [weak self] _, _, code, pressed in
@@ -118,6 +123,26 @@ final class BindingsEditor: ObservableObject {
         }
     }
 
+    /// The bindings as they're saved now.
+    func reload() {
+        let saved = Bindings.load()
+        if saved != bindings {
+            bindings = saved
+        }
+    }
+
+    func clear(_ action: String, _ index: Int) {
+        cancel()
+        reload()
+        note = nil
+        var inputs = bindings[action] ?? []
+        if index < inputs.count {
+            inputs.remove(at: index)
+        }
+        bindings[action] = inputs
+        Bindings.save(bindings)
+    }
+
     func reset() {
         cancel()
         Bindings.reset()
@@ -132,13 +157,7 @@ final class BindingsEditor: ObservableObject {
         if code == .escape {
             cancel()
         } else if code == .deleteOrBackspace {
-            var inputs = bindings[slot.action] ?? []
-            if slot.index < inputs.count {
-                inputs.remove(at: slot.index)
-            }
-            bindings[slot.action] = inputs
-            Bindings.save(bindings)
-            cancel()
+            clear(slot.action, slot.index)
         } else if Bindings.bindable(code) {
             assign(.key(code))
         }

@@ -3,7 +3,7 @@ import GameController
 
 /// The connected game controllers as GameCube controllers, and their rumble.
 ///
-/// Each gamepad's buttons do what its kind's bindings say (`PadBindings`). By
+/// Playing, each gamepad's buttons do what its kind's bindings say (`PadBindings`). By
 /// default they map by position: the left and right sticks are the main and C
 /// sticks, the face buttons are A B X Y, the triggers are L and R (analog), a
 /// shoulder button is Z, and Menu is START.
@@ -37,6 +37,13 @@ final class Controllers {
         }
     }
     private var waitForRelease = false
+    /// Takes the next button pressed, on any gamepad, instead of the game (the
+    /// controls screen's).
+    var capture: ((GCController, PadBindings.Input) -> Void)? {
+        didSet {
+            holdInput = capture != nil
+        }
+    }
 
     /// The touch controls' input (iOS), added to controller 1's.
     struct Touch {
@@ -95,6 +102,14 @@ final class Controllers {
     /// for. Call once a refresh.
     func update() {
         let gamepads = GCController.controllers().filter { $0.extendedGamepad != nil }
+        if let capture {
+            for controller in gamepads {
+                if let input = latched[ObjectIdentifier(controller)]?.first {
+                    capture(controller, input)
+                    break
+                }
+            }
+        }
         var states: [(port: Int, state: State, connected: Bool)] = []
         if separatePorts {
             assignPorts(gamepads)
@@ -180,7 +195,9 @@ final class Controllers {
             }
             let pressed = element.isPressed || caught.contains(input)
             let value = caught.contains(input) ? 1 : element.value
-            switch profile.target(input) {
+            // In the menus the buttons are always the console's, so none that's
+            // rebound is missed there.
+            switch FrontlineIsPlaying() ? profile.target(input) : input.defaultTarget {
             case .nothing:
                 break
             case .button(FrontlineButtonL):

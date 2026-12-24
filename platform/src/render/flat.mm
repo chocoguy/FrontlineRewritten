@@ -145,6 +145,12 @@ FlatUniforms FlatUniformsFor(const float view[3][4], uint32_t* fog) {
     return u;
 }
 
+void FlatMaterialIs(SceneMaterial material, int bright) {
+    material.bright = (uint32_t)bright;
+    g_materials.push_back(material);
+    g_bicubic = false;
+}
+
 }  // namespace frontline::render
 
 using namespace frontline;

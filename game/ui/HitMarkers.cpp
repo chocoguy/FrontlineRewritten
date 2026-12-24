@@ -2,8 +2,8 @@
 // docs/port/regen-health-plan.md, "Hit markers").
 //
 // The compass's own hit markers (UserInterface::DrawHitStatus) only say
-// front, right, back or left, and go with the compass when the HUD setting
-// hides it. These replace them then: each hit leaves a red arc on a ring
+// front, right, back or left, and single player has no compass. These replace
+// them: each hit leaves a red arc on a ring
 // around the crosshair, in the direction it came from, measured clockwise
 // from where the player looks (ahead at the top). The source is kept as a
 // point in the world, so the arc swings round as the player turns. An arc
@@ -21,8 +21,7 @@
 //   the HUD (0x6F), on a ring outside the grenade markers'. Coordinates are
 //   the 2D's 640 x 448, centred in widescreen.
 //
-// Switches: the HUD setting (NativeShowCompass(), FRONTLINE_COMPASS=0|1);
-// FRONTLINE_HIT_TRACE=1 logs each hit and where it came from;
+// Switches: FRONTLINE_HIT_TRACE=1 logs each hit and where it came from;
 // FRONTLINE_HIT_TEST=<s>:<degrees>,... makes a hit `s` seconds into the stage
 // from `degrees` clockwise of the view, 15 away, for checking headless.
 
@@ -54,9 +53,6 @@ const float kHold = 0.6f;          // s at full strength
 const float kFade = 1.4f;          // s fading out after that
 const float kMerge = 0.35f;        // radians: closer hits share an arc
 const float kUnseenRange = 20.0f;  // a hit with no source is taken from this far back along its path
-// 2D units aren't square: 640 x 448 fills a 4:3 picture, so a unit is
-// 0.933 times as wide as it is tall. Widths are divided by this.
-const float kUnitAspect = (448.0f * 4.0f / 3.0f) / 640.0f;
 const float kFrame = 1.0f / 60.0f;  // the UI updates once a game frame
 
 const int kMaxMarkers = 8;
@@ -72,7 +68,7 @@ CSprite* s_arc;
 // so each arc drawn has its own.
 _spritepolyvert s_verts[kMaxMarkers][4];
 
-bool On() { return !g_bInMultiplayerMode && NativeShowCompass() == 0; }
+bool On() { return !g_bInMultiplayerMode; }
 
 float Clamp01(float x) { return x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x; }
 
@@ -140,13 +136,13 @@ void DrawArc(_spritepolyvert* v, float angle, u8 alpha) {
     float h = kArcWidth * kTexHeight / kTexWidth;
     // The texture's middle row sits half its height inside the ring's top.
     float c = kRing - 0.5f * h + 7.0f * kArcWidth / kTexWidth;
-    float cx = 320.0f + ux * c / kUnitAspect;
+    float cx = 320.0f + ux * c;
     float cy = 224.0f + uy * c;
     const float corners[4][4] = {{-0.5f, -0.5f, 0, 0}, {0.5f, -0.5f, 1, 0}, {0.5f, 0.5f, 1, 1}, {-0.5f, 0.5f, 0, 1}};
     for (int i = 0; i < 4; i++) {
         float lx = corners[i][0] * w;
         float ly = corners[i][1] * h;
-        float x = cx + (lx * rx - ly * ux) / kUnitAspect;
+        float x = cx + lx * rx - ly * ux;
         float y = cy + (lx * ry - ly * uy);
         v[i].x = x * g_screen.m_widthScale;
         v[i].y = y * g_screen.m_heightScale;

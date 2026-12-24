@@ -1,11 +1,9 @@
-// Screens made only of text and button glyphs (the Save and Load screens,
-// ui/SaveScreens.h).
+// Screens made only of text and button glyphs (ui/OwnScreens.h), on the paper of
+// the disc's difficulty screen.
 //
 // A screen says what's on it, as styled lines at places on the menus' 640 x 448
-// screen (TextScreen), and never how text is drawn: that's a TextPainter's.
-// Today's draws with the disc's menu fonts and button icons. GR8's CoreText
-// text is another TextPainter, and the screens don't change: sizes come from
-// Measure and LineHeight, never from a font's own numbers.
+// screen (TextScreen), and never how text is drawn: that's a TextPainter's. Sizes
+// come from Measure and LineHeight, never from a font's own numbers.
 //
 // Filling a TextScreen is part of the update; Draw only reads it
 // (docs/architecture/0005).
@@ -18,6 +16,9 @@ enum Style {
     STYLE_TITLE,
     STYLE_ROW,
     STYLE_DETAIL,  // under a row, and the hints
+    // Placed by the line they stand on, not by its top:
+    STYLE_LABEL,  // the journals' titles and buttons
+    STYLE_PAGE,   // their text, as large as SetPageSize says
     NUM_STYLES,
 };
 
@@ -45,10 +46,19 @@ enum Glyph {
 
 const float SCREEN_WIDTH = 640.0f;
 const float SCREEN_HEIGHT = 448.0f;
+// The paper on it.
+const float PAPER_LEFT = 66.0f, PAPER_RIGHT = 536.0f, PAPER_MIDDLE = 294.0f;
+// The size of the journals' text in the mockup.
+const float PAGE_TEXT = 22.4f;
 
-// Draws text and glyphs. Text is the game's Latin-1; y is a line's top.
+// Draws text and glyphs. Text is the game's Latin-1; y is a line's top (but for
+// STYLE_LABEL and STYLE_PAGE).
 class TextPainter {
 public:
+    virtual void DrawPaper() = 0;
+    virtual void SetPageSize(float em) = 0;
+    // Where a line of `text` from `from` ends (CFont::Break).
+    virtual int Break(Style style, const char* text, int from, float room) = 0;
     virtual float LineHeight(Style style) = 0;
     virtual float Measure(Style style, const char* text) = 0;
     virtual void Draw(Style style, Tint tint, float x, float y, const char* text) = 0;
@@ -67,16 +77,21 @@ public:
     void Text(Style style, Tint tint, Align align, float x, float y, const char* text, float maxWidth = 0.0f);
     // A button and what it does, on the row of them along the bottom.
     void Hint(Glyph glyph, const char* text);
+    // One at a place of its own: its text starts at `x`, the glyph before it.
+    void Button(Glyph glyph, float x, float y, const char* text);
+    void SetPageSize(float em) { m_pageSize = em; }
 
     void Draw(TextPainter& painter) const;
 
+    enum { MAX_LINES = 128, MAX_HINTS = 5, MAX_TEXT = 128 };
+
 private:
-    enum { MAX_LINES = 128, MAX_HINTS = 5, MAX_TEXT = 96 };
     struct Line {
         Style style;
         Tint tint;
         Align align;
         float x, y, maxWidth;
+        int glyph;  // or NUM_GLYPHS
         char text[MAX_TEXT];
     };
     struct ButtonHint {
@@ -87,9 +102,10 @@ private:
     ButtonHint m_hints[MAX_HINTS];
     int m_numLines = 0;
     int m_numHints = 0;
+    float m_pageSize = PAGE_TEXT;
 };
 
-// The painter with the shell's fonts and icons, made the first time (it reads
+// The painter with the shell's fonts, icons and paper, made the first time (it reads
 // them from the shell's big file). ClosePainter frees it with the shell.
 TextPainter& ShellPainter();
 void ClosePainter();

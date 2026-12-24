@@ -559,7 +559,7 @@ int UISInternalLoadScreen(UISInfo_t* info, unsigned short group, unsigned short 
     if (index < info->numScreens) {
         return 0;
     }
-    if (savescreens::Take(info, group, screen)) {
+    if (ownscreens::Take(info, group, screen)) {
         return 0;
     }
     UISScrData_t* data = (UISScrData_t*)info->loadScreen(group, screen);

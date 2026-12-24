@@ -13,6 +13,7 @@
 #include "audio/Sound.h"
 #include "world/LevelFile.h"
 #include "ui/studio/UISTypes.h"
+#include "frontline/controls.h"
 #include "frontline/hooks.h"
 #include "frontline/save.h"
 
@@ -341,7 +342,9 @@ void GameMessage(unsigned long message, unsigned short, unsigned short, unsigned
         result[0].value = (g_Shell.field_0x218 >> 5) & 1;
         break;
     case 0x1B5:
-        result[0].value = (g_Shell.field_0x218 >> 6) & 1;
+        // Whether a layout was chosen, or a new game asks for one. There are none
+        // with the controls screen (ui/ControlsScreen.h).
+        result[0].value = NativeControlsReady() || ((g_Shell.field_0x218 >> 6) & 1);
         break;
     case 0x212: {
         u32 id = GMParam(params, 0);

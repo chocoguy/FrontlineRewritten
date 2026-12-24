@@ -89,6 +89,7 @@ Every single-player stage's maximum health is 100. Any hit restarts the delay, s
 - `CSprite::DrawPolyNoTex` can't be used for this: its bin's `Link` is empty, so it draws nothing.
 
 ### Hiding the compass (added after GP12, 2026-12-13)
+- **Gone since 2026-12-24** ([menu-plan.md](menu-plan.md), UI3): single player has no compass, and the hit markers below always show. What follows is how it was.
 - **What it does:** a separate Rewritten setting, "Compass and health meter" (on by default), at the user's request. Off hides the compass with the health meter and the hit-direction markers around it. The hit markers sit on the compass, so they go with it, and the screen-space hit markers below replace them.
 - **What's left:** the red vignette is the only health display. The low-health heartbeat rumble (`UserInterface::Update`) still runs.
 - **Wiring:** `g_showCompass` and `NativeShowCompass()` in `platform/src/settings.cpp`, always 1 in Classic. `FRONTLINE_COMPASS=0|1` overrides it.

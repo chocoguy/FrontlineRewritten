@@ -14,6 +14,7 @@
 #include <cstring>
 #include <initializer_list>
 
+#include "controls.h"
 #include "frontline/platform.h"
 #include "frontline/hooks.h"
 #include "types.h"
@@ -66,6 +67,7 @@ int main(int argc, char** argv) {
     if (gameMain == nullptr) {
         return 1;
     }
+    StartControls();
     frontline::StartGame(gameMain);
     if (const char* rate = std::getenv("FRONTLINE_DISPLAY_RATE")) {
         frontline::StartOffscreenDisplay(std::atof(rate));
@@ -91,6 +93,7 @@ int main(int argc, char** argv) {
         for (int tick = 0; tick < 10; tick++) {
             usleep(100000);
             const double now = i - 1 + (tick + 1) / 10.0;
+            UpdateControls(now);
             if (offerExit && frontline::TakeExitGameRequest()) {
                 const bool stopped = frontline::StopGame();
                 std::fprintf(stderr, "[headless] %.1f s: exit game: %s\n", now, stopped ? "stopped" : "still running");

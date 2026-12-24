@@ -25,6 +25,15 @@
 // upscale.jsonl logs (from tools/upscale_textures.py) are used, which cover
 // only what the upscaler wrote.
 //
+// The loading screens, the victory and return screens and the briefings' slides
+// are never replaced (StaysAsItIs).
+//
+// Our own pictures (content/hud: the logo and the ammo's) come before all of
+// those and are always on: the game's look, not a replacement to compare.
+// content/hud/overrides.json says which texture each stands for, so they need
+// neither the dump nor its paths. They have shapes of their own, and are fitted
+// into the texture's (Fit).
+//
 // FRONTLINE_TEXTURES_TRACE=1 prints each replacement as it loads.
 #include "replace.h"
 
@@ -35,6 +44,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -48,6 +58,7 @@
 #define BOOL FRONTLINE_GAME_BOOL
 #include "frontline/platform.h"
 #include "os/os_internal.h"
+#include "overlay.h"
 #undef BOOL
 #include "texture_decode.h"
 
@@ -61,6 +72,16 @@ std::unordered_map<uint64_t, std::string> s_paths;  // content key -> PNG
 std::unordered_set<uint64_t> s_shapes;
 bool s_shapeFilter;
 std::atomic<bool> s_on{true};
+
+// Our own pictures, by the content key of the texture each stands for, and
+// those textures' shapes.
+struct Picture {
+    std::string path;
+    uint32_t width, height;          // the texture's
+    uint32_t shownWidth, shownHeight;  // the picture's own
+};
+std::unordered_map<uint64_t, Picture> s_pictures;
+std::unordered_set<uint64_t> s_pictureShapes;
 bool s_trace;
 
 uint64_t ShapeKey(uint32_t shapeFormat, uint32_t width, uint32_t height) {
@@ -151,6 +172,21 @@ uint64_t ParseKey(NSString* hex) {
     return hex != nil ? std::strtoull(hex.UTF8String, nullptr, 16) : 0;
 }
 
+// The shape file format a texture's name in index.json stands for; 0 for others.
+uint32_t FormatNamed(NSString* name) {
+    static NSDictionary* const kFormats = @{@"RGB565": @0x14, @"RGBA8": @0x16, @"C4": @0x18, @"C8": @0x19,
+                                            @"CMPR": @0x1E};
+    return [name isKindOfClass:NSString.class] ? [kFormats[name] unsignedIntValue] : 0;
+}
+
+// Whether the texture at this path of the dump is left as the disc has it: the
+// full-screen pictures with text painted in them, which nothing makes sharper.
+bool StaysAsItIs(const std::string& path) {
+    auto starts = [&](const char* with) { return path.rfind(with, 0) == 0; };
+    return starts("DATA/LOADING/") || starts("DATA/SHELL/slides.viv/slide") || starts("DATA/vict") ||
+           starts("DATA/Victory.") || starts("DATA/return.") || starts("DATA/defeat.") || starts("DATA/final.");
+}
+
 // For each texture the dump lists, the first folder with its PNG.
 void LoadFromIndex(const std::string& indexPath, const std::vector<std::string>& folders) {
     std::vector<std::unordered_set<std::string>> pngs;
@@ -165,20 +201,20 @@ void LoadFromIndex(const std::string& indexPath, const std::vector<std::string>&
             std::fprintf(stderr, "frontline: textures: can't read %s\n", indexPath.c_str());
             return;
         }
-        static NSDictionary* const kFormats = @{@"RGB565": @0x14, @"RGBA8": @0x16, @"C4": @0x18, @"C8": @0x19,
-                                                @"CMPR": @0x1E};
         for (NSDictionary* t in textures) {
             NSString* png = t[@"png"];
             if (![png isKindOfClass:NSString.class]) {
                 continue;
             }
             const std::string relative = png.UTF8String;
+            if (StaysAsItIs(relative)) {
+                continue;
+            }
             for (size_t f = 0; f < folders.size(); f++) {
                 if (pngs[f].count(relative) != 0) {
                     const uint64_t key = ParseKey(t[@"hash"]);
                     if (key != 0 && s_paths.emplace(key, folders[f] + "/" + relative).second) {
-                        NSNumber* format = kFormats[t[@"format"]];
-                        s_shapes.insert(ShapeKey(format.unsignedIntValue, [t[@"width"] unsignedIntValue],
+                        s_shapes.insert(ShapeKey(FormatNamed(t[@"format"]), [t[@"width"] unsignedIntValue],
                                                  [t[@"height"] unsignedIntValue]));
                     }
                     break;
@@ -207,6 +243,9 @@ void LoadFromLogs(const std::vector<std::string>& folders) {
                     if (![entry isKindOfClass:NSDictionary.class] || ![entry[@"png"] isKindOfClass:NSString.class]) {
                         continue;
                     }
+                    if (StaysAsItIs([entry[@"png"] UTF8String])) {
+                        continue;
+                    }
                     const std::string path = folder + "/" + [entry[@"png"] UTF8String];
                     const uint64_t key = ParseKey(entry[@"hash"]);
                     if (key != 0 && s_paths.count(key) == 0 && std::filesystem::is_regular_file(path, error)) {
@@ -218,9 +257,106 @@ void LoadFromLogs(const std::vector<std::string>& folders) {
     }
 }
 
+// A picture's size, without decoding it.
+bool PictureSize(const std::string& path, uint32_t* width, uint32_t* height) {
+    CGImageSourceRef source =
+        CGImageSourceCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:@(path.c_str())], nullptr);
+    NSDictionary* properties =
+        source != nullptr ? CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, 0, nullptr)) : nil;
+    if (source != nullptr) {
+        CFRelease(source);
+    }
+    *width = [properties[(id)kCGImagePropertyPixelWidth] unsignedIntValue];
+    *height = [properties[(id)kCGImagePropertyPixelHeight] unsignedIntValue];
+    return *width != 0 && *height != 0;
+}
+
+// Our own pictures: overrides.json, and the PNGs beside it.
+void LoadPictures() {
+    const std::string path = overlay::ContentReadPath("../hud/overrides.json");
+    if (path.empty()) {
+        return;
+    }
+    @autoreleasepool {
+        NSData* data = [NSData dataWithContentsOfFile:@(path.c_str())];
+        NSDictionary* file = data != nil ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+        NSArray* pictures = [file isKindOfClass:NSDictionary.class] ? file[@"pictures"] : nil;
+        if (![pictures isKindOfClass:NSArray.class]) {
+            std::fprintf(stderr, "frontline: textures: can't read %s\n", path.c_str());
+            return;
+        }
+        for (NSDictionary* p in pictures) {
+            if (![p isKindOfClass:NSDictionary.class] || ![p[@"hash"] isKindOfClass:NSString.class] ||
+                ![p[@"png"] isKindOfClass:NSString.class] || ![p[@"width"] isKindOfClass:NSNumber.class] ||
+                ![p[@"height"] isKindOfClass:NSNumber.class]) {
+                std::fprintf(stderr, "frontline: textures: an entry of %s has something missing\n", path.c_str());
+                continue;
+            }
+            const uint32_t format = FormatNamed(p[@"format"]);
+            const uint32_t width = [p[@"width"] unsignedIntValue], height = [p[@"height"] unsignedIntValue];
+            const uint64_t key = ParseKey(p[@"hash"]);
+            const std::string png =
+                std::filesystem::path(path).replace_filename([p[@"png"] UTF8String]).string();
+            std::error_code error;
+            if (key == 0 || format == 0 || width == 0 || height == 0 ||
+                !std::filesystem::is_regular_file(png, error)) {
+                std::fprintf(stderr, "frontline: textures: no picture %s\n", png.c_str());
+                continue;
+            }
+            uint32_t shownWidth = 0, shownHeight = 0;
+            if (!PictureSize(png, &shownWidth, &shownHeight)) {
+                std::fprintf(stderr, "frontline: textures: can't read %s\n", png.c_str());
+                continue;
+            }
+            s_pictures[key] = {png, width, height, shownWidth, shownHeight};
+            s_pictureShapes.insert(ShapeKey(format, width, height));
+        }
+    }
+}
+
+// The size of the clear picture ours is put in the middle of: its texture's shape,
+// so it's drawn whole and unstretched. (The console's pixels are square: its 448
+// lines are the middle of 480.) The clear edge all round (a fiftieth) keeps the
+// filter from smearing what's at the picture's own.
+void FittedSize(const Picture& picture, uint32_t* width, uint32_t* height) {
+    const float shape = (float)picture.width / picture.height;
+    const uint32_t w = picture.shownWidth, h = picture.shownHeight, edge = std::max(2u, std::max(w, h) / 50);
+    *width = w + 2 * edge;
+    *height = h + 2 * edge;
+    if (*width < *height * shape) {
+        *width = (uint32_t)std::lround(*height * shape);
+    } else {
+        *height = (uint32_t)std::lround(*width / shape);
+    }
+}
+
+void Fit(const Picture& picture, uint32_t* width, uint32_t* height, std::vector<uint8_t>& rgba) {
+    const uint32_t w = *width, h = *height;
+    uint32_t outW, outH;
+    FittedSize(picture, &outW, &outH);
+    std::vector<uint8_t> out((size_t)outW * outH * 4 * 2, 0);
+    const uint32_t left = (outW - w) / 2, top = (outH - h) / 2;
+    for (uint32_t y = 0; y < outH; y++) {
+        // (The clear part takes the colors beside it, which the filter mixes in.)
+        const uint8_t* from = rgba.data() + (size_t)std::clamp((int)y - (int)top, 0, (int)h - 1) * w * 4;
+        uint8_t* to = out.data() + (size_t)y * outW * 4;
+        for (uint32_t x = 0; x < outW; x++, to += 4) {
+            const int at = (int)x - (int)left;
+            std::memcpy(to, from + (size_t)std::clamp(at, 0, (int)w - 1) * 4, 4);
+            if (y < top || y >= top + h || at < 0 || at >= (int)w) {
+                to[3] = 0;
+            }
+        }
+    }
+    rgba = std::move(out);
+    *width = outW;
+    *height = outH;
+}
+
 void Load() {
     const char* trace = std::getenv("FRONTLINE_TEXTURES_TRACE");
     s_trace = trace != nullptr && std::atoi(trace) != 0;
+    LoadPictures();
     const std::vector<std::string> folders = Folders();
     if (folders.empty()) {
         return;
@@ -374,6 +510,16 @@ uint64_t ReplacementFor(uint32_t format, uint32_t width, uint32_t height, const 
     return s_paths.count(key) != 0 ? key : 0;
 }
 
+uint64_t PictureFor(uint32_t format, uint32_t width, uint32_t height, const uint8_t* texels, const uint8_t* palette,
+                    uint32_t tlutFormat) {
+    EnsureLoaded();
+    if (s_pictureShapes.count(ShapeKey(ShapeFormat(format), width, height)) == 0) {
+        return 0;
+    }
+    const uint64_t key = ContentKey(format, width, height, texels, palette, tlutFormat);
+    return s_pictures.count(key) != 0 ? key : 0;
+}
+
 // (`source` is let go.)
 static bool Decoded(CGImageSourceRef source, const char* name, uint32_t* width, uint32_t* height,
                     std::vector<uint8_t>& rgba) {
@@ -411,6 +557,32 @@ bool ReadPicture(const std::vector<uint8_t>& file, const char* name, uint32_t* w
         NSData* data = [NSData dataWithBytes:file.data() length:file.size()];
         return Decoded(CGImageSourceCreateWithData((__bridge CFDataRef)data, nullptr), name, width, height, rgba);
     }
+}
+
+bool PictureSeen(uint64_t key, float* across, float* down) {
+    const auto it = s_pictures.find(key);
+    if (it == s_pictures.end()) {
+        return false;
+    }
+    uint32_t width, height;
+    FittedSize(it->second, &width, &height);
+    *across = (float)it->second.shownWidth / width;
+    *down = (float)it->second.shownHeight / height;
+    return true;
+}
+
+bool LoadPicture(uint64_t key, uint32_t* width, uint32_t* height, std::vector<uint8_t>& rgba) {
+    const auto it = s_pictures.find(key);
+    if (it == s_pictures.end() || !ReadPicture(it->second.path, width, height, rgba) ||
+        *width != it->second.shownWidth || *height != it->second.shownHeight) {
+        return false;
+    }
+    Fit(it->second, width, height, rgba);
+    if (s_trace) {
+        std::fprintf(stderr, "frontline: texture %016llx -> %s (%ux%u)\n", (unsigned long long)key,
+                     it->second.path.c_str(), *width, *height);
+    }
+    return true;
 }
 
 bool LoadReplacement(uint64_t key, uint32_t* width, uint32_t* height, std::vector<uint8_t>& rgba) {

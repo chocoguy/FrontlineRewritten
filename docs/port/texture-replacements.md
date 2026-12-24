@@ -1,6 +1,6 @@
 # Texture replacements
 
-PNGs that stand in for the disc's textures, at any size. Built 2026-12-19: the loader is `platform/src/gx/gx_replace.mm`, hooked into `Texture()` in `gx_metal.mm`.
+PNGs that stand in for the disc's textures, at any size. Built 2026-12-19: the loader is `platform/src/render/replace.mm`, hooked into `Texture()` in `textures.mm`.
 
 ## The pipeline
 
@@ -18,6 +18,8 @@ By what it is, not where it sits. When the game decodes a texture, the loader co
 - A texture redrawn often (contents changed within 120 frame copies of its last decode) isn't looked up again, so render targets aren't hashed every frame.
 - Replacements are made into GPU textures (RGBA8, with coverage-preserving mipmaps if the original gets them) once per level, shared by every copy, and freed at the level change (`ResetGx`).
 - Bicubic filtering uses the replacement's own size; texture coordinates keep the game's.
+- The loading, victory and return screens and the briefings' slides are never replaced (`StaysAsItIs`).
+- Our own logo and ammo icons (`content/hud/overrides.json`) come before any replacement and are always on: see [menu-plan.md](menu-plan.md), UI2.
 
 ## Folders
 

@@ -161,11 +161,6 @@ void SetSlamFire(bool on);
 // stage's start (FRONTLINE_CARROT_RIFLE=0|1 overrides it).
 void SetCarrotRifle(bool on);
 
-// The HUD: whether the compass, with the health meter and hit markers around
-// it, is drawn (shown unless turned off). It can change while the game runs
-// (FRONTLINE_COMPASS=0|1 overrides it).
-void SetShowCompass(bool on);
-
 // Mods (frontline/mods.h, platform/src/mods.cpp): the catalog, by NATIVE_MOD_*
 // (a key the app keeps the choice under, a title and a sentence), and which
 // are on. The choice can change at any time; the game takes it as each level
@@ -231,6 +226,24 @@ void SetPadActions(int port, uint32_t held);
 // none of its keys' actions.
 bool TextEntryActive();
 void TypeText(const char* utf8);
+
+// The controls screen (frontline/controls.h): the app hands over each device's
+// controls (NATIVE_DEVICE_*) whenever they change, UTF-8, and none for a device that
+// isn't there. It takes what the screen asks once a refresh, and says when what it
+// was asked to wait for (kAsk) came or was given up, with a note for the player or "".
+struct ControlText {
+    const char* name;
+    const char* bound[2];
+};
+struct ControlRequest {
+    enum Kind { kAsk, kCancel, kClear, kReset, kInvertMouse } kind;
+    int device, row, slot;
+    bool on;
+};
+void SetControls(int device, const ControlText* controls, int count);
+void SetMouseInverted(bool on);
+bool TakeControlRequest(ControlRequest* request);
+void ControlDone(const char* note);
 
 // What the keys bound to an action are called (NATIVE_LABEL_* in
 // frontline/hooks.h), for the on-screen controls. Set before the game starts.

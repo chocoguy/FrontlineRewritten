@@ -206,11 +206,15 @@ set(FRONTLINE_GAME_SOURCES
     ui/Pause.cpp
     ui/PopUpMessage.cpp
     ui/Prompts.cpp
+    ui/ControlsScreen.cpp
+    ui/JournalScreen.cpp
+    ui/OwnScreens.cpp
     ui/SaveScreens.cpp
     ui/ShellMenu.cpp
     ui/TextOverrides.cpp
     ui/TextScreen.cpp
     ui/UserInterface.cpp
+    ui/SubtitleLog.cpp
     ui/UserMessages.cpp
     # ui/studio/
     ui/studio/ExportDefs.cpp

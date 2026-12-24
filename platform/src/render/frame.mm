@@ -27,6 +27,7 @@
 #include "frontline/hooks.h"
 #include "frontline/platform.h"
 #include "frontline/scene.h"
+#include "letters.h"
 #include "mode.h"
 #include "objects.h"
 #include "os/os_internal.h"
@@ -623,6 +624,7 @@ void frontline::os::ResetRenderer() {
     ResetSky();
     ResetWater();
     ResetTextures();
+    ResetLetters();
     ResetWorld();
     ResetObjects();
     g_view = {.viewport = {0, 0, 640, 448}, .scissor = {0, 0, 640, 448}};

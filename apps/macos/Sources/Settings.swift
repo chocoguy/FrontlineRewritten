@@ -22,7 +22,6 @@ struct SettingsView: View {
     @AppStorage(Settings.fullAutoSpringfield) private var fullAutoSpringfield = false
     @AppStorage(Settings.slamFire) private var slamFire = false
     @AppStorage(Settings.carrotRifle) private var carrotRifle = false
-    @AppStorage(Settings.showCompass) private var showCompass = true
     @AppStorage(Settings.widescreen) private var widescreen = false
     @State private var showingPadBindings = false
 
@@ -40,9 +39,6 @@ struct SettingsView: View {
                     Text("110°")
                 }
                 Text(fieldOfViewNote).foregroundStyle(.secondary)
-                Toggle("Compass and health meter", isOn: $showCompass)
-                Text("Off hides the compass and its health meter; hits then show as red arcs around the crosshair, pointing where they came from.")
-                    .foregroundStyle(.secondary)
             }
             Section("Weapons") {
                 Toggle("Full Auto Springfield", isOn: $fullAutoSpringfield)

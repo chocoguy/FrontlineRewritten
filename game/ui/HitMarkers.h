@@ -2,14 +2,13 @@
 // game/ui/HitMarkers.cpp. The design is in
 // docs/port/regen-health-plan.md ("Hit markers").
 //
-// With the compass hidden (NativeShowCompass() off), its hit markers go with
-// it, so these take their place: a red arc on a ring around the crosshair,
+// Single player has no compass, and so none of its hit markers. These take
+// their place: a red arc on a ring around the crosshair,
 // pointing where each hit came from. The point is kept in the world, so the
 // arc turns as the player turns. Hits from about the same direction share
 // one arc. Single player only.
 //
-// Every hook does nothing unless the markers are on (Rewritten, single
-// player, compass hidden).
+// Every hook does nothing in multiplayer.
 #ifndef _NATIVE_HIT_MARKERS_H_
 #define _NATIVE_HIT_MARKERS_H_
 

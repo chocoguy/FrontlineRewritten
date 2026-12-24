@@ -16,6 +16,7 @@ final class Renderer: NSObject {
 
     let input = Input()
     private let controllers = Controllers()
+    private lazy var controls = ControlsLink(controllers)
     private weak var view: GameSurfaceView?
     private var inputLink: CADisplayLink?
     private var presenter: Presenter?
@@ -42,6 +43,8 @@ final class Renderer: NSObject {
     }
 
     @objc private func step(_ link: CADisplayLink) {
+        controls.update()
+        input.settingControl = controls.takesKeys
         if let view {
             // The level editor's overlay, while it shows, has the keyboard and
             // mouse (development builds only): the game gets neither.

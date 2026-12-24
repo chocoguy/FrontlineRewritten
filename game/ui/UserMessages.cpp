@@ -8,11 +8,11 @@
 #include "player/PlayerObject.h"
 #include "ui/Pause.h"
 #include "ui/ShellMenu.h"
+#include "ui/SubtitleLog.h"
 #include "world/LevelFile.h"
 #include "core/Memory.h"
 #include "core/Main.h"
 #include "ea/sys/font.h"
-#include "dwi/list.h"
 #include "frontline/hooks.h"
 
 #include <string.h>
@@ -20,8 +20,6 @@
 void DebugMsg(const char*, ...);
 
 CUserMessageTable umTable;
-dwi::list<QueuedSubtitle> g_subtitle_queue;
-bool g_subtitle_queue_initialized;
 
 // Messages per placement (two in multiplayer).
 static int POPUPS_IN_SECTION = PUM_SLOTS;
@@ -104,115 +102,6 @@ CUserMessageTable::CUserMessageTable() {
     m_count = 0;
 }
 
-static inline void QueueSubtitle(const char* text, int length, float time, const CColor& color, bool whole) {
-    QueuedSubtitle s;
-    memset(s.m_text, 0, sizeof(s.m_text));
-    if (whole) {
-        strcpy(s.m_text, text);
-    } else {
-        strncpy(s.m_text, text, length);
-    }
-    s.m_time = time;
-    s.m_color = color;
-    s.m_delay = 0.0f;
-    g_subtitle_queue.push_back(s);
-}
-
-// Replaces the queued subtitles with `text`, broken into lines of about
-// 25 characters (at spaces, up to 29). Each line shows for `time` seconds
-// (at least 1.5 per line); four lines show at once, the next four after.
-void DisplaySubtitle(const char* text, float time, CColor color) {
-    if (const char* replaced = NativeTextSubtitle(g_Shell.Get_currentMission(), g_Shell.Get_currentStage(), text)) {
-        text = replaced;  // Rewritten's text overrides ("" hides the line)
-        if (*text == 0) {
-            return;
-        }
-    }
-    int length = strlen(text);
-    s8 lines = 0;
-    if (!g_subtitle_queue_initialized) {
-        g_subtitle_queue.reserve(0x14, "Subtitle Queue");
-        g_subtitle_queue_initialized = 1;
-    }
-    g_subtitle_queue.clear();
-    while (length > 0x19) {
-        const char* end = text;
-        while (end - text <= 0x19) {
-            const char* space = strchr(end, ' ');
-            if (space != NULL) {
-                space++;
-                if (space - text > 0x1D) {
-                    break;
-                }
-                end = space;
-            } else {
-                if (length <= 0x1D) {
-                    end = text + length;
-                }
-                break;
-            }
-        }
-        QueueSubtitle(text, end - text, time, color, false);
-        while (*end == ' ') {
-            end++;
-        }
-        text = end;
-        length = strlen(end);
-        lines++;
-    }
-    if (length > 0) {
-        QueueSubtitle(text, 0, time, color, true);
-        lines++;
-    }
-    float least = 1.5f * lines;
-    if (time < least) {
-        time = least;
-    }
-    if (lines >= 4) {
-        time /= (float)(lines / 4);
-    }
-    int i = 0;
-    for (dwi::list<QueuedSubtitle>::node* n = g_subtitle_queue.begin(); n != g_subtitle_queue.end(); n = n->next) {
-        n->value.m_time = time;
-        n->value.m_delay = ((float)(i++ / 4) * time) / 0.016683351f;
-    }
-}
-
-// Shows the queued subtitles whose delay is up (`dt` frames).
-void UpdateSubtitles(float dt) {
-    if (!g_subtitle_queue_initialized) {
-        g_subtitle_queue.reserve(0x14, "Subtitle queue");
-        g_subtitle_queue_initialized = 1;
-    }
-    dwi::list<QueuedSubtitle>::node* n = g_subtitle_queue.begin();
-    while (n != g_subtitle_queue.end()) {
-        if (n->value.m_delay <= dt) {
-            CColor c = n->value.m_color;
-            g_pPopUpMessageHandler[0]->AddPopUpMessage(n->value.m_text, PUM_PLACE_SUBTITLE,
-                                                       140.0f * g_screen.m_widthScale,
-                                                       402.0f * g_screen.m_heightScale, 1, n->value.m_time, 0x16,
-                                                       c.r, c.g, c.b, c.a);
-            dwi::list<QueuedSubtitle>::node* next = n->next;
-            g_subtitle_queue.erase(n);
-            n = next;
-        } else {
-            n->value.m_delay -= dt;
-            n = n->next;
-        }
-    }
-}
-
-void ClearSubtitles() {
-    if (g_subtitle_queue_initialized) {
-        g_subtitle_queue.clear();
-    }
-    if (g_pPopUpMessageHandler[0] != NULL) {
-        for (PopUpMessage& m : g_pPopUpMessageHandler[0]->m_messages[PUM_PLACE_SUBTITLE]) {
-            m.Reset();
-        }
-    }
-}
-
 void PromptUserMessage(char* text, PopUpMessageHandler* handler, PopUpMessage* message) {
     u8 b = message->Get_b();
     u8 g = message->Get_g();
@@ -284,7 +173,6 @@ void PopUpMessageHandler::AddPopUpMessage(char* text, unsigned char placement, u
                 }
             }
             break;
-        case PUM_PLACE_SUBTITLE:
         case PUM_PLACE_LOWER:
             m = section + 1;
             for (i = 1; i < POPUPS_IN_SECTION; i++, m++) {
@@ -341,12 +229,6 @@ found:
         m->Set_top(144.0f * g_screen.m_heightScale);
         m->Set_bottom(120.0f * g_screen.m_heightScale);
         m->Set_placement(PUM_PLACE_MIDDLE);
-        break;
-    case PUM_PLACE_SUBTITLE:
-        m->Set_screenLocs(140.0f * g_screen.m_widthScale, 402.0f * g_screen.m_heightScale);
-        m->Set_top(402.0f * g_screen.m_heightScale);
-        m->Set_bottom(426.0f * g_screen.m_heightScale);
-        m->Set_placement(PUM_PLACE_SUBTITLE);
         break;
     case PUM_PLACE_LOWER:
         m->Set_screenLocs(0x80, 296.0f * g_screen.m_heightScale);
@@ -406,8 +288,6 @@ void PopUpMessageHandler::Update(float dt) {
 void PopUpMessageHandler::Draw() {
     float left = 0.0f;
     float right = (float)g_screen.GetWidth();
-    float subTop = 322.0f * g_screen.m_heightScale;
-    float subBottom = 448.0f * g_screen.m_heightScale;
     CScreen* screen = CScreen::GetCurrent();
     int screenW = screen->GetWidth();
     int screenH = screen->GetHeight();
@@ -420,9 +300,6 @@ void PopUpMessageHandler::Draw() {
         float x0 = (float)screenW * g_viewport.m_left;
         left = 10.0f * vpWidth + x0;
         right = (right - 10.0f) * vpWidth + x0;
-        float y0 = (float)screenH * g_viewport.m_top;
-        subTop = subTop * vpHeight + y0;
-        subBottom = subBottom * vpHeight + y0;
     }
     switch (g_NumPlayers) {
     case 1:
@@ -461,25 +338,6 @@ void PopUpMessageHandler::Draw() {
             v[3].y += g_viewport.m_top * (float)g_screen.GetHeight() - (float)unused;
             m_pBack->DrawPoly(v, 4, (CSprite::EPolyPrimType)5);
         }
-        // Behind the subtitles (single player, HUD not hidden).
-        if (CountShowing(m_messages[PUM_PLACE_SUBTITLE]) > 0 && !g_scene.GetPlayer(0)->m_ui.m_letterbox &&
-            !g_bInMultiplayerMode) {
-            _spritepolyvert v[4] = {
-                PUM_BACK_VERT(0.0f, 0.0f),
-                PUM_BACK_VERT(1.0f, 0.0f),
-                PUM_BACK_VERT(1.0f, 1.0f),
-                PUM_BACK_VERT(0.0f, 1.0f),
-            };
-            v[0].x = left;
-            v[0].y = subTop;
-            v[1].x = right;
-            v[1].y = subTop;
-            v[2].x = right;
-            v[2].y = subBottom;
-            v[3].x = left;
-            v[3].y = subBottom;
-            m_pSubtitleBack->DrawPoly(v, 4, (CSprite::EPolyPrimType)5);
-        }
     }
 
     // The newest top message (the highest) is drawn brighter.
@@ -510,12 +368,6 @@ void PopUpMessageHandler::Draw() {
                 if (!m_show) {
                     break;
                 }
-                if (place == PUM_PLACE_SUBTITLE) {
-                    float x = (float)m->Get_screenLocX();
-                    m_pSubtitleFont->SetColor(CColor(0xFF, 0xFF, 0xFF, m->Get_a()));
-                    m_pSubtitleFont->DrawText(x, (float)m->Get_screenLocY(), m->GetString());
-                    break;
-                }
                 if (g_scene.GetPlayer(0)->m_ui.m_letterbox) {
                     break;
                 }
@@ -534,7 +386,7 @@ void PopUpMessageHandler::Draw() {
                 }
                 {
                     float rx, ry, rw, rh;
-                    FONT_getrecta(m_pFont->m_font, m->GetString(), &rx, &ry, &rw, &rh);
+                    m_pFont->Measure(m->GetString(), &rx, &ry, &rw, &rh);
                     float sx, sy;
                     m_pFont->GetScale(sx, sy);
                     if (g_bInMultiplayerMode) {
@@ -551,12 +403,12 @@ void PopUpMessageHandler::Draw() {
             }
         }
     }
+    if (m_show && !g_bInMultiplayerMode) {
+        subtitles::Draw();
+    }
 }
 
 PopUpMessageHandler::~PopUpMessageHandler() {
-    if (m_pSubtitleBack != NULL) {
-        delete m_pSubtitleBack;
-    }
     if (m_pBack != NULL) {
         delete m_pBack;
     }
@@ -600,15 +452,6 @@ PopUpMessageHandler::PopUpMessageHandler(char* text, char* index) {
             sprite = ::new (mem) CSprite("data\\bitmaps\\popupBack.gsh", (CSprite::ESpriteLoadType)1, (ERenderPriority)0x6E);
         }
         m_pBack = sprite;
-    }
-    if (m_pSubtitleBack == NULL) {
-        void* mem = DWI_alloc(NULL, sizeof(CSprite), 0x400);
-        CSprite* sprite = NULL;
-        if (mem != NULL) {
-            sprite = ::new (mem) CSprite("data\\bitmaps\\popupSubtitleBack.gsh", (CSprite::ESpriteLoadType)1,
-                                         (ERenderPriority)0xA);
-        }
-        m_pSubtitleBack = sprite;
     }
     m_show = g_Shell.field_0x19A6;
 }

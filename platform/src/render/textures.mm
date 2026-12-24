@@ -130,9 +130,9 @@ id<MTLTexture> NewTexture(uint32_t width, uint32_t height, uint32_t levels) {
 
 // The texture for replacement `key`, made at its PNG's size, with a full
 // chain of mipmaps if the texture it stands for gets any; nil if its PNG
-// can't be read.
-id<MTLTexture> Replacement(uint64_t key, bool mipmapped) {
-    const uint64_t slot = key ^ (mipmapped ? 0x9E3779B97F4A7C15ull : 0);
+// can't be read. `ours`: one of our own pictures, not a replacement.
+id<MTLTexture> Replacement(uint64_t key, bool mipmapped, bool ours) {
+    const uint64_t slot = key ^ (mipmapped ? 0x9E3779B97F4A7C15ull : 0) ^ (ours ? 0xC2B2AE3D27D4EB4Full : 0);
     if (const auto at = g_replaced.find(slot); at != g_replaced.end()) {
         return at->second;
     }
@@ -140,7 +140,7 @@ id<MTLTexture> Replacement(uint64_t key, bool mipmapped) {
     __block std::vector<uint8_t> rgba;
     __block bool read = false;
     os::RunAside(^{
-        read = LoadReplacement(key, &w, &h, rgba);
+        read = ours ? LoadPicture(key, &w, &h, rgba) : LoadReplacement(key, &w, &h, rgba);
     });
     if (!read) {
         return nil;
@@ -149,7 +149,7 @@ id<MTLTexture> Replacement(uint64_t key, bool mipmapped) {
     id<MTLTexture> texture = NewTexture(w, h, levels);
     [texture replaceRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:0 withBytes:rgba.data() bytesPerRow:w * 4];
     if (levels > 1) {
-        MakeMips(texture, rgba.data(), w, h, levels);
+        MakeMips(texture, rgba.data(), w, h, levels, !ours);  // (ours have soft edges, blended)
     }
     g_replaced[slot] = texture;
     g_perf.replacements++;
@@ -231,9 +231,14 @@ id<MTLTexture> Texture(const NativeTexture& t, bool* mipmapped) {
         return entry.texture;
     }
     id<MTLTexture> texture = nil;
-    if (replacing && (entry.texture == nil || frame - entry.decoded > kSettledFrames)) {
+    // (Only textures the size of one of ours are hashed for it, so however often
+    // they change.)
+    if (const uint64_t ours = PictureFor(t.format, t.width, t.height, src, palette, t.paletteFormat); ours != 0) {
+        texture = Replacement(ours, levels > 1, true);
+    }
+    if (texture == nil && replacing && (entry.texture == nil || frame - entry.decoded > kSettledFrames)) {
         const uint64_t replaced = ReplacementFor(t.format, t.width, t.height, src, palette, t.paletteFormat);
-        texture = replaced != 0 ? Replacement(replaced, levels > 1) : nil;
+        texture = replaced != 0 ? Replacement(replaced, levels > 1, false) : nil;
     }
     if (texture == nil) {
         texture = Decode(t, src, palette, levels);
@@ -401,3 +406,27 @@ extern "C" void NativeTextureMask(NativeTexture* t) {
 }
 
 extern "C" void NativeTextureMade(NativeTexture* t) { t->made = ++g_made; }
+
+extern "C" void NativePictureSeen(const NativeTexture* t, float* across, float* down) {
+    struct Seen {
+        float across = 1.0f, down = 1.0f;
+    };
+    static std::unordered_map<uint64_t, Seen> known;  // (asked every frame: by the texture made there)
+    const uint64_t made = (uint64_t)t->texels << 32 | t->made;
+    auto at = known.find(made);
+    if (at == known.end()) {
+        if (known.size() > 256) {
+            known.clear();
+        }
+        Seen seen;
+        if (t->texels != 0) {
+            const uint8_t* palette = t->palette != 0 ? ADDR_TO_PTR(const uint8_t, t->palette) : nullptr;
+            const uint64_t key = PictureFor(t->format, t->width, t->height, ADDR_TO_PTR(const uint8_t, t->texels),
+                                            palette, t->paletteFormat);
+            PictureSeen(key, &seen.across, &seen.down);
+        }
+        at = known.emplace(made, seen).first;
+    }
+    *across = at->second.across;
+    *down = at->second.down;
+}

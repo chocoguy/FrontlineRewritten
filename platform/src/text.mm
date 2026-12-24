@@ -23,15 +23,22 @@ namespace {
 
 constexpr const char* kStrings = "strings.json";
 constexpr const char* kSubtitles = "subtitles.json";
+constexpr const char* kBriefings = "briefings.json";
 
 // The game's message table keeps a string's length in a byte.
 constexpr size_t kMaxString = 255;
+
+struct BriefingPage {
+    std::vector<std::string> titles;
+    std::string text;
+};
 
 struct Overrides {
     std::map<int, std::string> strings;
     int stringCount = 0;  // one past the highest index set
     std::map<std::string, std::string> lines;  // every stage's
     std::map<std::string, std::map<std::string, std::string>> stages;  // "4_1" -> its own
+    std::map<std::string, std::vector<BriefingPage>> briefings;               // by stage
 };
 
 Overrides s_text;
@@ -197,6 +204,37 @@ void Reload() {
             }
         }
     }
+    @autoreleasepool {
+        NSDictionary* root = ReadJSON(kBriefings, "frontline-text-briefings");
+        NSDictionary* stages = root[@"stages"];
+        if ([stages isKindOfClass:NSDictionary.class]) {
+            for (NSString* stage in stages) {
+                NSArray* pages = stages[stage];
+                if (![pages isKindOfClass:NSArray.class]) {
+                    continue;
+                }
+                for (NSDictionary* page in pages) {
+                    BriefingPage out;
+                    if (![page isKindOfClass:NSDictionary.class] || ![page[@"text"] isKindOfClass:NSString.class]) {
+                        std::fprintf(stderr, "frontline: text: %s: a page of %s has no text\n", kBriefings,
+                                     stage.UTF8String);
+                        continue;
+                    }
+                    for (NSString* paragraph in [page[@"text"] componentsSeparatedByString:@"\n"]) {
+                        out.text += (out.text.empty() ? "" : "\n") + ToGame(paragraph);
+                    }
+                    if ([page[@"titles"] isKindOfClass:NSArray.class]) {
+                        for (id title in (NSArray*)page[@"titles"]) {
+                            if ([title isKindOfClass:NSString.class] && out.titles.size() < NATIVE_BRIEFING_TEXT) {
+                                out.titles.push_back(ToGame(title));
+                            }
+                        }
+                    }
+                    s_text.briefings[stage.UTF8String].push_back(std::move(out));
+                }
+            }
+        }
+    }
     size_t stageLines = 0;
     for (auto& [_, lines] : s_text.stages) {
         stageLines += lines.size();
@@ -224,6 +262,20 @@ extern "C" void NativeTextTraceString(int index, const char* original, const cha
         std::fprintf(stderr, "frontline: text: message %d (0x%03X): \"%s\" -> \"%s\"\n", index, index,
                      original != nullptr ? original : "(new)", text);
     }
+}
+
+extern "C" const char* NativeTextBriefing(int mission, int stage, int page, int part) {
+    char key[16];
+    std::snprintf(key, sizeof(key), "%d_%d", mission, stage);
+    const auto at = s_text.briefings.find(key);
+    if (at == s_text.briefings.end() || page < 0 || page >= (int)at->second.size()) {
+        return nullptr;
+    }
+    const BriefingPage& of = at->second[(size_t)page];
+    if (part == NATIVE_BRIEFING_TEXT) {
+        return of.text.c_str();
+    }
+    return part >= 0 && part < (int)of.titles.size() ? of.titles[(size_t)part].c_str() : nullptr;
 }
 
 extern "C" const char* NativeTextSubtitle(int mission, int stage, const char* text) {

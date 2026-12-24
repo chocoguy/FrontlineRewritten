@@ -27,6 +27,7 @@
 #include "check.h"
 #include "compartments.h"
 #include "font.h"
+#include "letters.h"
 #include "imports.h"
 #include "messages.h"
 #include "mpf.h"
@@ -471,6 +472,7 @@ int main(int argc, char** argv) {
     AemsStats aemsStats;
     ScrStats scrStats;
     FontStats fontStats;
+    LettersStats lettersStats;
     MpfStats mpfStats;
     BpdStats bpdStats;
     ImportsStats importsStats;
@@ -490,6 +492,7 @@ int main(int argc, char** argv) {
             std::ifstream in(entry.path(), std::ios::binary);
             std::vector<uint8_t> file((std::istreambuf_iterator<char>(in)), {});
             uint8_t* mark = g_next;
+            AddLettersFont(entry.path().filename(), file, lettersStats);
             if (!CheckFont(file, fontStats)) {
                 std::printf("  in %s\n", entry.path().filename().c_str());
             }
@@ -530,8 +533,10 @@ int main(int argc, char** argv) {
             } else if (ext == ".bpd") {
                 ok = CheckBPD(e.name, e.data, bpdStats);
             } else if (ext == ".gfn") {
+                AddLettersFont(e.name, e.data, lettersStats);
                 ok = CheckFont(e.data, fontStats);
             } else if (ext == ".scr" || ext == ".SCR") {
+                AddScreenStrings(e.data, lettersStats);
                 ok = CheckSCR(e.data, scrStats);
             }
             if (!ok) {
@@ -584,6 +589,10 @@ int main(int argc, char** argv) {
     }
     std::printf("bum: %ld user messages, %ld rewritten for the keyboard (%ld \"Press ACTION\")\n",
                 messageStats.messages, messageStats.rewritten, messageStats.pressAction);
+    AddMessageStrings(read(data / "chars.bum"), read(data / "binum.bum"), lettersStats);
+    if (!CheckLetters(lettersStats)) {
+        std::printf("  in the game's text\n");
+    }
     std::printf("mpf: %ld music maps (%ld legacy skipped), %ld nodes, %ld branches, %ld waves, %ld fade curves, %ld remap pairs\n",
                 mpfStats.maps, mpfStats.legacy, mpfStats.nodes, mpfStats.branches, mpfStats.waves, mpfStats.fades, mpfStats.remaps);
     std::printf("bpd: %ld files, %ld placed objects (most %ld, in %s; limit %d), %ld with scripts, %ld group entries;"

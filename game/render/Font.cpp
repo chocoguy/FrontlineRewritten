@@ -1,6 +1,7 @@
-// CFont: text through EA's FONT library. FONT_drawtexta calls the driver,
-// which collects the glyphs into stringPacket and queues it on the render
-// list; Link then draws the glyphs as textured quads.
+// CFont: text through the render list. Ours (frontline/letters.h) is queued a
+// line at a time, as text. The disc's goes through EA's FONT library:
+// FONT_drawtexta calls the driver, which collects the glyphs into stringPacket
+// and queues it; Link then draws the glyphs as textured quads.
 #include "render/Font.h"
 #include "render/Screen.h"
 #include "math/MathFun.h"
@@ -8,6 +9,7 @@
 #include "render/Shape.h"
 #include "render/ScreenSpace.h"
 #include "render/Viewport.h"
+#include "ea/sys/fontdraw.h"
 #include "frontline/scene.h"
 #include "stdarg.h"
 #include "stdio.h"
@@ -35,6 +37,16 @@ struct CFontPacket {
 
     CFontPacket() : color(0, 0, 0, 0x80) {}
 };
+
+// A line of ours, as queued: this, then its text.
+struct CLettersPacket {
+    s32 numGlyphs;  // LETTERS, where a CFontPacket has its glyphs' number
+    s32 length;     // of the text with its terminator, in fours
+    f32 x, baseline;
+    CColor color;
+    NativeLetters look;
+};
+enum { LETTERS = -1, MAX_LINE = 256 };
 
 static CFontPacket stringPacket;
 static CFontDriver g_FontDriver;
@@ -122,9 +134,17 @@ void CFont::Link(CDmaTag* tags, CDmaPacket&) {
     }
     const CScreenSpace screen;
     NativeFlatBegin(NATIVE_PART_2D, screen.m_view);
-    NativeFlatMaterial(&m_texture->m_native, NATIVE_BRIGHT_TWICE);
+    if (!NativeLettersReady()) {
+        NativeFlatMaterial(&m_texture->m_native, NATIVE_BRIGHT_TWICE);
+    }
     for (CDmaTag* tag = tags; tag != NULL; tag = tag->m_next) {
         const CFontPacket* p = (const CFontPacket*)tag->m_data;
+        if (p->numGlyphs == LETTERS) {
+            const CLettersPacket* line = (const CLettersPacket*)tag->m_data;
+            NativeLettersDraw(&line->look, (const char*)(line + 1), line->x, line->baseline,
+                              VtxColors(line->color.r, line->color.g, line->color.b, line->color.a));
+            continue;
+        }
         const u32 color = VtxColors(p->color.r, p->color.g, p->color.b, p->color.a);
         for (int i = 0; i < p->numGlyphs; i++) {
             const GlyphBox box = BoxOf(p->glyphs[i], *p, *m_texture);
@@ -138,8 +158,14 @@ void CFont::Link(CDmaTag* tags, CDmaPacket&) {
     NativeFlatEnd();
 }
 
-// Copies the string's header and glyphs into the packet.
+// Copies the string's header and glyphs, or the line, into the packet.
 int CFont::Render(CDmaPacket& packet, void* data) {
+    if (*(s32*)data == LETTERS) {
+        const u32 size = sizeof(CLettersPacket) + ((CLettersPacket*)data)->length;
+        memcpy(packet.m_ptr, data, size);
+        packet.m_ptr += size;
+        return 0;
+    }
     CFontPacket* p = (CFontPacket*)data;
     *(s32*)packet.m_ptr = p->numGlyphs;
     packet.m_ptr += 4;
@@ -191,13 +217,13 @@ void CFont::SetColor(CColor color) {
 }
 
 // x for `text` to be centered in the viewport.
-static inline float CenteredX(FONT* font, const char* text) {
+static inline float CenteredX(CFont* font, const char* text) {
     CScreen* screen = CScreen::GetCurrent();
     float width = screen->GetWidth() * g_viewport.m_width;
     float scale = screen->GetWidthScale();
     float center = (width * 0.5f + screen->GetWidth() * g_viewport.m_left) / scale;
     float rx, ry, w, h;
-    FONT_getrecta(font, text, &rx, &ry, &w, &h);
+    font->Measure(text, &rx, &ry, &w, &h);
     return -(w * 0.5f - center) * screen->GetWidthScale();
 }
 
@@ -207,20 +233,148 @@ void CFont::DrawTextCenteredF(float y, const char* fmt, ...) {
     va_start(args, fmt);
     vsprintf(text, fmt, args);
     va_end(args);
-    DrawText(CenteredX(m_font, text), y, text);
+    DrawText(CenteredX(this, text), y, text);
 }
 
 void CFont::DrawTextCentered(float y, const char* text) {
-    DrawText(CenteredX(m_font, text), y, text);
+    DrawText(CenteredX(this, text), y, text);
 }
 
 void CFont::DrawText(float x, float y, const char* text) {
     x += g_nativeHudShift;
+    if (NativeLettersReady()) {
+        DrawLetters(x, y, text);
+        return;
+    }
     float sx = m_font->scaleX;
     float sy = m_font->scaleY;
     if (strlen(text) != 0) {
         m_font->user = this;
         FONT_drawtexta(m_font, text, x / sx, y / sy);
+    }
+}
+
+// Our letters in place of the disc font's: as large, and standing on the same
+// line.
+void CFont::SizeLetters() {
+    float y, capital, small, narrow, wide;
+    FONT_getrecta(m_font, "H", NULL, &y, NULL, &capital);
+    FONT_getrecta(m_font, "x", NULL, NULL, NULL, &small);
+    m_baseline = y + capital;
+    m_lineHeight = m_font->ascent + m_font->descent;
+    // (In a typewriter font an "i" takes as much room as an "M".)
+    FONT_getrecta(m_font, "MiiiiiiiiiiiM", NULL, NULL, &narrow, NULL);
+    FONT_getrecta(m_font, "MMMMMMMMMMMMM", NULL, NULL, &wide, NULL);
+    m_letters = NativeLettersLike(capital, small, narrow > 0.98f * wide);
+    m_sized = false;
+}
+
+// How `line` is drawn: in no more room than it took in the disc's font, or hardly.
+NativeLetters CFont::Fit(const char* line) {
+    const float scale = m_font->scaleX;
+    NativeLetters look = m_letters;
+    if (!m_sized) {
+        m_font->scaleX = 1.0f;
+        float room;
+        FONT_getrecta(m_font, line, NULL, NULL, &room, NULL);
+        m_font->scaleX = scale;
+        look = NativeLettersFit(m_letters, line, room);
+    }
+    // Across and down can be scaled apart (split screen).
+    look.em *= m_font->scaleY;
+    look.narrow *= scale / m_font->scaleY;
+    return look;
+}
+
+int CFont::Break(const char* text, int from, float room) {
+    int end = from;
+    for (int at = from; text[at] != 0 && text[at] != '\n';) {
+        while (text[at] == ' ') {
+            at++;
+        }
+        while (text[at] != 0 && text[at] != ' ' && text[at] != '\n') {
+            at++;
+        }
+        if (end != from && at - from < MAX_LINE) {
+            char line[MAX_LINE];
+            memcpy(line, text + from, at - from);
+            line[at - from] = 0;
+            float x, y, width, height;
+            Measure(line, &x, &y, &width, &height);
+            if (width > room) {
+                break;
+            }
+        }
+        end = at;
+    }
+    return end;
+}
+
+void CFont::SetSize(float em) {
+    m_letters = NativeLettersOf(em);
+    m_sized = true;
+}
+
+void CFont::DrawOn(float x, float baseline, const char* text) {
+    DrawText(x, baseline - m_baseline * m_font->scaleY, text);
+}
+
+void CFont::DrawEndingAt(float right, float baseline, const char* text) {
+    float x, y, width, height;
+    Measure(text, &x, &y, &width, &height);
+    DrawOn(right - width, baseline, text);
+}
+
+// The next line of `text`, or false after the last.
+static bool NextLine(const char*& text, char (&line)[MAX_LINE]) {
+    if (*text == 0) {
+        return false;
+    }
+    int length = 0;
+    for (; *text != 0 && *text != '\n'; text++) {
+        if (length < MAX_LINE - 1) {
+            line[length++] = *text;
+        }
+    }
+    line[length] = 0;
+    if (*text == '\n') {
+        text++;
+    }
+    return true;
+}
+
+void CFont::Measure(const char* text, float* x, float* y, float* width, float* height) {
+    FONT_getrecta(m_font, text, x, y, width, height);
+    if (!NativeLettersReady() || *text == 0) {
+        return;
+    }
+    *width = 0.0f;
+    char line[MAX_LINE];
+    while (NextLine(text, line)) {
+        const NativeLetters look = Fit(line);
+        const float w = NativeLettersWidth(&look, line);
+        *width = w > *width ? w : *width;
+    }
+}
+
+void CFont::DrawLetters(float x, float y, const char* text) {
+    struct {
+        CLettersPacket line;
+        char text[MAX_LINE];
+    } packet;
+    const CColor color = GetColor();
+    y += m_baseline * m_font->scaleY;
+    for (; NextLine(text, packet.text); y += (int)(m_font->scaleY * m_lineHeight)) {
+        if (packet.text[0] == 0) {
+            continue;
+        }
+        packet.line.numGlyphs = LETTERS;
+        packet.line.length = (strlen(packet.text) + 4) & ~3;
+        packet.line.x = x;
+        packet.line.baseline = y;
+        packet.line.color = color;
+        packet.line.look = Fit(packet.text);
+        g_pRenderList->Render(*this, &packet);
     }
 }
 
@@ -245,5 +399,6 @@ CFont::CFont(const char* data, ERenderPriority priority) {
     g_pCurrentFont = this;
     m_font = FONT_create(data);
     g_pCurrentFont = NULL;
+    SizeLetters();
     g_pRenderList->Register(*this);
 }

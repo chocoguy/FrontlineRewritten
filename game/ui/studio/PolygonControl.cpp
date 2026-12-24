@@ -5,7 +5,9 @@
 #include "ui/studio/UISUtils.h"
 #include "ui/studio/ExportDefs.h"
 #include "math/MatrixStack.h"
+#include "render/Font.h"
 #include "render/Sprite.h"
+#include "world/LevelFile.h"
 #include "ui/studio/UISTypes.h"
 #include "string.h"
 
@@ -100,6 +102,24 @@ void TibPolyProcessFnc(void* p, unsigned long event, unsigned long numParams,
     }
 }
 
+// D-Day's opening poem is pictures of its lines on the disc. Here they are as
+// text, in the font its script came with.
+static CFont* s_poemFont;
+
+// The line picture `name` shows: "" for the two empty ones, NULL if it's none.
+static const char* PoemLine(const char* name) {
+    static const char* const lines[] = {
+        "And when he gets to Heaven,", "To Saint Peter he will tell:", "One more soldier reporting sir -",
+        "I've served my time in Hell.", "June 6, 1944", "", "",
+    };
+    const char* number = strstr(name, "DDayIntro_Line");
+    if (number == NULL || !NativeLettersReady()) {
+        return NULL;
+    }
+    const int line = number[strlen("DDayIntro_Line")] - '1';
+    return line >= 0 && line < 7 ? lines[line] : NULL;
+}
+
 // Loads the image with a render priority chosen by library and name.
 void TibPolyInit(TibPolyData_t* data) {
     if (!(data->flags & TIBPOLY_TEXTURED) || data->library < 0) {
@@ -108,6 +128,11 @@ void TibPolyInit(TibPolyData_t* data) {
     IStudioLibrary* lib = &LibraryInfo[data->library];
     if (lib->images[data->imageIndex] != NULL) {
         return;
+    }
+
+    if (s_poemFont == NULL && PoemLine(lib->imageNames[data->imageIndex]) != NULL) {
+        const char* file = (const char*)TLT_LoadFileFromShellBigFile("data\\pausescreen\\DDayIntro.gfn", NULL);
+        s_poemFont = file != NULL ? new CFont(file, (ERenderPriority)0x6F) : NULL;
     }
 
     CSprite* sprite;
@@ -184,6 +209,18 @@ void TibPolyDraw(TibPolyData_t* data) {
         dst->v = src->v;
     }
 
+    // One that covers the 4:3 screen covers a level's wider one too: the pause
+    // menu's darkening, and the black that D-Day's poem fades out of. (The
+    // shell's screens have no margin.)
+    const float right = 640.0f * g_screen.m_widthScale, bottom = 448.0f * g_screen.m_heightScale;
+    if (verts[0].x <= 0.0f && verts[0].y <= 0.0f && verts[2].x >= right && verts[2].y >= bottom) {
+        const float margin = g_nativeWideMargin * g_screen.m_widthScale;
+        verts[0].x -= margin;
+        verts[1].x += margin;
+        verts[2].x += margin;
+        verts[3].x -= margin;
+    }
+
     // The quad always maps the whole image (the vertex UVs are ignored).
     verts[0].u = 0.0f;
     verts[1].u = 1.0f;
@@ -196,6 +233,16 @@ void TibPolyDraw(TibPolyData_t* data) {
 
     if (data->flags & TIBPOLY_TEXTURED) {
         if (data->library >= 0) {
+            const char* line = PoemLine(LibraryInfo[data->library].imageNames[data->imageIndex]);
+            if (line != NULL && s_poemFont != NULL) {
+                // (In the middle, and standing where the picture's does.)
+                s_poemFont->SetColor(CColor(verts[0].color[0], verts[0].color[1], verts[0].color[2], verts[0].color[3]));
+                // (As large as in the pictures, which were bold.)
+                const float larger = 1.2f;
+                s_poemFont->SetScale(larger, larger);
+                s_poemFont->DrawTextCentered(verts[0].y + 17.0f - 16.0f * larger, line);
+                return;
+            }
             NativeHintIcon(LibraryInfo[data->library].images[data->imageIndex])
                 ->DrawPoly(verts, 4, (CSprite::EPolyPrimType)5);
         }

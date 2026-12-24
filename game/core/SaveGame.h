@@ -48,6 +48,9 @@ void Notify(const char* text);
 // A stage's title in the Mission Log ("Nijmegen Bridge").
 const char* StageTitle(int mission, int stage);
 
+// The options, now: a screen of ours changed them.
+void SaveOptions();
+
 // Each shell update, with the screen the menus show (-1 for none).
 void Update(int screen, float frames);
 // Before the shell gives way to a level.

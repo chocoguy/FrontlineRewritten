@@ -65,9 +65,6 @@ void FrontlineSetFullAutoSpringfield(bool on);
 void FrontlineSetSlamFire(bool on);
 // The carrot rifle: an extra gun in every stage started from now on.
 void FrontlineSetCarrotRifle(bool on);
-// The HUD: whether the compass and its health meter are drawn. It can change
-// while the game runs.
-void FrontlineSetShowCompass(bool on);
 // Mods: the catalog, by index (a key to keep the choice under, a
 // title and a sentence), and which are on. The choice can change at any
 // time; the game takes it as each level starts.
@@ -87,6 +84,34 @@ bool FrontlineStart(const char* folder);
 // (UTF-8; "\r" Return, "\b" Backspace, "\x1b" Esc) and none of the keys' actions.
 bool FrontlineTextEntryActive(void);
 void FrontlineTypeText(const char* utf8);
+
+// The controls screen: each device's controls and what they're bound to, handed
+// over a row at a time (Begin, then Add for each, then End) whenever they change;
+// no rows for a device that isn't there. UTF-8; an unused slot is "".
+enum { FrontlineDeviceKeyboard, FrontlineDeviceController };
+void FrontlineBeginControls(void);
+void FrontlineAddControl(const char* name, const char* first, const char* second);
+void FrontlineEndControls(int device);
+// Whether moving the mouse up looks down, as that screen shows it.
+void FrontlineSetMouseInverted(bool on);
+// What the screen asks for: take one once a refresh. After Ask, the next key or
+// button goes in the slot, and FrontlineControlDone says when it did or was given
+// up, with a note for the player or "".
+enum {
+    FrontlineControlNothing,
+    FrontlineControlAsk,
+    FrontlineControlCancel,
+    FrontlineControlClear,
+    FrontlineControlReset,
+    FrontlineControlInvertMouse,
+};
+typedef struct {
+    int kind;
+    int device, row, slot;
+    bool on;
+} FrontlineControlRequest;
+FrontlineControlRequest FrontlineTakeControlRequest(void);
+void FrontlineControlDone(const char* note);
 
 // The folder saves are kept in (made if missing). Set before FrontlineStart;
 // without it, nothing is saved.

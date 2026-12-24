@@ -129,23 +129,24 @@ CColor teamColors[4] = {
 // Scratch vertices for whichever quad is being drawn.
 _spritepolyvert TempVerts[24];
 
-// The level intro's landmark and time stamps, typed out a character at a
+// Single player's text: the ammo, the weapon's name and the stamp.
+static const float HUD_TEXT = 22.4f;
+
+// The level intro's stamp: where, who and when, typed out a character at a
 // time, then faded.
-char landmark[0x30];
-char timestamp[0x30];
-char landmarkDisplayText[0x30];
-char timestampDisplayText[0x30];
-float alpha = 128.0f;
-float onscreenTime;
-CFont* timestampFont;
-int charMarkerForLandmarkString;
-int charMarkerForTimeStampString;
-bool bDisplayLandmarkStamp;
-bool bDisplayTimeStamp;
-bool bDoneParsingLandmark;
-bool bDoneParsingTimeStamp;
-bool bDoneFading;
-bool bDoneShowingXFilesText;
+static const int STAMP_LINES = 3;
+static char s_stamp[STAMP_LINES][0x40];
+static int s_stampLine;      // being typed (STAMP_LINES: all are)
+static int s_stampTyped;     // characters of it
+static float s_stampWait;    // seconds since the last
+static float s_stampAlpha = 128.0f;
+static CFont* s_stampFont;
+
+// How far out from the middle 640 the HUD goes in widescreen: to the screen's
+// edges, but no further than 16:9's.
+float HudReach() {
+    return g_nativeWideMargin < 80.0f ? g_nativeWideMargin : 80.0f;
+}
 
 // Hits from direction `dir` (1..4) show for three seconds.
 int UserInterface::AddHitDirection(unsigned int dir) {
@@ -167,176 +168,84 @@ static inline void TypeSound() {
     AEMS_SendEvent(event);
 }
 
-// The time stamp line, a character every 0.028 seconds.
-static void TypeTimeStamp(float dt) {
-    static float frame = 0.0f;
-    if (timestamp[0] == 0) {
-        bDoneParsingTimeStamp = 1;
-        return;
-    }
-    if (bDoneParsingTimeStamp) {
-        return;
-    }
-    if (frame > 0.028) {
-        int length = strlen(timestamp);
-        if (charMarkerForTimeStampString > length) {
-            charMarkerForTimeStampString = length;
-            bDoneParsingTimeStamp = 1;
-        }
-        memcpy(timestampDisplayText, timestamp, charMarkerForTimeStampString);
-        frame = 0.0f;
-        charMarkerForTimeStampString++;
-        if (charMarkerForTimeStampString % 2 == 0) {
-            TypeSound();
-        }
-    } else {
-        frame = 0.016683351f * dt + frame;
-    }
-}
-
-// The landmark line; the time stamp starts once it is typed.
-static void TypeLandmarkStamp(float dt) {
-    static float frame = 0.0f;
-    if (landmark[0] == 0) {
-        bDisplayTimeStamp = 1;
-        bDoneParsingLandmark = 1;
-        return;
-    }
-    if (bDoneParsingLandmark) {
-        return;
-    }
-    if (frame > 0.028) {
-        int length = strlen(landmark);
-        if (charMarkerForLandmarkString > length) {
-            charMarkerForLandmarkString = length;
-            bDisplayTimeStamp = 1;
-            bDoneParsingLandmark = 1;
-        }
-        memcpy(landmarkDisplayText, landmark, charMarkerForLandmarkString);
-        frame = 0.0f;
-        charMarkerForLandmarkString++;
-        // (The original tests the time stamp's marker here.)
-        if (charMarkerForTimeStampString % 2 == 0) {
-            TypeSound();
-        }
-    } else {
-        frame = 0.016683351f * dt + frame;
-    }
-}
-
-// Types the stamps, then fades them out.
+// Types the stamp, a character every 0.028 seconds, then fades it out.
 void UpdateXFilesText(float dt) {
-    if (bDoneShowingXFilesText) {
+    const float seconds = 0.016683351f * dt;
+    while (s_stampLine < STAMP_LINES && s_stamp[s_stampLine][s_stampTyped] == 0) {
+        s_stampLine++;
+        s_stampTyped = 0;
+    }
+    if (s_stampLine == STAMP_LINES) {
+        const float fade = 21.0f;  // a second
+        s_stampAlpha = s_stampAlpha > fade * seconds ? s_stampAlpha - fade * seconds : 0.0f;
         return;
     }
-    if (bDisplayLandmarkStamp) {
-        TypeLandmarkStamp(dt);
+    if (s_stampWait <= 0.028f) {
+        s_stampWait += seconds;
+        return;
     }
-    if (bDisplayTimeStamp) {
-        TypeTimeStamp(dt);
-    }
-    if (bDoneParsingTimeStamp && !bDoneFading) {
-        static float xxxFadeValue = 21.0f;
-        alpha = alpha - 0.016683351f * (xxxFadeValue * dt);
-        if (alpha < 0.0f) {
-            bDoneFading = 1;
-            bDoneShowingXFilesText = 1;
-        }
-        if (0.0f == alpha) {
-            bDoneFading = 0;
-            bDoneShowingXFilesText = 0;
-            alpha = 63.0f;
-        }
+    s_stampWait = 0.0f;
+    s_stampTyped++;
+    if (s_stampTyped % 2 == 0) {
+        TypeSound();
     }
 }
 
+// At the bottom left, or in cinematics just over the lower black bar.
 void DrawXFilesText() {
-    if (bDoneShowingXFilesText) {
+    if (s_stampAlpha < 1.0f) {
         return;
     }
-    const CColor color(0x80, 0x80, 0x80, (int)alpha);
-    if (bDisplayLandmarkStamp && landmark[0] != 0) {
-        timestampFont->SetColor(color);
-        timestampFont->DrawText(40.0f, 296.0f * g_screen.m_heightScale, landmarkDisplayText);
-    }
-    if (bDisplayTimeStamp && timestamp[0] != 0) {
-        timestampFont->SetColor(color);
-        timestampFont->DrawText(40.0f, 316.0f * g_screen.m_heightScale, timestampDisplayText);
-    }
-}
-
-void SetXFilesTextOnscreenTime(float time) {
-    onscreenTime = time;
-}
-
-// A single space means none.
-void SetTimeStampString(char* text) {
-    if (text != NULL) {
-        strcpy(timestamp, text);
-        if (strcmp(text, " ") == 0) {
-            bDoneParsingTimeStamp = 1;
-            timestamp[0] = 0;
-            bDoneFading = 1;
-            bDoneShowingXFilesText = 1;
+    const float left = 6.0f, bottom = 434.0f, pitch = 29.0f;
+    const float barTop = 362.0f;  // (LetterBoxVerts)
+    float y = g_scene.GetPlayer(0)->m_ui.m_letterbox ? barTop - (448.0f - bottom) : bottom;
+    y -= pitch * (STAMP_LINES - 1);
+    s_stampFont->SetColor(CColor(0x80, 0x80, 0x80, (int)s_stampAlpha));
+    g_nativeHudShift = -HudReach();
+    for (int i = 0; i < STAMP_LINES && i <= s_stampLine; i++, y += pitch) {
+        char typed[sizeof(s_stamp[i])];
+        strcpy(typed, s_stamp[i]);
+        if (i == s_stampLine) {
+            typed[s_stampTyped] = 0;
         }
-    } else {
-        bDoneParsingTimeStamp = 1;
-        timestamp[0] = 0;
-        bDoneFading = 1;
-        bDoneShowingXFilesText = 1;
+        s_stampFont->DrawOn(left, y, typed);
     }
+    g_nativeHudShift = 0.0f;
 }
 
-void SetLandmarkStampString(char* text) {
-    if (text != NULL) {
-        strcpy(landmark, text);
-        bDisplayLandmarkStamp = 1;
-        if (strcmp(text, " ") == 0) {
-            bDoneParsingLandmark = 1;
-            landmark[0] = 0;
-        }
-    } else {
-        bDoneParsingLandmark = 1;
-        landmark[0] = 0;
-    }
-}
+bool StampShows() { return s_stamp[0][0] != 0 && s_stampAlpha >= 1.0f; }
 
-static inline void ClearStampText() {
-    memset(landmark, 0, sizeof(landmark));
-    memset(timestamp, 0, sizeof(timestamp));
-    memset(landmarkDisplayText, 0, sizeof(landmarkDisplayText));
-    memset(timestampDisplayText, 0, sizeof(timestampDisplayText));
+// The stage's stamp. A single space means none.
+void SetStamp(const char* place, const char* time) {
+    if (place == NULL || time == NULL || strcmp(time, " ") == 0) {
+        return;
+    }
+    snprintf(s_stamp[0], sizeof(s_stamp[0]), "%s", place);
+    snprintf(s_stamp[1], sizeof(s_stamp[1]), "2LT Patterson");
+    snprintf(s_stamp[2], sizeof(s_stamp[2]), "%s", time);
 }
 
 // (The font is deleted but its pointer kept, as in the original.)
 void ResetTimeStampStuff() {
-    if (timestampFont != NULL) {
-        delete timestampFont;
+    if (s_stampFont != NULL) {
+        delete s_stampFont;
     }
-    onscreenTime = 0.0f;
-    ClearStampText();
-    charMarkerForLandmarkString = 0;
-    charMarkerForTimeStampString = 0;
-    bDisplayLandmarkStamp = 0;
-    bDisplayTimeStamp = 0;
-    bDoneParsingLandmark = 0;
-    bDoneParsingTimeStamp = 0;
-    bDoneFading = 0;
-    bDoneShowingXFilesText = 0;
+    memset(s_stamp, 0, sizeof(s_stamp));
+    s_stampLine = 0;
+    s_stampTyped = 0;
+    s_stampWait = 0.0f;
 }
 
-// The stamps' font is the level's subtitle font.
+// Made from the level's subtitle font, but with a size of its own.
 void InitTimeStampStuff() {
-    charMarkerForLandmarkString = 0;
-    ClearStampText();
     LevelFileContentsStruct_* level = TLT_FindNextResourceByType((TLTResourceID)0xB, NULL);
     void* font = TLT_LoadFileFromLevelBigFile(ADDR_TO_PTR(char, level->fields[2].value), NULL);
-    timestampFont = new CFont((const char*)font, (ERenderPriority)0x6F);
-    timestampFont->SetColor(CColor(0x80, 0x80, 0x80, 0x80));
-    timestampFont->SetScale(1.0f, 1.0f);
+    s_stampFont = new CFont((const char*)font, (ERenderPriority)0x6F);
+    s_stampFont->SetScale(1.0f, 1.0f);
+    s_stampFont->SetSize(HUD_TEXT);
     CScreen* screen = CScreen::GetCurrent();
     if (screen != NULL) {
-        timestampFont->SetDepth(screen->GetDepthBufferMax());
+        s_stampFont->SetDepth(screen->GetDepthBufferMax());
     }
 }
 
@@ -532,9 +441,9 @@ void UserInterface::Update(float dt) {
     if (++s_updates == 1) {
         return;
     }
-    // The health meter's mode, while there is a meter: it pulses at low health
-    // (and rumbles, above).
-    if (ShowsCompass() && m_healthAlpha * m_alpha > 0.0f) {
+    // The health meter's mode: it pulses at low health, and the controller rumbles
+    // (above), in single player too, where there's no meter.
+    if (ShowsGauges() && m_healthAlpha * m_alpha > 0.0f) {
         if (player->GetScriptObject() != NULL && m_lastHealth != (u32)health) {
             bool low = (u32)health < 25;  // (below 0, dead, it isn't)
             m_healthMode = low ? UI_SHOW_PULSE : UI_SHOW_FADE;
@@ -560,11 +469,14 @@ bool UserInterface::ShowsGauges() const {
                                      g_inputMgr.GetValue(player->m_controllerPort, 0x17) == 0);
 }
 
-// Rewritten's HUD setting can hide the compass, with the health meter and hit
-// markers around it.
+// Single player has no compass, with the health meter and hit markers around it:
+// hits show as arcs (ui/HitMarkers.h) and low health at the screen's edges. The
+// drawing is kept for "PS1" mode, which will have it at the top left
+// (s_compassMove).
 bool UserInterface::ShowsCompass() const {
-    return ShowsGauges() && (g_bInMultiplayerMode || NativeShowCompass());
+    return ShowsGauges() && g_bInMultiplayerMode;
 }
+static const float s_compassMove[2] = {0.0f, 0.0f};  // in single player, from the disc's place
 
 // The red markers around the compass for recent hits (smaller with three
 // or four players).
@@ -595,8 +507,8 @@ void UserInterface::DrawHitStatus() {
             _spritepolyvert* v = &TempVerts[k];
             v->color[3] = a;
             if (!g_bInMultiplayerMode) {
-                v->x = v->x * ws;
-                v->y = v->y * hs;
+                v->x = (v->x + s_compassMove[0]) * ws;
+                v->y = (v->y + s_compassMove[1]) * hs;
             } else {
                 v->x = centerX + (scale * (v->x - 92.0f) + x0);
                 v->y = (centerY + (scale * (v->y - 384.0f) + y0)) - 16.0f;
@@ -638,8 +550,8 @@ void UserInterface::DrawCompass() {
             MathFunRotateAboutY(&v->x, &v->y, m_compassAngle);
             v->x = v->x + 92.0f;
             v->y = v->y + 384.0f;
-            v->x = v->x * g_screen.m_widthScale;
-            v->y = v->y * g_screen.m_heightScale;
+            v->x = (v->x + s_compassMove[0]) * g_screen.m_widthScale;
+            v->y = (v->y + s_compassMove[1]) * g_screen.m_heightScale;
             v->color[3] = HudAlpha(128.0f, m_healthAlpha, m_alpha);
         }
         compassSprite->DrawPoly(TempVerts, 24, (CSprite::EPolyPrimType)3);
@@ -662,8 +574,8 @@ void UserInterface::DrawCompass() {
         memcpy(TempVerts, CompassVerts, sizeof(CompassVerts));
         _spritepolyvert* v = TempVerts;
         for (int i = 0; i < 24; i++, v++) {
-            v->x = v->x * g_screen.m_widthScale;
-            v->y = v->y * g_screen.m_heightScale;
+            v->x = (v->x + s_compassMove[0]) * g_screen.m_widthScale;
+            v->y = (v->y + s_compassMove[1]) * g_screen.m_heightScale;
             v->color[3] = HudAlpha(128.0f, m_healthAlpha, m_alpha);
         }
         compassEdgeSprite->DrawPoly(TempVerts, 24, (CSprite::EPolyPrimType)3);
@@ -702,8 +614,8 @@ void UserInterface::DrawCompass() {
         _spritepolyvert* v = TempVerts;
         for (int i = 0; i < 24; i++, v++) {
             if (!g_bInMultiplayerMode) {
-                v->x = v->x * g_screen.m_widthScale;
-                v->y = v->y * g_screen.m_heightScale;
+                v->x = (v->x + s_compassMove[0]) * g_screen.m_widthScale;
+                v->y = (v->y + s_compassMove[1]) * g_screen.m_heightScale;
             } else {
                 v->x = 92.0f * vpWidth + (scale * (v->x - 92.0f) + x0);
                 v->y = (384.0f * vpHeight + (scale * (v->y - 384.0f) + y0)) - 16.0f;
@@ -801,8 +713,61 @@ void UserInterface::UpdateCompassRotation(CPlayerObject* player, float dt) {
     m_compassAngle = a;
 }
 
-// The clip and reserve counts and the ammo icon (grenades show a single
-// total; weapon type 0x25 shows only the icon).
+// Single player's ammo, at the bottom right: the weapon's name while it's new in
+// hand, "7 + 1 / 35" (the magazine, a round in the chamber beside a full one, and
+// the reserve) and the ammo's picture. Grenades show one number, the ID papers
+// none.
+static const float AMMO_RIGHT = 631.0f;               // the picture's right edge
+static const float AMMO_TOP = 391.0f, AMMO_HEIGHT = 37.5f;  // the picture's
+static const float AMMO_GAP = 11.0f;                  // between the text and it
+static const float AMMO_BASELINE = 431.0f, NAME_BASELINE = 406.5f;
+
+void UserInterface::DrawAmmo(const char* name) {
+    CPlayerObject* player = g_scene.GetPlayer(m_playerIndex);
+    CWeapon* weapon = player->m_onMG ? NULL : player->GetCurrentWeapon();
+    float right = AMMO_RIGHT;
+    CSprite* picture = weapon != NULL ? player->GetCurrentBulletSprite() : NULL;
+    if (picture != NULL) {
+        const CTexture& texture = picture->m_texture;
+        float across, down;
+        NativePictureSeen(&texture.m_native, &across, &down);
+        // (The quad is the whole texture: what's seen is in its middle.)
+        const float height = AMMO_HEIGHT / down;
+        const float width = height * texture.m_width / texture.m_height;
+        const float seen = width * across;
+        const float x = AMMO_RIGHT - 0.5f * (width + seen), y = AMMO_TOP - 0.5f * (height - AMMO_HEIGHT);
+        const u8 alpha = HudAlpha(128.0f, m_ammoAlpha, m_alpha);
+        _spritepolyvert quad[4] = {
+            {0.0f, 0.0f, x, y, 0.0f, {0x80, 0x80, 0x80, alpha}},
+            {1.0f, 0.0f, x + width, y, 0.0f, {0x80, 0x80, 0x80, alpha}},
+            {1.0f, 1.0f, x + width, y + height, 0.0f, {0x80, 0x80, 0x80, alpha}},
+            {0.0f, 1.0f, x, y + height, 0.0f, {0x80, 0x80, 0x80, alpha}},
+        };
+        picture->DrawPoly(quad, 4, CSprite::POLY_TRIANGLE_FAN);
+        right -= seen + AMMO_GAP;
+    }
+    const int type = weapon != NULL ? weapon->m_weaponType : 0x25;
+    if (type != 0x25) {
+        const int clip = player->GetCurrentWeaponClipAmoCount();
+        const int reserve = player->GetCurrentWeaponReserveAmoCount();
+        const int size = NativeClipSize(weapon);
+        char text[0x50];
+        if (type == 0x21 || type == 0x22) {
+            sprintf(text, "%d", clip + reserve);
+        } else if (clip > size) {
+            sprintf(text, "%d + %d / %d", size, clip - size, reserve);
+        } else {
+            sprintf(text, "%d / %d", clip, reserve);
+        }
+        bulletText->SetColor(CColor(0x80, 0x80, 0x80, HudAlpha(128.0f, m_ammoAlpha, m_alpha)));
+        bulletText->DrawEndingAt(right, AMMO_BASELINE, text);
+    }
+    bulletText->SetColor(CColor(0x80, 0x80, 0x80, HudAlpha(128.0f, m_nameAlpha, m_alpha)));
+    bulletText->DrawEndingAt(right, NAME_BASELINE, name);
+}
+
+// Multiplayer's clip and reserve counts and the ammo icon (grenades show a
+// single total; weapon type 0x25 shows only the icon).
 void UserInterface::DrawBulletStats() {
     CPlayerObject* player = g_scene.GetPlayer(m_playerIndex);
     if (player->GetCurrentWeapon() == NULL || player->m_onMG) {
@@ -819,7 +784,7 @@ void UserInterface::DrawBulletStats() {
     float scale = 1.0f;
     float vpWidth = g_viewport.m_width;
     float vpHeight = g_viewport.m_height;
-    if (g_bInMultiplayerMode && g_NumPlayers > 2) {
+    if (g_NumPlayers > 2) {
         scale = 0.75f;
     }
     if (counts) {
@@ -833,17 +798,12 @@ void UserInterface::DrawBulletStats() {
         if (type != 0x21 && type != 0x22) {
             sprintf(text, "%d", clip);
             float rx, ry, rw, rh;
-            FONT_getrecta(bulletText->m_font, text, &rx, &ry, &rw, &rh);
+            bulletText->Measure(text, &rx, &ry, &rw, &rh);
             rw = rw * screen->GetWidthScale();
             int x = 506.0f * g_screen.m_widthScale - rw;
-            if (g_bInMultiplayerMode) {
-                int y = (int)(vpHeight * (400.0f * g_screen.m_heightScale)) +
-                        (int)((float)height * g_viewport.m_top) - 10;
-                int sx2 = (int)((float)x * vpWidth) + (int)((float)width * g_viewport.m_left);
-                bulletText->DrawText((float)sx2, (float)y, text);
-            } else {
-                bulletText->DrawText((float)x, (float)(int)(400.0f * g_screen.m_heightScale), text);
-            }
+            int y = (int)(vpHeight * (400.0f * g_screen.m_heightScale)) + (int)((float)height * g_viewport.m_top) - 10;
+            int sx2 = (int)((float)x * vpWidth) + (int)((float)width * g_viewport.m_left);
+            bulletText->DrawText((float)sx2, (float)y, text);
         }
         if (type == 0x21 || type == 0x22) {
             sprintf(text, "%d", reserve + clip);
@@ -851,13 +811,9 @@ void UserInterface::DrawBulletStats() {
             sprintf(text, "%d", reserve);
         }
         int x = 554.0f * g_screen.m_widthScale;
-        if (g_bInMultiplayerMode) {
-            int y = (int)(vpHeight * (400.0f * g_screen.m_heightScale)) + (int)((float)height * g_viewport.m_top) - 10;
-            int sx2 = (int)((float)x * vpWidth + (float)width * g_viewport.m_left);
-            bulletText->DrawText((float)sx2, (float)y, text);
-        } else {
-            bulletText->DrawText((float)x, (float)(int)(400.0f * g_screen.m_heightScale), text);
-        }
+        int y = (int)(vpHeight * (400.0f * g_screen.m_heightScale)) + (int)((float)height * g_viewport.m_top) - 10;
+        int sx2 = (int)((float)x * vpWidth + (float)width * g_viewport.m_left);
+        bulletText->DrawText((float)sx2, (float)y, text);
         bulletText->SetScale(sx, sy);
     }
     CSprite* ammoSprite = player->GetCurrentBulletSprite();
@@ -872,29 +828,27 @@ void UserInterface::DrawBulletStats() {
         TempVerts[i].x = TempVerts[i].x * g_screen.m_widthScale;
         TempVerts[i].y = TempVerts[i].y * g_screen.m_heightScale;
     }
-    if (g_bInMultiplayerMode) {
-        _spritepolyvert* v = TempVerts;
-        int h = (int)(scale * (v[3].y - v[0].y));
-        int w = (int)(scale * (v[1].x - v[0].x));
-        float cy = vpHeight * (0.5f * (v[0].y + v[3].y)) + (float)height * g_viewport.m_top;
-        float cx = vpWidth * (0.5f * (v[0].x + v[1].x)) + (float)width * g_viewport.m_left;
-        float top = (cy - 0.5f * (float)h) - 5.0f;
-        float left = cx - 0.5f * (float)w;
-        float bottom = (top + (float)h) - 5.0f;
-        float right = left + (float)w;
-        v[3].x = left;
-        v[0].x = left;
-        v[1].y = top;
-        v[0].y = top;
-        v[2].x = right;
-        v[1].x = right;
-        v[3].y = bottom;
-        v[2].y = bottom;
-    }
+    _spritepolyvert* v = TempVerts;
+    int h = (int)(scale * (v[3].y - v[0].y));
+    int w = (int)(scale * (v[1].x - v[0].x));
+    float cy = vpHeight * (0.5f * (v[0].y + v[3].y)) + (float)height * g_viewport.m_top;
+    float cx = vpWidth * (0.5f * (v[0].x + v[1].x)) + (float)width * g_viewport.m_left;
+    float top = (cy - 0.5f * (float)h) - 5.0f;
+    float left = cx - 0.5f * (float)w;
+    float bottom = (top + (float)h) - 5.0f;
+    float right = left + (float)w;
+    v[3].x = left;
+    v[0].x = left;
+    v[1].y = top;
+    v[0].y = top;
+    v[2].x = right;
+    v[1].x = right;
+    v[3].y = bottom;
+    v[2].y = bottom;
     ammoSprite->DrawPoly(TempVerts, 4, (CSprite::EPolyPrimType)5);
 }
 
-// The weapon's name above the ammo count, in the subtitle font.
+// Multiplayer's weapon name above the ammo count, in the subtitle font.
 void UserInterface::DrawWeaponName(const char* name) {
     if (name[0] == 0) {
         return;
@@ -912,18 +866,12 @@ void UserInterface::DrawWeaponName(const char* name) {
     font->GetScale(sx, sy);
     font->SetScale(1.0f, 1.0f);
     float rx, ry, rw, rh;
-    FONT_getrecta(font->m_font, name, &rx, &ry, &rw, &rh);
+    font->Measure(name, &rx, &ry, &rw, &rh);
     rw = rw * screen->GetWidthScale();
-    if (!g_bInMultiplayerMode) {
-        float ws = g_screen.m_widthScale;
-        float x = ((float)g_screen.GetWidth() - rw) - 56.0f * ws;
-        font->DrawText(x, 356.0f * g_screen.m_heightScale, name);
-    } else {
-        float y0 = (float)height * g_viewport.m_top;
-        float x = ((float)width * g_viewport.m_right - rw) - vpWidth * (56.0f * g_screen.m_widthScale);
-        float y = (vpHeight * (356.0f * g_screen.m_heightScale) + y0) - 15.0f;
-        font->DrawText(x, y, name);
-    }
+    float y0 = (float)height * g_viewport.m_top;
+    float x = ((float)width * g_viewport.m_right - rw) - vpWidth * (56.0f * g_screen.m_widthScale);
+    float y = (vpHeight * (356.0f * g_screen.m_heightScale) + y0) - 15.0f;
+    font->DrawText(x, y, name);
     font->SetScale(sx, sy);
     font->SetColor(old);
 }
@@ -977,10 +925,10 @@ void UserInterface::DrawFragCount(bool full) {
     for (int i = 0; i < g_NumPlayers; i++) {
         CPlayerObject* p = g_scene.GetPlayer(i);
         sprintf(msg, "%sXX", p->GetPlayerName());
-        FONT_getrecta(smallMPFont->m_font, msg, &rx, &ry, &rw, &rh);
+        smallMPFont->Measure(msg, &rx, &ry, &rw, &rh);
         nameWidth = (float)nameWidth >= rw ? (float)nameWidth : rw;
         sprintf(score, "%d", g_Shell.Get_MPPlayerScore(p->m_playerIndex));
-        FONT_getrecta(smallMPFont->m_font, score, &rx, &ry, &rw, &rh);
+        smallMPFont->Measure(score, &rx, &ry, &rw, &rh);
         scoreWidth = (float)scoreWidth >= rw ? (float)scoreWidth : rw;
     }
     nameWidth = (float)nameWidth * screen->GetWidthScale();
@@ -1006,7 +954,7 @@ void UserInterface::DrawFragCount(bool full) {
         // (The text is centered on the last measured height.)
         smallMPFont->DrawText((float)nameX, (float)(y + 0x10) - 0.5f * rh, msg);
         sprintf(score, "%d", g_Shell.Get_MPPlayerScore(p->m_playerIndex));
-        FONT_getrecta(smallMPFont->m_font, score, &rx, &ry, &rw, &rh);
+        smallMPFont->Measure(score, &rx, &ry, &rw, &rh);
         rw = rw * screen->GetWidthScale();
         smallMPFont->DrawText((float)scoreRight - rw, (float)(y + 0x10) - 0.5f * rh, score);
         if (g_Shell.GetMPPlayerStats(i)->m_star) {
@@ -1133,7 +1081,7 @@ void UserInterface::DrawScore() {
     CPlayerObject* player = g_scene.GetPlayer(m_playerIndex);
     smallMPFont->SetScale(1.0f, 1.0f);
     float rx, ry, rw, rh;
-    FONT_getrecta(smallMPFont->m_font, buffer, &rx, &ry, &rw, &rh);
+    smallMPFont->Measure(buffer, &rx, &ry, &rw, &rh);
     rw = rw * screen->GetWidthScale();
     float inset = 54.0f * vpWidth;
     int x = ((float)(left + viewWidth) - inset) - (float)(int)rw;
@@ -1208,26 +1156,19 @@ void UserInterface::Draw() {
         } else {
             // Rewritten's regenerating health: the red damage vignette.
             NativeDamageVignette(player);
-            // Rewritten's hit markers, in place of the hidden compass's.
+            // Rewritten's hit markers, in place of the compass's.
             NativeHitMarkers(player);
             // Rewritten's enemy grenades: markers for live grenades nearby.
             NativeGrenadeIndicator(player);
-            // Widescreen: the ammo and weapon name out at the right edge, the
-            // compass at the left, no further out than at 16:9.
-            float shift = g_nativeWideMargin < 80.0f ? g_nativeWideMargin : 80.0f;
-            g_nativeHudShift = shift;
-            DrawBulletStats();
-            g_nativeHudShift = -shift;
             if (ShowsCompass()) {
+                g_nativeHudShift = -HudReach();
                 DrawCompass();
                 DrawHitStatus();
             }
-            g_nativeHudShift = shift;
+            g_nativeHudShift = HudReach();
             CPlayerWeaponObject* weapon = player->GetCurrentPlayerWeapon();
-            if (weapon != NULL) {
-                // Rewritten's weapons rename two guns (weapons/RewrittenWeapons.h).
-                DrawWeaponName(NativeWeaponName(weapon));
-            }
+            // Rewritten's weapons rename two guns (weapons/RewrittenWeapons.h).
+            DrawAmmo(weapon != NULL ? NativeWeaponName(weapon) : "");
             g_nativeHudShift = 0.0f;
         }
     }
@@ -1287,6 +1228,9 @@ void UserInterface::Init() {
     }
     bulletText->SetColor(CColor(0x40, 0x40, 0x40, 0x40));
     bulletText->SetScale(1.0f, 1.0f);
+    if (!g_bInMultiplayerMode) {
+        bulletText->SetSize(HUD_TEXT);
+    }
     CScreen* screen = CScreen::GetCurrent();
     if (screen != NULL) {
         bulletText->SetDepth(screen->GetDepthBufferMax());

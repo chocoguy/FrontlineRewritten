@@ -76,12 +76,6 @@ int NativeSlamFire(void);
 // guns (weapons/NewGuns.h; FRONTLINE_CARROT_RIFLE=0|1).
 int NativeCarrotRifle(void);
 
-// The HUD, from the app's Settings (shown unless turned off): whether the
-// compass, with the health meter and hit markers around it, is drawn.
-// Hidden, hits show as arcs around the crosshair (native/hit_markers.h). It
-// can change at any time (FRONTLINE_COMPASS=0|1).
-int NativeShowCompass(void);
-
 // Enemy grenades (GP13): every enemy carries grenades and throws them often,
 // blasts are wider, and live grenades nearby are marked
 // (native/enemy_grenades.h). Parked for now: always 0. The game keeps it out
@@ -224,6 +218,11 @@ void NativeRenderKeyIcon(int icon, const char* label, int width, int height, uns
 int NativeTextReload(void);
 const char* NativeTextString(int index);
 const char* NativeTextSubtitle(int mission, int stage, const char* text);
+// The stage's briefing (content/text/briefings.json): what page `page` (from 0) has
+// as its title `part` (from 0), or as its text: NATIVE_BRIEFING_TEXT. In it, '\n'
+// starts a paragraph. NULL past the last page, and for a title there isn't.
+enum { NATIVE_BRIEFING_TEXT = 3 };
+const char* NativeTextBriefing(int mission, int stage, int page, int part);
 // FRONTLINE_TEXT_TRACE=1 logs message `index` replaced (`original` NULL for
 // a new one).
 void NativeTextTraceString(int index, const char* original, const char* text);

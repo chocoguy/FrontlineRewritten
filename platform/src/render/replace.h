@@ -26,6 +26,10 @@ uint64_t ContentKey(uint32_t format, uint32_t width, uint32_t height, const uint
 // The same if there's a replacement for it, or 0.
 uint64_t ReplacementFor(uint32_t format, uint32_t width, uint32_t height, const uint8_t* texels,
                         const uint8_t* palette, uint32_t tlutFormat);
+// The same if one of our own pictures (content/hud) stands for it, or 0. Those are
+// always on, and go before a replacement.
+uint64_t PictureFor(uint32_t format, uint32_t width, uint32_t height, const uint8_t* texels, const uint8_t* palette,
+                    uint32_t tlutFormat);
 
 // Decodes the PNG at `path`, or replacement `key`'s, to RGBA8 (straight alpha, no color
 // conversion): width x height x 4 bytes at the front of `rgba`, which is
@@ -35,5 +39,11 @@ bool ReadPicture(const std::string& path, uint32_t* width, uint32_t* height, std
 bool ReadPicture(const std::vector<uint8_t>& file, const char* name, uint32_t* width, uint32_t* height,
                  std::vector<uint8_t>& rgba);
 bool LoadReplacement(uint64_t key, uint32_t* width, uint32_t* height, std::vector<uint8_t>& rgba);
+// How much of the texture with this key our own picture fills, across and down, in
+// its middle.
+bool PictureSeen(uint64_t key, float* across, float* down);
+// Our own picture for the texture with this key, in the texture's shape: whole,
+// unstretched, and clear around it.
+bool LoadPicture(uint64_t key, uint32_t* width, uint32_t* height, std::vector<uint8_t>& rgba);
 
 }  // namespace frontline::render

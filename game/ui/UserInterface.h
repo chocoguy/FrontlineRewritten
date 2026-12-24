@@ -1,7 +1,7 @@
 // UserInterface: a player's HUD (compass and health meter, ammo count and
 // icon, weapon name, hit direction markers; in multiplayer the radar,
 // score, scoreboard and viewport edges), plus the level intro's typed
-// landmark and time stamps. Hand-maintained.
+// stamp. Hand-maintained.
 #ifndef _GAME_USERINTERFACE_H_
 #define _GAME_USERINTERFACE_H_
 
@@ -70,6 +70,7 @@ public:
     void DrawHitStatus();  // 0x800BBBC0
     void DrawCompass();  // 0x800BBEA0
     void UpdateCompassRotation(CPlayerObject*, float);  // 0x800BCBCC
+    void DrawAmmo(const char* name);  // single player's
     void DrawBulletStats();  // 0x800BCE58
     void DrawWeaponName(const char*);  // 0x800BD590
     void DrawFragCount(bool);  // 0x800BD864
@@ -100,12 +101,13 @@ OFFSET_ASSERT(UserInterface, m_letterbox, 0x800);
 SIZE_ASSERT(UserInterface, 0x824);
 
 // Free functions
-// The landmark and time stamps, typed out and then faded.
+// The stage's stamp (place, name and time), typed out and then faded.
 void UpdateXFilesText(float);  // 0x800BADE0
 void DrawXFilesText();
-void SetXFilesTextOnscreenTime(float);  // 0x800BAEC4
-void SetTimeStampString(char*);  // 0x800BAECC
-void SetLandmarkStampString(char*);  // 0x800BAF58
+void SetStamp(const char* place, const char* time);
+bool StampShows();
+// How far out from the middle 640 the HUD goes in widescreen.
+float HudReach();
 void ResetTimeStampStuff();  // 0x800BAFDC
 void InitTimeStampStuff();  // 0x800BB098
 

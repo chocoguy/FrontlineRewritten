@@ -9,7 +9,6 @@
 #include "math/MatrixStack.h"
 #include "world/LevelFile.h"
 #include "ui/studio/UISTypes.h"
-#include "ea/sys/fontdraw.h"
 #include "string.h"
 
 // Whether `text` has a line break before its last character.
@@ -139,7 +138,7 @@ void TibTextDraw(TibTextGraphicDataT* data) {
     float rx, ry, w, h;
     float x, y;
     if (data->align == TIBTEXT_ALIGN_CENTER) {
-        FONT_getrecta(font->m_font, data->string->text, &rx, &ry, &w, &h);
+        font->Measure(data->string->text, &rx, &ry, &w, &h);
         // The original offsets x (not y) by half the height too.
         screen.x = screen.x - 0.5f * w;
         screen.x = screen.x - 0.5f * h;
@@ -154,7 +153,7 @@ void TibTextDraw(TibTextGraphicDataT* data) {
     } else if (data->align == TIBTEXT_ALIGN_RIGHT) {
         text = data->string->text;
         bool multi = IsMultiLine(text);
-        FONT_getrecta(font->m_font, data->string->text, &rx, &ry, &w, &h);
+        font->Measure(data->string->text, &rx, &ry, &w, &h);
         screen.x = screen.x - w;
         screen.x = screen.x - h;
         y = screen.y * g_screen.m_heightScale;
@@ -169,7 +168,7 @@ void TibTextDraw(TibTextGraphicDataT* data) {
     } else {
         text = data->string->text;
         bool multi = IsMultiLine(text);
-        FONT_getrecta(font->m_font, data->string->text, &rx, &ry, &w, &h);
+        font->Measure(data->string->text, &rx, &ry, &w, &h);
         x = screen.x * g_screen.m_widthScale;
         y = screen.y * g_screen.m_heightScale;
         screen.x = x;

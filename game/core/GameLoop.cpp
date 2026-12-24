@@ -40,6 +40,7 @@
 #include "player/PlayerObject.h"
 #include "world/PropertyData.h"
 #include "core/Publisher.h"
+#include "ui/SubtitleLog.h"
 #include "ui/UserMessages.h"
 #include "core/EASystemBridge.h"
 #include "world/Scene.h"
@@ -163,8 +164,7 @@ void LoadLevelSettings() {
     } else {
         time = NULL;
     }
-    SetLandmarkStampString(landmark);
-    SetTimeStampString(time);
+    SetStamp(landmark, time);
 
     g_Shell.field_0x10 = SettingI(settings, LS_SHELL_FLAG);
     for (int i = 0; i < g_NumPlayers; i++) {
@@ -361,7 +361,7 @@ void Gameloop_Init(GameloopProgressFn progress, CSprite*, CSprite* sprite) {
     g_scene.Add(*skybox);
     skybox->SetTextures();
     InitTimeStampStuff();
-    SetXFilesTextOnscreenTime(15.0f);
+    subtitles::Init();
     LoadLevelSettings();
     progress(NULL, sprite, 0.6f);
     progress(NULL, sprite, 0.6f);
@@ -402,6 +402,7 @@ void Gameloop_Init(GameloopProgressFn progress, CSprite*, CSprite* sprite) {
 void Gameloop_Shutdown() {
     DebugProfTimerDumpAll();
     ResetTimeStampStuff();
+    subtitles::Shutdown();
     g_scene.Shutdown();
     CSkyBox::DestroyInstance();
     for (int i = 0; i < g_NumPlayers; i++) {
@@ -461,7 +462,7 @@ void Gameloop_Restart() {
     AmbientTrack_Select(0);
     ResetSpeechBank();
     // Rewritten: a line said as the player died is over, and its subtitle with it.
-    ClearSubtitles();
+    subtitles::Clear();
     NativeDeathTauntsPrepare(g_Shell.Get_currentMission(), g_bInMultiplayerMode, true);
     CPublisher::Reset();
     CDestructorQueue::Reset();

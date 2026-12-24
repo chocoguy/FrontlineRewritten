@@ -99,7 +99,7 @@ The game saves by itself after each stage, and you can keep as many named saves 
 
 ### Gamepad
 
-It's just the standard FPS controls. It should automatically bind to whatever controller you are using, You can change the bindings in the launch settings screen
+It's just the standard FPS controls. It should automatically bind to whatever controller you are using, You can change the bindings in the launch settings screen, or on the Mac in the game itself: Options > Controller. The same goes for the keyboard and mouse
 
 
 ### Onscreen controls

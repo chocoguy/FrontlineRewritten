@@ -5,6 +5,8 @@
 #include <sys/stat.h>
 
 #include <cstdio>
+#include <string>
+#include <vector>
 
 // The game's headers define BOOL as int; Objective-C's is bool.
 #define BOOL FRONTLINE_GAME_BOOL
@@ -45,7 +47,6 @@ void FrontlineSetFieldOfView(float degrees) { frontline::SetFieldOfView(degrees)
 void FrontlineSetFullAutoSpringfield(bool on) { frontline::SetFullAutoSpringfield(on); }
 void FrontlineSetSlamFire(bool on) { frontline::SetSlamFire(on); }
 void FrontlineSetCarrotRifle(bool on) { frontline::SetCarrotRifle(on); }
-void FrontlineSetShowCompass(bool on) { frontline::SetShowCompass(on); }
 int FrontlineModCount(void) { return frontline::ModCount(); }
 const char* FrontlineModKey(int mod) { return frontline::ModKey(mod); }
 const char* FrontlineModTitle(int mod) { return frontline::ModTitle(mod); }
@@ -75,6 +76,40 @@ bool FrontlineStart(const char* folder) {
 bool FrontlineTextEntryActive(void) { return frontline::TextEntryActive(); }
 
 void FrontlineTypeText(const char* utf8) { frontline::TypeText(utf8); }
+
+namespace {
+struct ControlStrings {
+    std::string name, first, second;
+};
+std::vector<ControlStrings> g_controlRows;  // (the main thread's)
+}  // namespace
+
+void FrontlineBeginControls(void) { g_controlRows.clear(); }
+
+void FrontlineAddControl(const char* name, const char* first, const char* second) {
+    g_controlRows.push_back({name, first, second});
+}
+
+void FrontlineEndControls(int device) {
+    std::vector<frontline::ControlText> rows;
+    for (const ControlStrings& row : g_controlRows) {
+        rows.push_back({row.name.c_str(), {row.first.c_str(), row.second.c_str()}});
+    }
+    frontline::SetControls(device, rows.data(), (int)rows.size());
+}
+
+void FrontlineSetMouseInverted(bool on) { frontline::SetMouseInverted(on); }
+
+FrontlineControlRequest FrontlineTakeControlRequest(void) {
+    frontline::ControlRequest request;
+    if (!frontline::TakeControlRequest(&request)) {
+        return {FrontlineControlNothing, 0, 0, 0, false};
+    }
+    // (The kinds are in the platform's order.)
+    return {FrontlineControlAsk + (int)request.kind, request.device, request.row, request.slot, request.on};
+}
+
+void FrontlineControlDone(const char* note) { frontline::ControlDone(note); }
 
 void FrontlineSetSaveFolder(const char* folder) { frontline::SetSaveFolder(folder); }
 

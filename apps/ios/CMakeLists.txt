@@ -112,6 +112,21 @@ if(_stickers)
     set_source_files_properties(${_stickers} PROPERTIES MACOSX_PACKAGE_LOCATION stickers)
 endif()
 
+# The HUD's pictures and the logo (content/hud) go in hud, and the text's
+# font with its license (content/fonts) in fonts, beside the levels' folder.
+file(GLOB _hud CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/content/hud/*.png"
+     "${PROJECT_SOURCE_DIR}/content/hud/overrides.json")
+if(_hud)
+    target_sources(${FRONTLINE_APP} PRIVATE ${_hud})
+    set_source_files_properties(${_hud} PROPERTIES MACOSX_PACKAGE_LOCATION hud)
+endif()
+file(GLOB _fonts CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/content/fonts/*.ttf"
+     "${PROJECT_SOURCE_DIR}/content/fonts/OFL.txt")
+if(_fonts)
+    target_sources(${FRONTLINE_APP} PRIVATE ${_fonts})
+    set_source_files_properties(${_fonts} PROPERTIES MACOSX_PACKAGE_LOCATION fonts)
+endif()
+
 # Models of our own (content/models) go in models, beside the levels' folder
 # (platform/src/model_file.h).
 file(GLOB _models CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/content/models/*.glb")

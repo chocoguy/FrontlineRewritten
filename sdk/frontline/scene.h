@@ -60,6 +60,10 @@ void NativeTextureMask(NativeTexture* texture);
 // its first draw, instead of checking them every frame.
 // FRONTLINE_TEXCHECK=1 finds textures that change all the same.
 void NativeTextureMade(NativeTexture* texture);
+// How much of a texture that stays (NativeTextureMade) there is to see, across and
+// down, in its middle: less than all of it for one of our own pictures
+// (content/hud), which are fitted into the texture they stand for. 1 for others.
+void NativePictureSeen(const NativeTexture* texture, float* across, float* down);
 
 // The view: what everything after it is drawn through. Places and sizes are in
 // the console's pixels, 640 x 448 (or wider, for widescreen).

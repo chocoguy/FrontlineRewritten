@@ -156,6 +156,35 @@ enum PadBindings {
         [.nothing] + buttons.map { .button($0.bit) } + actions.map { .action($0.bits) }
     }
 
+    /// What the controls screen in the game lists: a control, what a button
+    /// bound to it does, and the GameCube button that does the same in the
+    /// game's first layout, which it always plays with.
+    struct Control: Sendable {
+        let name: String
+        let target: Target
+        let button: Int
+
+        func isDone(by target: Target) -> Bool {
+            target == self.target || target == .button(button)
+        }
+    }
+
+    nonisolated static let controls: [Control] = [
+        // (L and R are analog, and there's no action for them.)
+        Control(name: "Fire", target: .button(FrontlineButtonR), button: FrontlineButtonR),
+        Control(name: "Aim", target: .button(FrontlineButtonL), button: FrontlineButtonL),
+        Control(name: "Reload", target: .action(UInt32(FrontlineActionReload)), button: FrontlineButtonZ),
+        Control(name: "Melee", target: .action(UInt32(FrontlineActionMelee)), button: FrontlineButtonB),
+        Control(name: "Action", target: .action(UInt32(FrontlineActionUse)), button: FrontlineButtonA),
+        Control(name: "Jump", target: .action(UInt32(FrontlineActionJump)), button: FrontlineButtonY),
+        Control(name: "Crouch", target: .action(UInt32(FrontlineActionCrouch)), button: FrontlineButtonX),
+        Control(name: "Next weapon", target: .action(UInt32(FrontlineActionNextWeapon)), button: FrontlineButtonDown),
+        Control(name: "Previous weapon", target: .action(UInt32(FrontlineActionPrevWeapon)), button: FrontlineButtonUp),
+        Control(name: "Center view", target: .action(UInt32(FrontlineActionCenterView)), button: FrontlineButtonLeft),
+        Control(name: "Hint from HQ", target: .action(UInt32(FrontlineActionHint)), button: FrontlineButtonRight),
+        Control(name: "Pause", target: .action(UInt32(FrontlineActionPause)), button: FrontlineButtonStart),
+    ]
+
     /// One kind of controller's bindings.
     struct Profile: Codable, Equatable, Sendable {
         /// Input id -> `Target.saved`, for the inputs rebound.
@@ -170,6 +199,30 @@ enum PadBindings {
 
         mutating func set(_ input: Input, _ target: Target) {
             targets[input.rawValue] = target == input.defaultTarget ? nil : target.saved
+        }
+
+        /// The buttons that do `control`.
+        func inputs(for control: Control) -> [Input] {
+            Input.allCases.filter { control.isDone(by: target($0)) }
+        }
+
+        /// Has `input` do `control`, in place of the button in `slot` if there's
+        /// one. Returns the control it's taken from, if any.
+        mutating func bind(_ input: Input, to control: Control, slot: Int) -> Control? {
+            let before = PadBindings.controls.first { $0.isDone(by: target(input)) }
+            let inputs = inputs(for: control)
+            if slot < inputs.count && inputs[slot] != input {
+                set(inputs[slot], .nothing)
+            }
+            set(input, control.isDone(by: input.defaultTarget) ? input.defaultTarget : control.target)
+            return before.flatMap { $0.name == control.name ? nil : $0 }
+        }
+
+        mutating func clear(_ control: Control, slot: Int) {
+            let inputs = inputs(for: control)
+            if slot < inputs.count {
+                set(inputs[slot], .nothing)
+            }
         }
     }
 

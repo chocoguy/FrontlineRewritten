@@ -48,7 +48,9 @@ final class Input {
     private var scroll: CGFloat = 0
     private var wheel: Int32 = 0
     private var captured = false
-    // Typing a name, and the keys held that belong to it.
+    /// The keys are setting a control (`ControlsLink`), and no actions.
+    var settingControl = false
+    // Typing a name or setting a control, and the keys held that belong to it.
     private var typing = false
     private var typedKeys = Set<GCKeyCode>()
 
@@ -137,7 +139,7 @@ final class Input {
             let pressed = Bindings.keys.filter { keyboard.button(forKeyCode: $0.0)?.isPressed ?? false }
             // While a name is typed the keys are letters (GameView.keyDown),
             // and the one that ended it isn't an action until it's let go.
-            let typingNow = FrontlineTextEntryActive()
+            let typingNow = FrontlineTextEntryActive() || settingControl
             if typingNow || typing {
                 typedKeys = Set(pressed.map { $0.0 })
             }

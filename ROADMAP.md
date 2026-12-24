@@ -43,6 +43,7 @@
 - ✅ GPM6: Reloading a weapon when the magazine is not empty will show a N + 1 ammo count, to account for the round in the chamber (Done, always on in single player; see docs/port/rewritten-weapons-plan.md)
 - ✅ GPM7: Slam-Firing toggle for the Winchester 1897 Shotgun (Done, a live setting, O toggles it on the Mac; see docs/port/rewritten-weapons-plan.md)
 - ✅ GPM8: Add a new weapon: A carrot sniper rifle: This is the proof of concept for adding new models down the line (Done, a setting, off by default, for every single player stage; only new models are added, the disc's are never edited; see docs/port/new-models-plan.md)
+- GPM9: Weapon slots, Player can now hold a max of 3 weapons, Grenades get their own button. Can pick up weapons from enemies, Ammo crates in levels to supplement ammo depletion (tied to ME6)
 
 ### Graphics
  
@@ -52,21 +53,20 @@
 - GR4: Shadow Maps
 - GR5: Volumetric smoke and fog (its better looking water came with GR10)
 - ✅ GR7: A brighter more saturated color palette (Applies outside of the D-Day mission) (Done, always on; see docs/port/color-palette-plan.md)
-- GR8: Fully native text rendering using CoreText
+- ✅ GR8: Fully native text rendering using CoreText (Done with ME0; see docs/port/menu-plan.md)
 - ✅ GR9: Realistic Skybox (Done: the GPU draws each stage's clouds, sun or moon and stars as it loads; the Sky setting brings the original back; see docs/port/skybox-plan.md)
 - ✅ GR10: Realistic Water (Done: the GPU draws each stage's sea, canals and rivers with moving waves, foam and surf; the Water setting brings the original back; see docs/port/water-plan.md)
 - ✅ GR11: Native muzzle Flash effects and explosion effects rather than relying on textures (Done: the GPU draws flashes, explosions, fires, smoke and splashes; the Effects setting brings the original back; see docs/port/effects-plan.md)
 
 ### Menu
 All of these tasks are tied to the new menu system
-the goal is to drop the old gamecube based menu in favor for a more modern and optimized one
-Work will commence once the base game is at a satisfactory level
+The goal was to drop the old gamecube based menu. Decided 2026-12-24: the old 4:3 menu stays, with sharp text, new art and a few new screens; the 3D remake is dropped
 
-- ME0: CoreText for Native Text rendering
-- ME1: New Menu Screens
-- ME2: New HUD
-- ME3: New system for mission briefings
-- ME4: New system to display in-game hints and subtitles
+- ✅ ME0: CoreText for Native Text rendering (Done: all real text is EB Garamond, sharp at any resolution; see docs/port/menu-plan.md)
+- ✅ ME1: New Menu Screens (Done as decided above: Controls with rebinding, Save and Load on paper, a new logo; the other screens are the disc's; see docs/port/menu-plan.md)
+- ✅ ME2: New HUD (Done for single player: ammo, icons and the date stamp; the compass is gone until "PS1" mode, P2; see docs/port/menu-plan.md)
+- ✅ ME3: New system for mission briefings (Done: text pages from content/text/briefings.json; see docs/port/menu-plan.md)
+- ✅ ME4: New system to display in-game hints and subtitles (Done: a four-line subtitle log at the bottom left; hints keep their place, in the new font; see docs/port/menu-plan.md)
 - ME5: In-Game Trainer
 - ME6: Mission loadout selector, Like BO2 you get to pick your weapons before you start the level, unlock more as you progress through the game
 - ME7: Play in Day/Night options for missions
@@ -96,7 +96,7 @@ In addition, leave room if possible for asset overrides, ex: The Unit patches lo
 ## Possible Features
 
 - P1: Ragdoll physics
-- P2: "PS1" mode, Graphical mod that makes the game look like the original PS1 MOH
+- P2: "PS1" mode, Graphical mod that makes the game look like the original PS1 MOH (the compass comes back here, at the top left)
 - P3: New weapons
 - P4: New levels, Unofficial expansion pack
 - P5: New sounds effects for weapons

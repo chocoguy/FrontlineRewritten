@@ -6,34 +6,25 @@
 
 #include "core/Memory.h"
 #include "core/SaveGame.h"
-#include "player/InputManager.h"
 #include "ui/ShellMenu.h"
 #include "ui/TextScreen.h"
-#include "ui/studio/UIStudio.h"
-#include "ui/studio/UISTypes.h"
 #include "frontline/hooks.h"
 #include "frontline/save.h"
 
 namespace save = frontline::save;
+using namespace ownscreens;
 using namespace textscreen;
 
 namespace savescreens {
 namespace {
 
-// The shell's screens (ui/studio/ShellGroup.cpp).
-enum { SCREEN_MAIN_MENU = 0, SCREEN_LOAD = 16, SCREEN_SAVE = 17 };
-// The menus' buttons (CInputManager): events that are set on a press only.
-enum { START = 0x79, UP = 0x7B, DOWN = 0x7C, LEFT = 0x7D, RIGHT = 0x7E, B = 0x7F, A = 0x80, X = 0x82 };
-// Their sounds.
-enum { SOUND_MOVE = 0, SOUND_SELECT = 1, SOUND_BACK = 2 };
-
 enum State { CLOSED, LIST, CONFIRM, NAME, MESSAGE };
 enum Question { OVERWRITE, REMOVE };
 
-const float LEFT_EDGE = 72.0f;
-const float RIGHT_EDGE = SCREEN_WIDTH - 72.0f;
-const int VISIBLE_ROWS = 6;
-const float FIRST_ROW = 88.0f;
+const float LEFT_EDGE = PAPER_LEFT;
+const float RIGHT_EDGE = PAPER_RIGHT;
+const int VISIBLE_ROWS = 5;  // (the bank note is below them)
+const float FIRST_ROW = 96.0f;
 const float ROW_PITCH = 48.0f;
 
 // The letters a controller picks from, and what's under them.
@@ -61,14 +52,6 @@ char s_name[save::kNameSize];
 char s_id[save::kIdSize];  // the save being written over; empty for a new one
 int s_letterRow, s_letterColumn;
 float s_nameTime;  // frames the name has been up
-
-void Sound(int sound) {
-    g_Shell.PlayShellSound(sound);
-}
-
-bool Pressed(int event) {
-    return g_inputMgr.GetValueAnyPlayer(event);
-}
 
 // Rows: on the Save screen the first is "New save".
 int Rows() {
@@ -135,10 +118,7 @@ void Leave(bool done) {
     delete[] s_saves;
     s_saves = NULL;
     s_numSaves = 0;
-    UISInfo_t* ui = g_Shell.m_studio.m_ui;
-    const int screen = done ? SCREEN_MAIN_MENU : s_opener;
-    UISLoadScreen(ui, 0, screen, 0, NULL);  // (nothing if it's there already)
-    UISSetScreenActive(ui, 0, screen);
+    GoTo(done ? (int)SCREEN_MAIN_MENU : s_opener);
 }
 
 void Load(const save::Info& info) {
@@ -376,7 +356,7 @@ void UpdateName(float frames) {
 // ---- What's on the screen
 
 void Title(const char* title) {
-    s_screen.Text(STYLE_TITLE, TINT_NORMAL, ALIGN_LEFT, LEFT_EDGE, 36.0f, title);
+    s_screen.Text(STYLE_TITLE, TINT_NORMAL, ALIGN_LEFT, LEFT_EDGE, 52.0f, title);
 }
 
 void Describe(const save::Info& info, char* out, size_t size) {
@@ -394,12 +374,12 @@ void ShowList() {
     Title(s_saving ? "Save Game" : "Load Game");
     const int rows = Rows();
     if (rows == 0) {
-        s_screen.Text(STYLE_ROW, TINT_DIM, ALIGN_CENTER, 0.5f * SCREEN_WIDTH, 200.0f, "There are no saved games yet.");
+        s_screen.Text(STYLE_ROW, TINT_DIM, ALIGN_CENTER, PAPER_MIDDLE, 200.0f, "There are no saved games yet.");
     }
     if (rows > VISIBLE_ROWS) {
         char count[32];
         snprintf(count, sizeof(count), "%d of %d", s_row + 1, rows);
-        s_screen.Text(STYLE_DETAIL, TINT_DIM, ALIGN_RIGHT, RIGHT_EDGE, 44.0f, count);
+        s_screen.Text(STYLE_DETAIL, TINT_DIM, ALIGN_RIGHT, RIGHT_EDGE, 60.0f, count);
     }
     for (int row = s_top; row < rows && row < s_top + VISIBLE_ROWS; row++) {
         const float y = FIRST_ROW + (row - s_top) * ROW_PITCH;
@@ -413,7 +393,7 @@ void ShowList() {
         Describe(s_saves[i], detail, sizeof(detail));
         s_screen.Text(STYLE_ROW, tint, ALIGN_LEFT, LEFT_EDGE, y, NameOf(s_saves[i]), 330.0f);
         s_screen.Text(STYLE_DETAIL, TINT_DIM, ALIGN_RIGHT, RIGHT_EDGE, y + 2.0f, s_saves[i].when);
-        s_screen.Text(STYLE_DETAIL, TINT_DIM, ALIGN_LEFT, LEFT_EDGE, y + 22.0f, detail, RIGHT_EDGE - LEFT_EDGE);
+        s_screen.Text(STYLE_DETAIL, TINT_DIM, ALIGN_LEFT, LEFT_EDGE, y + 25.0f, detail, RIGHT_EDGE - LEFT_EDGE);
     }
     if (rows > 1) {
         s_screen.Hint(GLYPH_DPAD, "Browse");
@@ -430,14 +410,14 @@ void ShowList() {
 void ShowConfirm() {
     const save::Info& picked = *Picked();
     Title(s_question == OVERWRITE ? "Save Game" : "Delete Save");
-    const float middle = 0.5f * SCREEN_WIDTH;
+    const float middle = PAPER_MIDDLE;
     s_screen.Text(STYLE_ROW, TINT_NORMAL, ALIGN_CENTER, middle, 150.0f,
                   s_question == OVERWRITE ? "Save over this one?" : "Delete this save?");
     s_screen.Text(STYLE_ROW, TINT_NORMAL, ALIGN_CENTER, middle, 184.0f, NameOf(picked), 440.0f);
     char detail[96];
     Describe(picked, detail, sizeof(detail));
-    s_screen.Text(STYLE_DETAIL, TINT_DIM, ALIGN_CENTER, middle, 208.0f, detail);
-    s_screen.Text(STYLE_DETAIL, TINT_DIM, ALIGN_CENTER, middle, 226.0f, picked.when);
+    s_screen.Text(STYLE_DETAIL, TINT_DIM, ALIGN_CENTER, middle, 211.0f, detail);
+    s_screen.Text(STYLE_DETAIL, TINT_DIM, ALIGN_CENTER, middle, 232.0f, picked.when);
     s_screen.Text(STYLE_ROW, s_yes ? TINT_SELECTED : TINT_NORMAL, ALIGN_CENTER, middle - 60.0f, 270.0f, "Yes");
     s_screen.Text(STYLE_ROW, s_yes ? TINT_NORMAL : TINT_SELECTED, ALIGN_CENTER, middle + 60.0f, 270.0f, "No");
     s_screen.Hint(GLYPH_DPAD, "Browse");
@@ -451,7 +431,7 @@ void ShowName() {
     char name[save::kNameSize + 1];
     // The cursor blinks; a space keeps the line's length.
     snprintf(name, sizeof(name), "%s%c", s_name, ((int)s_nameTime / 30) % 2 == 0 ? '_' : ' ');
-    s_screen.Text(STYLE_TITLE, TINT_NORMAL, ALIGN_LEFT, LEFT_EDGE, typing ? 190.0f : 88.0f, name,
+    s_screen.Text(STYLE_TITLE, TINT_NORMAL, ALIGN_LEFT, LEFT_EDGE, typing ? 190.0f : 96.0f, name,
                   RIGHT_EDGE - LEFT_EDGE);
     if (typing) {
         s_screen.Text(STYLE_DETAIL, TINT_DIM, ALIGN_LEFT, LEFT_EDGE, 226.0f,
@@ -462,13 +442,13 @@ void ShowName() {
         for (int column = 0; column < LETTER_COLUMNS; column++) {
             const char letter[2] = {LETTERS[row][column], 0};
             const bool on = row == s_letterRow && column == s_letterColumn;
-            s_screen.Text(STYLE_TITLE, on ? TINT_SELECTED : TINT_DIM, ALIGN_CENTER, 110.0f + column * 35.0f,
+            s_screen.Text(STYLE_TITLE, on ? TINT_SELECTED : TINT_DIM, ALIGN_CENTER, 84.0f + column * 35.0f,
                           142.0f + row * 34.0f, letter);
         }
     }
     for (int i = 0; i < NUM_COMMANDS; i++) {
         const bool on = s_letterRow == LETTER_ROWS && i == s_letterColumn;
-        s_screen.Text(STYLE_ROW, on ? TINT_SELECTED : TINT_DIM, ALIGN_CENTER, 180.0f + i * 140.0f, 326.0f,
+        s_screen.Text(STYLE_ROW, on ? TINT_SELECTED : TINT_DIM, ALIGN_CENTER, 154.0f + i * 140.0f, 326.0f,
                       COMMANDS[i]);
     }
     s_screen.Hint(GLYPH_DPAD, "Browse");
@@ -479,22 +459,17 @@ void ShowName() {
 
 void ShowMessageScreen() {
     Title(s_saving ? "Save Game" : "Load Game");
-    s_screen.Text(STYLE_ROW, TINT_NORMAL, ALIGN_CENTER, 0.5f * SCREEN_WIDTH, 190.0f, s_message[0]);
-    s_screen.Text(STYLE_ROW, TINT_NORMAL, ALIGN_CENTER, 0.5f * SCREEN_WIDTH, 216.0f, s_message[1]);
+    s_screen.Text(STYLE_ROW, TINT_NORMAL, ALIGN_CENTER, PAPER_MIDDLE, 190.0f, s_message[0]);
+    s_screen.Text(STYLE_ROW, TINT_NORMAL, ALIGN_CENTER, PAPER_MIDDLE, 216.0f, s_message[1]);
     s_screen.Hint(GLYPH_A, "Continue");
 }
 
-}  // namespace
-
-bool Take(UISInfo_t* ui, unsigned group, unsigned screen) {
-    if (ui != g_Shell.m_studio.m_ui || group != 0 || (screen != SCREEN_LOAD && screen != SCREEN_SAVE)) {
+bool TakeScreen(unsigned screen, int opener) {
+    if (screen != SCREEN_LOAD && screen != SCREEN_SAVE) {
         return false;
     }
     s_saving = screen == SCREEN_SAVE;
-    s_opener = g_Shell.m_studio.ActiveScreen();
-    if (s_opener < 0) {
-        s_opener = SCREEN_MAIN_MENU;
-    }
+    s_opener = opener;
     s_row = 0;
     s_top = 0;
     s_state = LIST;
@@ -503,11 +478,11 @@ bool Take(UISInfo_t* ui, unsigned group, unsigned screen) {
     return true;
 }
 
-bool IsOpen() {
+bool IsSaveOpen() {
     return s_state != CLOSED;
 }
 
-void Update(float frames) {
+void UpdateSave(float frames) {
     switch (s_state) {
     case LIST:
         UpdateList();
@@ -547,11 +522,11 @@ void Update(float frames) {
     }
 }
 
-void Draw() {
+void DrawSave() {
     s_screen.Draw(ShellPainter());
 }
 
-void Shutdown() {
+void ShutdownSave() {
     if (s_state == NAME) {
         NativeTextEntry(0);
     }
@@ -559,12 +534,28 @@ void Shutdown() {
     delete[] s_saves;
     s_saves = NULL;
     s_numSaves = 0;
-    ClosePainter();
 }
 
+}  // namespace
+
+const Screen g_screen = {TakeScreen, IsSaveOpen, UpdateSave, DrawSave, ShutdownSave};
+
 void Reword(char* text) {
-    if (strcmp(text, "Continue without saving?") == 0) {
-        strcpy(text, "Are you sure?");
+    static const struct {
+        const char *was, *now;  // (no longer: it's written over)
+    } kReworded[] = {
+        {"Continue without saving?", "Are you sure?"},
+        // Health comes back by itself, and every level starts with all of it.
+        {"Player is a skilled marksman and heals fully", "Player is a skilled marksman."},
+        {"between levels.  Enemies are new recruits.", "Enemies are new recruits."},
+        {"and some healing occurs between levels.", "and wounds take longer to heal."},
+        {"dangerous and no healing occurs between levels.", "dangerous and wounds heal slowly."},
+    };
+    for (const auto& line : kReworded) {
+        if (strcmp(text, line.was) == 0) {
+            strcpy(text, line.now);
+            return;
+        }
     }
 }
 

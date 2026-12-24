@@ -397,14 +397,14 @@ void Autosave() {
     CheckSaved();
 }
 
+}  // namespace
+
 void SaveOptions() {
     const save::Status status = save::WriteSettings(OptionFields, &g_Shell);
     if (status != save::kOk && status != save::kOff) {
         Notify("Your options could not be saved.");
     }
 }
-
-}  // namespace
 
 void ShotStats(save::Archive& ar, SLevelStats& stats) {
     ar.Int("shotsFired", stats.m_shotsFired, 0, 0, kCount);

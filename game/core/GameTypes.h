@@ -191,7 +191,6 @@ struct PBSPNodeOrLeaf;
 enum PauseState {};  // passed by value: enum (values unknown)
 struct ProjectileBulletProperties_struct;
 struct PropPlane4;
-struct QueuedSubtitle;
 struct REQUESTSTRUCTtag;
 struct RESONSTATE;
 struct RSFSTATE;

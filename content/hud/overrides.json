@@ -1,0 +1,16 @@
+{
+  "format": "frontline-pictures",
+  "version": 1,
+  "pictures": [
+    {"texture": "Logo_walpha",  "hash": "6b0462515f4bbe8e", "format": "CMPR", "width": 240, "height": 134, "png": "logo.png"},
+    {"texture": "PistolShell",  "hash": "18d510ae4283dbd9", "format": "CMPR", "width": 64, "height": 64, "png": "PistolShell.png"},
+    {"texture": "smgshell",     "hash": "7dbc189d03313d94", "format": "CMPR", "width": 64, "height": 64, "png": "smgshell.png"},
+    {"texture": "RifleShell",   "hash": "cf6db29c11d43c4a", "format": "CMPR", "width": 64, "height": 64, "png": "RifleShell.png"},
+    {"texture": "BARSTGShell",  "hash": "442f6bcd85cab3a5", "format": "CMPR", "width": 64, "height": 64, "png": "BARSTGShell.png"},
+    {"texture": "shotgunshell", "hash": "ecb513786e85898b", "format": "CMPR", "width": 64, "height": 64, "png": "shotgunshell.png"},
+    {"texture": "bazookashell", "hash": "2dca66954fab153d", "format": "CMPR", "width": 64, "height": 64, "png": "bazookashell.png"},
+    {"texture": "grenade",      "hash": "d781d2d487a33a7e", "format": "CMPR", "width": 64, "height": 64, "png": "grenade.png"},
+    {"texture": "stickgrenade", "hash": "02fd80ffc2b00d48", "format": "CMPR", "width": 64, "height": 64, "png": "stickgrenade.png"},
+    {"texture": "fakeID",       "hash": "581f23ad88ae591f", "format": "CMPR", "width": 64, "height": 64, "png": "fakeID.png"}
+  ]
+}

@@ -33,6 +33,7 @@ add_library(frontline_platform STATIC
     src/os/rewind.cpp
     src/os/thread.cpp
     src/os/time.cpp
+    src/controls.cpp
     src/pad.cpp
     src/prompts.cpp
     src/ranks.mm
@@ -47,6 +48,7 @@ add_library(frontline_platform STATIC
     src/render/flat.mm
     src/render/frame.mm
     src/render/geometry.cpp
+    src/render/letters.mm
     src/render/look_shader.cpp
     src/render/sheet_shader.cpp
     src/render/mode.cpp
@@ -131,6 +133,7 @@ set_source_files_properties(
     src/render/flashes.mm
     src/render/flat.mm
     src/render/frame.mm
+    src/render/letters.mm
     src/render/movie.mm
     src/render/objects.mm
     src/render/outputs.mm

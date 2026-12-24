@@ -24,6 +24,7 @@ add_executable(FrontlineMac MACOSX_BUNDLE
     Sources/Bindings.swift
     Sources/BindingsView.swift
     Sources/BuildStamp.swift
+    Sources/ControlsLink.swift
     Sources/FrontlineApp.swift
     Sources/GameView.swift
     Sources/Input.swift
@@ -76,6 +77,21 @@ if(_stickers)
     set_source_files_properties(${_stickers} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/stickers)
 endif()
 
+# The HUD's pictures and the logo (content/hud) go in Resources/hud, and the text's
+# font with its license (content/fonts) in Resources/fonts, beside the levels' folder.
+file(GLOB _hud CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/content/hud/*.png"
+     "${PROJECT_SOURCE_DIR}/content/hud/overrides.json")
+if(_hud)
+    target_sources(FrontlineMac PRIVATE ${_hud})
+    set_source_files_properties(${_hud} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/hud)
+endif()
+file(GLOB _fonts CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/content/fonts/*.ttf"
+     "${PROJECT_SOURCE_DIR}/content/fonts/OFL.txt")
+if(_fonts)
+    target_sources(FrontlineMac PRIVATE ${_fonts})
+    set_source_files_properties(${_fonts} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/fonts)
+endif()
+
 # Models of our own (content/models) go in Resources/models, beside the levels' folder
 # (platform/src/model_file.h).
 file(GLOB _models CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/content/models/*.glb")
@@ -123,7 +139,7 @@ set(_game_stamp "${CMAKE_CURRENT_BINARY_DIR}/game_in_app.stamp")
 add_custom_command(OUTPUT "${_game_stamp}"
     ${_put_game_in_app}
     COMMAND "${CMAKE_COMMAND}" -E touch "${_game_stamp}"
-    DEPENDS "$<TARGET_FILE:frontline_game>" ${_levels} ${_speech} ${_text}
+    DEPENDS "$<TARGET_FILE:frontline_game>" ${_levels} ${_stickers} ${_hud} ${_fonts} ${_models} ${_speech} ${_text}
     COMMENT "Copying the game image into Frontline Rewritten.app"
     VERBATIM)
 add_custom_target(FrontlineMacGame ALL DEPENDS "${_game_stamp}")

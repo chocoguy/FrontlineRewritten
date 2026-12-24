@@ -1,5 +1,23 @@
 {
   "format": "frontline-text-strings",
   "version": 1,
-  "strings": {}
+  "strings": {
+    "0x1DC": {"text": "0900 hrs August 17, 1944", "note": "the stamp of 1_1"},
+    "0x1DD": {"text": "0400 hrs August 18, 1944", "note": "the stamp of 1_2"},
+    "0x1DE": {"text": "0500 hrs August 18, 1944", "note": "the stamp of 1_3"},
+    "0x1DF": {"text": "0600 hrs August 18, 1944", "note": "the stamp of 1_4"},
+    "0x1E0": {"text": "1830 hrs September 17, 1944", "note": "the stamp of 2_1"},
+    "0x1E1": {"text": "2000 hrs September 17, 1944", "note": "the stamp of 2_2"},
+    "0x1E2": {"text": "2215 hrs September 17, 1944", "note": "the stamp of 2_3"},
+    "0x1E4": {"text": "0500 hrs September 20, 1944", "note": "the stamp of 3_1"},
+    "0x1E5": {"text": "1200 hrs September 20, 1944", "note": "the stamp of 3_2"},
+    "0x1E6": {"text": "1430 hrs September 20, 1944", "note": "the stamp of 3_3"},
+    "0x1E8": {"text": "0100 hrs September 23, 1944", "note": "the stamp of 4_1"},
+    "0x1E9": {"text": "0700 hrs September 23, 1944", "note": "the stamp of 4_2"},
+    "0x1EA": {"text": "1000 hrs September 23, 1944", "note": "the stamp of 4_3"},
+    "0x1EC": {"text": "0317 hrs September 24, 1944", "note": "the stamp of 5_1"},
+    "0x1ED": {"text": "0347 hrs September 24, 1944", "note": "the stamp of 5_2"},
+    "0x1EE": {"text": "0459 hrs September 24, 1944", "note": "the stamp of 5_3"},
+    "0x1EF": {"text": "0630 hrs September 24, 1944", "note": "the stamp of 5_4"}
+  }
 }
