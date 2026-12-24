@@ -5,6 +5,7 @@
 #include "ui/ControllerConfig.h"
 #include "core/Main.h"
 #include "core/SaveGame.h"
+#include "ui/LoadoutScreen.h"
 #include "ui/Pause.h"
 #include "ui/ShellMenu.h"
 #include "player/InputManager.h"
@@ -54,12 +55,19 @@ void GameMessage(unsigned long message, unsigned short, unsigned short, unsigned
     }
     case 0:
         DebugMsg("GM_KILL_SHELL\n");
+        if (loadoutscreen::g_screen.isOpen()) {
+            break;  // (it starts the mission itself, once the guns are picked)
+        }
         if (g_Shell.bIsShellOn()) {
             g_Shell.TurnShellOff();
         }
         break;
     case 0x82:
         DebugMsg("GM_LOAD_MISSION\n");
+        if (loadoutscreen::Ask(GMParam(params, 0), GMParam(params, 1), GMParam(params, 2))) {
+            result[0].value = 0;
+            break;
+        }
         NativeWarpOver();
         g_Shell.ChangeNewGameSignStatus();
         g_Shell.m_mpEnabled = 0;

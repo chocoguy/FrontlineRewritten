@@ -51,6 +51,7 @@
 #include "editor/editor_doc.h"
 #include "editor/editor_imports.h"
 #include "editor/editor_sky.h"
+#include "editor/editor_crates.h"
 #include "editor/editor_water.h"
 #include "editor/editor_effects.h"
 #include "editor/editor_speech.h"
@@ -1563,6 +1564,11 @@ void InsigniaPicker(const NativeEditorFrame* f, Document* doc, const NativeEdito
         std::vector<std::string> wear = hand;
         for (int i = 0; i < (int)s_file.sets.size(); i++) {
             const std::string& name = s_file.sets[(size_t)i].name;
+            const auto& worn = s_file.sets[(size_t)i].stickers;
+            if (!worn.empty() &&
+                s_file.places[(size_t)stickers::PlaceOf(worn[0])].spot.joint == "prop") {
+                continue;  // (the ammo crates')
+            }
             const bool ruled = std::find(rules.begin(), rules.end(), i) != rules.end();
             const auto at = std::find(wear.begin(), wear.end(), name);
             bool on = ruled || at != wear.end();
@@ -2507,6 +2513,12 @@ void LevelWindow(const NativeEditorFrame* f) {
     if (!doc->Variant().empty() && !exists) {
         ImGui::TextDisabled("No %s file yet: this starts as a copy of the day file.", doc->Variant().c_str());
     }
+    frontline::editor::CrateControls(f, [](const float from[3], const float at[3]) {
+        g_cam.pos = {from[0], from[1], from[2]};
+        LookAlong(g_cam, Vec{at[0], at[1], at[2]} - g_cam.pos);
+        g_cam.init = true;
+    });
+    ImGui::SeparatorText("Lighting");
     if (ImGui::Button("Night preset")) {
         doc->Checkpoint();
         NightPreset(doc->EditLighting());

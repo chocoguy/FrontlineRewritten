@@ -70,6 +70,11 @@ void LevelStart(int mission, int stage, bool multiplayer);
 // before TLT_Init (a feature's own level-start hook in Gameloop_Init).
 void AddImport(const NativeImport& import);
 
+// Like AddImport, for a gun of the player's the stage has, but without its textures in
+// the stage's pack (2_3's P38 and Panzerschreck): PartsFor has it drawn with
+// <mission>_<stage>'s model and pack. All else about it stays the stage's own.
+void DrawGunAs(u32 crc, int mission, int stage);
+
 // TLT_Init, right after the stage's levelfile.lfc loads: a new resource array
 // holding the stage's `hostCount` resources and then the imported records
 // (*count set), or `host` itself if nothing is imported.
@@ -117,7 +122,8 @@ struct RecordParts {
 };
 
 // CAnimObjectFactory: an imported record's parts (all its donor's; a composed
-// type's from their own stages), or false for the stage's own records.
+// type's from their own stages), or false for the stage's own records (but
+// DrawGunAs's guns).
 bool PartsFor(const LevelFileContentsStruct_* res, RecordParts* parts);
 
 // TLT_CloseFile: whether `data` is a borrowed file, which isn't freed.

@@ -15,6 +15,8 @@ import WebKit
 
 let kLong = 448, kMargin = 32
 let kFlat: Set<String> = ["101st-airborne", "82nd-airborne", "2nd-rangers"]
+// Paint on wood instead: how much of it is worn off.
+let kPaint: [String: Float] = ["ammo": 0.22, "ammo-used": 0.62]
 let source = URL(fileURLWithPath: "content/stickers/src"), output = URL(fileURLWithPath: "content/stickers")
 
 func fail(_ text: String) -> Never {
@@ -66,6 +68,34 @@ func cloth(_ p: inout [Float], _ W: Int, _ H: Int, flat: Bool) {
                 if flat { v = (gray + (v - gray) * 0.7) * 0.58 + 0.04 }
                 p[i + c] = min(max(v * shade, 0), 1)
             }
+        }
+    }
+}
+
+// Stenciled paint: worn along the grain (across the picture), rough at its edges.
+func paint(_ p: inout [Float], _ W: Int, _ H: Int, worn: Float) {
+    func random(_ x: Int, _ y: Int) -> Float {
+        var n = UInt32(truncatingIfNeeded: x &* 374761393 &+ y &* 668265263)
+        n = (n ^ (n >> 13)) &* 1274126177
+        return Float((n ^ (n >> 16)) & 0xFFFF) / 65535
+    }
+    func smooth(_ x: Float, _ y: Float) -> Float {
+        let i = Int(x.rounded(.down)), j = Int(y.rounded(.down))
+        var u = x - Float(i), v = y - Float(j)
+        u = u * u * (3 - 2 * u)
+        v = v * v * (3 - 2 * v)
+        let top = random(i, j) * (1 - u) + random(i + 1, j) * u, low = random(i, j + 1) * (1 - u) + random(i + 1, j + 1) * u
+        return top * (1 - v) + low * v
+    }
+    for y in 0..<H {
+        for x in 0..<W {
+            let i = (y * W + x) * 4, a = p[i + 3]
+            if a == 0 { continue }
+            let X = Float(x), Y = Float(y)
+            let grain = 0.5 * smooth(X / 60, Y / 5) + 0.3 * smooth(X / 14 + 90, Y / 2.5) + 0.2 * smooth(X / 40 + 7, Y / 40 + 31)
+            let left = min(max((grain - worn + 0.12) / 0.24, 0), 1)
+            p[i + 3] = a * left * (worn > 0.5 ? 0.7 : 0.94)
+            for c in 0..<3 { p[i + c] = min(max(p[i + c] * (0.92 + 0.12 * random(x, y)), 0), 1) }
         }
     }
 }
@@ -139,7 +169,11 @@ final class Renderer: NSObject, WKNavigationDelegate {
                 let name = self.names.removeFirst(), W = self.w + 2 * kMargin, H = self.h + 2 * kMargin
                 var p = pixels(shot, self.w, self.h)
                 spread(&p, W, H)
-                cloth(&p, W, H, flat: kFlat.contains(name))
+                if let worn = kPaint[name] {
+                    paint(&p, W, H, worn: worn)
+                } else {
+                    cloth(&p, W, H, flat: kFlat.contains(name))
+                }
                 write(p, W, H, to: output.appendingPathComponent(name + ".png"))
                 print("\(name).png \(W) x \(H)")
                 self.next()

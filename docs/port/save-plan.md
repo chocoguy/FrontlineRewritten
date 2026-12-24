@@ -78,7 +78,7 @@ What that means for our screens (E3.3):
 **What the player notices**
 - No memory card messages at startup, which is about four seconds shorter.
 - A finished stage saves itself, and starting the game goes on from there.
-- Options are the game's, whichever save is loaded: audio, subtitles, controls, multiplayer setup. New Game leaves them alone.
+- Options are the game's, whichever save is loaded: audio, subtitles, controls, multiplayer setup, the guns picked last. New Game leaves them alone.
 - If an autosave can't be written or read, a line says so at the top of the menu for six seconds.
 
 **When it's written**

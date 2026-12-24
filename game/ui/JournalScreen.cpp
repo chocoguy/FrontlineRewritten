@@ -6,6 +6,7 @@
 #include "frontline/hooks.h"
 #include "player/InputManager.h"
 #include "ui/GameMessage.h"
+#include "ui/LoadoutScreen.h"
 #include "ui/TextScreen.h"
 #include "ui/studio/UISTypes.h"
 
@@ -34,6 +35,7 @@ const float kSmallest = 0.6f;  // the text's size, times the mockup's
 
 int s_mission, s_stage;  // 0: closed
 int s_page, s_pages;
+bool s_loadout;  // the guns are picked next
 float s_size;
 TextScreen s_screen;
 
@@ -142,8 +144,11 @@ void Begin(int event) {
     params[0].value = s_mission;
     params[1].value = s_stage;
     params[2].value = port + 1;
-    Close();
     GameMessage(0x82, 0, 0, 3, params, &result);  // GM_LOAD_MISSION
+    if (loadoutscreen::g_screen.isOpen()) {
+        return;  // (this page is there to come back to)
+    }
+    Close();
     GameMessage(0, 0, 0, 0, NULL, &result);       // GM_KILL_SHELL
 }
 
@@ -163,6 +168,7 @@ bool TakeScreen(unsigned screen, int) {
             return false;
         }
         s_page = 0;
+        s_loadout = loadoutscreen::Has(s_mission, s_stage);
         s_size = FitPages();
         s_screen.Clear();
         return true;
@@ -195,7 +201,7 @@ void UpdateJournal(float) {
     s_screen.Clear();
     s_screen.SetPageSize(PAGE_TEXT * s_size);
     LayText(Part(s_page, NATIVE_BRIEFING_TEXT), LayTitles(s_page, &s_screen), s_size, &s_screen);
-    s_screen.Button(GLYPH_A, kNext, kButtons, s_page == s_pages - 1 ? "Begin Level" : "Next Page");
+    s_screen.Button(GLYPH_A, kNext, kButtons, s_page < s_pages - 1 ? "Next Page" : s_loadout ? "Loadout" : "Begin Level");
     s_screen.Button(GLYPH_B, kBack, kButtons, s_page == 0 ? "Exit Journal" : "Previous Page");
 }
 

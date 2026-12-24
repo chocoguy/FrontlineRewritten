@@ -407,6 +407,10 @@ extern "C" void NativeTextureMask(NativeTexture* t) {
 
 extern "C" void NativeTextureMade(NativeTexture* t) { t->made = ++g_made; }
 
+extern "C" int NativePictureNamed(const char* name, void* texels) {
+    return NamedPicture(name, static_cast<uint8_t*>(texels)) ? 1 : 0;
+}
+
 extern "C" void NativePictureSeen(const NativeTexture* t, float* across, float* down) {
     struct Seen {
         float across = 1.0f, down = 1.0f;

@@ -174,6 +174,7 @@ set(FRONTLINE_GAME_SOURCES
     player/PlayerObject.cpp
     player/RegenHealth.cpp
     # weapons/
+    weapons/AmmoCrates.cpp
     weapons/Bullet.cpp
     weapons/BulletFactory.cpp
     weapons/EnemyGrenades.cpp
@@ -183,6 +184,9 @@ set(FRONTLINE_GAME_SOURCES
     weapons/PlayerWeaponObject.cpp
     weapons/ProjectileBullet.cpp
     weapons/NewGuns.cpp
+    weapons/GroundGuns.cpp
+    weapons/Loadout.cpp
+    weapons/Slots.cpp
     weapons/RewrittenWeapons.cpp
     weapons/ThrownBullet.cpp
     weapons/ThrownObject.cpp
@@ -208,6 +212,7 @@ set(FRONTLINE_GAME_SOURCES
     ui/Prompts.cpp
     ui/ControlsScreen.cpp
     ui/JournalScreen.cpp
+    ui/LoadoutScreen.cpp
     ui/OwnScreens.cpp
     ui/SaveScreens.cpp
     ui/ShellMenu.cpp

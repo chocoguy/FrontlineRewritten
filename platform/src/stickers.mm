@@ -67,6 +67,11 @@ extern "C" int NativeStickersFor(const NativeStickerWearer* wearer, NativeSticke
     return Worn(g_file, *wearer, stickers, max);
 }
 
+extern "C" int NativeStickersNamed(const char* set, NativeSticker* stickers, int max) {
+    const int number = SetNamed(g_file, set);
+    return number >= 0 ? Wear(g_file, number, stickers, 0, max) : 0;
+}
+
 extern "C" const char* NativeStickerName(NativeSticker sticker) {
     static std::string s_name;
     const size_t image = (size_t)ImageOf(sticker), place = (size_t)PlaceOf(sticker);

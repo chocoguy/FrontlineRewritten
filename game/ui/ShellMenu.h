@@ -137,7 +137,8 @@ public:
     /* 0x21C */ u32 field_0x21C;  // language
     /* 0x220 */ char m_customButtons[4][0xD];
     /* 0x254 */ u8 field_0x254;
-    /* 0x255 */ u8 unk_0x255[0x3];
+    /* 0x255 */ u8 m_loadout[2];  // the guns picked last, by weapon type; 0 none (weapons/Loadout.h)
+    /* 0x257 */ u8 unk_0x257[0x1];
     /* 0x258 */ SFinishedLevel m_finishedLevels[6][4];  // [mission - 1][stage - 1]
     /* 0x13F8 */ u32 field_0x13F8;  // career shots when the evaluation was last picked
     /* 0x13FC */ u8 m_moviesUnlocked[6][2];  // gallery movies by mission

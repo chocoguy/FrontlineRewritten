@@ -19,6 +19,7 @@
 #include "render/Screen.h"
 #include "ui/ControllerConfig.h"
 #include "ui/ShellMenu.h"
+#include "weapons/NewGuns.h"
 #include "frontline/hooks.h"
 #include "frontline/save.h"
 
@@ -267,6 +268,12 @@ void OptionFields(save::Archive& ar, void* context) {
         shell.field_0x218 |= (subtitles ? SHELL_SUBTITLES : 0) | (crosshairChosen ? SHELL_NEWGAME : 0);
     }
 
+    // The guns picked last (weapons/Loadout.h): the loadout screen starts with them.
+    ar.Begin("loadout");
+    ar.Int("first", shell.m_loadout[0], 0, 0, newguns::kSlots - 1);
+    ar.Int("second", shell.m_loadout[1], 0, 0, newguns::kSlots - 1);
+    ar.End();
+
     // The match and its players, not who plays: that's whoever has a
     // controller then.
     ar.Begin("multiplayer");
@@ -331,7 +338,7 @@ void CheckSaved() {
     } kNotSaved[] = {
         RANGE(field_0x2),        RANGE(field_0x3),        RANGE(m_objectivesDone), RANGE(field_0xF),
         RANGE(field_0x10),       RANGE(unk_0x11),         RANGE(unk_0x2B),         RANGE(m_levelStats),
-        RANGE(unk_0x219),        RANGE(field_0x21C),      RANGE(unk_0x255),        RANGE(unk_0x140D),
+        RANGE(unk_0x219),        RANGE(field_0x21C),      RANGE(unk_0x257),        RANGE(unk_0x140D),
         RANGE(m_mpEnabled),      RANGE(m_mpNumPlayers),   RANGE(m_mpMission),      RANGE(m_mpControllerPort),
         RANGE(m_mpStats),        RANGE(m_activeWindows),  RANGE(m_crc),
         RANGE(m_careerStats.m_time),     RANGE(m_careerStats.m_minutes),    RANGE(m_careerStats.m_accuracy),

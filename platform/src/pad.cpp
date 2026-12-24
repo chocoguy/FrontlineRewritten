@@ -19,7 +19,8 @@
 // are keyboard and mouse actions: @FIRE, @JUMP, @MENU_A, ... (NATIVE_ACTION_*),
 // @LOOKLEFT @LOOKRIGHT @LOOKUP @LOOKDOWN turn the mouse at a radian a second,
 // and @WHEELUP @WHEELDOWN scroll a notch. @TYPE=<text> types it, and
-// @TYPE=ENTER, BACKSPACE and ESC those keys.
+// @TYPE=ENTER, BACKSPACE and ESC those keys. With FRONTLINE_INPUT_TWO=1 there's a
+// controller 2 that does the same buttons and sticks, for a multiplayer match.
 
 #include <pthread.h>
 
@@ -159,6 +160,7 @@ u32 ScriptNativeBit(const char* name) {
         {"NEXT_WEAPON", NATIVE_ACTION_NEXT_WEAPON},
         {"PREV_WEAPON", NATIVE_ACTION_PREV_WEAPON},
         {"MELEE", NATIVE_ACTION_MELEE},
+        {"GRENADE", NATIVE_ACTION_GRENADE},
         {"USE", NATIVE_ACTION_USE},
         {"CENTER_VIEW", NATIVE_ACTION_CENTER_VIEW},
         {"HINT", NATIVE_ACTION_HINT},
@@ -557,6 +559,10 @@ u32 PADRead(PADStatus* status) {
     std::memcpy(actions, g_padActions, sizeof(actions));
     pthread_mutex_unlock(&g_lock);
     ApplyScript(&status[0]);
+    static const bool s_two = std::getenv("FRONTLINE_INPUT_TWO") != nullptr;
+    if (s_two) {
+        status[1] = status[0];
+    }
     NoteExitPresses(status, actions);
     return 0;
 }

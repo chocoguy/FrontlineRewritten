@@ -137,6 +137,12 @@ void DestroyDumpObject(CStaticObject*);  // 0x8003FA50
 void MarkDumpObjectForDestruction(void*);  // 0x8003FB0C
 void* HitDumpObject(CStaticObject*, int*, int*, EDumpType*, int*);  // 0x8003FBDC
 CStaticObject* CreateDumpObject(const CVector3&, const CQuaternion&, int, int);  // 0x8003FC2C
+void NativeCheckTriggers(CStaticObject*);
+CStaticObject* NativeAddLyingObject(class CStaticMesh*, const class CMatrix&);
+// Adds a prop of the stage's (or imported), solid, with no script. NULL without room, or
+// if there's no such prop.
+CStaticObject* NativeAddProp(int crc, const CMatrix& tm);
+void NativeMoveProp(CStaticObject* obj, const CMatrix& tm);
 void* CreateObject(TriggerObject_struct*, int, void*);  // 0x8004029C
 void UpdateObjectCreation();  // 0x800403CC
 void ShutdownObjectCreators();  // 0x800405B4

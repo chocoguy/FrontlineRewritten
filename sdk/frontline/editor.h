@@ -253,6 +253,10 @@ typedef struct {
     NativeEditorLive live[NATIVE_EDITOR_MAX_LIVE];
     NativeEditorSights sights;
     NativeEditorSquadView squad;
+    // Where a crate would stand if it were put where the camera looks (weapons/AmmoCrates.h):
+    // its foot's middle, and its turn in degrees.
+    int aimed;
+    float aimAt[3], aimYaw;
     char speechStatus[128];  // the Speech window's last audition (game/audio/Speak.cpp)
 } NativeEditorFrame;
 

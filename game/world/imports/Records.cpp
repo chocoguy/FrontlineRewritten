@@ -56,6 +56,14 @@ struct Sources {
 // The merged table's imported tail, and each record's sources.
 LevelFileContentsStruct_* g_imported;
 int g_numImported;
+
+// DrawGunAs's.
+struct Dressed {
+    u32 crc;
+    int stage[2];
+};
+Dressed g_dressed[8];
+int g_numDressed;
 Sources g_sources[kMaxRecords];
 
 int RecordType(int kind) {
@@ -188,6 +196,18 @@ void ResetRecords() {
     g_numDonors = 0;
     g_imported = NULL;
     g_numImported = 0;
+    g_numDressed = 0;
+}
+
+void DrawGunAs(u32 crc, int mission, int stage) {
+    if (g_numDressed == (int)(sizeof(g_dressed) / sizeof(g_dressed[0]))) {
+        fprintf(stderr, "[imports] too many guns with another stage's look; %08X dropped\n", crc);
+        return;
+    }
+    Dressed& gun = g_dressed[g_numDressed++];
+    gun.crc = crc;
+    gun.stage[0] = mission;
+    gun.stage[1] = stage;
 }
 
 // A record's field array, copied into memory of its own (for a copy whose
@@ -349,8 +369,11 @@ LevelFileContentsStruct_* MergeRecords(LevelFileContentsStruct_* host, int hostC
             copy.fields = fields;
             // One of ours (weapons/NewGuns.h) has a name of its own too.
             const newguns::Gun* gun = type == kGun ? newguns::ByCrc(crc) : NULL;
-            if (gun != NULL && !SetString(fields[6], gun->name)) {
-                continue;
+            if (gun != NULL) {
+                if (!SetString(fields[6], gun->name)) {
+                    continue;
+                }
+                newguns::DressRecord(*gun, fields);
             }
         }
         NativeImport from = im;
@@ -453,6 +476,13 @@ static void Source(const int where[2], PartSource* out) {
 
 bool PartsFor(const LevelFileContentsStruct_* res, RecordParts* parts) {
     if (g_imported == NULL || res < g_imported || res >= g_imported + g_numImported) {
+        for (int i = 0; i < g_numDressed; i++) {
+            if ((int)res->type == kGun && CrcOf(*res) == g_dressed[i].crc) {
+                Source(g_dressed[i].stage, &parts->body);  // (a gun has no other part)
+                parts->uniform = parts->face = parts->faceTexture = parts->body;
+                return true;
+            }
+        }
         return false;
     }
     const Sources& src = g_sources[res - g_imported];

@@ -31,6 +31,8 @@ This game is not outdated! I want to improve it's playability while maintaining 
 - Per Pixel Lighting
 - Shadows and dynamic lighting
 - Mods
+- Two weapon slots, with a loadout to pick before each level
+- Take the guns enemies drop, and refill at ammo crates
 - Higher rate of fire for weapons
 - Enemies drop items faster
 - Crosshairs in all weapons
@@ -82,7 +84,9 @@ The game saves by itself after each stage, and you can keep as many named saves 
 | Look | Mouse |
 | Fire / aim | Left button / hold right button |
 | Jump / crouch | Space / C or Left Control |
-| Action / reload / melee | F / R / V or middle button |
+| Action (also takes a gun, opens an ammo crate) | F |
+| Reload / melee | R / V |
+| Throw a grenade | Hold and release G or the middle button |
 | Next / previous weapon | Wheel, or Q / E |
 | Scope zoom | Wheel |
 | Hint from HQ / frag counts | H / hold Tab |

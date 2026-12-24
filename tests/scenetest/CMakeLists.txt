@@ -4,6 +4,7 @@
 #   build/ninja/tests/scenetest/frontline_scenetest
 add_executable(frontline_scenetest EXCLUDE_FROM_ALL main.cpp effects.mm models.mm particles.mm stickers.mm water.mm
     "${PROJECT_SOURCE_DIR}/platform/src/effects_format.mm"
+    "${PROJECT_SOURCE_DIR}/platform/src/guns_format.cpp"
     "${PROJECT_SOURCE_DIR}/platform/src/model_format.mm"
     "${PROJECT_SOURCE_DIR}/platform/src/render/effect_looks.cpp"
     "${PROJECT_SOURCE_DIR}/platform/src/render/flash_shader.cpp"

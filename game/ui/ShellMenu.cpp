@@ -376,6 +376,7 @@ static inline void ResetMPSetup(CShellMenu* shell) {
 CShellMenu::CShellMenu() {
     m_shellOn = 0;
     field_0x254 = 0;
+    memset(m_loadout, 0, sizeof(m_loadout));
     m_controllerSetting = 1;
     m_difficulty = 1;
     field_0x2 = 1;

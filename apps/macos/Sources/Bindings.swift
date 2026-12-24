@@ -66,7 +66,9 @@ enum Bindings {
         Action(id: "fire", name: "Fire", bits: UInt32(FrontlineActionFire), defaults: [.mouse(0)]),
         Action(id: "aim", name: "Aim (hold)", bits: UInt32(FrontlineActionAim), defaults: [.mouse(1)]),
         Action(id: "reload", name: "Reload", bits: UInt32(FrontlineActionReload), defaults: [.key(.keyR)]),
-        Action(id: "melee", name: "Melee", bits: UInt32(FrontlineActionMelee), defaults: [.key(.keyV), .mouse(2)]),
+        Action(id: "melee", name: "Melee", bits: UInt32(FrontlineActionMelee), defaults: [.key(.keyV)]),
+        Action(id: "grenade", name: "Grenade (hold)", bits: UInt32(FrontlineActionGrenade),
+               defaults: [.key(.keyG), .mouse(2)]),
         Action(id: "nextWeapon", name: "Next weapon", bits: UInt32(FrontlineActionNextWeapon),
                defaults: [.key(.keyQ)]),
         Action(id: "prevWeapon", name: "Previous weapon", bits: UInt32(FrontlineActionPrevWeapon),
@@ -117,6 +119,15 @@ enum Bindings {
             } else {
                 bindings[action.id] = action.defaults
             }
+        }
+        // Bindings saved before there was a grenade button: the middle button was
+        // melee's second then. One that was put on something else stays there.
+        if !saved.isEmpty && saved["grenade"] == nil {
+            if bindings["melee"] == [.key(.keyV), .mouse(2)] {
+                bindings["melee"] = [.key(.keyV)]
+            }
+            let taken = Set(bindings.filter { $0.key != "grenade" }.values.joined())
+            bindings["grenade"]?.removeAll { taken.contains($0) }
         }
         return bindings
     }

@@ -31,6 +31,10 @@ const Model* Named(const std::string& name) {
 
 using namespace frontline::models;
 
+extern "C" int NativeModelThere(const char* name) {
+    return !frontline::overlay::ContentReadPath(std::string("../models/") + name + ".glb").empty();
+}
+
 extern "C" int NativeModelRead(const char* name, const char* const* joints, int numJoints) {
     g_models.erase(name);
     const std::string path = frontline::overlay::ContentReadPath(std::string("../models/") + name + ".glb");

@@ -69,6 +69,18 @@ block (format in `platform/src/overlay.h`; the editor's Inspector, "insignia" un
 as 1_1's sergeants and 2_1's Cpl. Barnes have. `tools/stickers.py survey` shows what everyone wears, and
 `tools/stickers.py check` validates it all against the disc.
 
+`guns.json` is the player's guns (ROADMAP GPM9, ME6), by weapon type: which one each enemy gun gives
+(`enemyGuns`, null for none), the rounds in a dropped one (`rounds`), the most a gun has in reserve (`most`,
+a quarter of it to start with), the stage a gun is borrowed from
+(`donors`), and for each stage the pair it starts with (`start`, or `"story"` for the stage's own start,
+with at least the rounds in `least`), the guns finishing it unlocks, and its ammo crates (`at` in the
+level, `yaw` in degrees). `tools/gun_survey.py survey` shows it beside what the disc has, and
+`tools/gun_survey.py check` validates it. `skip` is the records of the disc's own starting guns, which
+aren't made, `borrow` the enemies' guns the stage hasn't got for the player, and `looks` the guns it has but
+whose textures its pack lacks, drawn as the donor's. The game reads it in `game/weapons/Slots.cpp`,
+`Loadout.cpp`, `GroundGuns.cpp` and `AmmoCrates.cpp`; how it all works is in
+[weapon-slots-plan.md](../../docs/port/weapon-slots-plan.md).
+
 A stage's overlay can also give soldiers their own voice lines in a `"speech"` block (format in
 `platform/src/overlay.h`; the editor's Inspector, "own lines" under a soldier, and the Speech
 window's "Give to the selected soldier" edit it). Soldiers are named as in `"ranks"`. A soldier's

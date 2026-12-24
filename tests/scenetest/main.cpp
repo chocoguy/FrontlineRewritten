@@ -6,8 +6,10 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
 #include <vector>
 
+#include "guns_file.h"
 #include "render/geometry.h"
 #include "scenetest.h"
 
@@ -68,6 +70,99 @@ void TestSkin() {
 }
 
 // Places compose as points do: through the world, then the view.
+void TestHang() {
+    std::printf("a prop in the hands\n");
+    using namespace frontline::render;
+    // Two triangles that share an edge, one apart, and an empty one that joins them.
+    const float positions[] = {0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 1, 0.5f, 0, 1, 0, 0.5f, 1};
+    RigidVertex vertices[9] = {};
+    for (RigidVertex& v : vertices) {
+        v.nrm[2] = 64;
+    }
+    vertices[0].st[0] = 3.0f;
+    vertices[1].st[1] = -0.5f;
+    const uint32_t indices[] = {0, 1, 2, 3, 5, 4, 5, 5, 6, 6, 7, 8};
+    const std::vector<Hold> holds = {{{-1, -1, 0.5f}, {1, 1, 2}, {0, 0.25f, -1}, 7}, {{-9, -9, -9}, {9, 9, 9}, {0, 0, 0}, 2}};
+    std::vector<SkinVertex> v;
+    std::vector<uint32_t> i;
+    Hang(positions, vertices, 9, indices, 12, holds, &v, &i);
+    EXPECT(v.size() == 9 && i.size() == 9, "%zu vertices, %zu indices", v.size(), i.size());
+    if (v.size() != 9) {
+        return;
+    }
+    EXPECT(v[0].bone == 2 && v[5].bone == 2 && v[6].bone == 7 && v[8].bone == 7, "bones");
+    EXPECT(v[7].pos[0] == 8192 && v[7].pos[1] == 4096 && v[7].pos[2] == 0, "moved to %d %d %d", v[7].pos[0], v[7].pos[1],
+           v[7].pos[2]);
+    EXPECT(v[0].nrm[2] == 16384, "normal %d", v[0].nrm[2]);
+    EXPECT(v[0].stShift == 1 && v[0].st[0] == 24576 && v[1].st[1] == -4096, "coordinates %d, %d %d", v[0].stShift,
+           v[0].st[0], v[1].st[1]);
+    // What's in no box is left out: half of it won't do.
+    v.clear();
+    i.clear();
+    Hang(positions, vertices, 9, indices, 12, {{{-1, -1, -1}, {0.75f, 1, 2}, {0, 0, 0}, 1}}, &v, &i);
+    EXPECT(v.size() == 3 && v[0].pos[2] == 16384, "%zu vertices in the box", v.size());
+}
+
+void TestPropSticker() {
+    std::printf("a sticker on a prop\n");
+    using namespace frontline::render;
+    // A box's front (toward -y) and its lid, 2 wide and 1 high, two triangles each.
+    const float positions[] = {-1, 0, 0, 1, 0, 0, 1, 0, 1, -1, 0, 1, -1, 0, 1, 1, 0, 1, 1, 1, 1, -1, 1, 1};
+    RigidVertex vertices[8] = {};
+    for (int v = 0; v < 8; v++) {
+        vertices[v].nrm[v < 4 ? 1 : 2] = v < 4 ? -64 : 64;
+        vertices[v].color[3] = 9;
+    }
+    const uint32_t indices[] = {0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7};
+    const float still[3][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}};
+    const float at[3] = {0, 0, 0.5f}, face[3] = {0, -1, 0}, up[3] = {0, 0, 1};
+    StickerFrame frame = FrameAt(still, at, face, up);
+    frame.width = 1.0f;
+    frame.height = 0.5f;
+    frame.depth[0] = -0.02f;
+    frame.depth[1] = 0.02f;
+    std::vector<float> where;
+    std::vector<RigidVertex> v;
+    std::vector<uint32_t> i;
+    ProjectSticker(frame, positions, vertices, indices, 12, &where, &v, &i);
+    EXPECT(v.size() == 6 && i.size() == 6 && where.size() == 18, "%zu vertices, not the front's 6", v.size());
+    if (v.size() != 6) {
+        return;
+    }
+    // The first corner is the box's lower left, seen from the front: half a picture out.
+    EXPECT(where[0] == -1.0f && where[2] == 0.0f, "moved to %f %f", where[0], where[2]);
+    EXPECT(std::fabs(v[0].st[0] + 0.5f) < 1e-6f && std::fabs(v[0].st[1] - 1.5f) < 1e-6f, "at %f %f", v[0].st[0], v[0].st[1]);
+    EXPECT(std::fabs(v[2].st[0] - 1.5f) < 1e-6f && std::fabs(v[2].st[1] + 0.5f) < 1e-6f, "at %f %f", v[2].st[0], v[2].st[1]);
+    EXPECT(v[0].nrm[1] == -64 && v[0].color[3] == 9, "the rest isn't the prop's");
+}
+
+void TestCrates() {
+    std::printf("guns.json's crates\n");
+    using frontline::guns::WithCrates;
+    std::string text;
+    if (FILE* file = std::fopen(FRONTLINE_SOURCE "/content/levels/guns.json", "rb")) {
+        char part[4096];
+        for (size_t n; (n = std::fread(part, 1, sizeof(part), file)) > 0;) {
+            text.append(part, n);
+        }
+        std::fclose(file);
+    }
+    const std::vector<NativeCrate> two = {{{1.5f, -2.25f, 3.0f}, 90.0f}, {{4.0f, 5.0f, -6.5f}, -15.0f}};
+    const std::string now = WithCrates(text, 2, 3, two);
+    const std::string list = "\"crates\": [{\"at\": [1.50, -2.25, 3.00], \"yaw\": 90},\n"
+                             "                  {\"at\": [4.00, 5.00, -6.50], \"yaw\": -15}] }";
+    const size_t at = now.find(list);
+    EXPECT(at != std::string::npos && at > now.find("\"2_3\"") && at < now.find("\"3_1\""), "not in 2_3");
+    // All else is as it was: put the others back, and it's the file again.
+    EXPECT(now.substr(0, now.find("\"2_3\"")) == text.substr(0, text.find("\"2_3\"")), "what's before changed");
+    EXPECT(now.substr(now.find("\"3_1\"")) == text.substr(text.find("\"3_1\"")), "what's after changed");
+    // One that has none, and back; and stages that aren't there.
+    const std::string none = WithCrates(now, 2, 3, {});
+    EXPECT(none.find("\"crates\": [] }") != std::string::npos && WithCrates(none, 2, 3, two) == now, "emptied and filled");
+    EXPECT(WithCrates(text, 9, 9, two).empty() && WithCrates("{\n    \"1_1\": {},\n    \"1_2\": {\"crates\": []}", 1, 1, two).empty(),
+           "a stage without them");
+}
+
 void TestCompose() {
     std::printf("places seen from a view\n");
     using namespace frontline::render;
@@ -164,6 +259,9 @@ void TestBetween() {
 int main() {
     TestTriangles();
     TestSkin();
+    TestHang();
+    TestPropSticker();
+    TestCrates();
     TestCompose();
     TestBetween();
     TestParticles();

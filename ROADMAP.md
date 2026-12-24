@@ -11,7 +11,7 @@
 
 - ✅ GP1: Quicksave feature (Mac Exclusive) (Done: F3 saves and F4 loads, kept in memory until the level ends; see docs/port/quicksave-plan.md)
 - GP2: Increased enemy/allied count in scenes (Most notably the D-Day mission)
-- GP3: Unlimited bullet holes, Corpses don't disappear like the original
+- GP3: Unlimited bullet holes, Corpses don't disappear like the original (The corpses are done: they stay for the whole stage, and so do their guns; see docs/port/weapon-slots-plan.md. The bullet holes are open)
 - ✅ GP4: Aim down real iron sights instead of zoom on crosshairs (Done, always on in single player; see docs/port/iron-sights-plan.md)
 - GP6: No transition between 2 part missions
 - GP7: Free flying camera for picture mode
@@ -43,7 +43,7 @@
 - ✅ GPM6: Reloading a weapon when the magazine is not empty will show a N + 1 ammo count, to account for the round in the chamber (Done, always on in single player; see docs/port/rewritten-weapons-plan.md)
 - ✅ GPM7: Slam-Firing toggle for the Winchester 1897 Shotgun (Done, a live setting, O toggles it on the Mac; see docs/port/rewritten-weapons-plan.md)
 - ✅ GPM8: Add a new weapon: A carrot sniper rifle: This is the proof of concept for adding new models down the line (Done, a setting, off by default, for every single player stage; only new models are added, the disc's are never edited; see docs/port/new-models-plan.md)
-- GPM9: Weapon slots, Player can now hold a max of 3 weapons, Grenades get their own button. Can pick up weapons from enemies, Ammo crates in levels to supplement ammo depletion (tied to ME6)
+- ✅ GPM9: Weapon slots, Player can now hold a max of 2 weapons, Grenades get their own button. Can pick up weapons from enemies, Ammo crates in levels to supplement ammo depletion (tied to ME6) (Done, always on in single player, with a new Kar98k; see docs/port/weapon-slots-plan.md)
 
 ### Graphics
  
@@ -68,7 +68,7 @@ The goal was to drop the old gamecube based menu. Decided 2026-12-24: the old 4:
 - ✅ ME3: New system for mission briefings (Done: text pages from content/text/briefings.json; see docs/port/menu-plan.md)
 - ✅ ME4: New system to display in-game hints and subtitles (Done: a four-line subtitle log at the bottom left; hints keep their place, in the new font; see docs/port/menu-plan.md)
 - ME5: In-Game Trainer
-- ME6: Mission loadout selector, Like BO2 you get to pick your weapons before you start the level, unlock more as you progress through the game
+- ✅ ME6: Mission loadout selector, Like BO2 you get to pick your weapons before you start the level, unlock more as you progress through the game (Done: two guns before every stage but the three with a story start; finishing a stage unlocks its guns; see docs/port/weapon-slots-plan.md)
 - ME7: Play in Day/Night options for missions
 
 

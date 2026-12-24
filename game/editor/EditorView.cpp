@@ -20,6 +20,7 @@
 #include "ai/AIFilter.h"
 #include "ai/AIObject.h"
 #include "script/ScriptGameObject.h"
+#include "weapons/AmmoCrates.h"
 #include "world/SceneNode.h"
 #include "ui/ShellMenu.h"
 #include "script/ScriptTypes.h"
@@ -324,6 +325,11 @@ extern "C" void NativeEditorBeginDraw(void) {
         camera->m_worldToCamera.GetGAMECUBEMatrix34(g_frame->view);
         g_frame->projX = camera->m_projection.m[0][0];
         g_frame->projY = camera->m_projection.m[1][1];
+        crates::EditorChanged();
+        const CMatrix& at = camera->m_localToWorld;
+        g_frame->aimed = !g_bInMultiplayerMode && g_scene.m_world != NULL &&
+                         crates::Aimed(*(const CVector3*)at.m[3], *(const CVector3*)at.m[1], g_frame->aimAt,
+                                       &g_frame->aimYaw);
     }
 }
 

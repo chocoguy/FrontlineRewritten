@@ -8,6 +8,7 @@
 //     "places": {
 //       // In a joint's space at rest: the middle of the picture, the way it
 //       // faces, its up, and how far out from there the cloth may be.
+//       // (The joint "prop" is a prop's own space: NativeStickersNamed's sets.)
 //       "left-patch": { "joint": "uparm_L", "at": [0, -0.03, -0.09], "face": [-1, 0, 0],
 //                       "up": [0, 0, 1], "depth": [0, 0.12],
 //                       "stretch": 1.1,             // the picture is this much taller (left out: 1)

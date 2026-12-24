@@ -271,6 +271,13 @@ bool PictureSize(const std::string& path, uint32_t* width, uint32_t* height) {
     return *width != 0 && *height != 0;
 }
 
+// The texture that stands for a picture asked for by name: 4 x 4 RGBA8, the name its
+// texels.
+void NameTexels(const char* name, uint8_t* texels) {
+    std::memset(texels, 0, kNamedTexels);
+    std::snprintf(reinterpret_cast<char*>(texels), kNamedTexels, "picture %s", name);
+}
+
 // Our own pictures: overrides.json, and the PNGs beside it.
 void LoadPictures() {
     const std::string path = overlay::ContentReadPath("../hud/overrides.json");
@@ -310,6 +317,13 @@ void LoadPictures() {
             }
             s_pictures[key] = {png, width, height, shownWidth, shownHeight};
             s_pictureShapes.insert(ShapeKey(format, width, height));
+            // ... and for who asks for it by name (NamedPicture).
+            if ([p[@"texture"] isKindOfClass:NSString.class]) {
+                uint8_t texels[kNamedTexels];
+                NameTexels([p[@"texture"] UTF8String], texels);
+                s_pictures[ContentKey(kTexRGBA8, 4, 4, texels, nullptr, 0)] = {png, 4, 4, shownWidth, shownHeight};
+                s_pictureShapes.insert(ShapeKey(ShapeFormat(kTexRGBA8), 4, 4));
+            }
         }
     }
 }
@@ -557,6 +571,11 @@ bool ReadPicture(const std::vector<uint8_t>& file, const char* name, uint32_t* w
         NSData* data = [NSData dataWithBytes:file.data() length:file.size()];
         return Decoded(CGImageSourceCreateWithData((__bridge CFDataRef)data, nullptr), name, width, height, rgba);
     }
+}
+
+bool NamedPicture(const char* name, uint8_t* texels) {
+    NameTexels(name, texels);
+    return PictureFor(kTexRGBA8, 4, 4, texels, nullptr, 0) != 0;
 }
 
 bool PictureSeen(uint64_t key, float* across, float* down) {

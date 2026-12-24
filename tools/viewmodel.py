@@ -16,7 +16,7 @@ geometry posed as the game holds it: the pistols' sights are on their slides
 (Bolt_02). FRONTLINE_SIGHT_JOINTS=1 logs the poses.
 
 A gun is named by its mesh or skeleton file without the extension
-(m1_weapon, colt_weapon). Pictures go to --out (default: the current folder).
+(m1_weapon, colt_weapon), or it's a soldier's gun (KAR98.MSH). Pictures go to --out (default: the current folder).
 
 Formats, from the decomp:
 - levelfile.lfc (world/LevelFile.h): resources of type 0x13 are player guns. The
@@ -200,7 +200,42 @@ class Mesh:
                 self.triangles.append((tex, joint, (a[0], b[0], c[0])))
 
 
+class StaticModel:
+    """A .msh as a gun held by its joint "Weapon": a soldier's gun, in the hands of
+    one of ours (game/weapons/NewGuns.cpp). The structs are in render/StaticMesh.h."""
+
+    def __init__(self, data):
+        u32 = lambda o: struct.unpack_from(">I", data, o)[0]  # noqa: E731
+        self.joints, self.textures, self.positions, self.triangles = ["Weapon"], [], [], []
+        for c in range(u32(0x1C)):
+            chunk = u32(0x18) + c * 0x20
+            material, li = u32(chunk + 4), u32(chunk + 8)
+            if li == 0:
+                continue
+            flags, count, positions, order = u32(li), u32(li + 0xC), u32(li + 0x10), u32(li + 0x20) + 0x34
+            size = 1 if flags & 1 else 2  # of each of a corner's four numbers
+            first = len(self.positions)
+            for i in range(count):
+                at = int.from_bytes(data[order + i * 4 * size:order + i * 4 * size + size], "big")
+                self.positions.append(struct.unpack_from(">3f", data, positions + at * 12))
+            for i in range(0, count - 2, 1 if flags & 4 else 3):
+                tri = (first + i, first + i + 1, first + i + 2)
+                self.triangles.append((material, "Weapon", tri if not flags & 4 or i % 2 == 0 else (tri[1], tri[0], tri[2])))
+
+
+class StaticSkeleton(Skeleton):
+    def __init__(self, mesh):
+        ahead = max(mesh.positions, key=lambda p: p[1])
+        self.joints, self.attach = ["Weapon"], {"Fire": ("Weapon", ahead)}
+
+
 def load_gun(name, joint=None, attach=None):
+    if name.lower().endswith(".msh"):
+        data = find_file(name)
+        if data is None:
+            sys.exit(f"no {name} on the disc")
+        mesh = StaticModel(data)
+        return mesh, StaticSkeleton(mesh)
     base = name[:-4] if name.lower().endswith((".dmf", ".skl")) else name
     mesh_data = find_file(base + ".dmf")
     if mesh_data is None:

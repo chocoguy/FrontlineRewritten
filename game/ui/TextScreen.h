@@ -26,6 +26,8 @@ enum Tint {
     TINT_NORMAL,
     TINT_DIM,
     TINT_SELECTED,
+    TINT_FAINT,  // what can't be had
+    NUM_TINTS,
 };
 
 enum Align {
@@ -64,6 +66,9 @@ public:
     virtual void Draw(Style style, Tint tint, float x, float y, const char* text) = 0;
     // A glyph `size` high and wide.
     virtual void DrawGlyph(Glyph glyph, float x, float y, float size) = 0;
+    // A picture of content/hud's (overrides.json has the names), `height` high by what's
+    // seen of it, its middle at `x`. Nothing if there's none of that name.
+    virtual void DrawPicture(const char* name, Tint tint, float x, float y, float height) = 0;
 
 protected:
     ~TextPainter() {}
@@ -79,11 +84,13 @@ public:
     void Hint(Glyph glyph, const char* text);
     // One at a place of its own: its text starts at `x`, the glyph before it.
     void Button(Glyph glyph, float x, float y, const char* text);
+    // DrawPicture's; `name` has to stay.
+    void Picture(const char* name, Tint tint, float x, float y, float height);
     void SetPageSize(float em) { m_pageSize = em; }
 
     void Draw(TextPainter& painter) const;
 
-    enum { MAX_LINES = 128, MAX_HINTS = 5, MAX_TEXT = 128 };
+    enum { MAX_LINES = 128, MAX_HINTS = 5, MAX_PICTURES = 4, MAX_TEXT = 128 };
 
 private:
     struct Line {
@@ -98,10 +105,17 @@ private:
         Glyph glyph;
         char text[32];
     };
+    struct PlacedPicture {
+        const char* name;
+        Tint tint;
+        float x, y, height;
+    };
     Line m_lines[MAX_LINES];
+    PlacedPicture m_pictures[MAX_PICTURES];
     ButtonHint m_hints[MAX_HINTS];
     int m_numLines = 0;
     int m_numHints = 0;
+    int m_numPictures = 0;
     float m_pageSize = PAGE_TEXT;
 };
 

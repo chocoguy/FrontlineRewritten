@@ -64,6 +64,10 @@ void NativeTextureMade(NativeTexture* texture);
 // down, in its middle: less than all of it for one of our own pictures
 // (content/hud), which are fitted into the texture they stand for. 1 for others.
 void NativePictureSeen(const NativeTexture* texture, float* across, float* down);
+// Writes the 64 bytes of a 4 x 4 RGBA8 texture that's drawn as the picture `name` of
+// content/hud/overrides.json ("RifleShell"), for screens without the disc's own. 0 if
+// there's no such picture.
+int NativePictureNamed(const char* name, void* texels);
 
 // The view: what everything after it is drawn through. Places and sizes are in
 // the console's pixels, 640 x 448 (or wider, for widescreen).

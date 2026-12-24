@@ -355,7 +355,7 @@ def linear(rgb):
     return [round(one(v), 5) for v in rgb] + [1.0]
 
 
-def glb(joints, materials):
+def glb(joints, materials, by="tools/carrot_rifle.py"):
     """`joints`: name, where it stands, and its (mesh, material name) pairs; `materials`:
     name -> a picture's bytes, or a color."""
     data = bytearray()
@@ -377,7 +377,7 @@ def glb(joints, materials):
     def turned(v):  # Blender's axes to the file's
         return (v[0], v[2], -v[1])
 
-    root = {"asset": {"version": "2.0", "generator": "tools/carrot_rifle.py"}, "scene": 0, "scenes": [{"nodes": []}],
+    root = {"asset": {"version": "2.0", "generator": by}, "scene": 0, "scenes": [{"nodes": []}],
             "nodes": [], "meshes": [], "materials": [], "images": [], "textures": [], "samplers": [{}]}
     names = list(materials)
     for name, look in materials.items():

@@ -8,7 +8,7 @@ import UIKit
 /// - Dragging on the right side, off the buttons, looks (`FrontlineAddTouchLook`,
 ///   at once, like a mouse), at `Settings.touchLookSensitivity`.
 /// - Playing, the buttons are game actions (fire, aim, reload, crouch, jump,
-///   use, next weapon, melee, pause), held as the controller's bound buttons
+///   use, grenade, next weapon, melee, pause), held as the controller's bound buttons
 ///   are, so the prompts stay the controller's. In the menus they're A, B and
 ///   START.
 ///
@@ -40,6 +40,7 @@ final class TouchControls: UIView {
         Spec(title: "CROUCH", right: 36, bottom: 184, size: 60, action: UInt32(FrontlineActionCrouch)),
         Spec(title: "USE", right: 300, bottom: 64, size: 60, action: UInt32(FrontlineActionUse)),
         Spec(title: "MELEE", right: 292, bottom: 150, size: 60, action: UInt32(FrontlineActionMelee)),
+        Spec(title: "GRENADE", right: 130, bottom: 290, size: 60, action: UInt32(FrontlineActionGrenade)),
         Spec(title: "NEXT", right: 60, bottom: 290, size: 60, action: UInt32(FrontlineActionNextWeapon)),
         Spec(title: "II", right: 40, bottom: 36, size: 48, top: true, press: UInt32(FrontlineActionPause)),
     ]

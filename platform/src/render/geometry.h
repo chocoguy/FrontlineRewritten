@@ -58,6 +58,24 @@ void ProjectSticker(const StickerFrame& frame, const SkinVertex* vertices, const
                     const float (*bones)[3][4], uint32_t numBones, std::vector<SkinVertex>* out,
                     std::vector<uint32_t>* outIndices);
 
+// The same on a prop's mesh, the frame being in its space (FrameAt's, with a joint
+// that's no move at all).
+void ProjectSticker(const StickerFrame& frame, const float* positions, const RigidVertex* vertices,
+                    const uint32_t* indices, uint32_t count, std::vector<float>* outPositions,
+                    std::vector<RigidVertex>* out, std::vector<uint32_t>* outIndices);
+
+// A prop's mesh as one that bones move (NativeModelHang, frontline/models.h): each
+// part of it, the triangles that share corners, goes with the first hold it's wholly
+// inside. Triangles without an area, which only join a strip's parts, are dropped.
+struct Hold {
+    float low[3], high[3];
+    float move[3];  // from the prop's space to the bone's
+    uint8_t bone;
+};
+void Hang(const float* positions, const RigidVertex* vertices, uint32_t numVertices, const uint32_t* indices,
+          uint32_t count, const std::vector<Hold>& holds, std::vector<SkinVertex>* out,
+          std::vector<uint32_t>* outIndices);
+
 // An object's place as this view sees it: `world` (the game's: rows are right,
 // front, up, position) times `view` (3 rows of 4), and a bone
 // of an object's times that. To the last bit as CMatrix::Multiply works them

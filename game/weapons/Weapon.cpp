@@ -485,6 +485,7 @@ void CWeapon::Init(EWeaponTypes type, WeaponProperties_struct* props, ISceneNode
     m_shot = 0.0f;
     m_shotAge = m_flashDuration + 1.0f;
     m_bDropped = false;
+    m_left = false;
     m_speedScale = 1.0f;
     if (ammo > m_pProperties->m_maxAmmo) {
         ammo = m_pProperties->m_maxAmmo;

@@ -20,7 +20,9 @@
     "board-officer-yellow": 0.062,
     "board-officer-navy": 0.062,
     "sleeve-bars": 0.09,
-    "navy-anchor": 0.07
+    "navy-anchor": 0.07,
+    "ammo": 0.66,
+    "ammo-used": 0.66
   },
   "places": {
     "left-patch": { "joint": "uparm_L", "at": [-0.05, -0.04, -0.095], "face": [-0.94, -0.33, 0], "up": [0, 0, 1], "depth": [-0.04, 0.05],
@@ -82,9 +84,15 @@
       "bodies": {
         "BM02": { "at": [0.17, 0.031, 0.493], "face": [0.36, 0.12, 0.92], "stretch": 0.94 },
         "BM03": { "at": [0.17, 0.031, 0.495], "face": [0.38, 0.13, 0.92], "stretch": 0.95 },
-        "BM37": { "at": [0.182, 0.031, 0.49], "face": [0.39, 0.12, 0.92], "stretch": 0.95 } } }
+        "BM37": { "at": [0.182, 0.031, 0.49], "face": [0.39, 0.12, 0.92], "stretch": 0.95 } } },
+    "crate-front": { "joint": "prop", "at": [0, -0.258, 0.21], "face": [0, -1, 0], "up": [0, 0, 1], "depth": [-0.02, 0.02],
+      "note": "Crate_Wood_Train.msh, the ammo crates' (game/weapons/AmmoCrates.cpp)" },
+    "crate-back": { "joint": "prop", "at": [0, 0.258, 0.21], "face": [0, 1, 0], "up": [0, 0, 1], "depth": [-0.02, 0.02] },
+    "crate-lid": { "joint": "prop", "at": [0, 0, 0.419], "face": [0, 0, 1], "up": [0, 1, 0], "depth": [-0.02, 0.02] }
   },
   "sets": {
+    "ammo-crate": [["ammo", "crate-front"], ["ammo", "crate-back"], ["ammo", "crate-lid"]],
+    "ammo-crate-used": [["ammo-used", "crate-front"], ["ammo-used", "crate-back"], ["ammo-used", "crate-lid"]],
     "101st": [["101st-airborne", "left-patch"]],
     "82nd": [["82nd-airborne", "left-patch"], ["us-flag-48", "right-flag"]],
     "rangers": [["2nd-rangers", "left-shoulder"]],

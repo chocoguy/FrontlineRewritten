@@ -22,8 +22,10 @@ Every model came from the disc, in the console's own format, and the game knew e
 - **`ActsAs(type)` for what kind of gun it is, the type itself for which gun it is.** Animations, flash, scope, sights, rates and kill counts ask the first. Slots, ammo and saves use the second.
 - **The shell's tables stay at 45.** Their layout is copied whole across the reboot between stages. So kills count for the gun ours acts as, and ammo isn't carried from stage to stage.
 - **A real one is never touched.** Ours has its own copy of the hands' mesh, even when both guns come from the same stage.
-- **It's handed over once the player holds a gun of the stage's own.** Openings without a gun, and disguises, play as on the disc.
+- **It's picked in the loadout** ([0017](0017-weapon-slots.md)). In a stage with a story start it's handed over once the player holds a gun of the stage's own, if there's a slot free. Openings without a gun, and disguises, play as on the disc.
 - **Off means off:** with its setting off, nothing is read, imported or added to the weapon table.
+
+**The Kar98k** (GPM9, 2026-12-24) is the second one, and differs in three ways. It's always there, since enemies leave it (`wanted` is NULL). It looks like a soldier's gun from the disc, put in the hands by `CDMesh::HangProp`, unless there's a `kar98k.glb`. And its record is changed a little (`newguns::DressRecord`): no scope. See [weapon-slots-plan.md](../port/weapon-slots-plan.md).
 
 ## Adding a gun
 
@@ -32,6 +34,7 @@ Every model came from the disc, in the console's own format, and the game knew e
 3. **Add a line to `kGuns`** in `game/weapons/NewGuns.cpp`. Types go up by one from 45, and `kSlots` has room for three in all. The CRC is `tools/assets.py crc <name>`, which also says if the disc uses it.
 4. **Give it a setting,** as `NativeCarrotRifle` has.
 5. **Its sights** are those of the gun it acts as. For its own, add its type to `kSights` in `game/weapons/IronSights.cpp`.
+6. **For the ground and the loadout,** see "Writing new code" in [0017](0017-weapon-slots.md).
 
 A gun that behaves differently needs its own numbers in `newguns::AddProperties`, or its type in the tables in `RewrittenWeapons.cpp`, which look guns up by `ActsAs` now.
 

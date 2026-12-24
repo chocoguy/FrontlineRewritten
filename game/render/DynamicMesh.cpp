@@ -12,6 +12,7 @@
 #include "render/Camera.h"
 #include "render/Fog.h"
 #include "render/Texture.h"
+#include "render/StaticMesh.h"
 #include "render/TexturePack.h"
 #include "math/Matrix.h"
 #include "frontline/hooks.h"
@@ -155,7 +156,12 @@ void CDMRenderBin::Link(CDmaTag*, CDmaPacket&) {
             }
             NativeObjectPiece(mesh, character.object);
             for (int i = 0; i < part->m_numPieces; i++) {
-                NativeObjectModelMaterial(part->m_pieces[i].material);
+                const NativeModelPiece& piece = part->m_pieces[i];
+                if (piece.texture != NULL) {
+                    NativeObjectMaterial(piece.texture, piece.cull, 0);
+                } else {
+                    NativeObjectModelMaterial(piece.material);
+                }
                 NativeObjectPiece(part->m_pieces[i].mesh, character.object);
                 any = false;  // (the next part sets its own again)
             }
@@ -382,34 +388,101 @@ void CDMesh::Init(bool weapon) {
     m_flags |= DMESH_INIT;
 }
 
-bool CDMesh::HangModel(const char* name, const bool* kept, u32 numKept) {
-    enum { MAX_BONES = 128 };
-    NativeModelBone bones[MAX_BONES];
-    int numBones = 0;
-    for (int i = 0; i < m_numClusters && numBones < MAX_BONES; i++) {
-        if (m_clusters[i].m_weight == 0x1000) {  // (the joint's own, not blended)
-            bones[numBones].joint = m_jointNames[m_clusters[i].m_joint];
-            bones[numBones++].bone = i;
+enum { MAX_BONES = 128 };
+
+// The bones that are a joint's own, not blended.
+static int JointBones(const CDMesh& mesh, NativeModelBone* bones) {
+    int count = 0;
+    for (int i = 0; i < mesh.m_numClusters && count < MAX_BONES; i++) {
+        if (mesh.m_clusters[i].m_weight == 0x1000) {
+            bones[count].joint = mesh.m_jointNames[mesh.m_clusters[i].m_joint];
+            bones[count++].bone = i;
         }
     }
+    return count;
+}
+
+// The first part that isn't kept, which gets the pieces, or NULL.
+static CDMeshPart* FirstNotKept(CDMesh& mesh, const bool* kept, u32 numKept) {
     u32 first = 0;
-    while (first < m_numParts && first < numKept && kept[first]) {
+    while (first < mesh.m_numParts && first < numKept && kept[first]) {
         first++;
     }
-    if (first == m_numParts) {
-        return false;
-    }
-    CDMeshPart& on = m_parts[first];
-    on.m_numPieces = NativeModelPieces(name, bones, numBones, on.m_pieces);
+    return first < mesh.m_numParts ? &mesh.m_parts[first] : NULL;
+}
+
+static bool OnlyKept(CDMesh& mesh, const CDMeshPart& on, const bool* kept, u32 numKept) {
     if (on.m_numPieces == 0) {
         return false;
     }
-    for (u32 i = first; i < m_numParts; i++) {
+    for (u32 i = 0; i < mesh.m_numParts; i++) {
         if (i >= numKept || !kept[i]) {
-            m_parts[i].m_native = 0;
+            mesh.m_parts[i].m_native = 0;
         }
     }
     return true;
+}
+
+bool CDMesh::HangModel(const char* name, const bool* kept, u32 numKept) {
+    NativeModelBone bones[MAX_BONES];
+    const int numBones = JointBones(*this, bones);
+    CDMeshPart* on = FirstNotKept(*this, kept, numKept);
+    if (on == NULL) {
+        return false;
+    }
+    on->m_numPieces = NativeModelPieces(name, bones, numBones, on->m_pieces);
+    return OnlyKept(*this, *on, kept, numKept);
+}
+
+bool CDMesh::HangProp(const CStaticMesh& prop, const Hold* holds, int count, const bool* kept, u32 numKept) {
+    enum { MAX_HOLDS = 4 };
+    NativeModelBone bones[MAX_BONES];
+    const int numBones = JointBones(*this, bones);
+    CDMeshPart* on = FirstNotKept(*this, kept, numKept);
+    if (on == NULL || prop.m_pData == NULL || count > MAX_HOLDS) {
+        return false;
+    }
+    NativeModelHold placed[MAX_HOLDS];
+    for (int h = 0; h < count; h++) {
+        int b = 0;
+        while (b < numBones && strcmp(bones[b].joint, holds[h].joint) != 0) {
+            b++;
+        }
+        if (b == numBones) {
+            return false;
+        }
+        placed[h] = holds[h].hold;
+        placed[h].bone = bones[b].bone;
+    }
+    on->m_numPieces = 0;
+    const CMSHMatBin* textured = NULL;  // (a chunk without a texture draws with the one before's)
+    for (int i = 0; i < prop.m_pData->m_numChunks && on->m_numPieces < NATIVE_MAX_MODEL_PIECES; i++) {
+        const MSHChunk& chunk = prop.m_pData->m_chunks[i];
+        const CMSHMatBin* material = chunk.m_material;
+        if (material != NULL && material->m_shape != NULL) {
+            textured = material;
+        }
+        const u32 mesh = textured != NULL ? NativeModelHang(chunk.m_native, placed, count) : 0;
+        if (mesh != 0) {
+            NativeModelPiece& piece = on->m_pieces[on->m_numPieces++];
+            piece.mesh = mesh;
+            piece.material = 0;
+            piece.texture = &textured->m_texture;
+            piece.cull = !(textured->m_flags & MSHMAT_TWO_SIDED);
+        }
+    }
+    return OnlyKept(*this, *on, kept, numKept);
+}
+
+void CDMesh::HangMore(const char* name, const bool* kept, u32 numKept) {
+    NativeModelBone bones[MAX_BONES];
+    const int numBones = JointBones(*this, bones);
+    NativeModelPiece more[NATIVE_MAX_MODEL_PIECES];
+    const int count = NativeModelPieces(name, bones, numBones, more);
+    CDMeshPart* on = FirstNotKept(*this, kept, numKept);
+    for (int i = 0; on != NULL && i < count && on->m_numPieces < NATIVE_MAX_MODEL_PIECES; i++) {
+        on->m_pieces[on->m_numPieces++] = more[i];
+    }
 }
 
 void CDMesh::InitClass(CRenderList* list) {

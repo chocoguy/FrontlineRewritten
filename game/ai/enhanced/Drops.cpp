@@ -1,5 +1,6 @@
-// Rewritten: an enemy's drop (the ammo or health its level-editor entry
-// names) appears the moment it dies, not when its death animation ends.
+// Rewritten: an enemy's drop appears the moment it dies, not when its death
+// animation ends: the gun it held (weapons/GroundGuns.h), or, if the player can't use
+// that one, the ammo its level-editor entry names. Grenades it names come either way.
 //
 // The soldier scripts mark the soldier dead (AISetStatusVar(13, 15)) as they
 // enter a death state, and call CreateDumpObject when its animation is over.
@@ -15,7 +16,9 @@
 
 #include "ai/enhanced/AIInternal.h"
 #include "world/SceneNode.h"
+#include "ai/SoldierObject.h"
 #include "ui/ShellMenu.h"
+#include "weapons/GroundGuns.h"
 #include "script/ScriptTypes.h"
 #include "script/ObjectCreation.h"
 #include "math/Quaternion.h"
@@ -79,8 +82,9 @@ Dropped* FindDropped(BSObject* script) {
     return NULL;
 }
 
-// As BIFunc_CreateDumpObject: what the trigger names, at the soldier.
-bool Drop(ISceneNode* self, TriggerObjectData_struct* data) {
+// As BIFunc_CreateDumpObject: what the trigger names, at the soldier. Not a gun or its
+// ammo if he left his own (`hisOwn`), which counts as a drop too.
+bool Drop(ISceneNode* self, TriggerObjectData_struct* data, bool hisOwn) {
     int dumpType;
     int id;
     switch (data->m_type) {
@@ -96,8 +100,8 @@ bool Drop(ISceneNode* self, TriggerObjectData_struct* data) {
     default:
         return false;
     }
-    if (id == 0 || id == -1) {
-        return false;
+    if (id == 0 || id == -1 || (hisOwn && groundguns::IsGunPickup(id))) {
+        return hisOwn;
     }
     CQuaternion q = *(CQuaternion*)data->m_orientation;
     CVector3 pos;
@@ -120,7 +124,9 @@ void NativeEnemyDied(ISceneNode* self) {
         script->m_trigger->m_data->m_team != 2 || FindDropped(script) != NULL || !AtDeathSite()) {
         return;
     }
-    if (Drop(self, script->m_trigger->m_data)) {
+    // His own gun falls from his hands now (weapons/GroundGuns.h).
+    const bool hisOwn = self->AsSoldierObject() != NULL && groundguns::FromSoldier(self->AsSoldierObject());
+    if (Drop(self, script->m_trigger->m_data, hisOwn)) {
         Dropped& d = s_dropped[s_next];
         s_next = (s_next + 1) % kMaxDropped;
         d.script = script;

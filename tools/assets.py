@@ -187,6 +187,14 @@ def dmf_textures(data):
     return [data[off + i * 16:off + i * 16 + 16].split(b"\0")[0].decode("latin1") for i in range(n)]
 
 
+def dmf_drawn(data):
+    """The textures a version-6 .dmf's parts draw with (it names others too)."""
+    names = dmf_textures(data) or []
+    n, off = struct.unpack_from(">II", data, 0x28)
+    return list(dict.fromkeys(names[struct.unpack_from(">I", data, off + i * 0x38 + 0x28)[0]]
+                              for i in range(n if names else 0)))
+
+
 def emt_states(name):
     """(object type, file number, set of state ids) of DATA/emt_<stage>.emt."""
     d = (DATA / f"emt_{name}.emt").read_bytes()

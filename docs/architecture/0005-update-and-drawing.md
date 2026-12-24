@@ -34,7 +34,7 @@ So a frame couldn't be drawn twice, skipped or drawn from another camera without
 ## Not covered
 
 - **The pause menu and the front end** still animate as they draw (EA's IStudio). The game is stopped then.
-- **Which old body goes** when the 64 kept ones run out depends on which are in view, on purpose (`world/Corpses.cpp`).
+- **Which old body goes** when the 256 kept ones run out depends on which are in view, on purpose (`world/Corpses.cpp`).
 - **Hit boxes are one frame behind the picture**, as in the original: bullets are tested before the frame's poses are made.
 - **Multiplayer's split screen** follows the same split but isn't covered by the checker (warping into mission 7 crashes).
 

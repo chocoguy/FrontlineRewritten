@@ -13,12 +13,15 @@ add_library(frontline_platform STATIC
     src/editor/editor_sky.mm
     src/editor/editor_speech.mm
     src/editor/editor_ui.mm
+    src/editor/editor_crates.mm
     src/editor/editor_water.mm
     src/effects_file.mm
     src/effects_format.mm
     src/game_hooks.cpp
     src/grade.mm
     src/loudness.mm
+    src/guns.mm
+    src/guns_format.cpp
     src/key_icons.mm
     src/model_file.mm
     src/model_format.mm
@@ -120,9 +123,11 @@ set_source_files_properties(
     src/editor/editor_sky.mm
     src/editor/editor_speech.mm
     src/editor/editor_ui.mm
+    src/editor/editor_crates.mm
     src/editor/editor_water.mm
     src/effects_file.mm
     src/effects_format.mm
+    src/guns.mm
     src/model_file.mm
     src/model_format.mm
     src/overlay.mm

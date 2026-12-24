@@ -25,6 +25,7 @@
 #include "ui/HitMarkers.h"
 #include "frontline/hooks.h"
 #include "weapons/RewrittenWeapons.h"
+#include "weapons/Slots.h"
 #include "math.h"
 #include "stdio.h"
 #include "string.h"
@@ -131,6 +132,7 @@ _spritepolyvert TempVerts[24];
 
 // Single player's text: the ammo, the weapon's name and the stamp.
 static const float HUD_TEXT = 22.4f;
+static const float PROMPT_TEXT = 17.0f, PROMPT_BASELINE = 330.0f;  // what Action would take
 
 // The level intro's stamp: where, who and when, typed out a character at a
 // time, then faded.
@@ -721,37 +723,51 @@ static const float AMMO_RIGHT = 631.0f;               // the picture's right edg
 static const float AMMO_TOP = 391.0f, AMMO_HEIGHT = 37.5f;  // the picture's
 static const float AMMO_GAP = 11.0f;                  // between the text and it
 static const float AMMO_BASELINE = 431.0f, NAME_BASELINE = 406.5f;
+static const float GRENADE_GAP = 20.0f, GRENADE_CLOSE = 5.0f;  // before the ammo, and after their number
+static const float GRENADE_TOP = 411.0f, GRENADE_HEIGHT = 23.0f;
+
+// One of the ammo's pictures, `height` high by what's seen of it, its right edge at
+// `right`. How wide it is, or 0 without one.
+static float DrawAmmoPicture(CSprite* picture, float right, float top, float height, u8 alpha) {
+    if (picture == NULL) {
+        return 0.0f;
+    }
+    const CTexture& texture = picture->m_texture;
+    float across, down;
+    NativePictureSeen(&texture.m_native, &across, &down);
+    // (The quad is the whole texture: what's seen is in its middle.)
+    const float whole = height / down;
+    const float width = whole * texture.m_width / texture.m_height;
+    const float seen = width * across;
+    const float x = right - 0.5f * (width + seen), y = top - 0.5f * (whole - height);
+    _spritepolyvert quad[4] = {
+        {0.0f, 0.0f, x, y, 0.0f, {0x80, 0x80, 0x80, alpha}},
+        {1.0f, 0.0f, x + width, y, 0.0f, {0x80, 0x80, 0x80, alpha}},
+        {1.0f, 1.0f, x + width, y + whole, 0.0f, {0x80, 0x80, 0x80, alpha}},
+        {0.0f, 1.0f, x, y + whole, 0.0f, {0x80, 0x80, 0x80, alpha}},
+    };
+    picture->DrawPoly(quad, 4, CSprite::POLY_TRIANGLE_FAN);
+    return seen;
+}
 
 void UserInterface::DrawAmmo(const char* name) {
     CPlayerObject* player = g_scene.GetPlayer(m_playerIndex);
     CWeapon* weapon = player->m_onMG ? NULL : player->GetCurrentWeapon();
+    const u8 alpha = HudAlpha(128.0f, m_ammoAlpha, m_alpha);
     float right = AMMO_RIGHT;
-    CSprite* picture = weapon != NULL ? player->GetCurrentBulletSprite() : NULL;
-    if (picture != NULL) {
-        const CTexture& texture = picture->m_texture;
-        float across, down;
-        NativePictureSeen(&texture.m_native, &across, &down);
-        // (The quad is the whole texture: what's seen is in its middle.)
-        const float height = AMMO_HEIGHT / down;
-        const float width = height * texture.m_width / texture.m_height;
-        const float seen = width * across;
-        const float x = AMMO_RIGHT - 0.5f * (width + seen), y = AMMO_TOP - 0.5f * (height - AMMO_HEIGHT);
-        const u8 alpha = HudAlpha(128.0f, m_ammoAlpha, m_alpha);
-        _spritepolyvert quad[4] = {
-            {0.0f, 0.0f, x, y, 0.0f, {0x80, 0x80, 0x80, alpha}},
-            {1.0f, 0.0f, x + width, y, 0.0f, {0x80, 0x80, 0x80, alpha}},
-            {1.0f, 1.0f, x + width, y + height, 0.0f, {0x80, 0x80, 0x80, alpha}},
-            {0.0f, 1.0f, x, y + height, 0.0f, {0x80, 0x80, 0x80, alpha}},
-        };
-        picture->DrawPoly(quad, 4, CSprite::POLY_TRIANGLE_FAN);
+    const float seen =
+        DrawAmmoPicture(weapon != NULL ? player->GetCurrentBulletSprite() : NULL, right, AMMO_TOP, AMMO_HEIGHT, alpha);
+    if (seen > 0.0f) {
         right -= seen + AMMO_GAP;
     }
+    float left = right;  // of what's drawn so far
     const int type = weapon != NULL ? weapon->m_weaponType : 0x25;
+    bulletText->SetColor(CColor(0x80, 0x80, 0x80, alpha));
+    char text[0x50];
     if (type != 0x25) {
         const int clip = player->GetCurrentWeaponClipAmoCount();
         const int reserve = player->GetCurrentWeaponReserveAmoCount();
         const int size = NativeClipSize(weapon);
-        char text[0x50];
         if (type == 0x21 || type == 0x22) {
             sprintf(text, "%d", clip + reserve);
         } else if (clip > size) {
@@ -759,8 +775,17 @@ void UserInterface::DrawAmmo(const char* name) {
         } else {
             sprintf(text, "%d / %d", clip, reserve);
         }
-        bulletText->SetColor(CColor(0x80, 0x80, 0x80, HudAlpha(128.0f, m_ammoAlpha, m_alpha)));
         bulletText->DrawEndingAt(right, AMMO_BASELINE, text);
+        float x, y, width, height;
+        bulletText->Measure(text, &x, &y, &width, &height);
+        left -= width + GRENADE_GAP;
+    }
+    // The grenades the button throws (weapons/Slots.h), beside the gun's ammo.
+    const CWeapon* grenades = slots::Grenades(player);
+    if (weapon != NULL && grenades != NULL && type != 0x21 && type != 0x22) {
+        left -= DrawAmmoPicture(grenades->GetBulletSprite(), left, GRENADE_TOP, GRENADE_HEIGHT, alpha) + GRENADE_CLOSE;
+        sprintf(text, "%d", grenades->m_clipAmmo + grenades->m_reserveAmmo);
+        bulletText->DrawEndingAt(left, AMMO_BASELINE, text);
     }
     bulletText->SetColor(CColor(0x80, 0x80, 0x80, HudAlpha(128.0f, m_nameAlpha, m_alpha)));
     bulletText->DrawEndingAt(right, NAME_BASELINE, name);
@@ -1170,6 +1195,15 @@ void UserInterface::Draw() {
             // Rewritten's weapons rename two guns (weapons/RewrittenWeapons.h).
             DrawAmmo(weapon != NULL ? NativeWeaponName(weapon) : "");
             g_nativeHudShift = 0.0f;
+            // A gun on the ground or a crate that Action would take (weapons/Slots.h).
+            if (const char* prompt = g_Pause.bIsGamePaused() ? NULL : slots::Prompt()) {
+                bulletText->SetSize(PROMPT_TEXT);
+                float x, y, width, height;
+                bulletText->Measure(prompt, &x, &y, &width, &height);
+                bulletText->SetColor(CColor(0x80, 0x80, 0x80, HudAlpha(128.0f, 1.0f, m_alpha)));
+                bulletText->DrawOn(320.0f - 0.5f * width, PROMPT_BASELINE, prompt);
+                bulletText->SetSize(HUD_TEXT);
+            }
         }
     }
 }

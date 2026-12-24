@@ -465,6 +465,8 @@ The ammo or health an enemy drops now appears the moment it dies. In the origina
 
 ### Bodies stay (Rewritten)
 
+**Since 2026-12-24 they stay for the whole stage,** at most 256: [weapon-slots-plan.md](weapon-slots-plan.md), G2. Below is the first version.
+
 The dead no longer fade away after a few seconds; their bodies stay where they fell for a minute and a half, then fade out.
 
 - **How the original does it.** A dying soldier's script calls `FadeOut` (6–8 s in SoldierA_Roamer's state 76), then `DestroyObject` once the fade is over. `BSGO_Soldier::Destroy` gives back the soldier's slots: the live-soldier count that spawners wait on (`commondata.crp`'s limit), its animated object (the factory has 26 slots in single player), its script, AI, weapons and volumes. The D-Day beach GIs and many other scripts fade the same way.

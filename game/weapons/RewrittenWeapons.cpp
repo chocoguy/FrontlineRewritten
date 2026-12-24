@@ -53,6 +53,7 @@
 #include "frontline/hooks.h"
 #include "weapons/NewGuns.h"
 #include "weapons/RewrittenWeapons.h"
+#include "weapons/Slots.h"
 
 namespace {
 
@@ -284,7 +285,8 @@ float NativeRefireRate(const CWeapon* weapon) {
         return tuned;
     }
     // Full Auto Springfield is its own setting.
-    if (weapon != NULL && Kind(weapon) == kSpringfield && NativeFullAutoSpringfield() &&
+    if (weapon != NULL && Kind(weapon) == kSpringfield && weapon->m_weaponType != newguns::kKar98k &&
+        NativeFullAutoSpringfield() &&
         PlayersInRewritten(weapon)) {
         return kFullAutoSpringfield;
     }
@@ -503,6 +505,12 @@ float ReloadSpeed() {
 const int kReloadState = 8002;  // every player gun's reload animation
 
 float NativeAnimChannelSpeed(void* animated, int state) {
+    if (slots::Throwing()) {
+        CAnimObject* owner = ((CAnimated*)animated)->m_pOwner;
+        if (const CPlayerWeaponObject* weapon = owner != NULL ? owner->AsPlayerWeaponObject() : NULL) {
+            return slots::AnimSpeed(weapon, state);
+        }
+    }
     if (state == kReloadState && ReloadSpeed() != 1.0f) {
         CAnimObject* owner = ((CAnimated*)animated)->m_pOwner;
         if (owner != NULL && owner->AsPlayerWeaponObject() != NULL) {

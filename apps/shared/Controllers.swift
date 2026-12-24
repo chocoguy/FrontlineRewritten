@@ -197,7 +197,7 @@ final class Controllers {
             let value = caught.contains(input) ? 1 : element.value
             // In the menus the buttons are always the console's, so none that's
             // rebound is missed there.
-            switch FrontlineIsPlaying() ? profile.target(input) : input.defaultTarget {
+            switch FrontlineIsPlaying() ? profile.target(input) : input.menuTarget {
             case .nothing:
                 break
             case .button(FrontlineButtonL):

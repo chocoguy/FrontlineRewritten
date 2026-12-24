@@ -25,11 +25,11 @@ struct Row {
 const std::vector<Row> kDefaults[2] = {
     {{"Forward", {"W"}}, {"Back", {"S"}}, {"Left", {"A"}}, {"Right", {"D"}}, {"Walk (hold)", {"Shift"}},
      {"Jump", {"Space"}}, {"Crouch", {"C", "Control"}}, {"Action", {"F"}}, {"Fire", {"Left Mouse Button"}},
-     {"Aim (hold)", {"Right Mouse Button"}}, {"Reload", {"R"}}, {"Melee", {"V", "Middle Mouse Button"}},
-     {"Next weapon", {"Q"}}, {"Previous weapon", {"E"}}, {"Center view", {}}, {"Hint from HQ", {"H"}},
+     {"Aim (hold)", {"Right Mouse Button"}}, {"Reload", {"R"}}, {"Melee", {"V"}},
+     {"Grenade (hold)", {"G", "Middle Mouse Button"}}, {"Next weapon", {"Q"}}, {"Previous weapon", {"E"}}, {"Center view", {}}, {"Hint from HQ", {"H"}},
      {"Frag counts (hold)", {"Tab"}}, {"Pause / continue", {"Esc"}}},
-    {{"Fire", {"Right Trigger"}}, {"Aim", {"Left Trigger"}}, {"Reload", {"Left Shoulder", "Right Shoulder"}},
-     {"Melee", {"B"}}, {"Action", {"A"}}, {"Jump", {"Y"}}, {"Crouch", {"X"}}, {"Next weapon", {"D-pad Down"}},
+    {{"Fire", {"Right Trigger"}}, {"Aim", {"Left Trigger"}}, {"Reload", {"Right Shoulder"}},
+     {"Melee", {"B"}}, {"Grenade", {"Left Shoulder"}}, {"Action", {"A"}}, {"Jump", {"Y"}}, {"Crouch", {"X"}}, {"Next weapon", {"D-pad Down"}},
      {"Previous weapon", {"D-pad Up"}}, {"Center view", {"D-pad Left"}}, {"Hint from HQ", {"D-pad Right"}},
      {"Pause", {"Menu"}}},
 };

@@ -3,7 +3,9 @@
 #include "geometry.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <map>
 
 #pragma clang fp contract(off)
 
@@ -142,14 +144,38 @@ StickerFrame FrameAt(const float joint[3][4], const float at[3], const float fac
     return f;
 }
 
+namespace {
+
+// One corner of a triangle on the sticker's frame: `from` is its place relative to the
+// frame's middle, `nrm` its normal.
+struct OnFrame {
+    float st[3][2], depth = 0.0f, facing = 0.0f;
+
+    void Corner(const StickerFrame& frame, int c, const float from[3], const float nrm[3]) {
+        depth += Dot(from, frame.face) / 3.0f;
+        facing += Dot(nrm, frame.face) / 3.0f;
+        const float across = Dot(from, frame.right) / frame.width + 0.5f;
+        const float down = 0.5f - Dot(from, frame.up) / frame.height;
+        st[c][0] = frame.margin[0] + across * (1.0f - 2.0f * frame.margin[0]);
+        st[c][1] = frame.margin[1] + down * (1.0f - 2.0f * frame.margin[1]);
+    }
+    // Whether the picture shows on it.
+    bool Shows(const StickerFrame& frame) const {
+        constexpr float kFacing = 0.2f;  // the least its normal is along `face`
+        return !(facing < kFacing || depth < frame.depth[0] || depth > frame.depth[1] || !OnPicture(st));
+    }
+};
+
+}  // namespace
+
 void ProjectSticker(const StickerFrame& frame, const SkinVertex* vertices, const uint32_t* indices, uint32_t count,
                     const float (*bones)[3][4], uint32_t numBones, std::vector<SkinVertex>* out,
                     std::vector<uint32_t>* outIndices) {
     constexpr float kUnit = 1.0f / 16384.0f;
-    constexpr float kFacing = 0.2f;  // the least a triangle's normal is along `face`
     for (uint32_t i = 0; i + 2 < count; i += 3) {
         SkinVertex corner[3];
-        float st[3][2], depth = 0.0f, facing = 0.0f, most = 0.0f;
+        OnFrame on;
+        float most = 0.0f;
         bool known = true;
         for (int c = 0; c < 3; c++) {
             const SkinVertex& v = corner[c] = vertices[indices[i + (uint32_t)c]];
@@ -166,15 +192,10 @@ void ProjectSticker(const StickerFrame& frame, const SkinVertex* vertices, const
             }
             Normalize(nrm);
             Turned(bone, nrm, nrm);
-            depth += Dot(from, frame.face) / 3.0f;
-            facing += Dot(nrm, frame.face) / 3.0f;
-            const float across = Dot(from, frame.right) / frame.width + 0.5f;
-            const float down = 0.5f - Dot(from, frame.up) / frame.height;
-            st[c][0] = frame.margin[0] + across * (1.0f - 2.0f * frame.margin[0]);
-            st[c][1] = frame.margin[1] + down * (1.0f - 2.0f * frame.margin[1]);
-            most = std::max({most, std::fabs(st[c][0]), std::fabs(st[c][1])});
+            on.Corner(frame, c, from, nrm);
+            most = std::max({most, std::fabs(on.st[c][0]), std::fabs(on.st[c][1])});
         }
-        if (!known || facing < kFacing || depth < frame.depth[0] || depth > frame.depth[1] || !OnPicture(st)) {
+        if (!known || !on.Shows(frame)) {
             continue;
         }
         uint8_t shift = 0;
@@ -184,12 +205,40 @@ void ProjectSticker(const StickerFrame& frame, const SkinVertex* vertices, const
         }
         for (int c = 0; c < 3; c++) {
             for (int a = 0; a < 2; a++) {
-                const float value = st[c][a] * 16384.0f / (float)(1 << shift);
+                const float value = on.st[c][a] * 16384.0f / (float)(1 << shift);
                 corner[c].st[a] = (int16_t)std::lround(std::min(std::max(value, -32768.0f), 32767.0f));
             }
             corner[c].stShift = shift;
             outIndices->push_back((uint32_t)out->size());
             out->push_back(corner[c]);
+        }
+    }
+}
+
+void ProjectSticker(const StickerFrame& frame, const float* positions, const RigidVertex* vertices,
+                    const uint32_t* indices, uint32_t count, std::vector<float>* outPositions,
+                    std::vector<RigidVertex>* out, std::vector<uint32_t>* outIndices) {
+    for (uint32_t i = 0; i + 2 < count; i += 3) {
+        OnFrame on;
+        for (int c = 0; c < 3; c++) {
+            const uint32_t v = indices[i + (uint32_t)c];
+            const float* p = positions + v * 3;
+            const float from[3] = {p[0] - frame.at[0], p[1] - frame.at[1], p[2] - frame.at[2]};
+            float nrm[3] = {(float)vertices[v].nrm[0], (float)vertices[v].nrm[1], (float)vertices[v].nrm[2]};
+            Normalize(nrm);
+            on.Corner(frame, c, from, nrm);
+        }
+        if (!on.Shows(frame)) {
+            continue;
+        }
+        for (int c = 0; c < 3; c++) {
+            const uint32_t v = indices[i + (uint32_t)c];
+            RigidVertex corner = vertices[v];
+            corner.st[0] = on.st[c][0];
+            corner.st[1] = on.st[c][1];
+            outIndices->push_back((uint32_t)out->size());
+            out->push_back(corner);
+            outPositions->insert(outPositions->end(), positions + v * 3, positions + v * 3 + 3);
         }
     }
 }
@@ -260,6 +309,89 @@ bool IsCut(const float last[3][4], const float now[3][4]) {
         along += (double)last[2][r] * now[2][r];  // (the way they look)
     }
     return moved > kCutDistance * kCutDistance || along < kCutTurn;
+}
+
+void Hang(const float* positions, const RigidVertex* vertices, uint32_t numVertices, const uint32_t* indices,
+          uint32_t count, const std::vector<Hold>& holds, std::vector<SkinVertex>* out,
+          std::vector<uint32_t>* outIndices) {
+    // Corners at the same place are one, whatever their normals.
+    std::map<std::array<float, 3>, uint32_t> places;
+    std::vector<uint32_t> place(numVertices), up;
+    for (uint32_t v = 0; v < numVertices; v++) {
+        const float* p = positions + v * 3;
+        const auto at = places.insert({{p[0], p[1], p[2]}, (uint32_t)up.size()});
+        if (at.second) {
+            up.push_back((uint32_t)up.size());
+        }
+        place[v] = at.first->second;
+    }
+    const auto root = [&](uint32_t a) {
+        while (up[a] != a) {
+            a = up[a] = up[up[a]];
+        }
+        return a;
+    };
+    std::vector<uint32_t> solid;  // the triangles with an area
+    for (uint32_t i = 0; i + 2 < count; i += 3) {
+        const uint32_t a = place[indices[i]], b = place[indices[i + 1]], c = place[indices[i + 2]];
+        if (a != b && b != c && c != a) {
+            solid.push_back(i);
+            up[root(a)] = root(b);
+            up[root(b)] = root(c);
+        }
+    }
+    constexpr float kFar = 1.0e9f;
+    struct Box {
+        float low[3] = {kFar, kFar, kFar}, high[3] = {-kFar, -kFar, -kFar};
+    };
+    std::vector<Box> boxes(up.size());
+    for (const auto& [p, number] : places) {
+        Box& box = boxes[root(number)];
+        for (int a = 0; a < 3; a++) {
+            box.low[a] = std::min(box.low[a], p[(size_t)a]);
+            box.high[a] = std::max(box.high[a], p[(size_t)a]);
+        }
+    }
+    // Coordinates past 2 are kept doubled down.
+    float most = 0.0f;
+    for (uint32_t v = 0; v < numVertices; v++) {
+        most = std::max({most, std::fabs(vertices[v].st[0]), std::fabs(vertices[v].st[1])});
+    }
+    uint8_t shift = 0;
+    while (most >= 2.0f && shift < 8) {
+        most /= 2.0f;
+        shift++;
+    }
+    const auto fixed = [](float v) { return (int16_t)std::lround(std::clamp(v * 16384.0f, -32768.0f, 32767.0f)); };
+    for (const uint32_t i : solid) {
+        const Box& box = boxes[root(place[indices[i]])];
+        const Hold* on = nullptr;
+        for (const Hold& hold : holds) {
+            bool inside = true;
+            for (int a = 0; a < 3; a++) {
+                inside = inside && box.low[a] >= hold.low[a] && box.high[a] <= hold.high[a];
+            }
+            if (inside) {
+                on = &hold;
+                break;
+            }
+        }
+        for (uint32_t k = 0; k < 3 && on != nullptr; k++) {
+            const uint32_t from = indices[i + k];
+            SkinVertex v = {};
+            for (int a = 0; a < 3; a++) {
+                v.pos[a] = fixed(positions[from * 3 + (uint32_t)a] + on->move[a]);
+                v.nrm[a] = (int16_t)(vertices[from].nrm[a] * 256);
+            }
+            for (int a = 0; a < 2; a++) {
+                v.st[a] = fixed(vertices[from].st[a] / (float)(1 << shift));
+            }
+            v.bone = on->bone;
+            v.stShift = shift;
+            outIndices->push_back((uint32_t)out->size());
+            out->push_back(v);
+        }
+    }
 }
 
 }  // namespace frontline::render

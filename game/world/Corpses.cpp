@@ -2,23 +2,30 @@
 //
 // A body is the dead soldier's own animated object, out of the scene and
 // drawn by NativeCorpsesDraw in its last pose (nothing updates it, so its
-// animation stays on the death animation's last frame). It stays for
-// kHoldSeconds from the script's FadeOut, then fades as the original does
-// (CSoldierObject::UpdateFade, run by NativeCorpsesUpdate) and goes. Everything else the
+// animation stays on the death animation's last frame). Everything else the
 // soldier held goes back as CleanUp would give it: the hit volumes, the
 // weapons, a helmet object (its mesh is kept on the head as a bare mesh), the
 // AI. Its two bounding boxes come from a pool too, so the body uses copies of
 // its own below.
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "anim/AnimObjectFactory.h"
+#include "ai/AIFilter.h"
+#include "ai/AIObject.h"
 #include "ai/SoldierObject.h"
 #include "collision/VolBox.h"
 #include "render/DrawContext.h"
 #include "core/GameLoop.h"
+#include "player/PlayerObject.h"
 #include "script/ObjectCreation.h"
+#include "script/ScriptEvents.h"
+#include "script/ScriptGameObject.h"
+#include "script/ScriptTypes.h"
+#include "weapons/GroundGuns.h"
+#include "world/Scene.h"
 #include "world/StaticObject.h"
 #include "world/StaticObjectFactory.h"
 #include "world/Corpses.h"
@@ -28,14 +35,9 @@ bool g_nativeCorpsesOn;
 
 namespace {
 
-// Bodies kept at most (and the factory's extra slots): enough for a level's
-// fights to stay strewn behind the player.
-const int kMaxCorpses = 64;
-
-// How long a body stays (from the script's FadeOut), and how long it then
-// takes to fade (the original's fades take 3 to 4 seconds).
-const float kHoldSeconds = 90.0f;
-const float kFadeSeconds = 4.0f;
+// Bodies kept at most (and the factory's extra slots, 20 KB each). No stage places
+// more than 150 soldiers.
+const int kMaxCorpses = 256;
 
 // A fade duration no body reaches: it holds.
 const float kHoldDuration = 1.0e30f;
@@ -94,8 +96,13 @@ int NativeCorpseSlots() {
 }
 
 void NativeCorpseFadeOut(CSoldierObject* soldier) {
-    // Its time still counts from now (BeginUpdate, then NativeCorpsesUpdate).
     soldier->m_fadeDuration = kHoldDuration;
+}
+
+bool NativeCorpsePending(CSoldierObject* soldier) {
+    const CAIFilterObject* filter = soldier->m_aiDoodad.m_pFilter;
+    return g_nativeCorpsesOn && !soldier->m_fading && filter != NULL && filter->m_pAIObject != NULL &&
+           filter->m_pAIObject->m_status.m_vars[AISTATUS_DEAD] == 15;
 }
 
 bool NativeCorpseKeep(CSoldierObject* soldier) {
@@ -127,6 +134,7 @@ bool NativeCorpseKeep(CSoldierObject* soldier) {
     FreeBoxVolume(soldier->m_pWorldBound);
     soldier->m_pLocalBound = &c.localBound;
     soldier->m_pWorldBound = &c.worldBound;
+    groundguns::FromSoldier(soldier);  // (if it's still in his hands)
     soldier->RemoveWeapons();
     u32 head = soldier->FindAttachPoint("head");
     if (head != (u32)-1 && soldier->m_attachType[head] == SOLDIER_ATTACH_OBJECT) {
@@ -148,22 +156,45 @@ bool NativeCorpseKeep(CSoldierObject* soldier) {
     return true;
 }
 
+// FRONTLINE_KILL_ENEMIES. Their scripts do the dying, as when they're shot.
+static void KillEnemies() {
+    int killed = 0;
+    for (BSGO_Basic* go = g_pGermanList; go != NULL; go = go->m_pNext) {
+        BSObject* script = go->m_object;
+        if (script == NULL || script->m_trigger == NULL || script->m_trigger->m_data == NULL ||
+            script->m_trigger->m_data->m_team != 2) {
+            continue;
+        }
+        BS_STRUCT_HitByBulletInfo_struct* hit =
+            (BS_STRUCT_HitByBulletInfo_struct*)BSEventGetEventMemoryBlock(sizeof(BS_STRUCT_HitByBulletInfo_struct));
+        memset(hit, 0, sizeof(*hit));
+        hit->m_firedBy = g_scene.GetPlayer(0)->GetScriptObject();
+        hit->m_damage = 1000;
+        hit->m_bulletType = 2;
+        hit->m_location = 2;
+        BSObjectTriggerEvent(script, 0x2B, hit, NULL, false);
+        killed++;
+    }
+    fprintf(stderr, "[corpses] %d enemies hit; %d bodies lie about\n", killed, s_numCorpses);
+}
+
 void NativeCorpsesUpdate(float dt) {
-    float seconds = dt / 60.0f;
-    for (int i = 0; i < s_numCorpses;) {
-        CSoldierObject* soldier = s_corpses[i].soldier;
-        soldier->m_fadeTime += seconds;
-        if (soldier->m_fadeDuration == kHoldDuration && soldier->m_fadeTime >= kHoldSeconds) {
-            // (UpdateFade fades over the second half of the duration.)
-            soldier->m_fadeDuration = 2.0f * kFadeSeconds;
-            soldier->m_fadeTime = kFadeSeconds;
+    static bool s_read;
+    static float s_at[32];
+    static int s_count, s_next;
+    static float s_time;
+    if (!s_read) {
+        s_read = true;
+        for (const char* text = getenv("FRONTLINE_KILL_ENEMIES"); text != NULL && s_count < 32;) {
+            s_at[s_count++] = (float)atof(text);
+            text = strchr(text, ',');
+            text = text != NULL ? text + 1 : NULL;
         }
-        soldier->UpdateFade();
-        if (soldier->m_fadeTime >= soldier->m_fadeDuration) {
-            Release(i);
-        } else {
-            i++;
-        }
+    }
+    s_time += dt / 60.0f;
+    if (s_next < s_count && s_time >= s_at[s_next]) {
+        s_next++;
+        KillEnemies();
     }
 }
 

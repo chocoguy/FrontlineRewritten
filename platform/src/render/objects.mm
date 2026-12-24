@@ -61,6 +61,7 @@ struct Queued {
     uint32_t mesh;
     uint8_t cull;
     bool lit, bicubic;
+    bool paint;  // a sticker, which blends among what doesn't
 };
 std::vector<Queued> g_queue;
 std::vector<SceneRecord> g_records;
@@ -335,11 +336,16 @@ void Encode(id<MTLRenderCommandEncoder> e) {
     key.corrected = g_corrected;
     key.skinned = g_part != NATIVE_PART_PROPS;
     const Block* block = nullptr;
-    int lit = -1, bicubic = -1, cull = -1;
+    int lit = -1, bicubic = -1, cull = -1, paint = -1;
     for (uint32_t i = 0; i < g_queue.size(); i++) {
         const Queued& q = g_queue[i];
         const Mesh& m = g_meshes[q.mesh];
-        if (q.lit != lit || q.bicubic != bicubic) {
+        if (q.paint && solid) {
+            continue;
+        }
+        if (q.lit != lit || q.bicubic != bicubic || q.paint != paint) {
+            paint = q.paint;
+            key.blend = blends || q.paint ? Blend::kAlpha : Blend::kTested;
             lit = key.lit = q.lit;
             bicubic = key.bicubic = q.bicubic;
             if (solid) {  // only its depth; a character's textures have no holes
@@ -661,7 +667,22 @@ extern "C" void NativeObjectPiece(unsigned mesh, int object) {
         r.blended = g_objectBlended[(size_t)object] - g_meshes[mesh].firstVertex;
     }
     g_records.push_back(r);
-    g_queue.push_back({mesh, (uint8_t)g_cull, !g_vertexColors && g_objects[(size_t)object].numLights != 0, g_bicubic});
+    g_queue.push_back({mesh, (uint8_t)g_cull, !g_vertexColors && g_objects[(size_t)object].numLights != 0, g_bicubic, false});
+}
+
+static StickerFrame FrameOf(NativeSticker sticker, id<MTLTexture> picture, const NativeStickerPlace& place,
+                            const float joint[3][4]) {
+    const float margin = (float)stickers::kStickerMargin, w = (float)picture.width, h = (float)picture.height;
+    StickerFrame frame = FrameAt(joint, place.at, place.face, place.up);
+    frame.width = stickers::Current().images[(size_t)stickers::ImageOf(sticker)].width;
+    frame.height = frame.width * (h - 2.0f * margin) / (w - 2.0f * margin) * place.stretch;
+    frame.margin[0] = margin / w;
+    frame.margin[1] = margin / h;
+    std::memcpy(frame.depth, place.depth, sizeof(frame.depth));
+    for (float& axis : frame.right) {
+        axis = place.mirror != 0 ? -axis : axis;
+    }
+    return frame;
 }
 
 extern "C" unsigned NativeStickerMesh(NativeSticker sticker, const NativeStickerPlace* place, const float joint[3][4],
@@ -671,16 +692,7 @@ extern "C" unsigned NativeStickerMesh(NativeSticker sticker, const NativeSticker
     if (picture == nil) {
         return 0;
     }
-    const float margin = (float)stickers::kStickerMargin, w = (float)picture.width, h = (float)picture.height;
-    StickerFrame frame = FrameAt(joint, place->at, place->face, place->up);
-    frame.width = stickers::Current().images[(size_t)image].width;
-    frame.height = frame.width * (h - 2.0f * margin) / (w - 2.0f * margin) * place->stretch;
-    frame.margin[0] = margin / w;
-    frame.margin[1] = margin / h;
-    std::memcpy(frame.depth, place->depth, sizeof(frame.depth));
-    for (float& axis : frame.right) {
-        axis = place->mirror != 0 ? -axis : axis;
-    }
+    const StickerFrame frame = FrameOf(sticker, picture, *place, joint);
     std::vector<SkinVertex> vertices;
     std::vector<uint32_t> indices;
     for (int i = 0; i < count; i++) {
@@ -694,6 +706,35 @@ extern "C" unsigned NativeStickerMesh(NativeSticker sticker, const NativeSticker
                        (uint32_t)numBones, &vertices, &indices);
     }
     const uint32_t number = Add(nullptr, nullptr, vertices, indices);
+    if (number != 0) {
+        g_stickerMeshes.push_back(number);
+    }
+    return number;
+}
+
+extern "C" unsigned NativeStickerPropMesh(NativeSticker sticker, const NativeStickerPlace* place, const unsigned* pieces,
+                                          int count) {
+    id<MTLTexture> picture = StickerPicture(stickers::ImageOf(sticker));
+    if (picture == nil) {
+        return 0;
+    }
+    const float still[3][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}};
+    const StickerFrame frame = FrameOf(sticker, picture, *place, still);
+    std::vector<float> positions;
+    std::vector<RigidVertex> vertices;
+    std::vector<uint32_t> indices;
+    for (int i = 0; i < count; i++) {
+        if (pieces[i] == 0 || pieces[i] >= g_meshes.size() || g_blocks[g_meshes[pieces[i]].block].skinned) {
+            continue;
+        }
+        const Mesh& m = g_meshes[pieces[i]];
+        const Block& b = g_blocks[m.block];
+        ProjectSticker(frame, static_cast<const float*>(b.positions.contents) + m.firstVertex * 3,
+                       static_cast<const RigidVertex*>(b.vertices.contents) + m.firstVertex,
+                       static_cast<const uint32_t*>(b.indices.contents) + m.firstIndex, m.numIndices, &positions, &vertices,
+                       &indices);
+    }
+    const uint32_t number = Add(nullptr, &positions, vertices, indices);
     if (number != 0) {
         g_stickerMeshes.push_back(number);
     }
@@ -727,7 +768,11 @@ extern "C" void NativeObjectSticker(NativeSticker sticker, unsigned mesh, int ob
     g_materials.push_back(MaterialOf(picture, StickerSampler()));
     g_cull = 0;
     g_vertexColors = g_bicubic = false;
+    const size_t before = g_queue.size();
     NativeObjectPiece(mesh, object);
+    if (g_queue.size() != before) {
+        g_queue.back().paint = true;
+    }
 }
 
 extern "C" int NativeModelPieces(const char* name, const NativeModelBone* bones, int numBones, NativeModelPiece* pieces) {
@@ -750,9 +795,30 @@ extern "C" int NativeModelPieces(const char* name, const NativeModelBone* bones,
         for (SkinVertex& v : vertices) {
             v.bone = (uint8_t)bone->bone;
         }
-        pieces[count++] = {Add(nullptr, nullptr, vertices, piece.indices), (unsigned)(first + (size_t)piece.material)};
+        pieces[count++] = {Add(nullptr, nullptr, vertices, piece.indices), (unsigned)(first + (size_t)piece.material), nullptr, 0};
     }
     return count;
+}
+
+extern "C" unsigned NativeModelHang(unsigned prop, const NativeModelHold* holds, int count) {
+    if (prop == 0 || prop >= g_meshes.size() || g_blocks[g_meshes[prop].block].skinned) {
+        return 0;
+    }
+    const Mesh m = g_meshes[prop];
+    const Block& b = g_blocks[m.block];
+    std::vector<Hold> on((size_t)count);
+    for (int i = 0; i < count; i++) {
+        std::memcpy(on[(size_t)i].low, holds[i].low, sizeof(on[0].low));
+        std::memcpy(on[(size_t)i].high, holds[i].high, sizeof(on[0].high));
+        std::memcpy(on[(size_t)i].move, holds[i].move, sizeof(on[0].move));
+        on[(size_t)i].bone = (uint8_t)holds[i].bone;
+    }
+    std::vector<SkinVertex> vertices;
+    std::vector<uint32_t> indices;
+    Hang(static_cast<const float*>(b.positions.contents) + m.firstVertex * 3,
+         static_cast<const RigidVertex*>(b.vertices.contents) + m.firstVertex, m.numVertices,
+         static_cast<const uint32_t*>(b.indices.contents) + m.firstIndex, m.numIndices, on, &vertices, &indices);
+    return Add(nullptr, nullptr, vertices, indices);
 }
 
 extern "C" void NativeObjectModelMaterial(unsigned material) {

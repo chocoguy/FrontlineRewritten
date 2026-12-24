@@ -23,7 +23,7 @@ ar.End();
 | Section | What | Where |
 |---|---|---|
 | `campaign` | Progress, medals, bonuses, records | every save; `game/core/SaveGame.cpp` |
-| the options | Audio, controls, subtitles, multiplayer setup | `settings.json`, shared by all saves; `game/core/SaveGame.cpp` |
+| the options | Audio, controls, subtitles, multiplayer setup, the last loadout | `settings.json`, shared by all saves; `game/core/SaveGame.cpp` |
 | `level` | A level being played, so far the player's part | an autosave, developer switch only; `game/core/LevelState.cpp` |
 
 **A level goes through a plain copy of its state,** never straight from the file into the game: capture, write, read, check, restore. A bad file can't leave a level half changed.

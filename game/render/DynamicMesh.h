@@ -133,6 +133,8 @@ enum {
     DMESH_WEAPON = 0x10,
 };
 
+class CStaticMesh;
+
 // A loaded .dmesh model; its pointers are file offsets until Init.
 class CDMesh {
 public:
@@ -170,6 +172,14 @@ public:
     // in place of all the parts but those in `kept`. False, and nothing changed, if
     // it can't be. The mesh has to be that object's own.
     bool HangModel(const char* name, const bool* kept, u32 numKept);
+    // The same with a prop of the disc's, held by the joints named: a soldier's gun.
+    struct Hold {
+        const char* joint;
+        NativeModelHold hold;  // (its bone is found by the joint)
+    };
+    bool HangProp(const CStaticMesh& prop, const Hold* holds, int count, const bool* kept, u32 numKept);
+    // After either: a model of ours besides.
+    void HangMore(const char* name, const bool* kept, u32 numKept);
     static void InitClass(CRenderList*);  // 0x800F69E4
     // Room for a drawn object's matrices, until the frame is drawn.
     static float (*FrameMatrices(int count))[3][4];

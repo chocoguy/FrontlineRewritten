@@ -1,6 +1,7 @@
 // The menu screens that are ours, in place of the disc's: Save and Load
 // (ui/SaveScreens.h), the briefings' journals (ui/JournalScreen.h) and the controls
-// (ui/ControlsScreen.h).
+// (ui/ControlsScreen.h). The loadout (ui/LoadoutScreen.h) the disc hasn't got: it opens
+// as a mission is about to start.
 //
 // The menus' scripts load a screen by its number, and Take catches ours. While one
 // is open the shell updates and draws it instead of the menus, which wait

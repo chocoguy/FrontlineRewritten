@@ -335,7 +335,10 @@ def cmd_check(file):
                 problems.append(f"rule {n}: nobody on the disc has uniform {u}")
             elif not any((not bodies or b in bodies) and s in r.get("stages", [s]) for b, s in looks):
                 problems.append(f"rule {n}: nobody has {u} on those bodies in those stages")
-    problems += [f"set {s} is worn by nobody" for s in file.sets if s not in given]
+    # (Places in the space of a prop, "joint": "prop", are for the game to put on one.)
+    on_props = {s for s, pairs in file.sets.items() if all(file.places[p].get("joint") == "prop" for _, p in pairs)}
+    problems += [f"set {s} is worn by nobody" for s in file.sets if s not in given | on_props]
+    problems += [f"set {s} is for a prop, but soldiers wear it" for s in on_props & given]
     least = (1.0, "")
     for (image, place), bodies in sorted(worn.items()):
         for body in sorted(bodies):

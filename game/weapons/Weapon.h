@@ -74,6 +74,7 @@ public:
     /* 0x2D0 */ f32 m_speedScale;
     /* 0x2D4 */ ISceneNode* m_pHolder;
     /* 0x2D8 */ BSGO_Dummy m_bsgo;  // for proximity triggers once dropped
+    bool m_left;  // it lies on the ground, though its dead soldier still has this (GroundGuns.h)
     f32 m_flashSpin;  // the muzzle flash's turn about the barrel this frame
     // The last shot, for a flash of its own (frontline/scene.h NativeFlash). Its time
     // starts over with each, as m_flashTime doesn't.

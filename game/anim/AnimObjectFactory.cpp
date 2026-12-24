@@ -232,7 +232,7 @@ static void BindImportedGun(CDMesh* mesh, CTexturePack* pack, CTexturePack* leve
         arm[i] = stricmp(name, "GI_256") == 0 || stricmp(name, "Norm_256") == 0;
     }
     mesh->BindTextures(pack, NULL);
-    if (ours != NULL && !mesh->HangModel(ours->model, arm, n)) {
+    if (ours != NULL && !newguns::PutInHands(*ours, mesh, arm, n)) {
         printf("WARNING! \"%s\" couldn't be put in the player's hands.\n", ours->model);
     }
     CTexture* levelArm = NULL;

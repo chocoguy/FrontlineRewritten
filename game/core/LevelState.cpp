@@ -18,6 +18,7 @@
 #include "ui/Pause.h"
 #include "ui/UserMessages.h"
 #include "weapons/PlayerWeaponObject.h"
+#include "weapons/Slots.h"
 #include "weapons/Weapon.h"
 #include "world/Scene.h"
 #include "frontline/hooks.h"
@@ -410,6 +411,7 @@ void Restore() {
         UseSpeechBank(s_state.speechBank);
     }
     RestoreGuns(player, s_state);
+    slots::Restored();
     RestoreObjectives(s_state);
     g_Shell.m_objectivesDone = s_state.objectivesDone;
     g_Shell.m_levelStats = s_state.stats;
@@ -417,6 +419,26 @@ void Restore() {
     static State now;
     Capture(now);
     Compare("restored", s_state, now);
+}
+
+// FRONTLINE_PLACE=<seconds>:<x>,<y>,<z>,<yaw>[,<pitch>][;<seconds>:...]: puts the player
+// there, standing, at those times. (A level started with FRONTLINE_LEVEL_LOAD would too,
+// but nothing in one is animated.)
+static void PlaceTick(float seconds) {
+    static const char* s_next = getenv("FRONTLINE_PLACE");
+    float at, x, y, z, yaw, pitch = 0.0f;
+    if (s_next == NULL || sscanf(s_next, "%f:%f,%f,%f,%f,%f", &at, &x, &y, &z, &yaw, &pitch) < 5) {
+        s_next = NULL;
+        return;
+    }
+    CPlayerObject* player = Player();
+    if (seconds < at || player == NULL) {
+        return;
+    }
+    player->NativePlace(CVector3(x, y, z), yaw, pitch, 1.1f, false);
+    fprintf(stderr, "frontline: level: the player is at %.1f %.1f %.1f\n", x, y, z);
+    s_next = strchr(s_next, ';');
+    s_next = s_next != NULL ? s_next + 1 : NULL;
 }
 
 void Tick(float dt) {
@@ -427,6 +449,7 @@ void Tick(float dt) {
     static const char* s_reason;
     static State now;
     s_played += dt;
+    PlaceTick(s_played / 60.0f);
     // What the level's scripts have changed since, starting over.
     if (s_check && !s_checked && s_state.mission != 0 && s_played >= 5.0f * 60.0f) {
         s_checked = true;

@@ -124,6 +124,9 @@ const Sights kSights[] = {
      0.6f, 0.0f, kIronSight},
     {kBAR, "Weapon", {0.0021f, 0.0447f, 0.0696f}, {0.0019f, 0.8414f, 0.0766f}, kRifleUp, 0.20f, 0.28f, 0.09f, 0.6f,
      0.0f, kIronSight},
+    // Ours, the enemies' model, with sights of our own (tools/kar98k_sights.py).
+    {newguns::kKar98k, "Weapon", {0.0000f, 0.2780f, 0.0676f}, {0.0000f, 0.6800f, 0.0702f}, kRifleUp, 0.24f, 0.22f,
+     0.09f, 0.6f, 0.0f, kIronSight},
     // The scoped rifles rise, then show their overlay. A scope's points are its tube's axis at the eyepiece and the objective
     // (the G43's scope is mounted 1.8 cm right of the bore). The Bazooka's
     // tube is on joint Weapon_02, slanted in its space, and held with its

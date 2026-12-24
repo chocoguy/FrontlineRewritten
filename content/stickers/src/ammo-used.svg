@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="380" height="100" viewBox="0 0 380 100">
+ <g fill="#b9b6ac">
+  <g transform="translate(0,0)"><path d="M0,100 L27,0 L37,0 L37,26 L31,56 L37,56 L37,73 L27,73 L20,100 Z"/><path d="M0,100 L27,0 L37,0 L37,26 L31,56 L37,56 L37,73 L27,73 L20,100 Z" transform="translate(80,0) scale(-1,1)"/></g>
+  <g transform="translate(92,0)"><path d="M0,0 H20 V100 H0 Z M72,0 H92 V100 H72 Z"/><path d="M24,0 L39,0 L43,16 L43,80 L37,80 L24,32 Z"/><path d="M24,0 L39,0 L43,16 L43,80 L37,80 L24,32 Z" transform="translate(92,0) scale(-1,1)"/></g>
+  <g transform="translate(196,0)"><path d="M0,0 H20 V100 H0 Z M72,0 H92 V100 H72 Z"/><path d="M24,0 L39,0 L43,16 L43,80 L37,80 L24,32 Z"/><path d="M24,0 L39,0 L43,16 L43,80 L37,80 L24,32 Z" transform="translate(92,0) scale(-1,1)"/></g>
+  <g transform="translate(300,0)"><path d="M37,0 H26 Q0,0 0,26 V74 Q0,100 26,100 H37 V82 H29 Q20,82 20,72 V28 Q20,18 29,18 H37 Z"/><path d="M37,0 H26 Q0,0 0,26 V74 Q0,100 26,100 H37 V82 H29 Q20,82 20,72 V28 Q20,18 29,18 H37 Z" transform="translate(80,0) scale(-1,1)"/></g>
+ </g>
+</svg>

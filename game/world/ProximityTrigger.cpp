@@ -164,6 +164,26 @@ static inline const u32* MessageList(bool object, u32* objectList, u32* playerLi
     return playerList;
 }
 
+bool NativeHasActivateMessages(BSGO_Basic* go) {
+    _ProximityData* prox = (_ProximityData*)go->GetProximityData();
+    const _PropBSPLeaf* leaf = prox->m_newLeaf;
+    if (leaf == NULL) {
+        return false;
+    }
+    for (int i = 0; i < leaf->m_numTriggers; i++) {
+        const u16 entry = leaf->m_triggers[i];
+        if (!(prox->m_newMask & (1u << i)) || (entry & PROX_LIGHT_VOLUME)) {
+            continue;
+        }
+        const TriggerData* data = Data(&g_pTriggerObjects[entry & 0x7FFF]);
+        const u32* list = data->m_type != 0 ? (const u32*)data->m_playerActivate : NULL;
+        if (list != NULL && list[0] != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Sends the activate messages of the triggers `go` is in.
 void TriggerActivateMessages(BSGO_Basic* go, bool object) {
     _ProximityData* prox = (_ProximityData*)go->GetProximityData();

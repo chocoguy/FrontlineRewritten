@@ -25,6 +25,7 @@ FILE_SIZE_ASSERT(_ProximityData, 0x10);  // kept in the objects' u32 m_proximity
 
 // Free functions
 bool IsPointInTrigger(const CVector3&, const TriggerObject_struct*);  // 0x80044D3C
+bool NativeHasActivateMessages(BSGO_Basic*);  // whether that would send any for a player
 void TriggerActivateMessages(BSGO_Basic*, bool);  // 0x800450C8
 void TriggerEnterAndLeaveMessages(BSGO_Basic*, bool);  // 0x800451EC
 void CheckLeafsTriggers(const _PropBSPLeaf*, const CVector3&, _ProximityData*, bool, bool);  // 0x80045F84

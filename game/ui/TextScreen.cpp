@@ -7,6 +7,7 @@
 
 #include "render/Color.h"
 #include "render/Font.h"
+#include "render/MakeShapeFile.h"
 #include "render/Screen.h"
 #include "render/Sprite.h"
 #include "ui/ShellMenu.h"
@@ -20,6 +21,7 @@ static const float HINTS_LEFT = 126.0f;
 void TextScreen::Clear() {
     m_numLines = 0;
     m_numHints = 0;
+    m_numPictures = 0;
 }
 
 void TextScreen::Text(Style style, Tint tint, Align align, float x, float y, const char* text, float maxWidth) {
@@ -53,8 +55,18 @@ void TextScreen::Button(Glyph glyph, float x, float y, const char* text) {
     }
 }
 
+void TextScreen::Picture(const char* name, Tint tint, float x, float y, float height) {
+    if (m_numPictures < MAX_PICTURES) {
+        m_pictures[m_numPictures++] = {name, tint, x, y, height};
+    }
+}
+
 void TextScreen::Draw(TextPainter& painter) const {
     painter.DrawPaper();
+    for (int i = 0; i < m_numPictures; i++) {
+        const PlacedPicture& picture = m_pictures[i];
+        painter.DrawPicture(picture.name, picture.tint, picture.x, picture.y, picture.height);
+    }
     painter.SetPageSize(m_pageSize);
     for (int i = 0; i < m_numLines; i++) {
         const Line& line = m_lines[i];
@@ -151,6 +163,9 @@ public:
             delete m_icons[i];
         }
         delete m_paper;
+        for (Named& named : m_named) {
+            delete named.sprite;
+        }
     }
 
     void DrawPaper() {
@@ -181,7 +196,7 @@ public:
 
     void Draw(Style style, Tint tint, float x, float y, const char* text) {
         // By Tint: ink.
-        static const u8 kColors[][3] = {{0x04, 0x04, 0x04}, {0x11, 0x11, 0x10}, {0x1C, 0x01, 0x01}};
+        static const u8 kColors[NUM_TINTS][3] = {{0x04, 0x04, 0x04}, {0x11, 0x11, 0x10}, {0x1C, 0x01, 0x01}, {0x20, 0x20, 0x1F}};
         CFont* font = m_fonts[style];
         font->SetColor(CColor(kColors[tint][0], kColors[tint][1], kColors[tint][2], 0x80));
         if (style >= STYLE_LABEL) {
@@ -203,7 +218,57 @@ public:
         NativeHintIcon(m_icons[glyph])->DrawPoly(verts, 4, CSprite::POLY_TRIANGLE_FAN);
     }
 
+    void DrawPicture(const char* name, Tint tint, float x, float y, float height) {
+        CSprite* sprite = SpriteNamed(name);
+        if (sprite == NULL) {
+            return;
+        }
+        // (The quad is the whole texture: what's seen is in its middle.)
+        float across, down;
+        NativePictureSeen(&sprite->m_texture.m_native, &across, &down);
+        const float whole = height / down;
+        const float x0 = (x - 0.5f * whole) * g_screen.m_widthScale, x1 = (x + 0.5f * whole) * g_screen.m_widthScale;
+        const float y0 = (y - 0.5f * (whole - height)) * g_screen.m_heightScale;
+        const float y1 = y0 + whole * g_screen.m_heightScale;
+        const u8 alpha = tint == TINT_FAINT ? 0x30 : 0x80;
+        _spritepolyvert verts[4] = {
+            {0.0f, 0.0f, x0, y0, 0.0f, {0x80, 0x80, 0x80, alpha}},
+            {1.0f, 0.0f, x1, y0, 0.0f, {0x80, 0x80, 0x80, alpha}},
+            {1.0f, 1.0f, x1, y1, 0.0f, {0x80, 0x80, 0x80, alpha}},
+            {0.0f, 1.0f, x0, y1, 0.0f, {0x80, 0x80, 0x80, alpha}},
+        };
+        sprite->DrawPoly(verts, 4, CSprite::POLY_TRIANGLE_FAN);
+    }
+
 private:
+    struct Named {
+        const char* name;
+        CSprite* sprite;
+    };
+
+    // Made as it's first drawn (NULL if there's no such picture).
+    CSprite* SpriteNamed(const char* name) {
+        for (Named& named : m_named) {
+            if (named.name != NULL && strcmp(named.name, name) == 0) {
+                return named.sprite;
+            }
+            if (named.name == NULL) {
+                named.name = name;
+                static const u8 kClear[4 * 4 * 4] = {};
+                ShapeFile* file = NativeMakeShapeFile(kClear, 4, 4, "Native picture");
+                Shape* shape = (Shape*)((u8*)file + file->firstShape);
+                if (NativePictureNamed(name, shape->data)) {
+                    named.sprite = new CSprite(file, (ERenderPriority)0x6E);
+                } else {
+                    TLT_CloseFile(file);
+                }
+                return named.sprite;
+            }
+        }
+        return NULL;
+    }
+
+    Named m_named[8] = {};
     void* m_files[NUM_STYLES];
     CFont* m_fonts[NUM_STYLES];
     float m_heights[NUM_STYLES];

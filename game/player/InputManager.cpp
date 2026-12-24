@@ -113,6 +113,10 @@ static void ApplyNativeInput(CInputManager* mgr, u32 dev, CInputEvent* events) {
     const NativeInput& in = s_native[dev];
     u32 held = in.held;
     u32 pressed = in.pressed | (held & ~s_nativeHeld[dev]);
+    // Multiplayer has no grenade button: a controller's left shoulder reloads, as it did.
+    if (g_bInMultiplayerMode && ((held | pressed) & NATIVE_ACTION_GRENADE) && !(s_nativeHeld[dev] & NATIVE_ACTION_GRENADE)) {
+        pressed |= NATIVE_ACTION_RELOAD;
+    }
     s_nativeHeld[dev] = held;
 
     // The wheel switches weapons, one a frame, or zooms a scope in or out.

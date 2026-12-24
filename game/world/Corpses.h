@@ -5,10 +5,11 @@
 // destroys the soldier, giving its slots back for the soldiers still to come.
 // In Rewritten the body stays: the soldier is destroyed as before (the
 // soldier count, its script, AI, weapons and volumes go back), but its
-// animated object is kept and drawn where it fell, frozen, until it fades out
-// a minute and a half after the soldier began to. The extra object slots the
-// bodies hold are added to the factory at level load, so the living get as
-// many as ever. When they run out, the oldest body out of view goes.
+// animated object is kept and drawn where it fell, frozen, for the rest of the
+// stage (ROADMAP GP3). The extra object slots the bodies hold are added to the
+// factory at level load, so the living get as many as ever. There are more of them
+// than any stage has enemies; if they ran out, the oldest body out of view would go.
+// His gun doesn't go with him: it's on the ground by then (weapons/GroundGuns.h).
 //
 // Every hook but NativeCorpseSlots does nothing unless NativeCorpsesOn().
 #ifndef _NATIVE_CORPSES_H_
@@ -28,17 +29,20 @@ void NativeCorpsesLevelStart(bool multiplayer);
 // How many more animated object slots the factory makes for the bodies.
 int NativeCorpseSlots();
 
-// CSoldierObject::FadeOut: the body holds instead of fading (the bodies'
-// update fades it later).
+// CSoldierObject::FadeOut: the body holds instead of fading.
 void NativeCorpseFadeOut(CSoldierObject* soldier);
+
+// NonVisDestructFarthestSoldiers: whether the soldier is dead but still falling. He's
+// left alone: once he lies there he's a body, and his slot is free.
+bool NativeCorpsePending(CSoldierObject* soldier);
 
 // BSGO_Soldier::Destroy: keeps the soldier as a body if it was dying (its
 // script had called FadeOut). Then the caller skips the soldier's CleanUp
 // and ReleaseObject, which the body does its share of here.
 bool NativeCorpseKeep(CSoldierObject* soldier);
 
-// CScene::Update: ages the bodies (`dt` in frames), fades out the old ones
-// and releases them once faded.
+// CScene::Update: FRONTLINE_KILL_ENEMIES=<seconds>,<seconds>... (development) gives
+// every enemy there is a lethal hit at those times (`dt` in frames).
 void NativeCorpsesUpdate(float dt);
 
 // CScene::Draw, after the scene's nodes: draws the bodies in view.

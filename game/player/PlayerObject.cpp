@@ -2,6 +2,7 @@
 //
 #include "player/PlayerObject.h"
 #include "weapons/PlayerWeaponObject.h"
+#include "weapons/Slots.h"
 #include "player/AnimatedPlayer.h"
 #include "ai/SoldierObject.h"
 #include "weapons/Weapon.h"
@@ -883,6 +884,9 @@ int CPlayerObject::CycleWeapon(int dir, int only) {
         if (m_weapons[next] == NULL || !m_weapons[next]->IsSelectable()) {
             continue;
         }
+        if (only < 0 && !slots::Switches(next)) {  // (grenades have their own button)
+            continue;
+        }
         if (m_curWeapon >= 0 && m_weapons[m_curWeapon] != NULL) {
             m_weapons[m_curWeapon]->Shoot((EWeaponShootType)1, 0);
             m_weapons[m_curWeapon]->m_active = 0;
@@ -1199,6 +1203,9 @@ bool CPlayerObject::AddAmmoOrWeapon(int crc, int amount, void* pickup) {
         ammoOnly = false;
         break;
     }
+    if (slots::Refuses(this, weapon->m_weaponType, ammoOnly)) {
+        return false;
+    }
     bool used = false;
     bool newWeapon = false;
     if (!slot->IsSelectable() && !ammoOnly) {
@@ -1215,6 +1222,7 @@ bool CPlayerObject::AddAmmoOrWeapon(int crc, int amount, void* pickup) {
             sound = 0x21;
         }
         newWeapon = true;
+        slots::MakeRoom(this, weapon->m_weaponType);
         slot->m_selectable = 1;
         if (name >= 0) {
             appendMessageToPrompt(GetUMString(name), field_0x768);
@@ -1379,12 +1387,15 @@ bool CPlayerObject::SetWeaponEnable(EWeaponTypes type, bool on) {
 }
 
 bool CPlayerObject::CanPlayerSwitchWeapon() {
+    if (slots::Wanted(false) >= 0) {
+        return true;
+    }
     for (int step = 1; step < NUM_WEAPONS; step++) {
         int next = m_curWeapon + step;
         if (next >= NUM_WEAPONS) {
             next -= NUM_WEAPONS;
         }
-        if (m_weapons[next] != NULL && m_weapons[next]->IsSelectable()) {
+        if (m_weapons[next] != NULL && m_weapons[next]->IsSelectable() && slots::Switches(next)) {
             return true;
         }
     }
@@ -2288,12 +2299,13 @@ int CPlayerObject::Init() {
         }
         if ((u8)g_Shell.ShouldIUsePlayersFinishedLevelData(mission, stage)) {
             for (int i = 0; i < NUM_STAT_WEAPONS; i++) {
-                if (m_weapons[i] != NULL) {
+                if (m_weapons[i] != NULL && slots::KeepsCarried(i)) {
                     m_weapons[i]->AddAmo(g_Shell.GetPlayersFinishedLevelAmmo(mission, stage - 1, (EWeaponTypes)i));
                 }
             }
         }
     }
+    slots::PlayerInit(this);
     m_pMGGun = g_WeaponFactory.CreateWeapon((EWeaponTypes)0x1B, this, 999);
     m_pMGGun->SetInfiniteAmo(true);
     m_pMGGun2 = g_WeaponFactory.CreateWeapon((EWeaponTypes)0x2B, this, 999);
@@ -3132,7 +3144,7 @@ int CPlayerObject::BeginUpdate(float dt) {
     }
     // Rewritten's iron sights: the view zooms as the gun rises.
     NativeAimView(this);
-    newguns::Update(this);
+    slots::Update(this);
     m_wasZoomed = m_zoomed;
     int zoomInput = g_inputMgr.GetValue(m_controllerPort, INPUT_ZOOM);
     if (GetCurrentPlayerWeapon() != NULL && (g_cheats.field_0x2 ? 3 : GetCurrentPlayerWeapon()->m_hideMode) != 0 &&
@@ -3563,6 +3575,8 @@ int CPlayerObject::BeginUpdate(float dt) {
 
     // Firing (and grenades: held to throw further, or cooked).
     float fire = InputValue(this, INPUT_FIRE);
+    // Rewritten: the grenade button is the trigger while it's thrown (weapons/Slots.h).
+    fire = slots::Fire(this, fire);
     // Rewritten: a semi-automatic fires once a trigger pull.
     fire = NativeTriggerInput(this, fire);
     if (m_grenadeHoldTime >= 0.0f && !m_hideWeapon) {
@@ -3629,21 +3643,24 @@ int CPlayerObject::BeginUpdate(float dt) {
         }
     }
     if (!m_hideWeapon) {
-        if (g_inputMgr.GetValue(m_controllerPort, INPUT_EVENT_14) != 0) {
+        const bool throwing = slots::Throwing();
+        if (!throwing && g_inputMgr.GetValue(m_controllerPort, INPUT_EVENT_14) != 0) {
             BSObjectTriggerEvent(m_pScriptObject, 0x14, NULL, NULL, false);
         }
         if (g_inputMgr.GetValue(m_controllerPort, INPUT_EVENT_11) != 0) {
             BSObjectTriggerEvent(m_pScriptObject, 0x11, NULL, NULL, false);
         }
-        if (g_inputMgr.GetValue(m_controllerPort, INPUT_EVENT_12) != 0) {
+        if (!throwing && g_inputMgr.GetValue(m_controllerPort, INPUT_EVENT_12) != 0) {
             BSObjectTriggerEvent(m_pScriptObject, 0x12, NULL, NULL, false);
         }
-        if (g_inputMgr.GetValue(m_controllerPort, INPUT_EVENT_13) != 0) {
+        if (!throwing && g_inputMgr.GetValue(m_controllerPort, INPUT_EVENT_13) != 0) {
             BSObjectTriggerEvent(m_pScriptObject, 0x13, NULL, NULL, false);
         }
         if (g_inputMgr.GetValue(m_controllerPort, INPUT_USE) != 0) {
             if (!g_bInMultiplayerMode) {
-                if (m_triggerChecks && m_grenadeHoldTime < 0.0f && m_cookTime < 0.0f) {
+                if (slots::Use(this)) {
+                    // (Rewritten: he took a gun off the ground, or opened a crate.)
+                } else if (m_triggerChecks && m_grenadeHoldTime < 0.0f && m_cookTime < 0.0f) {
                     TriggerActivateMessages(m_pScriptObject->m_gameObject, false);
                 }
             } else if (g_Shell.PassPlayersMultiPlayerControllerValue(m_controllerPort) != 2) {

@@ -8,6 +8,8 @@
 #include "world/imports/Imports.h"
 #include "ai/enhanced/EnhancedAI.h"
 #include "ui/HitMarkers.h"
+#include "weapons/GroundGuns.h"
+#include "weapons/Slots.h"
 #include "weapons/EnemyGrenades.h"
 #include "player/RegenHealth.h"
 #include "frontline/mods.h"
@@ -1315,7 +1317,11 @@ void BIFunc_PlayerCanSwitchWeapon(int** sp, void* self) {
 
 void BIFunc_PlayerSwitchWeapons(int** sp, void* self) {
     int dir = BIFArg(sp, 0);
-    ((ISceneNode*)self)->AsPlayerObject()->CycleWeapon(dir, -1);
+    // Rewritten: the grenade button's, and back (weapons/Slots.h).
+    const int wanted = slots::Wanted(true);
+    if (wanted < 0 || !((ISceneNode*)self)->AsPlayerObject()->CycleWeapon(1, wanted)) {
+        ((ISceneNode*)self)->AsPlayerObject()->CycleWeapon(dir, -1);
+    }
     BIFPop(sp);
 }
 
@@ -1397,6 +1403,12 @@ void BIFunc_DestroySubHierObject(int** sp, void* self) {
 void BIFunc_CreateChild(int** sp, void*) {
     // Rewritten's regenerating health: no placed health packs.
     if (NativeSkipHealthChild(g_pBSObject)) {
+        BIFPop(sp);
+        BIFReturn(sp, 0);
+        return;
+    }
+    // Rewritten's two guns: not the disc's starting ones.
+    if (slots::SkipChild(g_pBSObject)) {
         BIFPop(sp);
         BIFReturn(sp, 0);
         return;
@@ -3708,7 +3720,8 @@ void BIFunc_GetPlayerAmmo(int** sp, void* self) {
         player = g_scene.GetPlayer(0);
     }
     CPlayerWeaponObject* slot = player->GetWeapon(query & 0x1FF);
-    if (slot != NULL) {
+    // (A pickup there's no room for stays: it takes -1 as "no such gun here".)
+    if (slot != NULL && !slots::HidesFrom(g_pBSObject, player, query & 0x1FF)) {
         if (query & 0x200) {
             result = slot->m_pWeapon->m_pProperties->m_maxAmmo;
         } else if (query & 0x400) {
@@ -3741,10 +3754,14 @@ void BIFunc_AddPlayerAmmo(int** sp, void*) {
     int amount = BIFArg(sp, 1);
     CPlayerObject* player = g_scene.GetPlayer(0);
     CPlayerWeaponObject* slot = player->GetWeapon(slotIndex);
+    if (select) {
+        slots::MakeRoom(player, slotIndex);
+    }
     slot->m_pWeapon->AddAmo(amount);
     if (!slot->IsSelectable() && select) {
         slot->m_selectable = 1;
         slot->DoneReloading();
+        slots::Taken(player, slotIndex);
         if (msg >= 0) {
             appendMessageToPrompt(GetUMString(msg), 0);
             displayPromptBuffer(-1);
@@ -3848,6 +3865,11 @@ void BIFunc_CreateDumpObject(int** sp, void* self) {
         dumpType = 0;
         id = 0;
         break;
+    }
+    // Rewritten: an enemy whose death isn't one of Drops.cpp's leaves his gun now.
+    CSoldierObject* soldier = ((ISceneNode*)self)->AsSoldierObject();
+    if (soldier != NULL && groundguns::FromSoldier(soldier) && groundguns::IsGunPickup(id)) {
+        id = 0;
     }
     if (id != 0 && id != -1) {
         CQuaternion q = *(CQuaternion*)data->m_orientation;

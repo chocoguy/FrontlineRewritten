@@ -132,6 +132,9 @@ enum {
     NATIVE_ACTION_MENU_L = 1 << 27,
     NATIVE_ACTION_MENU_R = 1 << 28,
     NATIVE_ACTION_MENU_START = 1 << 29,
+    // Playing: held and let go, throws a grenade (weapons/Slots.h). (The last bit there is:
+    // pad.cpp's scripts use the top one.)
+    NATIVE_ACTION_GRENADE = 1 << 30,
 };
 
 typedef struct {

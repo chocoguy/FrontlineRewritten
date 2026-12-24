@@ -71,7 +71,8 @@ enum PadBindings {
             case .buttonB: .button(FrontlineButtonB)
             case .buttonX: .button(FrontlineButtonX)
             case .buttonY: .button(FrontlineButtonY)
-            case .leftShoulder, .rightShoulder: .button(FrontlineButtonZ)
+            case .leftShoulder: .action(UInt32(FrontlineActionGrenade))
+            case .rightShoulder: .button(FrontlineButtonZ)
             case .leftTrigger: .button(FrontlineButtonL)
             case .rightTrigger: .button(FrontlineButtonR)
             case .menu: .button(FrontlineButtonStart)
@@ -81,6 +82,11 @@ enum PadBindings {
             case .dpadRight: .button(FrontlineButtonRight)
             case .leftStick, .rightStick, .options: .nothing
             }
+        }
+
+        /// What it does in the menus, whatever it's bound to.
+        var menuTarget: Target {
+            self == .leftShoulder ? .button(FrontlineButtonZ) : defaultTarget
         }
     }
 
@@ -140,6 +146,7 @@ enum PadBindings {
     /// in the game's options.
     nonisolated static let actions: [(bits: UInt32, name: String)] = [
         (UInt32(FrontlineActionMelee), "Melee"),
+        (UInt32(FrontlineActionGrenade), "Grenade"),
         (UInt32(FrontlineActionReload), "Reload"),
         (UInt32(FrontlineActionUse), "Action"),
         (UInt32(FrontlineActionJump), "Jump"),
@@ -158,14 +165,14 @@ enum PadBindings {
 
     /// What the controls screen in the game lists: a control, what a button
     /// bound to it does, and the GameCube button that does the same in the
-    /// game's first layout, which it always plays with.
+    /// game's first layout, which it always plays with (none for the grenade).
     struct Control: Sendable {
         let name: String
         let target: Target
-        let button: Int
+        let button: Int?
 
         func isDone(by target: Target) -> Bool {
-            target == self.target || target == .button(button)
+            target == self.target || button.map { target == .button($0) } ?? false
         }
     }
 
@@ -175,6 +182,7 @@ enum PadBindings {
         Control(name: "Aim", target: .button(FrontlineButtonL), button: FrontlineButtonL),
         Control(name: "Reload", target: .action(UInt32(FrontlineActionReload)), button: FrontlineButtonZ),
         Control(name: "Melee", target: .action(UInt32(FrontlineActionMelee)), button: FrontlineButtonB),
+        Control(name: "Grenade", target: .action(UInt32(FrontlineActionGrenade)), button: nil),
         Control(name: "Action", target: .action(UInt32(FrontlineActionUse)), button: FrontlineButtonA),
         Control(name: "Jump", target: .action(UInt32(FrontlineActionJump)), button: FrontlineButtonY),
         Control(name: "Crouch", target: .action(UInt32(FrontlineActionCrouch)), button: FrontlineButtonX),

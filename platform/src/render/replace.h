@@ -39,6 +39,10 @@ bool ReadPicture(const std::string& path, uint32_t* width, uint32_t* height, std
 bool ReadPicture(const std::vector<uint8_t>& file, const char* name, uint32_t* width, uint32_t* height,
                  std::vector<uint8_t>& rgba);
 bool LoadReplacement(uint64_t key, uint32_t* width, uint32_t* height, std::vector<uint8_t>& rgba);
+// The texels (4 x 4, RGBA8) of a texture that our picture named `name` in overrides.json
+// stands for, for places the disc has no texture. False if there's no such picture.
+enum { kNamedTexels = 64 };
+bool NamedPicture(const char* name, uint8_t* texels);
 // How much of the texture with this key our own picture fills, across and down, in
 // its middle.
 bool PictureSeen(uint64_t key, float* across, float* down);

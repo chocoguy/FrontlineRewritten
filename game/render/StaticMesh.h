@@ -13,6 +13,7 @@
 #include "world/Compartment.h"
 #include "render/Shape.h"
 #include "frontline/scene.h"
+#include "frontline/stickers.h"
 
 struct BPDLightVolume;
 struct CDmaPacket;
@@ -155,6 +156,14 @@ inline void StaticAnimMeshFromBigEndian(StaticAnimMesh* anim) {
     NativeSwap32s((u8*)anim + anim->m_frames.addr(), anim->m_numFrames);
 }
 
+// Stickers on a prop (frontline/stickers.h): the meshes NativeStickerPropMesh made.
+struct PropStickers {
+    enum { MOST = 4 };
+    int count;
+    NativeSticker stickers[MOST];
+    u32 meshes[MOST];
+};
+
 // size 0xC (operator new); vtable 0x8018B4F0
 class CStaticMesh {
 public:
@@ -171,6 +180,7 @@ public:
     u8 m_flags8 : 6;
     /* 0x9 */ u8 unk_0x9;
     /* 0xA */ u16 m_water;  // its number for NativeWaterHides, or 0
+    const PropStickers* m_stickers = NULL;  // drawn on it
     CStaticMesh();  // 0x800D67C8 (weak)
     void DrawNode(MSHNode&, unsigned long);  // 0x800F2090
     static void SetLightVolume(BPDLightVolume*);  // 0x800F2434

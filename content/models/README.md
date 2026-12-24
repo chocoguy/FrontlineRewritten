@@ -4,6 +4,10 @@ Models of our own, which the game draws beside the disc's. Only new things go he
 models are never edited or replaced.
 
 - `carrot_rifle.glb`: the carrot sniper rifle (ROADMAP GPM8). `tools/carrot_rifle.py` makes it.
+- `kar98k_sights.glb`: the sights on the player's Kar98k (GPM9), whose model is the enemies', from the
+  disc. `tools/kar98k_sights.py` makes it.
+- `kar98k.glb` isn't there, but if you add one, with the joints `Weapon` and `Bolt_03`, the game uses it
+  for the whole rifle, and the sights above aren't drawn.
 
 The game reads a model again as each stage starts, so a changed file shows from the next stage or
 restart. If it can't use one, the gun isn't handed out and the log says why.

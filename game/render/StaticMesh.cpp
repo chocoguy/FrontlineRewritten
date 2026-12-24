@@ -123,6 +123,15 @@ static int AddObject(const DrawnMesh& mesh) {
     return NativeObjectAdd(&object);
 }
 
+// This frame's props with stickers, which are drawn after all that don't blend. (Not
+// with the ones that do: the level's own blended layers, dirt over a floor, come between.)
+struct StickeredMesh {
+    DrawnMesh* mesh;
+    const PropStickers* stickers;
+    StickeredMesh* next;
+};
+static StickeredMesh* g_pStickered;
+
 // Draws every chunk queued on its materials, in their order.
 void CMshSimpleBin::Link(CDmaTag*, CDmaPacket&) {
     f32 view[3][4];
@@ -153,6 +162,19 @@ void CMshSimpleBin::Link(CDmaTag*, CDmaPacket&) {
                 NativeObjectPiece(record->chunk->m_native, mesh.object);
             }
         }
+    }
+    if (m_type != 7) {
+        for (const StickeredMesh* on = g_pStickered; on != NULL; on = on->next) {
+            DrawnMesh& mesh = *on->mesh;
+            if (mesh.pass != pass) {
+                mesh.pass = pass;
+                mesh.object = AddObject(mesh);
+            }
+            for (int i = 0; i < on->stickers->count; i++) {
+                NativeObjectSticker(on->stickers->stickers[i], on->stickers->meshes[i], mesh.object);
+            }
+        }
+        g_pStickered = NULL;
     }
     NativeObjectsEnd();
 }
@@ -224,6 +246,14 @@ void CStaticMesh::Draw(CDrawContext& ctx, int) {
     DrawNode(*m_pData->m_nodes, 0x3FF);
     g_pDrawn = NULL;
     RenderMaterials(m_pData->m_opaque, m_pData->m_numOpaque, g_MshSimpleBin);
+    if (m_stickers != NULL && g_pDrawn != NULL) {
+        StickeredMesh* on = (StickeredMesh*)g_pRenderList->Allocate(sizeof(StickeredMesh));
+        on->mesh = g_pDrawn;
+        on->stickers = m_stickers;
+        on->next = g_pStickered;
+        g_pStickered = on;
+        g_MshSimpleBin.m_used = true;
+    }
     RenderMaterials(m_pData->m_alpha, m_pData->m_numAlpha, g_MshSimpleAlphaBin);
 }
 

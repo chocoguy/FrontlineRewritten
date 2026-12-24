@@ -4,6 +4,7 @@
 #include "player/InputManager.h"
 #include "ui/ControlsScreen.h"
 #include "ui/JournalScreen.h"
+#include "ui/LoadoutScreen.h"
 #include "ui/SaveScreens.h"
 #include "ui/ShellMenu.h"
 #include "ui/TextScreen.h"
@@ -13,7 +14,8 @@
 namespace ownscreens {
 namespace {
 
-const Screen* const kScreens[] = {&savescreens::g_screen, &journal::g_screen, &controls::g_screen};
+// (The loadout's opens over the journals', and gives way to them again.)
+const Screen* const kScreens[] = {&loadoutscreen::g_screen, &savescreens::g_screen, &journal::g_screen, &controls::g_screen};
 
 const Screen* Open() {
     for (const Screen* screen : kScreens) {

@@ -208,6 +208,7 @@ enum {
     FrontlineActionMenuL = 1u << 27,
     FrontlineActionMenuR = 1u << 28,
     FrontlineActionMenuStart = 1u << 29,
+    FrontlineActionGrenade = 1u << 30,  // while playing
 };
 
 // Hands the game the keyboard and mouse driving controller `port`: the

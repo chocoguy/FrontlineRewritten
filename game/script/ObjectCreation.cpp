@@ -9,6 +9,7 @@
 #include "ai/AIDoodad.h"
 #include "anim/AnimObjectFactory.h"
 #include "script/ScriptDummyObject.h"
+#include "weapons/GroundGuns.h"
 #include "world/SceneNode.h"
 #include "world/MovingSceneNode.h"
 #include "collision/Volume.h"
@@ -188,7 +189,7 @@ void NonVisDestructFarthestSoldiers(int needed) {
     int count = 0;
     for (BSGO_Basic* go = g_pGermanList; go != NULL; go = go->m_pNext, count++) {
         CSoldierObject* soldier = (CSoldierObject*)go->GetSceneNode();
-        if (soldier->m_noNonVisDestruct) {
+        if (soldier->m_noNonVisDestruct || NativeCorpsePending(soldier)) {
             count--;
         } else {
             CVector3 pos;
@@ -893,12 +894,90 @@ void* HitDumpObject(CStaticObject* obj, int* value, int* crc, EDumpType* type, i
 #define DUMP_HEALTH2 0x10EFEBA2
 #define DUMP_HEALTH3 0xF7BADDB9
 
+// Checks `obj`'s triggers now (its light, above all) through a temporary game object.
+void NativeCheckTriggers(CStaticObject* obj) {
+    BSGO_Dummy dummy;
+    dummy.m_object = NULL;
+    dummy.m_pNext = NULL;
+    dummy.m_pPrev = NULL;
+    dummy.m_proximity[1] = 0;
+    dummy.m_proximity[0] = 0;
+    dummy.m_proximity[3] = 0;
+    dummy.m_proximity[2] = 0;
+    dummy.m_object = NULL;
+    dummy.m_node = obj;
+    ForceUpdateProximityTriggerStatus(&dummy, true);
+}
+
+// Adds a thing that only lies there to the scene, looking like `mesh`: nothing
+// touches it. NULL without room.
+CStaticObject* NativeAddLyingObject(CStaticMesh* mesh, const CMatrix& tm) {
+    // (Any plain prop does to make one of; every stage has this one.)
+    CStaticObject* obj = CStaticObjectFactory::AllocateStaticObject(0x27D935A1, -1);
+    if (obj == NULL) {
+        return NULL;
+    }
+    obj->m_pMesh = mesh;
+    mesh->EnableLighting(true);
+    obj->SetTMLocalToWorld(tm);
+    obj->Init();
+    const CVolBox bounds = GCVolBox(mesh->m_pData->m_nodes);
+    const float reach =
+        fmaxf(bounds.m_axisX.Length(), fmaxf(bounds.m_axisY.Length(), bounds.m_axisZ.Length()));  // half its length
+    CVolSphere* local = AllocateSphereVolume();
+    CVolSphere* world = AllocateSphereVolume();
+    if (local == NULL || world == NULL) {
+        if (local != NULL) {
+            FreeSphereVolume(local);
+        }
+        CStaticObjectFactory::DeallocateStaticObject(obj);
+        return NULL;
+    }
+    local->SetCenter(bounds.m_center);
+    local->SetRadius(1.2f * reach);
+    *world = *local;
+    obj->SetLocalBoundingVolume((ISceneNode::EVolumeType)3, local);
+    obj->SetLocalBoundingVolume((ISceneNode::EVolumeType)0, local);
+    obj->SetWorldBoundingVolume((ISceneNode::EVolumeType)3, world);
+    obj->SetWorldBoundingVolume((ISceneNode::EVolumeType)0, world);
+    obj->SetCollisionId((EClsnId)-1);
+    g_scene.Add(*obj);
+    obj->m_isDumpObject = 1;  // (its volumes go back with it)
+    NativeCheckTriggers(obj);
+    return obj;
+}
+
+void NativeMoveProp(CStaticObject* obj, const CMatrix& tm) {
+    obj->SetTMLocalToWorld(tm);
+    CVolBox* world = (CVolBox*)obj->GetWorldBoundingVolume((ISceneNode::EVolumeType)3);
+    *world = *(const CVolBox*)obj->GetLocalBoundingVolume((ISceneNode::EVolumeType)3);
+    obj->SetWorldBoundingVolume((ISceneNode::EVolumeType)3, world);
+    NativeCheckTriggers(obj);
+}
+
+CStaticObject* NativeAddProp(int crc, const CMatrix& tm) {
+    CStaticObject* obj = CStaticObjectFactory::AllocateStaticObject(crc, -1);
+    if (obj == NULL) {
+        return NULL;
+    }
+    obj->SetTMLocalToWorld(tm);
+    SetMeshBoxVolumes(obj, false);
+    obj->Init();
+    g_scene.Add(*obj);
+    NativeCheckTriggers(obj);
+    return obj;
+}
+
 // Drops a pickup of kind `crc` (a health pack or a weapon) holding `value`.
 // It can be picked up if the player needs it; the oldest pickup makes room
 // when 25 exist.
 CStaticObject* CreateDumpObject(const CVector3& pos, const CQuaternion& orientation, int crc, int value) {
     // Rewritten's regenerating health: enemies and crates drop no health.
     if (NativeSkipDumpObject(crc)) {
+        return NULL;
+    }
+    // Rewritten: guns lie on the ground until they're taken (weapons/GroundGuns.h).
+    if (groundguns::Lay(crc, value, pos, orientation)) {
         return NULL;
     }
     CStaticObject* obj = CStaticObjectFactory::AllocateStaticObject(crc, -1);
@@ -999,18 +1078,7 @@ CStaticObject* CreateDumpObject(const CVector3& pos, const CQuaternion& orientat
     }
     g_DumpObjectContainer.m_count++;
     obj->m_isDumpObject = 1;
-    // Check its triggers now through a temporary game object.
-    BSGO_Dummy dummy;
-    dummy.m_object = NULL;
-    dummy.m_pNext = NULL;
-    dummy.m_pPrev = NULL;
-    dummy.m_proximity[1] = 0;
-    dummy.m_proximity[0] = 0;
-    dummy.m_proximity[3] = 0;
-    dummy.m_proximity[2] = 0;
-    dummy.m_object = NULL;
-    dummy.m_node = obj;
-    ForceUpdateProximityTriggerStatus(&dummy, true);
+    NativeCheckTriggers(obj);
     return obj;
 }
 
