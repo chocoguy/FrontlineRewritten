@@ -11,7 +11,7 @@
 //   stop the player, as does the level's edge (CommitUpdate stops a player
 //   with nothing below).
 // - Not on a ladder, a mounted gun, while carried (vehicles, scripted rides)
-//   or dead. Aiming hovers in place, as aiming on foot stands still.
+//   or dead. Aiming flies slower, as aiming on foot walks slower.
 //
 // NativeModPlayerFly (mods.cpp) calls FlyUpdate from CPlayerObject::
 // BeginUpdate each frame, after the game's gravity and falling damage.
@@ -25,7 +25,6 @@
 namespace {
 
 // Input events (CInputManager::GetValue; player.cpp's INPUT_*).
-const int kMoveY = 7;   // forward is negative
 const int kStrafe = 8;
 const int kJump = 0xB;
 const int kCrouch = 0xC;
@@ -70,12 +69,9 @@ bool nmod::FlyUpdate(CPlayerObject* player, float dt, bool grounded, bool jump) 
     }
 
     // Where the stick says, along the view (m_pitch is negative looking up).
-    float strafe = 0.0f;
-    float forward = 0.0f;
-    if (!player->m_zoomed) {
-        strafe = 0.0078125f * (float)g_inputMgr.GetValue(port, kStrafe);
-        forward = 0.0078125f * (float)-g_inputMgr.GetValue(port, kMoveY);
-    }
+    float pace = player->NativeAimWalkScale();
+    float strafe = pace * 0.0078125f * (float)g_inputMgr.GetValue(port, kStrafe);
+    float forward = pace * player->NativeWalkForward();
     float pitch = player->m_pitch;
     CVector3 want;
     want.x = kSpeed * strafe;

@@ -2056,6 +2056,9 @@ The user put the rest, including giving lines to specific soldiers stage by stag
   - the ten test programs and `tools/smoke.py`.
 - **Not heard by the user yet.**
 
+**GP23 (2026-12-24): walking while aiming.** Aiming no longer roots the player in single player: he walks at half pace instead of leaning. The design and what was measured are in [iron-sights-plan.md](iron-sights-plan.md#walking-while-aiming-gp23).
+- **Found on the way:** `FRONTLINE_INPUT`'s `@FORWARD`, `@BACK` and `@LEFT` turned the mouse instead of pressing the keys, since the script's mouse codes shared their numbers. Fixed in `pad.cpp`; the app was never affected.
+
 ## Next
 
 1. Playtest with mouse and keyboard and list the game behavior issues left from Phase 1.

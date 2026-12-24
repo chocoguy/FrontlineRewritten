@@ -312,6 +312,10 @@ public:
     // Puts the player there at rest, as a save had it (core/LevelState.h):
     // the feet, the look and the height of the eyes.
     void NativePlace(const CVector3& feet, float yaw, float pitch, float eyeHeight, bool crouched);
+    // Walking while aiming (GP23): the pace, of the usual one, and the forward
+    // input, -1..1, from whichever stick walks.
+    float NativeAimWalkScale() const;
+    float NativeWalkForward();
     int SetPlayersMountedMGPositions(CMatrix*);  // (returns nothing)  // 0x800A4FF8
     virtual const IVolume* GetWorldBoundingVolume(ISceneNode::EVolumeType) const;  // 0x800A50F8
     virtual const IVolume* GetLocalBoundingVolume(ISceneNode::EVolumeType) const;  // 0x800A513C

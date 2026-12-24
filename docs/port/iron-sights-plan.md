@@ -6,7 +6,7 @@ In Rewritten, aiming raises the gun to the eye so the player looks down its real
 
 ## The user's decisions (2026-12-12)
 
-- **Stand-and-lean is kept.** Aiming roots the player, and the stick leans and peeks, as in the original. Only the picture and the feel change.
+- **Stand-and-lean is kept.** Aiming roots the player, and the stick leans and peeks, as in the original. Only the picture and the feel change. *(Replaced by GP23 on 2026-12-24: the player walks while aiming, see [Walking while aiming](#walking-while-aiming-gp23).)*
 - **Zoom:** each gun's original magnification, applied to the player's own field of view.
 - **A live "Iron sights" setting,** on by default in Rewritten. Off gives the original zoom; Classic always zooms.
 - **Scoped rifles** rise to the eye, then cut to the original overlay. The Bazooka keeps the original's instant overlay (the user's call after trying the raise, 2026-12-13).
@@ -86,7 +86,7 @@ Pistols follow with a 0.07 s lag and hold half the animation still; long guns 0.
 ### Interruptions
 - **Reload, switching guns, a mounted gun, ladders, death:** `m_zoomed` or the reload state goes off, and the gun lowers. An empty gun counts as reloading for good, so it stays at the hip, as the original's zoom does.
 - **Cutscenes:** the gun isn't drawn.
-- **Leaning and crouch-peeking** move the eye; the gun follows, since it's placed in eye space. A lean drifts the sights 4–6 px for a moment.
+- **Leaning and crouch-peeking** (multiplayer only since GP23) move the eye; the gun follows, since it's placed in eye space. A lean drifts the sights 4–6 px for a moment.
 
 ### Hooks in the shared source
 All are wholly inside `#ifdef FRONTLINE_NATIVE`, declared in `game/weapons/IronSights.h`:
@@ -95,6 +95,20 @@ All are wholly inside `#ifdef FRONTLINE_NATIVE`, declared in `game/weapons/IronS
 - **`hooks.h`:** `NativeIronSights()`.
 
 An expression outside the `#ifdef` changes the GameCube code: `regress.py` once dropped `CPlayerObject::Draw` over one.
+
+## Walking while aiming (GP23)
+
+Built 2026-12-24, single player only. Multiplayer keeps the lean.
+
+- **What the original does:** `CPlayerObject::BeginUpdate` has a branch of its own for aiming, which stops the player. Left and right lean up to a metre from where the aim began (`PeekLeftRight`), and forward and back raise or duck the head.
+- **Now** aiming goes through the walking code (`AimWalks()` in `PlayerObject.cpp`), so slopes, walls, ladders, footsteps, the noise enemies hear and the gun's walking animation all follow. Looking keeps the aimed, slower rate (`AimLook`).
+- **Pace:** half the usual (`AIM_WALK_SCALE`), forward, back and sideways, for every gun, scopes included. It eases in and out over 0.2 s (`AIM_WALK_FRAMES`). Crouched, the pace is the usual crouched one, already a quarter.
+- **Gone in single player:** leaning, and raising or ducking the head with the stick. The crouch button works while aiming, as before. Still no jumping while aiming, as in the original.
+- **Controller layout 2** aims up and down with the stick that walks. While aiming, its right stick, up and down, walks instead; the triggers strafe as they do on foot.
+- **The Flying mod** flies at half speed while aiming. It used to hover.
+- **Measured headless on 1_1:** 0.045 units a frame forward and sideways against 0.091 unaimed, 0.033 back against 0.066, and 0.023 crouched either way.
+- **The sights sway as the player walks:** the front sight stays within about 12 px of the middle at 1080p (18 px for the P38 on 5_1), against about 10 px standing still. Every iron-sight gun was measured.
+- **Not tried by hand yet:** the feel of the pace, and scopes while walking.
 
 ## Development tools
 

@@ -60,6 +60,10 @@ extern KEYMAP g_config_keymap[];  // per-port keymaps, 0x104 bytes apart (KEYMAP
 // the player; the actions are already in the input events).
 const NativeInput& NativeFrameInput(int dev);
 
+// The forward and back keys as the stick's Y, -127 (forward) to 127, without
+// the pad's own stick (event 7 has whichever is further).
+int NativeKeysBack(int dev);
+
 // Whether input event `event` is held now on controller `dev`, by the pad
 // or the keyboard. For a press-only event (INPUTEVENT_PRESS, as Jump and
 // Crouch), whose value is 1 only on the frame it's pressed.

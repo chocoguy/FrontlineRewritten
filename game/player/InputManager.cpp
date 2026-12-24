@@ -84,6 +84,17 @@ const NativeInput& NativeFrameInput(int dev) {
     return s_native[dev];
 }
 
+// How far the keys push the stick: half with Walk held.
+static int KeysReach(u32 held) {
+    return (held & NATIVE_ACTION_WALK) ? 0x40 : 0x7F;
+}
+
+int NativeKeysBack(int dev) {
+    u32 held = s_native[dev].held;
+    int forward = ((held & NATIVE_ACTION_FORWARD) ? 1 : 0) - ((held & NATIVE_ACTION_BACK) ? 1 : 0);
+    return -forward * KeysReach(held);
+}
+
 bool NativeEventHeld(int dev, int event) {
     const CInputEvent& e = g_inputMgr.GetEvents(dev)[event];
     // A press-only event keeps the button's own value in `prev`.
@@ -141,11 +152,9 @@ static void ApplyNativeInput(CInputManager* mgr, u32 dev, CInputEvent* events) {
     }
 
     // Moving: forward is up on the stick, which reads negative.
-    int full = (held & NATIVE_ACTION_WALK) ? 0x40 : 0x7F;
-    int forward = ((held & NATIVE_ACTION_FORWARD) ? 1 : 0) - ((held & NATIVE_ACTION_BACK) ? 1 : 0);
     int strafe = ((held & NATIVE_ACTION_RIGHT) ? 1 : 0) - ((held & NATIVE_ACTION_LEFT) ? 1 : 0);
-    SetNativeAxis(events, 7, -forward * full);
-    SetNativeAxis(events, 8, strafe * full);
+    SetNativeAxis(events, 7, NativeKeysBack(dev));
+    SetNativeAxis(events, 8, strafe * KeysReach(held));
 }
 
 void CInputManager::Init() {

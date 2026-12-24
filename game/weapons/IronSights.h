@@ -8,8 +8,8 @@
 // With iron sights (always, in single player) aiming raises the gun to the
 // eye instead: a correction between the gun's resource placement
 // and the eye turns it so the line from its rear sight to its front sight
-// runs down the middle of the view. Standing still and leaning while aiming
-// are kept as they were. Single player only.
+// runs down the middle of the view. The player walks while aiming, slower
+// (CPlayerObject::NativeAimWalkScale). Single player only.
 //
 // The view zooms as the gun rises, by the original zoom's magnification of
 // the player's own field of view, and the crosshair gives way to the

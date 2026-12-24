@@ -2972,6 +2972,62 @@ static void AddMouseLook(CPlayerObject* player, float dt, float limit, float& pi
     pitch += mousePitch;
 }
 
+// Walking while aiming (GP23). Originally aiming rooted the player: the stick
+// leaned sideways from where the aim began (PeekLeftRight), and up and down
+// ducked or raised the head. Single player now walks instead, slower while
+// aiming; multiplayer keeps the lean.
+static inline bool AimWalks() {
+    return !g_bInMultiplayerMode;
+}
+
+static const float AIM_WALK_SCALE = 0.5f;   // of the pace on foot, standing
+static const float AIM_WALK_FRAMES = 12.0f;  // to slow down or speed up, about a gun's raise
+static float s_aimWalk = 0.0f;               // 0 not aiming, 1 aiming
+
+// The pace while standing and aiming, eased in and out so the player doesn't
+// jerk to it. A crouched walk is slower already, and stays as it is.
+float CPlayerObject::NativeAimWalkScale() const {
+    return m_crouched ? 1.0f : 1.0f + (AIM_WALK_SCALE - 1.0f) * s_aimWalk;
+}
+
+// The forward input, -1..1. Controller layout 2 aims up and down with the
+// stick that walks, so while aiming its other stick, which looks up and down
+// on foot, walks instead. The keys always walk.
+float CPlayerObject::NativeWalkForward() {
+    int back = g_inputMgr.GetValue(m_controllerPort, INPUT_MOVE_Y);
+    if (m_zoomed && AltControls(this)) {
+        int keys = NativeKeysBack(m_controllerPort);
+        back = keys != 0 ? keys : g_inputMgr.GetValue(m_controllerPort, INPUT_LOOK);
+    }
+    return 0.0078125f * (float)-back;
+}
+
+// Looking while aiming: slower, by the scope's zoom or the gun's own rate.
+static void AimLook(CPlayerObject* player, float dt, float& pitch, float& yaw) {
+    pitch = 0.0f;
+    yaw = 0.0f;
+    if (!player->m_attachedKeepWeapon) {
+        return;
+    }
+    pitch = LOOK_RATE * (LookInvert(player) * InputValue(player, AltControls(player) ? INPUT_LOOK_ALT : INPUT_LOOK));
+    yaw = LOOK_RATE * (float)-g_inputMgr.GetValue(player->m_controllerPort, INPUT_TURN);
+    CPlayerWeaponObject* current = player->GetCurrentPlayerWeapon();
+    if (current != NULL) {
+        float sens = 1.0f;
+        if (player->m_scopeView) {
+            sens = 0.26000002f * ((player->m_fov - 5.0f) / 30.0f) + 0.04f;
+        } else if ((g_cheats.field_0x2 ? 3 : current->m_hideMode) == 2) {
+            sens = current->field_0x3188;
+        }
+        if (player->m_superAim) {
+            sens *= 2.0f;
+        }
+        pitch = pitch * sens;
+        yaw = yaw * sens;
+    }
+    AddMouseLook(player, dt, 0.0f, pitch, yaw);
+}
+
 // Mounted gun shaking while it fires.
 static float osc = 0.0f;
 static float osc_add = 1.0f;
@@ -3097,8 +3153,9 @@ int CPlayerObject::BeginUpdate(float dt) {
         field_0x78 = 0.0f;
         field_0x7C = 0.0f;
     }
+    s_aimWalk = MathFunClamp<float>(s_aimWalk + (m_zoomed && AimWalks() ? dt : -dt) / AIM_WALK_FRAMES, 0.0f, 1.0f);
 
-    // Crouching (and, zoomed, leaning up or down with the stick).
+    // Crouching (and, leaning while zoomed, up or down with the stick).
     if (m_crouched && !m_canCrouch) {
         BeginStand();
     } else if (g_inputMgr.GetValue(m_controllerPort, INPUT_CROUCH) != 0 && m_attachedKeepWeapon && grounded) {
@@ -3111,7 +3168,7 @@ int CPlayerObject::BeginUpdate(float dt) {
     if (!m_crouchMoving && m_attachedKeepWeapon) {
         if (m_crouched) {
             float amount = 0.0f;
-            if (m_zoomed && !AltControls(this)) {
+            if (m_zoomed && !AimWalks() && !AltControls(this)) {
                 amount = 0.0078125f * (float)-g_inputMgr.GetValue(m_controllerPort, INPUT_MOVE_Y);
                 if (amount < 0.01f) {
                     amount = 0.0f;
@@ -3120,7 +3177,7 @@ int CPlayerObject::BeginUpdate(float dt) {
             PeekUp(amount);
         } else if (m_canCrouch) {
             float amount = 0.0f;
-            if (m_zoomed && !AltControls(this) && grounded) {
+            if (m_zoomed && !AimWalks() && !AltControls(this) && grounded) {
                 amount = 0.0078125f * InputValue(this, INPUT_MOVE_Y);
                 if (amount < 0.01f) {
                     amount = 0.0f;
@@ -3138,35 +3195,9 @@ int CPlayerObject::BeginUpdate(float dt) {
     }
     g_CameraOffset.z = 0.1f + m_localCapsule.m_line.m_end.z;
 
-    if (m_zoomed) {
-        // Aiming: slower look (scaled by the scope's zoom), leaning only.
-        if (m_attachedKeepWeapon) {
-            float invert = LookInvert(this);
-            if (AltControls(this)) {
-                lookPitch = LOOK_RATE * (invert * InputValue(this, INPUT_LOOK_ALT));
-            } else {
-                lookPitch = LOOK_RATE * (invert * InputValue(this, INPUT_LOOK));
-            }
-            lookYaw = LOOK_RATE * (float)-g_inputMgr.GetValue(m_controllerPort, INPUT_TURN);
-            CPlayerWeaponObject* current = GetCurrentPlayerWeapon();
-            if (current != NULL) {
-                float sens = 1.0f;
-                if (m_scopeView) {
-                    sens = 0.26000002f * ((m_fov - 5.0f) / 30.0f) + 0.04f;
-                } else if ((g_cheats.field_0x2 ? 3 : current->m_hideMode) == 2) {
-                    sens = current->field_0x3188;
-                }
-                if (m_superAim) {
-                    sens *= 2.0f;
-                }
-                lookPitch = lookPitch * sens;
-                lookYaw = lookYaw * sens;
-            }
-            AddMouseLook(this, dt, 0.0f, lookPitch, lookYaw);
-        } else {
-            lookPitch = 0.0f;
-            lookYaw = 0.0f;
-        }
+    if (m_zoomed && !AimWalks()) {
+        // Aiming in multiplayer: leaning only.
+        AimLook(this, dt, lookPitch, lookYaw);
         if (!m_flying) {
             m_localVelocity.x = 0.0f;
             m_localVelocity.y = 0.0f;
@@ -3317,7 +3348,7 @@ int CPlayerObject::BeginUpdate(float dt) {
             }
         }
     } else {
-        // On foot.
+        // On foot, aiming or not.
         field_0x44C = 0.0f;
         field_0x450 = 0.0f;
         if (grounded) {
@@ -3325,7 +3356,8 @@ int CPlayerObject::BeginUpdate(float dt) {
         }
         if (!m_attached) {
             float strafe = 0.0078125f * InputValue(this, INPUT_STRAFE);
-            float forward = 0.0078125f * (float)-g_inputMgr.GetValue(m_controllerPort, INPUT_MOVE_Y);
+            float forward = NativeWalkForward();
+            float pace = NativeAimWalkScale();
             if (m_climbing) {
                 m_localVelocity.x = 1.1f * (0.09175843f * strafe);
                 m_localVelocity.y = m_localVelocity.y * 0.5f;
@@ -3341,14 +3373,16 @@ int CPlayerObject::BeginUpdate(float dt) {
                         // Backing up is slower.
                         m_localVelocity.y = m_localVelocity.y * (m_localVelocity.y > 0.0f ? 0.09175843f : 0.066733405f);
                     }
+                    m_localVelocity.x = m_localVelocity.x * pace;
+                    m_localVelocity.y = m_localVelocity.y * pace;
                     m_slopeGrip = 1.0f;
                 } else {
-                    // Some air control.
+                    // Some air control, no faster than the pace on the ground.
                     m_localVelocity.x = 0.09175843f * (1.1f * strafe) + m_localVelocity.x;
                     m_localVelocity.y = 0.09175843f * (1.1f * forward) + m_localVelocity.y;
                     float speedSq = m_localVelocity.x * m_localVelocity.x + m_localVelocity.y * m_localVelocity.y;
-                    if (speedSq > 0.00841961f) {
-                        float k = 0.09175843f / sqrtf(speedSq);
+                    if (speedSq > 0.00841961f * pace * pace) {
+                        float k = 0.09175843f * pace / sqrtf(speedSq);
                         m_localVelocity.x = m_localVelocity.x * k;
                         m_localVelocity.y = m_localVelocity.y * k;
                     }
@@ -3380,7 +3414,10 @@ int CPlayerObject::BeginUpdate(float dt) {
             m_localVelocity.x = m_localVelocity.x * 0.25f;
             m_localVelocity.y = m_localVelocity.y * 0.25f;
         }
-        if (m_attachedKeepWeapon) {
+        if (m_zoomed) {
+            AimLook(this, dt, lookPitch, lookYaw);
+            jump = false;  // as before, no jumping while aiming
+        } else if (m_attachedKeepWeapon) {
             lookPitch = LOOK_RATE * (LookInvert(this) * InputValue(this, INPUT_LOOK));
             lookYaw = LOOK_RATE * (float)-g_inputMgr.GetValue(m_controllerPort, INPUT_TURN);
             AddMouseLook(this, dt, 0.0f, lookPitch, lookYaw);

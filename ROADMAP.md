@@ -27,7 +27,7 @@
 - ⚠️ GP20: Enhanced Enemy speech system, enemies can hold conversations and the unused dialogue is implemented (Built, always on in single player; on the back burner with open items: giving lines to specific soldiers, tuning by ear; see docs/port/speech-plan.md)
 - GP21: Inaccuracies: Refer to Inaccuracies.md
 - GP22: In game trainer
-- GP23: Add ability to walk while aiming instead of starfing
+- ✅ GP23: Add ability to walk while aiming instead of strafing (Done, always on in single player: half pace while aiming; see "Walking while aiming" in docs/port/iron-sights-plan.md)
 - ✅ GP24: Upon player death, play enemy taunt (Done, always on in single player except D-Day; see "Death taunts" in docs/port/speech-plan.md)
 
 

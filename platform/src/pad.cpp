@@ -131,8 +131,9 @@ Typing g_scriptTyping[32];
 int g_numScriptTyping;
 std::atomic<float> g_scriptLastTake{-1};  // when the game last took the script's mouse
 
+// Above every NATIVE_ACTION_* bit, so none is taken for a movement key.
 enum : u32 {
-    kScriptLookLeft = 1,
+    kScriptLookLeft = 0x80000001,
     kScriptLookRight,
     kScriptLookUp,
     kScriptLookDown,
