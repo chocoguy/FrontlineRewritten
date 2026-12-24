@@ -1,0 +1,25 @@
+{
+  "edits" : [
+
+  ],
+  "format" : "frontline-level-overlay",
+  "insignia" : {
+    "records" : [
+      {
+        "at" : [
+          -6.610893726348877,
+          3.8515205383300781,
+          -43.11785888671875
+        ],
+        "class" : "3A5E75AD",
+        "note" : "Cpl. Barnes",
+        "record" : 312,
+        "wear" : [
+          "us-corporal"
+        ]
+      }
+    ]
+  },
+  "stage" : "2_1",
+  "version" : 1
+}

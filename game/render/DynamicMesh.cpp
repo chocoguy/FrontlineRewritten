@@ -18,6 +18,7 @@
 #include "frontline/scene.h"
 #include "core/OffsetPtr.h"
 #include "render/Screen.h"
+#include "render/Stickers.h"
 #include "ui/ShellMenu.h"
 #include "core/Main.h"
 #include "dolphin/os.h"
@@ -45,6 +46,7 @@ struct DrawnCharacter {
     f32 world[4][4];
     f32 proj[4][4];
     DMRenderObject_T state;
+    stickers::Worn worn;
     int object;  // its number for the renderer, once it has it
 };
 
@@ -130,7 +132,7 @@ void CDMRenderBin::Link(CDmaTag*, CDmaPacket&) {
     g_View.GetGAMECUBEMatrix34(view);
     NativeObjectsBegin(weapon ? NATIVE_PART_WEAPON : NATIVE_PART_CHARACTERS, view, 1);
     CTexture* texture = NULL;  // the last one: a part without draws with it
-    bool any = false;
+    bool any = false, anyStickers = false;
     for (CRenderBin* bin = m_pChildren; bin != NULL; bin = bin->m_pNext) {
         if (bin->m_count == 0) {
             continue;  // (and the finish bin, which is no part)
@@ -147,7 +149,22 @@ void CDMRenderBin::Link(CDmaTag*, CDmaPacket&) {
             if (character.object < 0) {
                 character.object = AddObject(character);
             }
-            NativeObjectPiece(part->m_native, character.object);
+            u32 mesh = part->m_native;
+            for (int i = 0; i < character.worn.numPanels; i++) {
+                mesh = character.worn.panels[i].part == part ? character.worn.panels[i].mesh : mesh;
+            }
+            NativeObjectPiece(mesh, character.object);
+            anyStickers = anyStickers || character.worn.count != 0;
+        }
+    }
+    // Then what's on them, over every part of each.
+    for (CRenderBin* bin = m_pChildren; bin != NULL && anyStickers; bin = bin->m_pNext) {
+        for (CDmaTag* tag = ADDR_TO_PTR(CDmaTag, bin->m_count); tag != NULL && bin->m_count != 0; tag = tag->m_next) {
+            DrawnCharacter& character = *((const DrawnPart*)tag->m_data)->character;
+            for (int i = 0; i < character.worn.count; i++) {
+                NativeObjectSticker(character.worn.list[i], character.worn.meshes[i], character.object);
+            }
+            character.worn.count = 0;
         }
     }
     NativeObjectsEnd();
@@ -195,6 +212,7 @@ void CDMesh::Draw(CDrawContext& ctx, DMRenderObject_T* obj) {
     memcpy(drawn->proj, ctx.m_pProj->m, sizeof(drawn->proj));
     memcpy(&drawn->state, obj, sizeof(drawn->state));
     drawn->object = -1;
+    drawn->worn = ctx.m_pStickers != NULL ? *ctx.m_pStickers : stickers::Worn();
     DMGeomPartData_T* data = obj->m_parts;
     for (u32 i = 0; i < (u32)obj->m_numParts; i++, data++) {
         _renderList->Render(m_parts[data->m_part], drawn);

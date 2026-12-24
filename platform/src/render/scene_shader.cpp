@@ -295,7 +295,7 @@ struct SkinVertex {
     packed_short3 pos;
     packed_short3 nrm;
     packed_short2 st;
-    uchar bone, pad0, pad1, pad2;
+    uchar bone, stShift, pad0, pad1;
 };
 
 struct BlendedVertex {
@@ -364,7 +364,7 @@ vertex ObjectOut object_vertex(uint vid [[vertex_id]], uint iid [[instance_id]],
         const float unit = 1.0 / 16384.0;
         p *= unit;
         n *= unit;
-        o.st = float2(short2(v.st)) * unit;
+        o.st = float2(short2(v.st)) * (unit * float(1u << v.stShift));
         bone = v.bone;
     } else {
         const RigidVertex v = rigid[vid];

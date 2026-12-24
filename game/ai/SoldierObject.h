@@ -10,6 +10,7 @@
 #include "ai/AISoldierDoodad.h"
 #include "anim/AnimMorph.h"
 #include "render/CharacterShadow.h"
+#include "render/Stickers.h"
 #include "anim/JawController.h"
 #include "collision/VolSphere.h"
 #include "string.h"
@@ -145,6 +146,7 @@ public:
     /* 0x4498 */ s8 m_headTrans;
     /* 0x4499 */ u8 unk_0x4499[0x7];
     /* 0x44A0 */ CVector3 m_headTransOffset;
+    stickers::Worn m_stickers;  // Rewritten: patches and insignia
 
     void SetMood(EMoodType);  // 0x800244E0
 

@@ -3,6 +3,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace frontline::render {
@@ -26,9 +27,10 @@ uint64_t ContentKey(uint32_t format, uint32_t width, uint32_t height, const uint
 uint64_t ReplacementFor(uint32_t format, uint32_t width, uint32_t height, const uint8_t* texels,
                         const uint8_t* palette, uint32_t tlutFormat);
 
-// Decodes replacement `key`'s PNG to RGBA8 (straight alpha, no color
+// Decodes the PNG at `path`, or replacement `key`'s, to RGBA8 (straight alpha, no color
 // conversion): width x height x 4 bytes at the front of `rgba`, which is
 // sized twice that so mipmaps can be made in it. False if it can't be read.
+bool ReadPicture(const std::string& path, uint32_t* width, uint32_t* height, std::vector<uint8_t>& rgba);
 bool LoadReplacement(uint64_t key, uint32_t* width, uint32_t* height, std::vector<uint8_t>& rgba);
 
 }  // namespace frontline::render

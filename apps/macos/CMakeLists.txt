@@ -68,6 +68,14 @@ if(_levels)
     set_source_files_properties(${_levels} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/levels)
 endif()
 
+# The pictures of the patches and insignia on uniforms (content/stickers) go in
+# Resources/stickers, beside the levels' folder (platform/src/stickers_file.h).
+file(GLOB _stickers CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/content/stickers/*.png")
+if(_stickers)
+    target_sources(FrontlineMac PRIVATE ${_stickers})
+    set_source_files_properties(${_stickers} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/stickers)
+endif()
+
 # The speech director's lines (content/speech: lines.json, addresses.json)
 # go in Resources/speech, where the game looks for them (platform/src/speech.mm).
 file(GLOB _speech CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/content/speech/*.json")

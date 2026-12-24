@@ -15,6 +15,12 @@ namespace frontline::render {
 bool TextureFor(const NativeTexture& from, id<MTLTexture> __strong* texture, id<MTLSamplerState> __strong* sampler,
                 bool* bicubic);
 
+// A sticker's picture (stickers_file.h) by its number, `nil` if it can't be
+// read; and forgetting them, as a level's file may number them anew.
+id<MTLTexture> StickerPicture(int image);
+id<MTLSamplerState> StickerSampler();
+void ForgetStickerPictures();
+
 // Rebooting: the decoded textures go.
 void ResetTextures();
 

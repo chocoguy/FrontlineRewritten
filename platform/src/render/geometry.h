@@ -40,6 +40,24 @@ struct SkinList {
 bool DecodeSkin(const SkinList* lists, uint32_t count, const uint8_t* positions, const uint8_t* normals,
                 const uint8_t* texCoords, std::vector<SkinVertex>* vertices, std::vector<uint32_t>* indices);
 
+// A sticker (frontline/stickers.h): the triangles of a body at rest that a
+// picture lies on, as they are, with the picture's coordinates. They keep their
+// corners to the last bit, so they're drawn at the body's own depths; past the
+// picture's edge they're clear.
+struct StickerFrame {
+    float at[3], right[3], up[3], face[3];  // the middle of the picture, and unit axes
+    float width, height;                    // of the picture without its margin, in meters
+    float margin[2];                        // how much of the whole picture's width and height is margin, on each side
+    float depth[2];                         // how far along `face` from `at` the middle of a triangle may be
+};
+// The frame of a place given in a joint's space (3 rows of 4, as `bones`), its
+// `up` made square to `face`.
+StickerFrame FrameAt(const float joint[3][4], const float at[3], const float face[3], const float up[3]);
+// Adds to `out` and `outIndices` (numbered from 0). `bones`: each bone's place at rest.
+void ProjectSticker(const StickerFrame& frame, const SkinVertex* vertices, const uint32_t* indices, uint32_t count,
+                    const float (*bones)[3][4], uint32_t numBones, std::vector<SkinVertex>* out,
+                    std::vector<uint32_t>* outIndices);
+
 // An object's place as this view sees it: `world` (the game's: rows are right,
 // front, up, position) times `view` (3 rows of 4), and a bone
 // of an object's times that. To the last bit as CMatrix::Multiply works them

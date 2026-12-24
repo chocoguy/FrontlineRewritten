@@ -90,6 +90,101 @@
       }
     ]
   },
+  "insignia" : {
+    "records" : [
+      {
+        "at" : [
+          133.21734619140625,
+          -87.185997009277344,
+          -3.3496088981628418
+        ],
+        "class" : "3A5E75AD",
+        "note" : "opening street squad",
+        "record" : 64,
+        "wear" : [
+          "us-sergeant"
+        ]
+      },
+      {
+        "at" : [
+          163.30709838867188,
+          -83.408355712890625,
+          -2.8328595161437988
+        ],
+        "class" : "3A5E75AD",
+        "note" : "second street squad",
+        "record" : 106,
+        "wear" : [
+          "us-sergeant"
+        ]
+      },
+      {
+        "at" : [
+          174.62411499023438,
+          -70.856765747070312,
+          -3.3496088981628418
+        ],
+        "class" : "3A5E75AD",
+        "note" : "jeep crew",
+        "record" : 78,
+        "wear" : [
+          "us-sergeant"
+        ]
+      },
+      {
+        "at" : [
+          28.996486663818359,
+          -42.927597045898438,
+          -3.3496088981628418
+        ],
+        "class" : "3A5E75AD",
+        "note" : "squad of four",
+        "record" : 230,
+        "wear" : [
+          "us-sergeant"
+        ]
+      },
+      {
+        "at" : [
+          28.13762092590332,
+          2.0972318649291992,
+          -3.3496088981628418
+        ],
+        "class" : "3A5E75AD",
+        "note" : "the pair",
+        "record" : 259,
+        "wear" : [
+          "us-sergeant"
+        ]
+      },
+      {
+        "at" : [
+          31.231203079223633,
+          -14.171503067016602,
+          -3.3496088981628418
+        ],
+        "class" : "3A5E75AD",
+        "note" : "squad of three further in",
+        "record" : 268,
+        "wear" : [
+          "us-sergeant"
+        ]
+      },
+      {
+        "at" : [
+          -55.229850769042969,
+          112.00939178466797,
+          -3.4842989444732666
+        ],
+        "class" : "3A5E75AD",
+        "note" : "last squad",
+        "record" : 88,
+        "wear" : [
+          "us-sergeant"
+        ]
+      }
+    ]
+  },
   "stage" : "1_1",
   "version" : 1
 }

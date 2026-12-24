@@ -30,6 +30,8 @@ id<MTLRenderPipelineState> ScenePipeline(const PipelineKey& key, NSString* verte
 // The material for a texture (null: untextured). `*bicubic`: how it's
 // magnified.
 SceneMaterial MaterialFor(const NativeTexture* texture, bool* bicubic);
+// The same for a texture that isn't the game's.
+SceneMaterial MaterialOf(id<MTLTexture> texture, id<MTLSamplerState> sampler);
 
 // Rebooting: the textures are let go.
 void ResetSceneGpu();

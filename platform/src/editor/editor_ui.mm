@@ -58,6 +58,7 @@
 #include "grade.h"
 #include "render/color_grade.h"
 #include "render/tint.h"
+#include "stickers_file.h"
 #include "imgui.h"
 #include "frontline/limits.h"
 // The game's headers define BOOL as int; Objective-C's is bool.
@@ -397,6 +398,7 @@ float Yaw(const float q[4]) {
 using frontline::editor::Document;
 using frontline::overlay::Edit;
 namespace overlay = frontline::overlay;
+namespace stickers = frontline::stickers;
 using frontline::editor::SpeechCategoryList;
 using frontline::editor::SpeechLineBrief;
 using frontline::editor::SpeechLineFind;
@@ -1514,6 +1516,87 @@ void RankPicker(const NativeEditorFrame* f, Document* doc, const NativeEditorPla
     }
 }
 
+// A placed soldier's patches and rank insignia (stickers_file.h): what the rules
+// give his look and rank, and more sets given by hand in the overlay's
+// "insignia" block.
+void InsigniaPicker(const NativeEditorFrame* f, Document* doc, const NativeEditorPlaced& p) {
+    // The file as it is on disk, read again for each soldier selected.
+    static stickers::File s_file;
+    static std::string s_error;
+    static int s_for = -1, s_stage = -1;
+    if (s_for != p.index || s_stage != f->mission * 10 + f->stage) {
+        s_for = p.index;
+        s_stage = f->mission * 10 + f->stage;
+        stickers::ReadFile(s_file, s_error);
+    }
+    const std::vector<std::string> hand = doc->InsigniaFor(p);
+    std::vector<int> rules;
+    if (f->selectedBody[0] != 0) {
+        rules = stickers::RuleSets(s_file, {f->selectedBody, f->selectedUniform, f->selectedLookMission,
+                                            f->selectedLookStage, f->selectedRank});
+    }
+    std::string worn;
+    for (int set : rules) {
+        worn += (worn.empty() ? "" : ", ") + s_file.sets[(size_t)set].name;
+    }
+    std::string label = worn.empty() ? "none" : worn + " (by the rules)";
+    if (!hand.empty()) {
+        label = worn;
+        for (const std::string& name : hand) {
+            label += (label.empty() ? "" : " + ") + name;
+        }
+    }
+    ImGui::AlignTextToFramePadding();
+    if (!hand.empty()) {
+        ImGui::TextColored(ImVec4(0.3f, 0.9f, 1, 1), "insignia");
+    } else {
+        ImGui::TextUnformatted("insignia");
+    }
+    ImGui::SameLine(0, 24);
+    ImGui::SetNextItemWidth(250);
+    if (ImGui::BeginCombo("##insignia", label.c_str(), ImGuiComboFlags_HeightLarge)) {
+        if (ImGui::Selectable("only what the rules give", hand.empty()) && !hand.empty()) {
+            doc->Checkpoint();
+            doc->SetInsignia(p, {});
+        }
+        ImGui::Separator();
+        std::vector<std::string> wear = hand;
+        for (int i = 0; i < (int)s_file.sets.size(); i++) {
+            const std::string& name = s_file.sets[(size_t)i].name;
+            const bool ruled = std::find(rules.begin(), rules.end(), i) != rules.end();
+            const auto at = std::find(wear.begin(), wear.end(), name);
+            bool on = ruled || at != wear.end();
+            ImGui::BeginDisabled(ruled && at == wear.end());
+            if (ImGui::Checkbox(name.c_str(), &on)) {
+                if (at != wear.end()) {
+                    wear.erase(at);
+                } else {
+                    wear.push_back(name);
+                }
+                doc->Checkpoint();
+                doc->SetInsignia(p, wear);
+            }
+            ImGui::EndDisabled();
+        }
+        ImGui::EndCombo();
+    }
+    if (ImGui::IsItemHovered() && f->selectedBody[0] != 0) {
+        ImGui::SetTooltip("%s\n%s in %s, as in %d_%d", label.c_str(), f->selectedBody, f->selectedUniform,
+                          f->selectedLookMission, f->selectedLookStage);
+    }
+    if (!s_error.empty()) {
+        ImGui::TextColored(ImVec4(1, 0.5f, 0.4f, 1), "%s", s_error.c_str());
+    }
+    for (const std::string& name : hand) {
+        if (stickers::SetNamed(s_file, name) < 0) {
+            ImGui::TextColored(ImVec4(1, 0.5f, 0.4f, 1), "stickers.json has no \"%s\"", name.c_str());
+        }
+    }
+    if (!hand.empty()) {
+        ImGui::TextDisabled("Given by hand; seen when the stage restarts (Apply).");
+    }
+}
+
 // A placed soldier's own lines (the overlay's "speech" block): lines only he
 // says in this stage, when their category's moment comes, whatever the
 // stage's fit tags; "only these" keeps him to them (his shouts still play);
@@ -1778,6 +1861,7 @@ void PlacedInspector(const NativeEditorFrame* f, const NativeEditorPlaced& p) {
     if (p.type == 3 && ImGui::CollapsingHeader("Soldier", ImGuiTreeNodeFlags_DefaultOpen)) {
         SoldierPickers(f, doc, p);
         RankPicker(f, doc, p);
+        InsigniaPicker(f, doc, p);
         SpeechSection(f, doc, p);
     }
     if (ImGui::CollapsingHeader("Fields", ImGuiTreeNodeFlags_DefaultOpen)) {
@@ -2979,6 +3063,23 @@ void frontline::editor::BuildUI(const NativeEditorFrame* f, const PictureRect& p
             bool ok = frontline::editor::GiveSelectedSoldier(f, give) && doc != nullptr && doc->Save();
             std::fprintf(stderr, "frontline: editor speech give test: %s (%s)\n", ok ? "saved" : "failed",
                          doc != nullptr ? doc->status.c_str() : "no document");
+        }
+    }
+    // FRONTLINE_EDITOR_INSIGNIA_GIVE=<set> (stickers.json's): the same with a set
+    // of insignia.
+    static bool gaveInsignia = false;
+    if (!gaveInsignia && f != nullptr && f->selected >= 0 && frontline::editor::FramesSinceReset() > 5) {
+        gaveInsignia = true;
+        const char* give = std::getenv("FRONTLINE_EDITOR_INSIGNIA_GIVE");
+        for (int i = 0; give != nullptr && *give != 0 && i < f->numPlaced; i++) {
+            if (f->placed[i].index == f->selected) {
+                Document* doc = DocumentOf(f);
+                std::vector<std::string> wear = doc->InsigniaFor(f->placed[i]);
+                wear.push_back(give);
+                doc->SetInsignia(f->placed[i], wear);
+                std::fprintf(stderr, "frontline: editor insignia give test: %s (%s)\n", doc->Save() ? "saved" : "failed",
+                             doc->status.c_str());
+            }
         }
     }
     if (f != nullptr) {

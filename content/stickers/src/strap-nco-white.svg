@@ -1,0 +1,12 @@
+<!-- German sergeant's (Feldwebel) shoulder strap, the button at the collar; millimeters -->
+<svg xmlns="http://www.w3.org/2000/svg" width="58" height="115" viewBox="0 0 58 115">
+<path fill="#aeaca1" d="M0,115 V29 A29,29 0 0 1 58,29 V115 z"/>
+<path fill="#8f928b" d="M3.6,111.4 V29 A25.4,25.4 0 0 1 54.4,29 V111.4 z"/>
+<path fill="none" stroke="#565a53" stroke-width="0.8" d="M6.8,108.2 V29 A22.2,22.2 0 0 1 51.2,29 V108.2 z"/>
+<path fill="none" stroke="#565a53" stroke-width="0.8" d="M10.8,104.2 V29 A18.2,18.2 0 0 1 47.2,29 V104.2 z"/>
+<path fill="#2b3029" d="M14.5,100.5 V29 A14.5,14.5 0 0 1 43.5,29 V100.5 z"/>
+<path fill="#b0b2ac" stroke="#565a53" stroke-width="1.1" d="M29,62.5 L38.5,72 L29,81.5 L19.5,72 z"/>
+<path stroke="#565a53" stroke-width="1.1" d="M24.25,67.25 L33.75,76.75 M33.75,67.25 L24.25,76.75"/>
+<circle cx="29" cy="33" r="7.6" fill="#b0b2ac" stroke="#565a53" stroke-width="1.2"/>
+<circle cx="27.4" cy="31.4" r="3.4" fill="#fff" fill-opacity=".35"/>
+</svg>

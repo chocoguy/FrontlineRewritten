@@ -7,6 +7,7 @@ CDrawContext::CDrawContext(const CMatrix& view, const CMatrix& proj, const CMatr
     m_pWorld = NULL;
     m_objectId = 0;
     m_objectSlot = DRAW_SLOT_BODY;
+    m_pStickers = NULL;
     m_keyLight = false;
     m_pView = &view;
     m_pProj = &proj;

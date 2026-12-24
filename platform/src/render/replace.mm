@@ -374,12 +374,7 @@ uint64_t ReplacementFor(uint32_t format, uint32_t width, uint32_t height, const 
     return s_paths.count(key) != 0 ? key : 0;
 }
 
-bool LoadReplacement(uint64_t key, uint32_t* width, uint32_t* height, std::vector<uint8_t>& rgba) {
-    auto it = s_paths.find(key);
-    if (it == s_paths.end()) {
-        return false;
-    }
-    const std::string& path = it->second;
+bool ReadPicture(const std::string& path, uint32_t* width, uint32_t* height, std::vector<uint8_t>& rgba) {
     bool ok = false;
     @autoreleasepool {
         NSURL* url = [NSURL fileURLWithPath:@(path.c_str())];
@@ -401,11 +396,20 @@ bool LoadReplacement(uint64_t key, uint32_t* width, uint32_t* height, std::vecto
     }
     if (!ok) {
         std::fprintf(stderr, "frontline: textures: can't read %s\n", path.c_str());
-    } else if (s_trace) {
-        std::fprintf(stderr, "frontline: texture %016llx -> %s (%ux%u)\n", (unsigned long long)key, path.c_str(),
-                     *width, *height);
     }
     return ok;
+}
+
+bool LoadReplacement(uint64_t key, uint32_t* width, uint32_t* height, std::vector<uint8_t>& rgba) {
+    const auto it = s_paths.find(key);
+    if (it == s_paths.end() || !ReadPicture(it->second, width, height, rgba)) {
+        return false;
+    }
+    if (s_trace) {
+        std::fprintf(stderr, "frontline: texture %016llx -> %s (%ux%u)\n", (unsigned long long)key, it->second.c_str(),
+                     *width, *height);
+    }
+    return true;
 }
 
 }  // namespace frontline::render

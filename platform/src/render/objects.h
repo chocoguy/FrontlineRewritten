@@ -18,6 +18,10 @@ void DrawMotion(const MotionPass& pass);
 // The frame is over: it's the last one now.
 void ThingsAreLast();
 
+// The stickers' meshes and pictures go (frontline/stickers.h): the next level
+// makes its own.
+void ForgetStickers();
+
 // Rebooting, with the GPU done: every mesh is forgotten.
 void ResetObjects();
 

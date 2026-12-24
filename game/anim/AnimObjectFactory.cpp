@@ -15,6 +15,7 @@
 #include "collision/VolBox.h"
 #include "world/LevelFile.h"
 #include "world/imports/Imports.h"
+#include "render/Stickers.h"
 #include "core/Endian.h"
 #include "core/Memory.h"
 #include "math/MathFun.h"
@@ -181,6 +182,7 @@ CAnimObject* CAnimObjectFactory::AllocateObject(unsigned long crc, EObjectClass 
             soldier->field_0x43A4 = RES_FIELD(def->m_pResource, 16);
         }
         soldier->m_shadow.m_enabled = RES_FIELD(def->m_pResource, 19) == 0;
+        stickers::Dress(soldier, def->m_pResource, def->m_pPack);
     } else if ((int)cls == OBJCLASS_ANIMATED_PLAYER) {
         CSoldierObject* soldier = (CSoldierObject*)obj;
         soldier->m_face.BindMesh(def->m_pFaceMesh);
@@ -198,6 +200,7 @@ CAnimObject* CAnimObjectFactory::AllocateObject(unsigned long crc, EObjectClass 
             soldier->m_helmetChance = RES_FIELD(def->m_pResource, 18);
             soldier->field_0x43A4 = RES_FIELD(def->m_pResource, 16);
         }
+        stickers::Dress(soldier, def->m_pResource, def->m_pPack);
     }
     return obj;
 }

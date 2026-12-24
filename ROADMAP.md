@@ -88,7 +88,7 @@ Work will commence once the base game is at a satisfactory level
 - FRM2: New box art for promo
 - FRM3: Hype video for promo
 - FRM4: HD Asset upscaling will be done at the user level, otherwise normal assets apply. A "Fun" pack download will be provided that will override some assets with original ones I created.
-In addition, leave room if possible for asset overrides, ex: The Unit patches look messed up when upscaled, Adding the Rangers unit patch to soldiers in the D-Day mission, Adding rank patches, etc... I wonder if we can dynamical stich those in with provided SVG files...
+In addition, leave room if possible for asset overrides, ex: The Unit patches look messed up when upscaled, Adding the Rangers unit patch to soldiers in the D-Day mission, Adding rank patches, etc... I wonder if we can dynamical stich those in with provided SVG files... ✅ (Done: unit patches, chevrons and German rank insignia are drawn from SVGs onto single soldiers; the "Fun" pack isn't. See docs/port/stickers-plan.md)
 
 
 

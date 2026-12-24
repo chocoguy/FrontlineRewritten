@@ -98,7 +98,8 @@ struct SkinVertex {
     int16_t nrm[3];
     int16_t st[2];
     uint8_t bone;
-    uint8_t pad[3];
+    uint8_t stShift;  // `st` is this many times doubled (a sticker's, which go far past the picture)
+    uint8_t pad[2];
 };
 static_assert(sizeof(SkinVertex) == 20);
 

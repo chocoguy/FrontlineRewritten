@@ -21,6 +21,8 @@
 #include "perf.h"
 #include "scene_gpu.h"
 #include "scene_shader.h"
+#include "stickers_file.h"
+#include "textures.h"
 #include "types.h"
 #undef BOOL
 
@@ -47,6 +49,7 @@ struct Mesh {
 std::vector<Mesh> g_meshes(1);  // by number; the first is none
 std::unordered_map<uint32_t, uint32_t> g_byList;  // their numbers by their lists' addresses
 std::vector<uint32_t> g_freeNumbers;
+std::vector<uint32_t> g_stickerMeshes;
 
 // The pass being put together (NativeObjectsBegin to End). Kept between
 // passes for their memory.
@@ -212,13 +215,13 @@ void Free(uint32_t number) {
     g_freeNumbers.push_back(number);
 }
 
-// A mesh of these triangles, made from the list at `list`. `positions` are a
-// prop's, null for a character's (which has them in its vertices).
+// A mesh of these triangles, made from the list at `list` (null: from none in
+// the game's memory, so nothing replaces it). `positions` are a prop's, null for a character's (which has them in its vertices).
 template <class Vertex>
 uint32_t Add(const void* list, const std::vector<float>* positions, const std::vector<Vertex>& vertices,
              const std::vector<uint32_t>& indices) {
     const uint32_t key = PTR_TO_ADDR(list);
-    const auto old = g_byList.find(key);
+    const auto old = key != 0 ? g_byList.find(key) : g_byList.end();
     if (old != g_byList.end()) {
         Free(old->second);
         g_byList.erase(old);
@@ -273,7 +276,9 @@ uint32_t Add(const void* list, const std::vector<float>* positions, const std::v
         number = (uint32_t)g_meshes.size();
         g_meshes.push_back(mesh);
     }
-    g_byList[key] = number;
+    if (key != 0) {
+        g_byList[key] = number;
+    }
     return number;
 }
 
@@ -463,12 +468,21 @@ void ThingsAreLast() {
     g_things[g_thisFrame].Clear();
 }
 
+void ForgetStickers() {
+    for (uint32_t number : g_stickerMeshes) {
+        Free(number);
+    }
+    g_stickerMeshes.clear();
+    ForgetStickerPictures();
+}
+
 void ResetObjects() {
     g_things[0].Clear();
     g_things[1].Clear();
     g_blocks.clear();
     g_filling[0] = g_filling[1] = -1;
     g_meshes.assign(1, Mesh{});
+    g_stickerMeshes.clear();
     g_byList.clear();
     g_freeNumbers.clear();
     g_queue.clear();
@@ -629,6 +643,72 @@ extern "C" void NativeObjectPiece(unsigned mesh, int object) {
     }
     g_records.push_back(r);
     g_queue.push_back({mesh, (uint8_t)g_cull, !g_vertexColors && g_objects[(size_t)object].numLights != 0, g_bicubic});
+}
+
+extern "C" unsigned NativeStickerMesh(NativeSticker sticker, const NativeStickerPlace* place, const float joint[3][4],
+                                      const unsigned* pieces, int count, const float (*rest)[3][4], int numBones) {
+    const int image = stickers::ImageOf(sticker);
+    id<MTLTexture> picture = StickerPicture(image);
+    if (picture == nil) {
+        return 0;
+    }
+    const float margin = (float)stickers::kStickerMargin, w = (float)picture.width, h = (float)picture.height;
+    StickerFrame frame = FrameAt(joint, place->at, place->face, place->up);
+    frame.width = stickers::Current().images[(size_t)image].width;
+    frame.height = frame.width * (h - 2.0f * margin) / (w - 2.0f * margin) * place->stretch;
+    frame.margin[0] = margin / w;
+    frame.margin[1] = margin / h;
+    std::memcpy(frame.depth, place->depth, sizeof(frame.depth));
+    for (float& axis : frame.right) {
+        axis = place->mirror != 0 ? -axis : axis;
+    }
+    std::vector<SkinVertex> vertices;
+    std::vector<uint32_t> indices;
+    for (int i = 0; i < count; i++) {
+        if (pieces[i] == 0 || pieces[i] >= g_meshes.size()) {
+            continue;
+        }
+        const Mesh& m = g_meshes[pieces[i]];
+        const Block& b = g_blocks[m.block];
+        ProjectSticker(frame, static_cast<const SkinVertex*>(b.vertices.contents) + m.firstVertex,
+                       static_cast<const uint32_t*>(b.indices.contents) + m.firstIndex, m.numIndices, rest,
+                       (uint32_t)numBones, &vertices, &indices);
+    }
+    const uint32_t number = Add(nullptr, nullptr, vertices, indices);
+    if (number != 0) {
+        g_stickerMeshes.push_back(number);
+    }
+    return number;
+}
+
+extern "C" unsigned NativeStickerCloth(unsigned piece, const float cloth[4]) {
+    if (piece == 0 || piece >= g_meshes.size()) {
+        return 0;
+    }
+    const Mesh m = g_meshes[piece];
+    const SkinVertex* from = static_cast<const SkinVertex*>(g_blocks[m.block].vertices.contents) + m.firstVertex;
+    const uint32_t* order = static_cast<const uint32_t*>(g_blocks[m.block].indices.contents) + m.firstIndex;
+    std::vector<SkinVertex> vertices(from, from + m.numVertices);
+    const std::vector<uint32_t> indices(order, order + m.numIndices);
+    for (SkinVertex& v : vertices) {
+        for (int a = 0; a < 2; a++) {
+            v.st[a] = (int16_t)std::lround(cloth[a] * 16384.0f + (float)v.st[a] * (cloth[a + 2] - cloth[a]));
+        }
+    }
+    const uint32_t number = Add(nullptr, nullptr, vertices, indices);
+    g_stickerMeshes.push_back(number);
+    return number;
+}
+
+extern "C" void NativeObjectSticker(NativeSticker sticker, unsigned mesh, int object) {
+    id<MTLTexture> picture = StickerPicture(stickers::ImageOf(sticker));
+    if (picture == nil) {
+        return;
+    }
+    g_materials.push_back(MaterialOf(picture, StickerSampler()));
+    g_cull = 0;
+    g_vertexColors = g_bicubic = false;
+    NativeObjectPiece(mesh, object);
 }
 
 extern "C" void NativeObjectsEnd(void) {

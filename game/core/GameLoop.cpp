@@ -43,6 +43,7 @@
 #include "core/EASystemBridge.h"
 #include "world/Scene.h"
 #include "render/SkyBox.h"
+#include "render/Stickers.h"
 #include "audio/Sound.h"
 #include "audio/SoundSchedule.h"
 #include "world/StaticObjectFactory.h"
@@ -227,6 +228,7 @@ void Gameloop_Init(GameloopProgressFn progress, CSprite*, CSprite* sprite) {
     progress(NULL, sprite, 0.1f);
     g_Shell.SetGlobalCheatStructure();
     NativeAILevelStart(g_Shell.Get_currentDifficulty(), g_bInMultiplayerMode);
+    stickers::LevelStart(mission, stage);
     NativeCorpsesLevelStart(g_bInMultiplayerMode);
     NativeHealthLevelStart(g_Shell.Get_currentDifficulty(), g_bInMultiplayerMode);
     NativeGrenadesLevelStart(g_Shell.Get_currentDifficulty(), g_bInMultiplayerMode);

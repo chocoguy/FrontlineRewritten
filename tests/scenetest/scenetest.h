@@ -19,3 +19,4 @@ void TestParticles();  // particles.mm
 void TestCover();
 void TestWater();    // water.mm
 void TestEffects();  // effects.mm
+void TestStickers();  // stickers.mm

@@ -1,0 +1,11 @@
+<!-- Navy petty officer's (Maat) sleeve badge; millimeters -->
+<svg xmlns="http://www.w3.org/2000/svg" width="70" height="86" viewBox="0 0 70 86">
+<ellipse cx="35" cy="43" rx="34" ry="42" fill="#1a2136"/>
+<g fill="none" stroke="#cf9f3c" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="35" cy="15" r="4.2" stroke-width="2.8"/>
+<path stroke-width="4.6" d="M35,20 V70"/>
+<path stroke-width="4" d="M23,27 H47"/>
+<path stroke-width="5" d="M14.5,52 Q18,69 35,71 Q52,69 55.5,52"/>
+</g>
+<path fill="#cf9f3c" d="M10,58 L14,45 L23,55 z M60,58 L56,45 L47,55 z"/>
+</svg>

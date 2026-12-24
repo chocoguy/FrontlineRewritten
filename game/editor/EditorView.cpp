@@ -12,6 +12,7 @@
 // and no camera, and these do nothing else.
 
 #include "audio/Speak.h"
+#include <stdio.h>
 #include <string.h>
 
 #include "frontline/ranks.h"
@@ -34,6 +35,7 @@
 #include "anim/AnimObjectFactory.h"
 #include "core/Main.h"
 #include "render/RenderList.h"
+#include "render/Stickers.h"
 #include "anim/AnimObject.h"
 #include "render/LevelLight.h"
 #include "core/GameLoop.h"
@@ -166,6 +168,8 @@ void AddLive(NativeEditorFrame* f, BSGO_Basic* list, int kind) {
 void FillSelected(NativeEditorFrame* f) {
     f->selected = -1;
     f->selectedRank = NATIVE_RANK_NONE;
+    f->selectedBody[0] = f->selectedUniform[0] = 0;
+    f->selectedLookMission = f->selectedLookStage = 0;
     f->selectedSize = 0;
     int index = NativeEditorSelected();
     if (index < 0 || index >= g_pNumTriggers || g_pTriggerObjects[index].m_data == NULL) {
@@ -179,6 +183,13 @@ void FillSelected(NativeEditorFrame* f) {
     memcpy(f->selectedBytes, bytes, size);
     f->selected = index;
     f->selectedRank = NativeRankOfRecord(index);
+    NativeStickerWearer wearer;
+    if (stickers::WearerOf(index, &wearer)) {
+        snprintf(f->selectedBody, sizeof(f->selectedBody), "%s", wearer.body);
+        snprintf(f->selectedUniform, sizeof(f->selectedUniform), "%s", wearer.uniform != NULL ? wearer.uniform : "");
+        f->selectedLookMission = wearer.mission;
+        f->selectedLookStage = wearer.stage;
+    }
     f->selectedSize = size;
 }
 

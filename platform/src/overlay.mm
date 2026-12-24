@@ -776,6 +776,49 @@ static bool ReadSpeech(id block, frontline::overlay::File& file, std::string& er
     return true;
 }
 
+bool frontline::overlay::InsigniaEntry::operator==(const InsigniaEntry& o) const {
+    return record == o.record && clone == o.clone && classCRC == o.classCRC && wear == o.wear && note == o.note &&
+           std::memcmp(at, o.at, sizeof(at)) == 0;
+}
+
+// The "insignia" block (see overlay.h); false (with `error`) if an entry is malformed.
+static bool ReadInsignia(id block, frontline::overlay::File& file, std::string& error) {
+    if (block == nil) {
+        return true;
+    }
+    id records = [block isKindOfClass:NSDictionary.class] ? ((NSDictionary*)block)[@"records"] : nil;
+    if (![records isKindOfClass:NSArray.class]) {
+        error = "\"insignia\" has no \"records\" list";
+        return false;
+    }
+    int n = 0;
+    for (id item in (NSArray*)records) {
+        const std::string what = "\"insignia\" record " + std::to_string(++n);
+        NSDictionary* e = [item isKindOfClass:NSDictionary.class] ? item : @{};
+        frontline::overlay::InsigniaEntry r;
+        long long record = -1;
+        r.clone = e[@"clone"] != nil;
+        id cls = e[@"class"], wear = e[@"wear"];
+        bool good = Integer(r.clone ? e[@"clone"] : e[@"record"], &record) && record >= 0 && Floats(e[@"at"], r.at, 3) &&
+                    [cls isKindOfClass:NSString.class] && [wear isKindOfClass:NSArray.class];
+        for (id name in good ? (NSArray*)wear : @[]) {
+            good = good && [name isKindOfClass:NSString.class];
+            r.wear.push_back(good ? [(NSString*)name UTF8String] : "");
+        }
+        if (!good) {
+            error = what + " needs \"record\" (or \"clone\"), \"class\", \"at\" [3] and \"wear\"";
+            return false;
+        }
+        r.record = (int)record;
+        r.classCRC = (uint32_t)std::strtoul([(NSString*)cls UTF8String], nullptr, 16);
+        if ([e[@"note"] isKindOfClass:NSString.class]) {
+            r.note = [(NSString*)e[@"note"] UTF8String];
+        }
+        file.insignia.push_back(r);
+    }
+    return true;
+}
+
 bool frontline::overlay::Read(const std::string& path, File& file, std::string& error) {
     file = File();
     std::vector<Edit>& edits = file.edits;
@@ -883,6 +926,9 @@ bool frontline::overlay::Read(const std::string& path, File& file, std::string& 
             return false;
         }
         if (!ReadRanks(root[@"ranks"], file, error)) {
+            return false;
+        }
+        if (!ReadInsignia(root[@"insignia"], file, error)) {
             return false;
         }
     }
@@ -1044,6 +1090,25 @@ bool frontline::overlay::Write(const std::string& path, int mission, int stage, 
                 [records addObject:d];
             }
             root[@"speech"] = @{@"records" : records};
+        }
+        if (!file.insignia.empty()) {
+            NSMutableArray* records = [NSMutableArray array];
+            for (const InsigniaEntry& r : file.insignia) {
+                NSMutableDictionary* d = [NSMutableDictionary dictionary];
+                d[r.clone ? @"clone" : @"record"] = @(r.record);
+                d[@"class"] = [NSString stringWithFormat:@"%08X", r.classCRC];
+                d[@"at"] = FloatArray(r.at, 3);
+                NSMutableArray* wear = [NSMutableArray array];
+                for (const std::string& name : r.wear) {
+                    [wear addObject:@(name.c_str())];
+                }
+                d[@"wear"] = wear;
+                if (!r.note.empty()) {
+                    d[@"note"] = @(r.note.c_str());
+                }
+                [records addObject:d];
+            }
+            root[@"insignia"] = @{@"records" : records};
         }
         NSError* jsonError = nil;
         NSData* data = [NSJSONSerialization

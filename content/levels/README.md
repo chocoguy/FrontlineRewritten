@@ -61,6 +61,14 @@ soldier records of other stages it borrows for ranks it has no fitting look for 
 clothes for contractors); `tools/ranks.py borrow --write` writes it from the rules, and `check`
 fails when it's out of date (after a rule or overlay change).
 
+`stickers.json` puts unit patches and rank insignia on uniforms: the pictures (`content/stickers`, drawn
+from the SVGs in its `src` by `tools/stickers/render.swift`), where on a body each goes, which are worn
+together, and who wears them by uniform, body, stage and rank. The format is in
+`platform/src/stickers_file.h`. A stage's overlay can give more to single soldiers in an `"insignia"`
+block (format in `platform/src/overlay.h`; the editor's Inspector, "insignia" under a soldier, edits it),
+as 1_1's sergeants and 2_1's Cpl. Barnes have. `tools/stickers.py survey` shows what everyone wears, and
+`tools/stickers.py check` validates it all against the disc.
+
 A stage's overlay can also give soldiers their own voice lines in a `"speech"` block (format in
 `platform/src/overlay.h`; the editor's Inspector, "own lines" under a soldier, and the Speech
 window's "Give to the selected soldier" edit it). Soldiers are named as in `"ranks"`. A soldier's

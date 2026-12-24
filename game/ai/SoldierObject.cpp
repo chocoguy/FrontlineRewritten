@@ -1031,7 +1031,9 @@ void CSoldierObject::Draw(CDrawContext& ctx) {
     }
     m_anim.BindTexture(m_pBodyTexture, m_bodyTexturePart);
     m_face.BindTexture(m_pFaceTexture, -1);
+    local.m_pStickers = m_stickers.count != 0 && !ctx.m_keyLight ? &m_stickers : NULL;
     CAnimObject::Draw(local);
+    local.m_pStickers = NULL;
     local.m_objectSlot = DRAW_SLOT_FACE;
     m_face.Draw(local);
     CharSkel_t* skel = m_anim.m_pSkel;

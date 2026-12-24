@@ -171,6 +171,22 @@ void DMClusterSynthesizeMatrices(float (*out)[3][4], const CDMesh* mesh, const C
     }
 }
 
+void DMClusterRestPose(float (*out)[3][4], const CDMesh* mesh, CharSkel_t* skel, CMatrix* joints) {
+    const CharOrient3_t* base = mesh->field_0x5 == 1 ? (const CharOrient3_t*)mesh->m_basePose
+                                                     : (const CharOrient3_t*)skel->jointOffsets;
+    CharOrient3_t orients[0x50];
+    for (int i = 0; i < skel->numJoints; i++) {
+        orients[i].x = base[i].x << 4;
+        orients[i].y = base[i].y << 4;
+        orients[i].z = base[i].z << 4;
+    }
+    _dmeshStack->SetCurrent();
+    _dmeshStack->Reset();
+    DMClusterSkelTraverseHeirarchy(orients, skel, joints, NULL, NULL);
+    g_matStack->SetCurrent();
+    DMClusterSynthesizeMatrices(out, mesh, skel, orients, joints);
+}
+
 void DMClusterShutdown() {
     delete _dmeshStack;
 }

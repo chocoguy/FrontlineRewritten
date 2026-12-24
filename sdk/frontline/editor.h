@@ -241,6 +241,10 @@ typedef struct {
     // them (native byte order, pointers fixed up).
     int selected;              // its index, or -1
     int selectedRank;          // its rank (NATIVE_RANK_*, frontline/ranks.h), -1 none
+    // The look it's made with (frontline/stickers.h): its body and uniform, "" if
+    // it's no soldier, and the stage they come from.
+    char selectedBody[24], selectedUniform[24];
+    int selectedLookMission, selectedLookStage;
     int selectedSize;          // bytes copied
     unsigned char selectedBytes[NATIVE_EDITOR_RECORD_BYTES];
     int numPlaced;

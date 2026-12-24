@@ -81,6 +81,12 @@
 // stage's fit tags. "only": he says no other lines (shouts still). "voice": his
 // shouts come from the stage's Load<voice>.abk voice set.
 //
+// "insignia" gives soldiers patches and rank insignia by hand, on top of what
+// stickers.json's rules give them (stickers_file.h, whose sets it names):
+//   "insignia": { "records": [ { "record": 12 (or "clone": 0), "class": "3A5E75AD",
+//                                "at": [...], "wear": ["us-sergeant"], "note": "..." } ] }
+// Soldiers are named as in "ranks".
+//
 // Variants: <mission>_<stage>.<variant>.json (e.g. 6_2.night.json) is a whole
 // overlay of its own, used instead of the plain file when the Time of day
 // setting asks for that variant and the stage has one.
@@ -202,6 +208,17 @@ struct SpeechEntry {
     bool operator==(const SpeechEntry& o) const;
 };
 
+// One entry of the "insignia" block.
+struct InsigniaEntry {
+    int record = -1;  // the record, or the clone's ordinal
+    bool clone = false;
+    uint32_t classCRC = 0;
+    float at[3] = {0, 0, 0};
+    std::vector<std::string> wear;  // stickers.json's sets
+    std::string note;
+    bool operator==(const InsigniaEntry& o) const;
+};
+
 struct File {
     std::vector<Edit> edits;  // the edits to records, then the clones, in order
     int maxActiveSoldiers = 0;
@@ -210,6 +227,7 @@ struct File {
     std::vector<RankEntry> ranks;           // "ranks" "records"
     std::vector<std::string> rankBranches;  // "ranks" "branches" (empty: the stage's own)
     std::vector<SpeechEntry> speech;        // "speech" "records"
+    std::vector<InsigniaEntry> insignia;    // "insignia" "records"
 };
 
 bool Read(const std::string& path, File& file, std::string& error);

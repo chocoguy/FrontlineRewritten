@@ -17,6 +17,7 @@
 #include "perf.h"
 #include "replace.h"
 #include "scene_gpu.h"
+#include "stickers_file.h"
 #include "texture_decode.h"
 #include "types.h"
 #undef BOOL
@@ -79,6 +80,9 @@ std::unordered_map<uint64_t, Decoded> g_decoded;
 // for, by content key (and mipmaps or not).
 std::unordered_map<uint64_t, id<MTLTexture>> g_replaced;
 
+// The stickers' pictures, by number; nil for one that can't be read.
+std::unordered_map<int, id<MTLTexture>> g_stickers;
+
 // A texture whose contents changed within this many frames of its last decode
 // isn't looked up for a replacement again, which would hash all of it every
 // change. A level's load fills its textures once, so they're always looked up.
@@ -86,8 +90,8 @@ constexpr uint32_t kSettledFrames = 120;
 
 // Levels 1 on of `texture` from level 0 in `rgba` (width x height, with room
 // for as much again after it).
-void MakeMips(id<MTLTexture> texture, uint8_t* rgba, uint32_t w, uint32_t h, uint32_t levels) {
-    const float coverage = AlphaTestCoverage(rgba, w * h);
+void MakeMips(id<MTLTexture> texture, uint8_t* rgba, uint32_t w, uint32_t h, uint32_t levels, bool tested = true) {
+    const float coverage = tested ? AlphaTestCoverage(rgba, w * h) : 0.0f;
     uint8_t *from = rgba, *to = rgba + (size_t)w * h * 4;
     for (uint32_t l = 1; l < levels; l++) {
         Downsample(from, w, h, to);
@@ -274,7 +278,38 @@ bool TextureFor(const NativeTexture& from, id<MTLTexture> __strong* texture, id<
     return *texture != nil;
 }
 
+id<MTLTexture> StickerPicture(int image) {
+    if (const auto at = g_stickers.find(image); at != g_stickers.end()) {
+        return at->second;
+    }
+    const std::string path = stickers::ImagePath(image);
+    __block uint32_t w = 0, h = 0;
+    __block std::vector<uint8_t> rgba;
+    __block bool read = false;
+    os::RunAside(^{
+        read = !path.empty() && ReadPicture(path, &w, &h, rgba);
+    });
+    id<MTLTexture> texture = nil;
+    if (read) {
+        // (No level so small that its margin isn't a clear texel.)
+        uint32_t levels = 1;
+        while (levels < LevelsOf(w, h) && stickers::kStickerMargin >> levels != 0) {
+            levels++;
+        }
+        texture = NewTexture(w, h, levels);
+        [texture replaceRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:0 withBytes:rgba.data() bytesPerRow:w * 4];
+        MakeMips(texture, rgba.data(), w, h, levels, false);
+    }
+    g_stickers[image] = texture;
+    return texture;
+}
+
+id<MTLSamplerState> StickerSampler() { return Sampler(NativeTexture{}, true); }
+
+void ForgetStickerPictures() { g_stickers.clear(); }
+
 void ResetTextures() {
+    g_stickers.clear();
     g_decoded.clear();
     g_replaced.clear();  // (so only one level's are held)
     ResetSceneGpu();

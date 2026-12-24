@@ -81,6 +81,8 @@ add_library(frontline_platform STATIC
     src/sky_file.mm
     src/speech.mm
     src/settings.cpp
+    src/stickers.mm
+    src/stickers_format.mm
     src/text.mm
     src/vi.cpp
     src/warp.cpp
@@ -138,6 +140,8 @@ set_source_files_properties(
     src/save.mm
     src/sky_file.mm
     src/speech.mm
+    src/stickers.mm
+    src/stickers_format.mm
     src/text.mm
     src/water_file.mm
     src/water_format.mm

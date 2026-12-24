@@ -131,13 +131,17 @@ id<MTLRenderPipelineState> ScenePipeline(const PipelineKey& key, NSString* verte
 }
 
 SceneMaterial MaterialFor(const NativeTexture* from, bool* bicubic) {
-    SceneMaterial material = {};
     *bicubic = false;
     id<MTLTexture> texture = nil;
     id<MTLSamplerState> sampler = nil;
     if (from == nullptr || !TextureFor(*from, &texture, &sampler, bicubic)) {
-        return material;
+        return {};
     }
+    return MaterialOf(texture, sampler);
+}
+
+SceneMaterial MaterialOf(id<MTLTexture> texture, id<MTLSamplerState> sampler) {
+    SceneMaterial material = {};
     material.texture = texture.gpuResourceID._impl;
     material.sampler = sampler.gpuResourceID._impl;
     material.textured = 1;

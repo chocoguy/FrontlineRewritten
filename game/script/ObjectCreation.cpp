@@ -47,6 +47,7 @@
 #include "math/Vector.h"
 #include "weapons/Weapon.h"
 #include "render/StaticMesh.h"
+#include "render/Stickers.h"
 #include "math.h"
 #include "string.h"
 #include "world/Corpses.h"
@@ -799,6 +800,7 @@ BSGO_Soldier* CreateGerman(TriggerObject_struct* trigger, int arg, bool queue) {
     soldier->InitAI();
     ArmSoldier(soldier);
     NativeRankSpawned((int)(trigger - g_pTriggerObjects), soldier);
+    stickers::DressPlaced(soldier, (int)(trigger - g_pTriggerObjects));
     if (NativeAIOn()) {
         NativeAISetRecord(soldier, (int)(trigger - g_pTriggerObjects));
     }

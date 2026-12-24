@@ -122,6 +122,7 @@ set(FRONTLINE_GAME_SOURCES
     render/SkyBox.cpp
     render/Sprite.cpp
     render/StaticMesh.cpp
+    render/Stickers.cpp
     render/Texture.cpp
     render/TexturePack.cpp
     render/Viewport.cpp

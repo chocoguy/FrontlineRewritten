@@ -54,6 +54,12 @@ public:
     void PruneSpeech();
     const std::vector<overlay::SpeechEntry>& SpeechEntries() const { return m_state.speech; }
 
+    // The sets of patches and insignia a placed soldier wears by hand (the
+    // "insignia" block), on top of what the rules give him. An empty list takes
+    // his entry out. Applies on Apply, as edits do.
+    const std::vector<std::string>& InsigniaFor(const NativeEditorPlaced& placed) const;
+    void SetInsignia(const NativeEditorPlaced& placed, const std::vector<std::string>& wear);
+
     // The stage's cap on soldiers alive at once (0: the level's own).
     int MaxActiveSoldiers() const { return m_state.maxActiveSoldiers; }
     void SetMaxActiveSoldiers(int max) { m_state.maxActiveSoldiers = max; }
@@ -98,6 +104,7 @@ private:
         std::vector<overlay::RankEntry> ranks;  // the "ranks" block (RankFor, SetRank)
         std::vector<std::string> rankBranches;
         std::vector<overlay::SpeechEntry> speech;  // the "speech" block (SpeechFor, SpeechEdit)
+        std::vector<overlay::InsigniaEntry> insignia;  // the "insignia" block (InsigniaFor, SetInsignia)
     };
     static bool Same(const State& a, const State& b);
 

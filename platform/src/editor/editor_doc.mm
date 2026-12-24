@@ -48,7 +48,8 @@ bool SameEdit(const overlay::Edit& a, const overlay::Edit& b) {
 bool Document::Same(const State& a, const State& b) {
     if (a.maxActiveSoldiers != b.maxActiveSoldiers || a.edits.size() != b.edits.size() ||
         a.clones.size() != b.clones.size() || !(a.lighting == b.lighting) || !(a.imports == b.imports) ||
-        a.ranks.size() != b.ranks.size() || a.rankBranches != b.rankBranches || !(a.speech == b.speech)) {
+        a.ranks.size() != b.ranks.size() || a.rankBranches != b.rankBranches || !(a.speech == b.speech) ||
+        !(a.insignia == b.insignia)) {
         return false;
     }
     for (size_t i = 0; i < a.ranks.size(); i++) {
@@ -100,6 +101,7 @@ void Document::Load(int m, int s) {
             m_state.ranks = file.ranks;
             m_state.rankBranches = file.rankBranches;
             m_state.speech = file.speech;
+            m_state.insignia = file.insignia;
             char line[512];
             std::snprintf(line, sizeof(line), "Loaded %zu edit(s), %zu clone(s) and %zu import(s) from %s",
                           m_state.edits.size(), m_state.clones.size(), m_state.imports.size(), read.c_str());
@@ -132,9 +134,10 @@ bool Document::Save() {
     file.ranks = m_state.ranks;
     file.rankBranches = m_state.rankBranches;
     file.speech = m_state.speech;
+    file.insignia = m_state.insignia;
     std::string error;
     if (file.edits.empty() && file.maxActiveSoldiers == 0 && file.lighting.game.flags == 0 && file.imports.empty() &&
-        file.ranks.empty() && file.rankBranches.empty() && file.speech.empty()) {
+        file.ranks.empty() && file.rankBranches.empty() && file.speech.empty() && file.insignia.empty()) {
         std::remove(m_path.c_str());
         m_saved = m_state;
         status = "Nothing left: removed " + m_path;
@@ -245,6 +248,43 @@ void Document::PruneSpeech() {
         if (list[i].lines.empty() && list[i].voice == 0) {
             list.erase(list.begin() + (long)i);
         }
+    }
+}
+
+const std::vector<std::string>& Document::InsigniaFor(const NativeEditorPlaced& p) const {
+    static const std::vector<std::string> s_none;
+    for (const overlay::InsigniaEntry& e : m_state.insignia) {
+        if (e.clone == (p.clone >= 0) && e.record == (p.clone >= 0 ? p.clone : p.index)) {
+            return e.wear;
+        }
+    }
+    return s_none;
+}
+
+void Document::SetInsignia(const NativeEditorPlaced& p, const std::vector<std::string>& wear) {
+    overlay::RankEntry id;  // the same identity a hand-set rank has
+    if (!RankIdentity(p, &id)) {
+        return;
+    }
+    auto& list = m_state.insignia;
+    for (size_t i = 0; i < list.size(); i++) {
+        if (list[i].clone == id.clone && list[i].record == id.record) {
+            if (wear.empty()) {
+                list.erase(list.begin() + (long)i);
+            } else {
+                list[i].wear = wear;
+            }
+            return;
+        }
+    }
+    if (!wear.empty()) {
+        overlay::InsigniaEntry e;
+        e.record = id.record;
+        e.clone = id.clone;
+        e.classCRC = id.classCRC;
+        std::memcpy(e.at, id.at, sizeof(e.at));
+        e.wear = wear;
+        list.push_back(e);
     }
 }
 
