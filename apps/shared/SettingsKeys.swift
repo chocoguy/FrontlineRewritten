@@ -141,7 +141,8 @@ enum Settings {
     /// pictures (on if unset).
     static let realisticEffects = "realisticEffects"
     /// Unfair AI: Hard's enemies aim perfectly, sense everything, press the
-    /// attack, punch rapidly up close and have three times the health.
+    /// attack, punch rapidly up close, hit twice as hard, don't flinch and have
+    /// three times the health, and yours comes back more slowly.
     static let unfairAI = "unfairAI"
     /// Which version of each stage plays where a stage has one:
     /// "original" (the default) or "night" (level overlay variants).

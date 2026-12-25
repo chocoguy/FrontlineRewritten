@@ -77,7 +77,10 @@ new catalog, or lines added to lines.json).
 - **deathTaunts**: what an enemy says as the player dies: a list of phrases,
   each a list of its recordings' line ids (up to 4). Any tagged line under 3 s
   will do, voice-set lines too, whatever its tags. Up to 32 phrases. After
-  adding one, run `tools/speech.py check`.
+  adding one, run `tools/speech.py check`. For a phrase the disc has no
+  recording of, `{"lines": [ids], "text": "Laid to rest!"}` shows `text` as the
+  subtitle in place of the recordings' own, even with Subtitles off. Several
+  phrases may use the same recording.
 - **voiceSets**: each Load bank's event-15 voice set (shouts by category:
   pain, death, shout, cover, grenade, suspicious, melee, alarm, ...). Every
   Load bank of a stage holds its own speaker's set; `voice` tags it.

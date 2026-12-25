@@ -59,21 +59,23 @@ namespace {
 
 // Seconds without damage before health returns, and health per second while
 // it does, for Easy, Medium and Hard (kept as first set after the user's
-// playtest, 2026-12-13).
+// playtest, 2026-12-13), and for Hard with Unfair AI (2026-12-24).
 struct Regen {
     float delay;
     float rate;
 };
-const Regen kRegen[3] = {
+const Regen kRegen[4] = {
     {3.5f, 50.0f},  // easy
     {5.0f, 35.0f},  // medium
     {6.5f, 25.0f},  // hard
+    {10.0f, 12.5f},  // unfair
 };
 
 // One frame (the game's dt counts these).
 const float kFrameSeconds = 0.016683351f;
 
 int s_difficulty = 1;
+int s_row;  // kRegen's, for this stage
 
 // The player being followed, the health it had after the last update, the
 // seconds since it was last hit, the fraction of a point of health owed, and
@@ -154,7 +156,7 @@ float EnvSeconds(const char* name, float fallback) {
 }
 
 Regen Current() {
-    Regen r = kRegen[s_difficulty - 1];
+    Regen r = kRegen[s_row];
     static const float delay = EnvSeconds("FRONTLINE_REGEN_DELAY", 0.0f);
     static const float rate = EnvSeconds("FRONTLINE_REGEN_RATE", 0.0f);
     if (delay > 0.0f) {
@@ -235,12 +237,14 @@ void Forget() {
 
 void NativeHealthLevelStart(int difficulty, bool multiplayer) {
     s_difficulty = difficulty >= 1 && difficulty <= 3 ? difficulty : 1;
+    // Unfair AI replaces Hard, as the AI's profile does.
+    s_row = s_difficulty == 3 && NativeUnfairAI() ? 3 : s_difficulty - 1;
     g_nativeNoHealthPickups = !multiplayer;
     s_packsSkipped = 0;
     s_dropsSkipped = 0;
     Forget();
     Regen r = Current();
-    Trace("stage start: difficulty %d, %s, regen %s (%.1f s, %.0f/s), health pickups %s", s_difficulty,
+    Trace("stage start: difficulty %d, %s, regen %s (%.1f s, %.1f/s), health pickups %s", s_difficulty,
           multiplayer ? "multiplayer" : "single player", multiplayer ? "off" : "on", r.delay, r.rate,
           g_nativeNoHealthPickups ? "removed" : "kept");
 }

@@ -97,14 +97,17 @@ int NativeLevelSpeech(int mission, int stage, const NativeSpeechAssignment** out
 
 // What an enemy says as the player dies (lines.json "deathTaunts", GP24): the
 // phrases, each one or more recordings (lines), each where it can be said from.
+// text: the subtitle shown in place of the recordings' own ("" keeps theirs).
 #define NATIVE_DEATH_TAUNT_PHRASES 32
 #define NATIVE_DEATH_TAUNT_LINES 4
+#define NATIVE_DEATH_TAUNT_TEXT 128
 typedef struct {
     char id[NATIVE_SPEECH_NAME];
     float seconds;
     NativeSpeechSource source;  // event 15: one of a voice set, `variant` its patch
 } NativeDeathTauntLine;
 typedef struct {
+    char text[NATIVE_DEATH_TAUNT_TEXT];
     int numLines;
     NativeDeathTauntLine lines[NATIVE_DEATH_TAUNT_LINES];
 } NativeDeathTaunt;

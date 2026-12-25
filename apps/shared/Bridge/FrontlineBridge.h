@@ -50,7 +50,8 @@ void FrontlineSetRealisticWater(bool on);
 // the disc's small pictures. On unless turned off.
 void FrontlineSetRealisticEffects(bool on);
 // Unfair AI: on Hard, enemies with perfect aim, full awareness, extreme
-// aggression, rapid punches up close and three times the health.
+// aggression, rapid punches up close, twice the bullet damage, no flinching and
+// three times the health; the player's comes back more slowly.
 void FrontlineSetUnfairAI(bool on);
 // 0 original, 1 night (stages with a night version).
 void FrontlineSetTimeOfDay(int time);

@@ -152,7 +152,7 @@ struct SetupView: View {
             Toggle("Full Auto Springfield", isOn: $fullAutoSpringfield)
             Toggle(isOn: $unfairAI) {
                 Text("Unfair AI")
-                Text("On Hard: enemies aim perfectly, know where you are, attack relentlessly, punch rapidly up close and have three times the health.")
+                Text("On Hard: enemies aim perfectly, know where you are, hit twice as hard, don't flinch, punch rapidly up close and have three times the health. Yours comes back more slowly.")
             }
         }
     }

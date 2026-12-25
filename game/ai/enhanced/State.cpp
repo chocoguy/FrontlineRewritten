@@ -34,13 +34,17 @@ namespace nai {
 // screen's Unfair AI is on: every soldier aims perfectly (aim.cpp), sees and
 // hears three times as far and keeps track of a hidden player, the whole
 // area hears the first sighting, they press in, flank and throw grenades far
-// more, and they take a third of the damage.
+// more, and they take a third of the damage. Since a mouse made that easy
+// (2026-12-24): a head shot does 1.5 times a body's, not 3 (which undid the
+// third), their bullets do twice the damage, a hit doesn't stop one who is
+// already fighting, and they charge no more than the original's rolls say,
+// but squads rush twice as often.
 const Profile kProfiles[4] = {
-    // name     inacc aimCap lead reacq react prox batch tok hold miss callR callD flank adv  fwd gCool gWarn bias perf omni sight hear damage expo think team tps sqfl flmin asslt srch bHold bMax bCov supp chrg flush spots bark regroup
-    {"easy",    1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 5.0f, 8,   1,  4.0f, 1.6f, 10.0f, 1.5f, 0,  0.0f, 0, 12.0f, 0.8f, 1,   0,   0,   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 2, 2, 1, 4, 0, 12.0f, 8.0f, 1, 0, 0, 0, 10.0f, 1, 5.0f, 12.0f},
-    {"medium",  0.9f, 1.5f, 0.4f, 1.0f, 0.75f, 6.0f, 10, 2,  4.0f, 1.3f, 20.0f, 1.0f, 1,  0.5f, 1, 9.0f,  0.5f, 1,   0,   0,   1.0f, 1.0f, 1.0f, 2.0f, 0.6f, 3, 2, 1, 3, 1, 10.0f, 6.0f, 1, 1, 1, 1, 6.0f, 2, 4.0f, 8.0f},
-    {"hard",    0.7f, 1.0f, 0.8f, 1.0f, 0.4f, 8.0f, 12,  3,  5.0f, 1.0f, 30.0f, 0.6f, 2,  1.0f, 1, 7.0f,  0.3f, 1,   0,   0,   1.0f, 1.0f, 1.0f, 3.0f, 0.35f, 4, 3, 2, 3, 1, 8.0f, 4.0f, 2, 1, 2, 2, 4.0f, 8, 3.0f, 5.0f},
-    {"unfair",  0.5f, 0.5f, 1.0f, 0.0f, 0.1f, 15.0f, 64, 64, 5.0f, 0.0f, 80.0f, 0.2f, 4,  2.0f, 1, 3.0f,  0.1f, 1,   1,   1,   3.0f, 3.0f, 1.0f / 3.0f, 3.0f, 0.2f, 4, 3, 3, 3, 1, 6.0f, 3.0f, 3, 1, 3, 3, 2.5f, 8, 2.5f, 3.0f},
+    // name     inacc aimCap lead reacq react prox batch tok hold miss callR callD flank adv  fwd gCool gWarn bias perf omni sight hear damage expo think team tps sqfl flmin asslt srch bHold bMax bCov supp chrg flush spots bark regroup head dealt flinch aRest
+    {"easy",    1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 5.0f, 8,   1,  4.0f, 1.6f, 10.0f, 1.5f, 0,  0.0f, 0, 12.0f, 0.8f, 1,   0,   0,   1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 2, 2, 1, 4, 0, 12.0f, 8.0f, 1, 0, 0, 0, 10.0f, 1, 5.0f, 12.0f, 3.0f, 1.0f, 1, 12.0f},
+    {"medium",  0.9f, 1.5f, 0.4f, 1.0f, 0.75f, 6.0f, 10, 2,  4.0f, 1.3f, 20.0f, 1.0f, 1,  0.5f, 1, 9.0f,  0.5f, 1,   0,   0,   1.0f, 1.0f, 1.0f, 2.0f, 0.6f, 3, 2, 1, 3, 1, 10.0f, 6.0f, 1, 1, 1, 1, 6.0f, 2, 4.0f, 8.0f, 3.0f, 1.0f, 1, 12.0f},
+    {"hard",    0.7f, 1.0f, 0.8f, 1.0f, 0.4f, 8.0f, 12,  3,  5.0f, 1.0f, 30.0f, 0.6f, 2,  1.0f, 1, 7.0f,  0.3f, 1,   0,   0,   1.0f, 1.0f, 1.0f, 3.0f, 0.35f, 4, 3, 2, 3, 1, 8.0f, 4.0f, 2, 1, 2, 2, 4.0f, 8, 3.0f, 5.0f, 3.0f, 1.0f, 1, 12.0f},
+    {"unfair",  0.5f, 0.5f, 1.0f, 0.0f, 0.1f, 15.0f, 64, 64, 5.0f, 0.0f, 80.0f, 0.2f, 4,  2.0f, 1, 3.0f,  0.1f, 1,   1,   1,   3.0f, 3.0f, 1.0f / 3.0f, 3.0f, 0.2f, 4, 3, 3, 3, 1, 6.0f, 3.0f, 3, 1, 3, 3, 2.5f, 8, 2.5f, 3.0f, 1.5f, 2.0f, 0, 6.0f},
 };
 
 Profile g_profile = kProfiles[0];
@@ -107,6 +111,10 @@ void SetTune(const char* name, float value) {
         {"searchspots", NULL, &p.searchSpots},
         {"barkrest", &p.barkRest, NULL},
         {"regroup", &p.regroup, NULL},
+        {"headshot", &p.headShot, NULL},
+        {"damagedealt", &p.damageDealt, NULL},
+        {"flinch", NULL, &p.flinch},
+        {"assaultrest", &p.assaultRest, NULL},
     };
     for (size_t i = 0; i < sizeof(tunes) / sizeof(tunes[0]); i++) {
         if (strcmp(name, tunes[i].name) == 0) {
@@ -243,6 +251,16 @@ bool Alive(const CAIObject* ai) {
 
 BSObject* ScriptOf(const CAIObject* ai) { return ai->m_pFilter != NULL ? ai->GetScript() : NULL; }
 
+int LogicState(CAIObject* ai) {
+    BSObject* script = ScriptOf(ai);
+    return script != NULL ? (int)script->m_threads[0].m_state : -1;
+}
+
+u32* RoamerWords(const State* s) {
+    BSObject* script = s->roamer ? ScriptOf(s->ai) : NULL;
+    return script != NULL && script->m_gameObject != NULL ? (u32*)script->m_gameObject->GetScriptData() : NULL;
+}
+
 Vec3 EyeOf(const CAIObject* target) {
     if (target == PlayerAI()) {
         return PlayerEye();
@@ -325,6 +343,10 @@ void NativeAIAdded(CAIObject* ai) {
     s->hostile = ai->field_0x14 == 2;
     s->squad = s->soldier && NameHas(ai, "Soldier", NULL);
     s->roamer = s->squad && NameHas(ai, NULL, "_Roamer");
+    if (BSObject* own = s->soldier ? ScriptOf(ai) : NULL) {
+        s->soldierScript = DerivesFrom(own->m_class, "SoldierA_Roamer");
+        s->balcony = DerivesFrom(own->m_class, "SoldierA_Balcony");
+    }
     s->rank = -1;  // NativeAISetRank, once it's made
     s->record = -1;  // NativeAISetRecord
     s->nextSight = Now() + RandomRange(0.0f, 0.2f);
@@ -415,4 +437,25 @@ int NativeAIDamageTaken(ISceneNode* target, int damage) {
     taken = taken < 1 ? 1 : taken;
     Trace("%p takes %d of a hit's %d damage", s->ai, taken, damage);
     return taken;
+}
+
+float NativeAIHeadShotScale(ISceneNode* target) {
+    if (g_profile.headShot == 3.0f) {
+        return 3.0f;
+    }
+    State* s = FindByNode(target);
+    return s != NULL && s->soldier && s->hostile ? g_profile.headShot : 3.0f;
+}
+
+int NativeAIDamageDealt(ISceneNode* shooter, int damage) {
+    if (g_profile.damageDealt == 1.0f || damage <= 0 || shooter == NULL) {
+        return damage;
+    }
+    State* s = FindByNode(shooter);
+    if (s == NULL || !s->soldier || !s->hostile) {
+        return damage;
+    }
+    int dealt = (int)(damage * g_profile.damageDealt + 0.5f);
+    Trace("%p's bullet does %d, not %d", s->ai, dealt, damage);
+    return dealt;
 }

@@ -309,7 +309,12 @@ extern "C" const NativeDeathTaunt* NativeSpeechDeathTaunts(int* count) {
             }
             NativeDeathTaunt& phrase = s_phrases[s_count];
             std::memset(&phrase, 0, sizeof(phrase));
-            for (id name in Arr(item)) {
+            // Its recordings' ids, or {"lines": ids, "text": its own subtitle}.
+            NSDictionary* written = Obj(item);
+            if (NSString* text = Str(written[@"text"])) {
+                std::snprintf(phrase.text, sizeof(phrase.text), "%s", text.UTF8String);
+            }
+            for (id name in Arr(written != nil ? written[@"lines"] : item)) {
                 NSDictionary* how = Str(name) != nil ? Obj(said[name]) : nil;
                 // [stage, bank, event, category, variant, ...] or, in a voice
                 // set, [stage, bank, category, patch].

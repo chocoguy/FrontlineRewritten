@@ -22,6 +22,9 @@
 #include "ai/AISoldierObject.h"
 #include "ai/SoldierObject.h"
 #include "math/Vector.h"
+#include "script/ScriptGameObject.h"
+#include "script/ScriptMachine.h"
+#include "script/ScriptTypes.h"
 #include "weapons/Weapon.h"
 
 namespace nai {
@@ -43,6 +46,30 @@ void RestartAimError(CAIObject* ai) {
     ai->m_aimError.m_vel.field_0x8 = 0.0f;
 }
 
+// A soldier who survives a hit stops for its hit reaction (logic state 64) if
+// SoldierA_Roamer's instance word 10 is set. Its script sets it once, as it
+// starts, and reads it only for that; the 1,302 of the 1,381 enemies whose
+// classes derive from it do the same. Unfair AI clears it while he has a
+// target; without one it stays, since the reaction is what wakes him.
+const int kFlinches = 10;
+const int kCanBeHurt = 4;  // its logic thread's global: 0, and hits take nothing
+
+u32* ScriptWords(const State* s) {
+    BSObject* script = s->soldierScript ? ScriptOf(s->ai) : NULL;
+    return script != NULL && script->m_gameObject != NULL ? (u32*)script->m_gameObject->GetScriptData() : NULL;
+}
+
+void SyncFlinch(State* s, bool fighting) {
+    if (g_profile.flinch || !s->hostile) {
+        return;
+    }
+    u32* words = ScriptWords(s);
+    if (words != NULL && (s->unflinching || words[kFlinches] != 0)) {
+        s->unflinching = fighting;
+        words[kFlinches] = fighting ? 0 : 1;
+    }
+}
+
 }  // namespace
 }  // namespace nai
 
@@ -54,6 +81,14 @@ void NativeAISoldierUpdate(CAISoldierObject* ai) {
     if (s == NULL) {
         return;
     }
+    if (g_trace && s->soldierScript && s->hostile) {
+        int logic = LogicState(ai);
+        if (logic != s->logicWas) {
+            Trace("%p logic state %d -> %d", ai, s->logicWas, logic);
+            s->logicWas = logic;
+        }
+    }
+    SyncFlinch(s, target != NULL);
     if (target == NULL) {
         s->hiddenSince = -1.0f;
         return;
@@ -171,6 +206,24 @@ bool NativeAIHoldFire(CAIObject* ai, const CVector3& from, const CVector3& to) {
         }
     }
     return false;
+}
+
+bool NativeAIShrugsOff(ISceneNode* target, int damage) {
+    if (g_profile.flinch) {
+        return false;
+    }
+    State* s = FindByNode(target);
+    if (s == NULL || !s->balcony || !s->hostile || s->ai->m_pTarget == NULL) {
+        return false;
+    }
+    u32* words = ScriptWords(s);
+    const u32* globals = (const u32*)ScriptOf(s->ai)->m_threads[0].m_globals;
+    if (words == NULL || globals == NULL || globals[kCanBeHurt] == 0 || (s32)words[0] <= damage) {
+        return false;
+    }
+    words[0] = (u32)((s32)words[0] - damage);
+    Trace("%p on a balcony shrugs off %d, %d left", s->ai, damage, (s32)words[0]);
+    return true;
 }
 
 // A dead target, or one out of sight for 3 s, no longer gets the original's

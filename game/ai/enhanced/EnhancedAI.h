@@ -49,6 +49,9 @@ void NativeSpeechSceneLine();
 // The player starts to die, single player (GP24, DeathTaunt.cpp): an enemy
 // near him taunts him.
 void NativeDeathTaunts();
+// A sample's subtitle comes up: the text to show in its place if it's the taunt
+// just begun and its phrase has one of its own (lines.json), else NULL.
+const char* NativeDeathTauntSubtitle();
 // Its next phrase is drawn and the bank loaded, which takes longer than a frame:
 // as the level loads (NativeSpeechLevelStart; before TLT_Init, the bank then
 // loads with the level's) and at each restart, while the screen is black.
@@ -116,6 +119,20 @@ bool NativeAIPerfectShot(ISceneNode* shooter);
 // soldiers take it: a third, for three times the health. Other targets and
 // profiles keep it.
 int NativeAIDamageTaken(ISceneNode* target, int damage);
+
+// What a hit on `target`'s head multiplies its damage by: 3, or 1.5 on Unfair
+// AI's enemy soldiers.
+float NativeAIHeadShotScale(ISceneNode* target);
+
+// Unfair AI: a bullet that doesn't kill an enemy fighting on a balcony is
+// taken off his health here (true), not by his script, whose handler always
+// stops him for its hit reaction. The other soldier scripts have a switch for
+// that (SyncFlinch in Aim.cpp).
+bool NativeAIShrugsOff(ISceneNode* target, int damage);
+
+// The damage a bullet does to the player: twice on Unfair AI from an enemy
+// soldier. D-Day's beach guns, which no soldier fires, keep theirs.
+int NativeAIDamageDealt(ISceneNode* shooter, int damage);
 
 // Whether a soldier should hold fire: a squadmate is in the line of fire.
 bool NativeAIHoldFire(CAIObject* ai, const CVector3& from, const CVector3& to);

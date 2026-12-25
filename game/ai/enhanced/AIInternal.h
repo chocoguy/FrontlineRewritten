@@ -77,6 +77,11 @@ struct Profile {
     float barkRest;        // s between a squad's voice barks
     // Ranks (K3): leaders
     float regroup;         // s a squad or fireteam that lost its leader gives no orders
+    // Unfair only again (2026-12-24)
+    float headShot;        // times a hit's damage on an enemy's head (3 originally)
+    float damageDealt;     // times the damage of an enemy soldier's bullets on the player
+    int flinch;            // an enemy fighting someone still stops for its hit reaction
+    float assaultRest;     // s after a squad's assault before its next
 };
 
 extern Profile g_profile;
@@ -151,6 +156,10 @@ struct State {
     float lastNearMiss;  // nearMissUntil when the director last looked (a new near miss: taunt)
     float chatRest;      // no idle chat before (S5)
     float mutterAt;      // a lone calm soldier's next mutter (0: not set yet)
+    bool soldierScript;  // SoldierA_Roamer's code, whatever its class's name (defenders, guards, ...)
+    bool balcony;        // SoldierA_Balcony's, which has a hit reaction of its own
+    bool unflinching;    // its script's flinch word is cleared (Aim.cpp)
+    int logicWas;        // its logic state at the last update (for the trace)
 };
 
 // Its rank's "ai" rule (ranks.json), or NULL unranked; and the flags with
@@ -192,6 +201,8 @@ float HitDistance(const Vec3& from, const Vec3& to);  // to the first hit, or -1
 
 bool Alive(const CAIObject* ai);
 BSObject* ScriptOf(const CAIObject* ai);
+int LogicState(CAIObject* ai);             // its script's logic state, or -1
+u32* RoamerWords(const State* s);          // SoldierA_Roamer's instance words, or NULL
 
 // Where `target` can be seen from: the player's camera, a soldier's eye.
 Vec3 EyeOf(const CAIObject* target);
@@ -360,6 +371,8 @@ int CoverTeamOf(const CCoverPoint* cover);
 // script_bias.cpp: where the running built-in was called from: the class
 // whose code it is, the thread and the word in that class's own code.
 bool CallSite(const char** cls, int* thread, int* word);
+// Whether a script class is `name` or derives from it.
+bool DerivesFrom(BSClass_struct* c, const char* name);
 
 // grenades.cpp: where a grenade near `node` will land, if it is one.
 bool GrenadeLanding(const ISceneNode* node, Vec3* out);

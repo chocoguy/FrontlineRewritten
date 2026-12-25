@@ -11,6 +11,10 @@
 // loaded, as the level starts and at each restart: a load takes 20 to 40 ms, too
 // long for the moment he's shot. A bank loaded stays for the stage.
 //
+// A phrase may have a subtitle of its own ("text"): the disc has no recording that
+// says it, so the nearest one is heard and the text is all there is to it. It's
+// shown whether Subtitles is on or not, as the disc's own lines marked so are.
+//
 // FRONTLINE_DEATH_TEST=<s>[:<phrase>[.<recording>]][,...] kills the player <s>
 // seconds after he appears (each time counts from the level's last start), by a
 // hit his script takes for a blast; the taunt is then the phrase given (from 1,
@@ -57,6 +61,10 @@ int s_nextTest;
 int s_wantPhrase, s_wantRecording;
 float s_startedAt;
 const CAIObject* s_player;
+
+// The taunt just begun's own subtitle, until its sample starts, and its bank.
+const char* s_ownText;
+int s_ownTextBank;
 
 // The trace: the taunt's bank, until its sample starts.
 int s_heardBank;
@@ -113,7 +121,9 @@ void Draw(const NativeDeathTaunt* phrases, int count) {
     s_nextLine = (int)arc4random_uniform((unsigned)phrases[s_nextPhrase].numLines);
 }
 
-bool SayTaunt(const NativeDeathTauntLine& line, int phrase, ISceneNode* speaker, const State* enemy, float distance) {
+bool SayTaunt(const NativeDeathTaunt& said, int recording, int phrase, ISceneNode* speaker, const State* enemy,
+              float distance) {
+    const NativeDeathTauntLine& line = said.lines[recording];
     const NativeSpeechSource& src = line.source;
     const unsigned long long began = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
     const int route = frontline::imports::LoadSpeechBankNow(src.mission, src.stage, src.bank);
@@ -124,12 +134,17 @@ bool SayTaunt(const NativeDeathTauntLine& line, int phrase, ISceneNode* speaker,
     const int bankId = route >= 0 ? SNDAEMS_NativeDonorBankId(route) : 2333;  // the stage's own ScrBnk
     SNDAEMS_NativeLastPlay.watch = bankId;
     const unsigned serial = SNDAEMS_NativeLastPlay.serial;
+    s_ownTextBank = bankId;
+    s_ownText = said.text[0] != 0 ? said.text : NULL;
     int handle;
     if (src.event == 15) {
         handle = frontline::speech::ShoutLine(speaker, route, src.category, src.variant);
     } else {
-        frontline::speech::Line said = {src.mission, src.stage, src.bank, src.category, src.variant};
-        handle = frontline::speech::Speak(speaker, said);
+        frontline::speech::Line from = {src.mission, src.stage, src.bank, src.category, src.variant};
+        handle = frontline::speech::Speak(speaker, from);
+    }
+    if (handle == -1) {
+        s_ownText = NULL;
     }
     if (frontline::speech::Tracing()) {
         fprintf(stderr, "[death] phrase %d, line %s (%.2f s), by ", phrase + 1, line.id, line.seconds);
@@ -201,6 +216,16 @@ void DeathTauntThink(CAIObject* player) {
 
 }  // namespace nai
 
+const char* NativeDeathTauntSubtitle() {
+    using namespace nai;
+    if (s_ownText == NULL || SNDAEMS_NativeStarting != s_ownTextBank) {
+        return NULL;
+    }
+    const char* text = s_ownText;
+    s_ownText = NULL;
+    return text;
+}
+
 void NativeDeathTaunts() {
     using namespace nai;
     if (g_bInMultiplayerMode || g_Shell.Get_currentMission() == kDDay) {
@@ -222,7 +247,7 @@ void NativeDeathTaunts() {
     if (s_wantPhrase > 0 && s_wantPhrase <= count) {
         const NativeDeathTaunt& phrase = phrases[s_wantPhrase - 1];
         const int line = s_wantRecording > 0 && s_wantRecording <= phrase.numLines ? s_wantRecording - 1 : 0;
-        SayTaunt(phrase.lines[line], s_wantPhrase - 1, speaker, enemy, distance);
+        SayTaunt(phrase, line, s_wantPhrase - 1, speaker, enemy, distance);
         s_wantPhrase = 0;
         return;
     }
@@ -232,7 +257,7 @@ void NativeDeathTaunts() {
         if (s_nextPhrase < 0) {
             Draw(phrases, count);
         }
-        said = SayTaunt(phrases[s_nextPhrase].lines[s_nextLine], s_nextPhrase, speaker, enemy, distance);
+        said = SayTaunt(phrases[s_nextPhrase], s_nextLine, s_nextPhrase, speaker, enemy, distance);
         s_nextPhrase = -1;
     }
 }
@@ -240,6 +265,7 @@ void NativeDeathTaunts() {
 void NativeDeathTauntsPrepare(int mission, bool multiplayer, bool restart) {
     using namespace nai;
     int count = 0;
+    s_ownText = NULL;  // (the last one never started)
     if (multiplayer || mission == kDDay) {
         return;
     }

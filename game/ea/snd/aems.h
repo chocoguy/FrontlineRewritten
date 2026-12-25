@@ -559,6 +559,9 @@ struct SNDAEMSNATIVEPLAY {
 // The bank id donor `donor` was added under, or -1.
 int SNDAEMS_NativeDonorBankId(int donor);
 extern SNDAEMSNATIVEPLAY SNDAEMS_NativeLastPlay;
+// Rewritten: the bank id a bank player is starting a patch of right now, 0
+// otherwise: whose user data (its subtitle) the clients are being given.
+extern int SNDAEMS_NativeStarting;
 // Rewritten: event `handle` (just begun) plays patch `patch` of bank `bankId`
 // in place of the one its module draws, the first time a player of that bank
 // starts for it: one line of a voice set, whose module only draws at random. One

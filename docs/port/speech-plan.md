@@ -83,13 +83,18 @@ GP24, built 2026-12-23. When the player dies, an enemy taunts him. D-Day's beach
 
 - **Who:** the nearest living enemy within 30 m, from where he stands, with his face moving. With nobody that near, it's heard right at the player, as the medic line is.
 - **Where:** missions 1–5. D-Day keeps what the disc has: the medic line in 6_1, nothing in 6_2 (the user's choice).
-- **What:** the nine phrases the user picked, in `lines.json` `"deathTaunts"`, whatever those lines' tags. They come from a shuffled bag, so all are heard before one repeats; a new level starts a new bag. "Die, Allied Pig!" has three recordings, one drawn at random.
+- **What:** 31 phrases in `lines.json` `"deathTaunts"`, whatever those lines' tags: nine of the disc's lines the user picked, and 22 written ones (below). They come from a shuffled bag, so all are heard before one repeats; a new level starts a new bag. "Die, Allied Pig!" has three recordings, one drawn at random.
 - **Volume:** it fades with everything else over the 3 s of dying, as the medic line does (the user's choice). A line must be shorter than that (`check` says).
 - **Banks:** loading one takes 20–40 ms, so the next phrase is drawn and its bank loaded as the level starts and at each restart. A loaded bank stays for the stage.
 - **Subtitles** are taken down at the restart. They'd have stayed for 2 s of the new try. Most of the lines show theirs only with Subtitles on, as marked on the disc.
 - It doesn't need the director, but keeps it quiet for the usual 5 s.
 
-**Lines from a voice set:** four of the phrases exist only there, where the disc's sound modules draw at random. `ShoutLine` (`game/audio/Speak.cpp`) starts the set's event and swaps the drawn sample for the one asked for (`SNDAEMS_NativePlayPatch`), so place, subtitle and lip-sync work as for any shout. Walls take only as much from it as from dialogue. The director's own uncallable lines (under [Open](#open)) could be said the same way: `addresses.json` now has their `"pool"`.
+**Written phrases (2026-12-24):** the user's own 22 lines, a joke the disc has no German for. Each plays the nearest recording there is, and its subtitle is the written text instead of what's said: "Track him!  Track him!" is "Grab his wallet, Grab his wallet!", "The resistance was poor." is "He wasn't so strong after all."
+- The text is `"text"` in `lines.json`, and shows even with Subtitles off, since the joke is nowhere else.
+- `NativeDeathTauntSubtitle` gives it to the first subtitle from the taunt's bank after the taunt starts, so a line somebody else is saying keeps its own.
+- The recordings are in 17 banks, up from 10. All of them load beside the director's in one stage (checked in 2_2, 3_3, 5_1 and 5_4).
+
+**Lines from a voice set:** some of the phrases' recordings exist only there, where the disc's sound modules draw at random. `ShoutLine` (`game/audio/Speak.cpp`) starts the set's event and swaps the drawn sample for the one asked for (`SNDAEMS_NativePlayPatch`), so place, subtitle and lip-sync work as for any shout. Walls take only as much from it as from dialogue. The director's own uncallable lines (under [Open](#open)) could be said the same way: `addresses.json` now has their `"pool"`.
 
 ## Idle chat
 

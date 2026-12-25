@@ -383,6 +383,8 @@ RANKS = ("contractor", "grunt", "guard", "nco", "officer")
 SPEAKERS = ("enemy", "civilian", "loudspeaker", "scene")
 NEVER_REUSED = ("story", "pa", "civilian")
 SLOTS = "ABC"
+# sdk/frontline/speech.h's NATIVE_DEATH_TAUNT_PHRASES, _LINES and _TEXT.
+MAX_TAUNTS, MAX_TAUNT_LINES, MAX_TAUNT_TEXT = 32, 4, 128
 # Fit tags that describe the speaker, not the stage: a "chef" line is said only
 # by a cook (a soldier on a Cook* script or in a cook's look).
 SPEAKER_TAGS = ("chef",)
@@ -519,18 +521,29 @@ def cmd_check(args):
         for k in ("first", "then"):
             if pat.get(k) not in categories:
                 bad(f"pattern {pat}: {k} isn't a category")
-    said = [lid for phrase in doc.get("deathTaunts", []) for lid in phrase]
-    if any(not phrase for phrase in doc.get("deathTaunts", [])):
-        bad("deathTaunts: a phrase without lines")
-    for lid in said:
-        if lid not in lines:
-            bad(f"deathTaunts: {lid} isn't a tagged line")
-        elif said.count(lid) > 1:
-            bad(f"deathTaunts: {lid} is listed twice")
-        elif lid in catalog and not any(s["says"] or s["pool"] for s in catalog[lid]["sources"]):
-            bad(f"deathTaunts: nothing plays {lid}")
-        elif lid in catalog and catalog[lid]["seconds"] > 3.0:
-            bad(f"deathTaunts: {lid} is longer than the 3 s the player takes to die")
+    taunts = doc.get("deathTaunts", [])
+    if len(taunts) > MAX_TAUNTS:
+        bad(f"deathTaunts: {len(taunts)} phrases, and the game reads {MAX_TAUNTS}")
+    for n, phrase in enumerate(taunts, 1):
+        own = isinstance(phrase, dict)
+        said = phrase.get("lines", []) if own else phrase
+        if not said:
+            bad(f"deathTaunts: phrase {n} has no lines")
+        if len(said) > MAX_TAUNT_LINES:
+            bad(f"deathTaunts: phrase {n} has {len(said)} recordings, and the game reads {MAX_TAUNT_LINES}")
+        if own and not 0 < len(phrase.get("text", "").encode()) < MAX_TAUNT_TEXT:
+            bad(f"deathTaunts: phrase {n}: its text is empty or over {MAX_TAUNT_TEXT - 1} bytes")
+        for lid in said:
+            if lid not in lines:
+                bad(f"deathTaunts: {lid} isn't a tagged line")
+            elif said.count(lid) > 1:
+                bad(f"deathTaunts: phrase {n} lists {lid} twice")
+            elif lid in catalog and not any(s["says"] or s["pool"] for s in catalog[lid]["sources"]):
+                bad(f"deathTaunts: nothing plays {lid}")
+            elif lid in catalog and catalog[lid]["seconds"] > 3.0:
+                bad(f"deathTaunts: {lid} is longer than the 3 s the player takes to die")
+            elif own and lid in catalog and not catalog[lid]["text"]:
+                bad(f"deathTaunts: {lid} has no subtitle on the disc for phrase {n}'s text to replace")
     pools = {f"{s['stage']}:{s['bank']}" for c in catalog.values() for s in c["sources"] if s["pool"]}
     for v in doc.get("voiceSets", []):
         if v.get("source") not in pools:

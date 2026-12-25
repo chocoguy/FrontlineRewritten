@@ -43,7 +43,7 @@ The brain runs on a world model a GameCube couldn't afford: which path nodes can
 - **Fixed values** (constants at the top of `squad.cpp`):
   - **Teams:** join within 15, leave past 25, a loner merges within 25.
   - **Squads:** join within 40, leave past 55.
-  - **Assault:** within 25 of the squad, lasts 6 s, 12 s apart; chargers' attack distance 6.
+  - **Assault:** within 25 of the squad, lasts 6 s, 12 s apart (6 on Unfair since 2026-12-24, `assaultrest`); chargers' attack distance 6.
   - **Fall back:** 10 s.
   - **Search:** given up after 60 s.
   - **Suppression:** 5 s after the last sighting.
@@ -181,7 +181,7 @@ All are wholly inside `#ifdef FRONTLINE_NATIVE`, and the AI's run only with `Nat
   - **Hiding:** stepping back out of sight (`92:SDOWN+8`) brings flushes, suppression and searches.
 - **Through the menus:** `FRONTLINE_WARP_AT=<s>:<stage>` reboots in place mid-run, as the app's level start does.
 - **Every stage:** warp to each with an empty `FRONTLINE_NAV_CACHE` folder and check for the "built in" line and a run that keeps going.
-- **Unfair** is a poor profile for checking tactics: it biases the scripts to charge 73–100% of the time, and the headless player dies every 25 s or so.
+- **Unfair** is a poor profile for checking tactics: until 2026-12-24 it biased the scripts to charge 73–100% of the time, and the headless player dies every 25 s or so.
 - **In zsh**, `$st:hard` and `$IN:q4…` are mangled by modifiers (`:h`, `:q`). Write `"${st}:hard"`, and run sets of headless jobs from a bash script.
 - **The user tests everything in the app and on devices.** Headless runs only prove what the trace shows.
 

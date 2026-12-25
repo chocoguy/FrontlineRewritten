@@ -145,7 +145,6 @@ const float kFallBackHold = 10.0f; // s a squad keeps falling back
 const float kAssaultHold = 6.0f;   // s a squad keeps assaulting
 const float kForget = 60.0f;       // s after the last sighting a search gives up
 const float kAssaultRange = 25.0f; // assault only on a player this close
-const float kAssaultRest = 12.0f;  // s after an assault before the next
 
 const char* const kStateNames[] = {"unaware", "alerted", "engage", "assault", "fall back", "search"};
 const char* const kJobNames[] = {"none", "hold", "overwatch", "bound", "flank", "assault", "fall back", "search"};
@@ -712,7 +711,7 @@ void Decide(int q, Squad& squad, float now, CAIObject* player, bool anyFighting)
     bool flushed = squad.flushedAt > 0.0f && now - squad.flushedAt < kFlushedFor;
     bool pressed = now - s_pressedAt < kPressedFor;
     if (g_profile.assault && Led(squad) && squad.state != SQUAD_ASSAULT && (pressed || flushed) && squad.count >= 2 &&
-        squad.seeing > 0 && now - squad.assaultEnded >= kAssaultRest &&
+        squad.seeing > 0 && now - squad.assaultEnded >= g_profile.assaultRest &&
         DistanceXY(squad.center, ToVec(player->m_position)) < kAssaultRange) {
         SetState(q, squad, SQUAD_ASSAULT, now);
         return;
@@ -1069,16 +1068,6 @@ void Suppress(int q, Squad& squad, CAIObject* player) {
         squad.nextHold = now + kHoldRest;
         SpeechOrder(LeaderOf(squad), SAY_HOLD, "suppressing");
     }
-}
-
-int LogicState(CAIObject* ai) {
-    BSObject* script = ScriptOf(ai);
-    return script != NULL ? (int)script->m_threads[0].m_state : -1;
-}
-
-u32* RoamerWords(const State* s) {
-    BSObject* script = s->roamer ? ScriptOf(s->ai) : NULL;
-    return script != NULL && script->m_gameObject != NULL ? (u32*)script->m_gameObject->GetScriptData() : NULL;
 }
 
 // Whether the thread's state (or a parent) has a handler for the event.

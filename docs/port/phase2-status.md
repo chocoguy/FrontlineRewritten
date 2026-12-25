@@ -404,9 +404,19 @@ So the GX layer records each frame's draws, and the display draws them again wit
 **Unfair AI** (2026-10-31; not yet playtested). A toggle on the setup screen's Enemies section (Rewritten only, `FRONTLINE_UNFAIR_AI=1` headless). On Hard, `NativeAILevelStart` picks a fourth profile, "unfair", instead of "hard"; Easy and Medium are unchanged.
 - **Perfect aim:** `NativeAIAdjustAim` puts the aim point on the target's current position plus the original's aim height and full lead, so the aim springs' lag and error drop out. Every soldier aims accurately (no attack tokens or misses), the aim error never restarts, and enemy shots leave without the weapon's spread (`NativeAIPerfectShot` in `CWeapon::FireBullet`). Shots are still limited to about 10 degrees off the gun barrel, as in the original.
 - **Awareness:** three times each enemy's sight range and hearing radius; reaction delays x0.1; a "player right there" radius of 15; every perception registration polled at once; callouts reach squadmates within 80 units after 0.2 s; and a hidden player's position stays known (aim and `m_lastSeenPosition` follow the player behind cover, although `m_targetVisible` stays honest, so the scripts still know they can't see them).
-- **Aggression:** 4 flankers, double the advance weight in cover scoring, a grenade every 3 s, a 0.1 s grenade warning, and a fourth script-bias column (charge roll x0.4, which turns 30/50/80% into about 73/100/100%; out-of-sight wait x0.2; off-cover and off-charge timers x0.2 and x0.1; fire bursts x2; waits behind cover x0.2).
+- **Aggression:** 4 flankers, double the advance weight in cover scoring, a grenade every 3 s, a 0.1 s grenade warning, and a fourth script-bias column (the charge roll as in the original, 30/50/80%, since 2026-12-24; it was x0.4, about 73/100/100%; out-of-sight wait x0.2; off-cover and off-charge timers x0.2 and x0.1; fire bursts x2; waits behind cover x0.2).
 - **Rapid punches** (2026-11-02): an enemy within 2.2 of the player strikes every 0.35 s for 10 (20 from behind), holding its gun fire while it does. It's the Fist Fighters mod's melee; see [phase4-status.md](phase4-status.md#fist-fighters-enemy-fists-2026-11-02).
 - **Three times the health:** enemy soldiers take a third of each hit's damage (at least 1) from bullets (`HandleBulletCollision`, before the one-shot-kill cheat), explosions and melee impacts (`NativeAIDamageTaken`). The scripts keep their own health numbers, so this is the robust way to triple it. Tanks and other vehicles are unchanged.
+- **Harder for a mouse** (2026-12-24, the user's request; unplayed by the user). Unfair was easy with mouse and keyboard, so on Unfair only:
+  - **Head shots** do 1.5 times a body shot's damage, not 3 (`headShot` in `kProfiles`, `NativeAIHeadShotScale`). Three times a third was a whole body shot again, and at least half of the 1,381 enemies have 10 health or less, so one M1 Garand head shot killed them.
+  - **Charging:** the charge roll is the original's again, so soldiers hold cover, flank and suppress more instead of running into the sights. Squads rush together 6 s after their last assault, not 12 (`assaultRest`).
+  - **Enemy bullets** do twice Hard's damage to the player (`damageDealt`, `NativeAIDamageDealt`, in `CPlayerObject::HandleBulletCollision`): a Kar98k 24, an MP-40 10. Only soldiers' bullets count: D-Day's beach guns, which no soldier fires, keep theirs.
+  - **Health** comes back after 10 s without a hit, at 12.5 a second ([regen-health-plan.md](regen-health-plan.md)).
+  - **No flinching:** a hit doesn't stop an enemy who has a target. `SoldierA_Roamer` enters its hit reaction (logic state 64) only if its instance word 10 is set; it sets it once, at its start, and reads it only for that. `SyncFlinch` (`Aim.cpp`) keeps it 0 while the soldier has a target. Without one it stays 1, since the reaction is what wakes him. 1,302 of the 1,381 enemies have that script or derive from it (`DerivesFrom`), whatever their class is called.
+    - `SoldierA_Balcony` (43 enemies) has a hit handler of its own that always reacts, so a bullet that doesn't kill him is taken off his health natively (`NativeAIShrugsOff`). An explosion still stops him.
+    - The other 79 (vehicles, the pub, Sturmgeist, D-Day's MMG crews) keep their own scripts' reactions.
+    - **Checked** with a temporary build that hit every fighting enemy for 1 every 2 s, on 1_3, 2_1, 2_2, 5_1, 5_2 and 5_4 for 60 s: 78 hit reactions with `flinch=1`, 1 with `flinch=0`, a balcony soldier, fixed since and checked on 1_3 and three more.
+  - `FRONTLINE_AI_TUNE` names: `headshot`, `damagedealt`, `flinch`, `assaultrest`. `FRONTLINE_AI_TRACE=1` now also shows enemies' logic state changes.
 
 **Testing:**
 - `FRONTLINE_AI=off|easy|medium|hard|unfair` (off, or a profile whatever the difficulty), `FRONTLINE_AI_TUNE=lead=1,tokens=4` (profile settings by name), `FRONTLINE_AI_TRACE=1` (a line per decision on stderr, and the line tests a second).
@@ -1365,7 +1375,7 @@ The final design, with the user's decisions, is [squad-ai-plan.md](squad-ai-plan
   - **Soldier table:** "suppr." in the Sees column.
 - **Trace:** orders (`bound: to cover N, D away`), arrivals, give-ups, call-offs, ordered cover taken, suppression, each position search with why covers were left out, and each engaged squad's line ending in why no bound was sent.
 - **Tunes:** `boundhold`, `maxbounders`, `boundneedscover`, `suppressors`.
-- **Headless test stages:** 2_2 and 5_1 reach a fight at about 60 s from `FRONTLINE_WARP` (1_1's opening fight doesn't always come). Unfair is a poor profile for checking cover tactics: it biases the scripts to charge 73–100% of the time.
+- **Headless test stages:** 2_2 and 5_1 reach a fight at about 60 s from `FRONTLINE_WARP` (1_1's opening fight doesn't always come). Unfair was a poor profile for checking cover tactics: until 2026-12-24 it biased the scripts to charge 73–100% of the time.
 - **Checked**, 2_2 for 220 s walking into the fight, release:
   - **Hard:** flanks of 7–43 sent round the side, arriving in 4–11 s; one gave up. Bounds of 10 and 30. Suppression: 13 enemy shots at the hidden player's last spot (against 202 while seen and 22 while hidden).
   - **Medium:** 2 bounds, 3 flanks, 10 suppressing shots, ordered cover handed over 26 times.
@@ -2057,6 +2067,7 @@ The user put the rest, including giving lines to specific soldiers stage by stag
   - frame dumps: the subtitle fades with the screen and is gone after the restart;
   - the ten test programs and `tools/smoke.py`.
 - **Not heard by the user yet.**
+- **22 more phrases (2026-12-24),** written by the user: the nearest German recording plays under the user's own subtitle. Checked headless: every new recording's sample and subtitle, ten random deaths, all the banks in one stage, the ten test programs and `tools/smoke.py`.
 
 **GP23 (2026-12-24): walking while aiming.** Aiming no longer roots the player in single player: he walks at half pace instead of leaning. The design and what was measured are in [iron-sights-plan.md](iron-sights-plan.md#walking-while-aiming-gp23).
 - **Found on the way:** `FRONTLINE_INPUT`'s `@FORWARD`, `@BACK` and `@LEFT` turned the mouse instead of pressing the keys, since the script's mouse codes shared their numbers. Fixed in `pad.cpp`; the app was never affected.

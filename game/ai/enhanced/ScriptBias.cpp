@@ -42,7 +42,7 @@ struct Site {
 
 const Site kSites[] = {
     // Logic thread
-    {"SoldierA_Roamer", 0, 0x030B, kChance, 1, 100, {1.0f, 0.85f, 0.7f, 0.4f},
+    {"SoldierA_Roamer", 0, 0x030B, kChance, 1, 100, {1.0f, 0.85f, 0.7f, 1.0f},
      "charge chance (30/50/80% by aggression; entering an attack, or from cover with the target out of sight)"},
     {"SoldierA_Roamer", 0, 0x0328, kChance, 0, 99, {1.25f, 1.5f, 1.75f, 2.25f},
      "stays put when a grenade lands by a squadmate (10/25/40%; otherwise runs)"},
@@ -196,6 +196,16 @@ bool CallSite(const char** cls, int* thread, int* word) {
     *thread = c.thread;
     *word = c.word;
     return true;
+}
+
+bool DerivesFrom(BSClass_struct* c, const char* name) {
+    for (int depth = 0; c != NULL && depth < 8; depth++) {
+        if (strcasecmp(c->m_name, name) == 0) {
+            return true;
+        }
+        c = BaseOf(c);
+    }
+    return false;
 }
 
 void ResetScriptBias() { memset(s_cache, 0, sizeof(s_cache)); }

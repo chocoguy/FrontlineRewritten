@@ -55,6 +55,7 @@
 #include "core/GameConfig.h"
 #include "player/RegenHealth.h"
 #include "ai/ShotTrace.h"
+#include "ai/enhanced/EnhancedAI.h"
 #include "ui/HitMarkers.h"
 #include "weapons/IronSights.h"
 #include "frontline/mods.h"
@@ -1456,6 +1457,10 @@ void CPlayerObject::HandleBulletCollision(CBullet* bullet, const CCollision& cls
         }
         // Rewritten's hit markers (with the compass hidden).
         NativeHitFromTravel(this, firedBy, dir);
+        // Rewritten's Unfair AI: enemy soldiers' bullets do more.
+        if (NativeAIOn() && projectile != NULL) {
+            event->m_damage = NativeAIDamageDealt(firedBy, event->m_damage);
+        }
         if (g_cheats.m_invincible) {
             event->m_damage = 0;
         } else if (g_cheats.field_0xE) {

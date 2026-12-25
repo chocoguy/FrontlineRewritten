@@ -257,6 +257,20 @@ static void TraceLipSync(const char* kind) {
     }
 }
 
+// A sample's subtitle, or the text a death taunt has instead of it (always shown).
+static void ShowSubtitle(const char* text, bool optional, unsigned color) {
+    if (const char* own = NativeDeathTauntSubtitle()) {
+        text = own;
+        optional = false;
+    }
+    if (frontline::speech::Tracing()) {
+        fprintf(stderr, "[speech] subtitle (%s, color %u): %s\n", optional ? "optional" : "always", color, text);
+    }
+    if (strlen(text) != 0 && (!optional || (g_Shell.field_0x218 & SHELL_SUBTITLES))) {
+        subtitles::Show(text);
+    }
+}
+
 // Sound user data: face animations and subtitles, in chunks.
 static void _userdata_client(SNDUSERDATACBINFO* info) {
     u8* data = (u8*)info->m_data;
@@ -289,12 +303,7 @@ static void _userdata_client(SNDUSERDATACBINFO* info) {
             u32 optional = Swap32(((u32*)chunk)[2]);
             u32 color = Swap32(((u32*)chunk)[3]);
             const char* text = (const char*)(chunk + 0x10);
-            if (frontline::speech::Tracing()) {
-                fprintf(stderr, "[speech] subtitle (%s, color %u): %s\n", optional ? "optional" : "always", color, text);
-            }
-            if (strlen(text) != 0 && (optional == 0 || (g_Shell.field_0x218 & SHELL_SUBTITLES))) {
-                subtitles::Show(text);
-            }
+            ShowSubtitle(text, optional != 0, color);
             break;
         }
         case 'LUMS': {
@@ -305,13 +314,7 @@ static void _userdata_client(SNDUSERDATACBINFO* info) {
             u32 language = g_Shell.Get_LanguageSubtitleIndex();
             if (language < multi.m_count) {
                 const char* text = strings + multi.m_offsets[language];
-                if (frontline::speech::Tracing()) {
-                    fprintf(stderr, "[speech] subtitle (%s, color %u): %s\n", multi.m_optional ? "optional" : "always",
-                            (unsigned)multi.m_color, text);
-                }
-                if (strlen(text) != 0 && (multi.m_optional == 0 || (g_Shell.field_0x218 & SHELL_SUBTITLES))) {
-                    subtitles::Show(text);
-                }
+                ShowSubtitle(text, multi.m_optional != 0, (unsigned)multi.m_color);
             }
             return;
         }

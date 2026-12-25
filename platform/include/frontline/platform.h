@@ -114,7 +114,8 @@ void SetSaveChangeCallback(SaveChangeCallback callback);
 //     (platform/src/render/effect_looks.h); on unless turned off.
 //     FRONTLINE_EFFECTS=original|realistic overrides it.
 //   Unfair AI: Hard's enemies aim perfectly, sense everything, press the
-//     attack and take a third of the damage (game/native/ai/)
+//     attack, hit twice as hard, don't flinch and take a third of the damage
+//     (game/ai/enhanced/), and health comes back more slowly
 //   time of day: which version of each stage plays, where a stage has one
 //     (a level overlay variant, content/levels/<m>_<s>.night.json); the
 //     level editor changes it while the game runs.

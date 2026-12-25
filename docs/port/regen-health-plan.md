@@ -20,6 +20,7 @@ In Rewritten, health comes back on its own: after a few seconds without damage i
 | Easy | 3.5 | 50 | 2 s |
 | Medium | 5.0 | 35 | 2.9 s |
 | Hard | 6.5 | 25 | 4 s |
+| Unfair (Hard with Unfair AI, since 2026-12-24) | 10.0 | 12.5 | 8 s |
 
 Every single-player stage's maximum health is 100. Any hit restarts the delay, so under steady fire the refill never begins.
 

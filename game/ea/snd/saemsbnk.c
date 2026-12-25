@@ -34,6 +34,7 @@ static inline int AEMS_clampdist(int v) {
 
 // Rewritten: the last patch a bank player started (see aems.h).
 SNDAEMSNATIVEPLAY SNDAEMS_NativeLastPlay;
+int SNDAEMS_NativeStarting;
 
 // Rewritten: the patch an event is to play (see aems.h).
 static int s_patchHandle = -1;
@@ -90,7 +91,9 @@ void SNDAEMSI_updateplayerbank(AEMSCOMPDYNAMICPLAYER* d) {
                     d->entry = (d->entry & ~0x3FFF) | s_patch;
                     s_patchHandle = -1;
                 }
+                SNDAEMS_NativeStarting = bank->bankId;
                 d->handle = SNDBANK_play(bank->rt->sfxBank, d->entry & 0x3FFF, &opts);
+                SNDAEMS_NativeStarting = 0;
                 if (SNDAEMS_NativeLastPlay.watch == 0 || SNDAEMS_NativeLastPlay.watch == bank->bankId) {
                 SNDAEMS_NativeLastPlay.bankId = bank->bankId;
                 SNDAEMS_NativeLastPlay.patch = d->entry & 0x3FFF;

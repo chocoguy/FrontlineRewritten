@@ -576,7 +576,9 @@ void CSoldierObject::HandleBulletCollision(CBullet* bullet, const CCollision& cl
                         scale = m_helmetHitScale;
                     }
                 }
-                event->m_damage = scale * (3.0f * event->m_damage);
+                // Rewritten's Unfair AI: a head shot counts for less.
+                float head = NativeAIOn() ? NativeAIHeadShotScale(this) : 3.0f;
+                event->m_damage = scale * (head * event->m_damage);
             }
         } else {
             event->m_damage = 0.5f * event->m_damage;
@@ -601,7 +603,10 @@ void CSoldierObject::HandleBulletCollision(CBullet* bullet, const CCollision& cl
             event->m_damage = 0;
         }
     }
-    BSObjectTriggerEvent(m_pScriptObject, 0x2B, event, NULL, false);
+    // Rewritten's Unfair AI: enemies on balconies don't stop when hit.
+    if (!NativeAIOn() || !NativeAIShrugsOff(this, event->m_damage)) {
+        BSObjectTriggerEvent(m_pScriptObject, 0x2B, event, NULL, false);
+    }
     if (firedBy != NULL && firedBy->AsPlayerObject() != NULL &&
         m_pScriptObject->m_trigger->m_data->m_team == 2 && event->m_burstHit < 2) {
         g_Shell.Set_hits(1, false);
