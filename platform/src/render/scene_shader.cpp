@@ -17,6 +17,9 @@ constant uint kFog [[function_constant(4)]];      // GXSetFog's type
 constant bool kCorrected [[function_constant(5)]];  // the lighting (objects), else the original's
 constant bool kSkinned [[function_constant(6)]];
 constant bool kIds [[function_constant(7)]];  // (the motion) with the things' ids
+constant bool kShine [[function_constant(9)]];  // it mirrors what's around it, as the rays found it
+constant bool kAround [[function_constant(10)]];  // the same, by what is all around it
+constant bool kRays [[function_constant(8)]];  // (what's lit) the rays say which lights reach it
 constant bool kRigid = !kSkinned;
 constant bool kUnlit = !kLit;
 constant bool kLitOriginal = kLit && !kCorrected;
@@ -63,7 +66,7 @@ struct Vertex {
 };
 
 struct Light {
-    float4 color, pos, dir, a, k;
+    float4 color, pos, dir, a, k;  // (the fourths: which it is of the rays', of the place; how far it reaches)
 };
 
 struct Lights {
@@ -76,6 +79,8 @@ struct Material {
     sampler s;
     uint textured;
     uint bright;
+    texture2d<float> mask;  // (what shines) how much of it does where
+    float share, rim, blur, cover;
 };
 
 struct Uniforms {
@@ -173,7 +178,7 @@ static float3 Fogged(float3 color, float depth, float4 fog, float4 fogColor) {
 }
 
 // The material's texture times the lit color, the alpha test, and the fog.
-static float4 Shaded(const device Material& m, float2 st, float4 ras, float depth, float4 fog, float4 fogColor) {
+static float4 Unfogged(const device Material& m, float2 st, float4 ras) {
     float4 color = m.textured != 0 ? saturate(Sample(m, st) * ras) : float4(ras.rgb * 0.5, ras.a);
     if (!kBlended) {
         const float a = color.a * 255.0;
@@ -185,32 +190,21 @@ static float4 Shaded(const device Material& m, float2 st, float4 ras, float dept
             discard_fragment();
         }
     }
+    return color;
+}
+
+static float4 Shaded(const device Material& m, float2 st, float4 ras, float depth, float4 fog, float4 fogColor) {
+    float4 color = Unfogged(m, st, ras);
     color.rgb = Fogged(color.rgb, depth, fog, fogColor);
     return color;
 }
 
-fragment float4 world_fragment(Out in [[stage_in]], constant Uniforms& u [[buffer(2)]],
-                               const device Material* materials [[buffer(4)]],
-                               const device Lights* lights [[buffer(5)]]) {
-    float4 ras = in.color;
-    if (kLit) {
-        // The baked color, plus the lights near the chunk.
-        const float len = length(in.nrm);
-        const float3 nrm = len > 0.0 ? in.nrm * (in.nrmLength / len) : in.nrm;
-        const device Lights& set = lights[in.record >> 16];
-        for (uint l = 0; l < set.count; l++) {
-            const Light light = set.lights[l];
-            float3 dir = light.pos.xyz - in.eye;
-            const float dist2 = dot(dir, dir), dist = sqrt(dist2);
-            dir *= dist > 0.0 ? 1.0 / dist : 0.0;
-            const float cosine = max(dot(dir, light.dir.xyz), 0.0);
-            const float angle = light.a.x + light.a.y * cosine + light.a.z * cosine * cosine;
-            const float distance = light.k.x + light.k.y * dist + light.k.z * dist2;
-            ras += max(angle, 0.0) / (distance != 0.0 ? distance : 1.0) * max(dot(dir, nrm), 0.0) * light.color;
-        }
-        ras = saturate(ras);
-    }
-    return Shaded(materials[in.record & 0xFFFFu], in.st, ras, in.pos.z, u.fog, u.fogColor);
+// The way water mirrors (water_shader.cpp, rays_shader.cpp), seen along -`toEye`. `spread`: how much its slopes differ
+// within a pixel. (The level's space, z up.)
+static float3 WaterMirrors(float3 toEye, float3 n, float spread) {
+    float3 back = reflect(-toEye, n);
+    back.z = max(abs(back.z), 0.02) + spread * 0.35;
+    return normalize(back);
 }
 
 // Only where it's solid, for its depth (the key light's view).
@@ -312,7 +306,7 @@ struct Object {
 };
 
 struct Record {
-    uint object, material, blended;
+    uint object, material, blended, around;
 };
 constant uint kRecordVertexColors = 1u << 16;
 constant uint kRecordBlended = 1u << 17;
@@ -320,8 +314,9 @@ constant uint kRecordBlended = 1u << 17;
 struct ObjectUniforms {
     float4 fog;
     float4 fogColor;
-    uint numPoints, pad0, pad1, pad2;
+    uint numPoints, inHand, pad1, pad2;
     float4 points[16][2];
+    float4 view[3];
 };
 
 struct Transform {
@@ -399,59 +394,6 @@ vertex ObjectOut object_vertex(uint vid [[vertex_id]], uint iid [[instance_id]],
         }
     }
     return o;
-}
-
-// The game's lights: up to three from the level (or, under the original
-// lighting, the strongest near light for one of them), which corrected
-// lighting takes as directions and the original as places, and corrected
-// lighting's point lights.
-static float4 ObjectLit(const device Object& object, float3 eye, float3 nrm, constant ObjectUniforms& u) {
-    float4 accum = object.ambient;
-    for (uint l = 0; l < object.numLights; l++) {
-        const float3 to = object.lightDir[l].xyz;
-        float3 dir;
-        if (kCorrected) {
-            dir = normalize(to);
-        } else {
-            dir = to - eye;
-            const float dist = length(dir);
-            dir *= dist > 0.0 ? 1.0 / dist : 0.0;
-        }
-        accum += object.lightColor[l] * max(dot(dir, nrm), 0.0);
-    }
-    if (kCorrected) {
-        for (uint p = 0; p < u.numPoints; p++) {
-            const float4 at = u.points[p][0];
-            const float3 d = at.xyz - eye;
-            const float dist2 = dot(d, d);
-            const float weight = 1.0 - dist2 / (at.w * at.w);
-            if (weight > 0.0 && dist2 > 0.0) {
-                accum.rgb += u.points[p][1].rgb * (weight * max(dot(d * rsqrt(dist2), nrm), 0.0));
-            }
-        }
-    }
-    float4 color = object.material * saturate(accum);
-    if (kCorrected) {
-        color.a = object.material.a;  // fading evenly, not lit
-    }
-    return color;
-}
-
-fragment float4 object_fragment(ObjectOut in [[stage_in]], constant ObjectUniforms& u [[buffer(2)]],
-                                const device Record* records [[buffer(3)]],
-                                const device Material* materials [[buffer(4)]],
-                                const device Object* objects [[buffer(5)]]) {
-    const Record record = records[uint(in.record + 0.5)];
-    float4 ras;
-    if (kLit) {
-        // The normal interpolated, at the length the original lighting had it.
-        const float len = length(in.nrm);
-        const float3 nrm = len > 0.0 ? in.nrm * ((kCorrected ? 1.0 : in.nrmLength) / len) : in.nrm;
-        ras = ObjectLit(objects[record.object], in.eye, nrm, u);
-    } else {
-        ras = in.color;
-    }
-    return Shaded(materials[record.material & 0xFFFFu], in.st, ras, in.pos.z, u.fog, u.fogColor);
 }
 
 fragment void object_solid(ObjectOut in [[stage_in]], const device Record* records [[buffer(3)]],
@@ -849,6 +791,232 @@ fragment float4 movie_fragment(FlatOut in [[stage_in]], constant FlatUniforms& u
     const float3 tint = (float3(rg.r, gb.r + rg.g, gb.g) - 0.5) * 2.0;
     return float4(Fogged(saturate(bright.sample(s, in.st).r + tint), in.pos.z, u.fog, u.fogColor), 1.0);
 }
+)msl";
+
+// What's lit, which may ask the rays' answers (rays_shader.cpp, compiled between the
+// two) whether a light reaches it.
+const char kSurfaceShaderSource[] = R"msl(
+// How what shines lies, for the rays (rays.h ShinePass): the way it mirrors, in eye
+// space, as two numbers; how much that turns from a pixel to the next, as it does on what's
+// round; and 1, and half of how blurred. How
+// far ahead it is, and how much of the light it mirrors.
+struct ShineLies {
+    float4 way [[color(0)]];
+    float2 ahead [[color(1)]];
+};
+
+static ShineLies LiesAt(float3 eye, float3 n, const device Material& m) {
+    const float3 toEye = -normalize(eye);
+    n = dot(n, toEye) < 0.0 ? -n : n;
+    const float3 way = reflect(-toEye, n);
+    // (An octahedron's faces laid flat.)
+    float2 flat = way.xy / (abs(way.x) + abs(way.y) + abs(way.z));
+    flat = way.z >= 0.0 ? flat : (1.0 - abs(flat.yx)) * select(float2(-1.0), float2(1.0), flat >= 0.0);
+    const float share = mix(m.share, m.rim, pow(1.0 - saturate(dot(n, toEye)), 5.0));
+    const float turns = min(max(length(dfdx(way)), length(dfdy(way))), 0.5);
+    return {float4(flat, turns, 1.0 + min(m.blur, 0.99) * 0.5), float2(-eye.z, share)};
+}
+
+fragment ShineLies world_lies(Out in [[stage_in]], const device Material* materials [[buffer(4)]]) {
+    const device Material& m = materials[in.record & 0xFFFFu];
+    if (m.texture.sample(m.s, in.st).a * in.color.a <= (kBlended ? 0.02 : 160.5 / 255.0)) {
+        discard_fragment();
+    }
+    // (Panes and plates are flat, whatever the corners' normals say.)
+    return LiesAt(in.eye, normalize(cross(dfdx(in.eye), dfdy(in.eye))), m);
+}
+
+fragment ShineLies object_lies(ObjectOut in [[stage_in]], const device Record* records [[buffer(3)]],
+                               const device Material* materials [[buffer(4)]]) {
+    const device Material& m = materials[records[uint(in.record + 0.5)].material & 0xFFFFu];
+    if (m.texture.sample(m.s, in.st).a <= 160.5 / 255.0) {
+        discard_fragment();
+    }
+    return LiesAt(in.eye, normalize(in.nrm), m);
+}
+
+// Lays the light it mirrors over a pixel's color. `share`: how much of it.
+static float4 Laid(float4 color, float3 light, float share, float cover) {
+    // (What's seen through stays so, but for what it mirrors.)
+    const float alpha = kBlended ? color.a + share * (1.0 - color.a) : 1.0;
+    const float3 sum = color.rgb * color.rgb * (kBlended ? color.a : 1.0) * (1.0 - share * cover) + light * share;
+    return float4(sqrt(saturate(sum / max(alpha, 1e-3))), kBlended ? alpha : color.a);
+}
+
+// The same for the weapon in hand and what's small, which mirror what's around them
+// (rays_around) by the way each pixel faces. At the picture's own size: an edge that's
+// rounded off within a few pixels mirrors half the room, lamps and all, so it takes what
+// all of that comes to, never one point of it.
+static float4 ShoneAround(float4 color, const device Material& m, float2 st, float3 eye, float3 n,
+                          constant ObjectUniforms& u, texturecube_array<float> around, uint which) {
+    constexpr sampler s(filter::linear, mip_filter::linear);
+    const float3 toEye = -normalize(eye);
+    n = normalize(n);
+    n = dot(n, toEye) < 0.0 ? -n : n;
+    const float share = mix(m.share, m.rim, pow(1.0 - saturate(dot(n, toEye)), 5.0)) * m.mask.sample(m.s, st).r;
+    const float3 to = reflect(-toEye, n), way = u.view[0].xyz * to.x + u.view[1].xyz * to.y + u.view[2].xyz * to.z;
+    float3 far = dfdx(way), near = dfdy(way);
+    if (dot(far, far) < dot(near, near)) {
+        const float3 other = far;
+        far = near;
+        near = other;
+    }
+    // (An edge turns one way only: looks along that, and stays sharp along the edge.)
+    constexpr float kMost = 8.0;
+    const float most = min(length(far), 1.0), texel = 2.0 / float(around.get_width());
+    const float wide = max3(m.blur * 0.25, length(near) * 0.5, most / kMost), looks = clamp(ceil(most / wide), 1.0, kMost);
+    const float smaller = log2(max(wide / texel, 1.0));
+    far *= most / max(length(far), 1e-6);
+    float3 light = 0.0;
+    for (float i = 0.5; i < looks; i += 1.0) {
+        light += around.sample(s, way + far * (i / looks - 0.5), (which & 0xFFFFu) - 1, level(smaller)).rgb;
+    }
+    return Laid(color, light / looks, share * float(which >> 16) / 255.0, m.cover);
+}
+
+// Lays what a pixel mirrors over its color, as light: `colors` and `shows` are the rays'
+// answers (rays_shine).
+static float4 Shone(float4 color, const device Material& m, float2 st, float2 pixel, texture2d<float> colors,
+                    texture2d<float> shows) {
+    constexpr sampler s(filter::linear, mip_filter::linear, address::clamp_to_edge);
+    const float2 at = pixel * 0.5 / float2(colors.get_width(), colors.get_height());
+    // (At an edge some of the places around weren't seen. Farther out, some were.)
+    float least = 0.0;
+    float4 there = shows.sample(s, at, level(0.0));
+    while (there.x < 0.05 && least < 3.0) {
+        least += 1.0;
+        there = shows.sample(s, at, level(least));
+    }
+    if (there.x < 0.001) {
+        return color;
+    }
+    there /= there.x;
+    const float4 light = colors.sample(s, at, level(max(least, there.y)));
+    return Laid(color, light.rgb / max(light.a, 1e-3), m.mask.sample(m.s, st).r * saturate(there.z), m.cover);
+}
+
+fragment float4 world_fragment(Out in [[stage_in]], constant Uniforms& u [[buffer(2)]],
+                               const device Material* materials [[buffer(4)]],
+                               const device Lights* lights [[buffer(5)]],
+                               texture2d<uint> places [[texture(0), function_constant(kRays)]],
+                                texture2d<float> mirrored [[texture(1), function_constant(kShine)]],
+                                texture2d<float> mirrors [[texture(2), function_constant(kShine)]]) {
+    float4 ras = in.color;
+    if (kLit) {
+        // The baked color, plus the lights near the chunk.
+        const float len = length(in.nrm);
+        const float3 nrm = len > 0.0 ? in.nrm * (in.nrmLength / len) : in.nrm;
+        LightsSeen seen;
+        if (kRays) {
+            seen = SeenFrom(places, in.pos.xy, -in.eye.z);
+        }
+        const device Lights& set = lights[in.record >> 16];
+        for (uint l = 0; l < set.count; l++) {
+            const Light light = set.lights[l];
+            float3 dir = light.pos.xyz - in.eye;
+            const float dist2 = dot(dir, dir), dist = sqrt(dist2);
+            dir *= dist > 0.0 ? 1.0 / dist : 0.0;
+            const float cosine = max(dot(dir, light.dir.xyz), 0.0);
+            const float angle = light.a.x + light.a.y * cosine + light.a.z * cosine * cosine;
+            const float distance = light.k.x + light.k.y * dist + light.k.z * dist2;
+            float much = max(angle, 0.0) / (distance != 0.0 ? distance : 1.0) * max(dot(dir, nrm), 0.0);
+            if (kRays && light.pos.w >= 0.0) {
+                // (It ends where the rays do, not wherever the chunk does.)
+                const float far = dist2 / (light.dir.w * light.dir.w), left = saturate(1.0 - far * far);
+                much *= left * left * LightReaches(seen, uint(light.pos.w));
+            }
+            ras += much * light.color;
+        }
+        ras = kRays ? float4(Outshone(in.color.rgb, ras.rgb - in.color.rgb), saturate(ras.a)) : saturate(ras);
+    }
+    const device Material& m = materials[in.record & 0xFFFFu];
+    if (kShine) {
+        const float4 color = Shone(Unfogged(m, in.st, ras), m, in.st, in.pos.xy, mirrored, mirrors);
+        return float4(Fogged(color.rgb, in.pos.z, u.fog, u.fogColor), color.a);
+    }
+    return Shaded(m, in.st, ras, in.pos.z, u.fog, u.fogColor);
+}
+
+// The game's lights: up to three from the level (or, under the original
+// lighting, the strongest near light for one of them), which corrected
+// lighting takes as directions and the original as places, and corrected
+// lighting's point lights.
+static float4 ObjectLit(const device Object& object, float3 eye, float3 nrm, constant ObjectUniforms& u, LightsSeen seen) {
+    float4 accum = object.ambient;
+    for (uint l = 0; l < object.numLights; l++) {
+        const float3 to = object.lightDir[l].xyz;
+        float3 dir;
+        if (kCorrected) {
+            dir = normalize(to);
+        } else {
+            dir = to - eye;
+            const float dist = length(dir);
+            dir *= dist > 0.0 ? 1.0 / dist : 0.0;
+        }
+        accum += object.lightColor[l] * max(dot(dir, nrm), 0.0);
+    }
+    float3 points = 0.0;
+    if (kCorrected) {
+        for (uint p = 0; p < u.numPoints; p++) {
+            const float4 at = u.points[p][0];
+            const float3 d = at.xyz - eye;
+            const float dist2 = dot(d, d);
+            const float weight = 1.0 - dist2 / (at.w * at.w);
+            if (weight > 0.0 && dist2 > 0.0) {
+                const float much = weight * max(dot(d * rsqrt(dist2), nrm), 0.0);
+                if (kRays) {
+                    points += u.points[p][1].rgb * much * LightReaches(seen, p);
+                } else {
+                    accum.rgb += u.points[p][1].rgb * much;
+                }
+            }
+        }
+    }
+    accum = kRays ? float4(Outshone(saturate(accum.rgb), points), saturate(accum.a)) : saturate(accum);
+    float4 color = object.material * accum;
+    if (kCorrected) {
+        color.a = object.material.a;  // fading evenly, not lit
+    }
+    return color;
+}
+
+fragment float4 object_fragment(ObjectOut in [[stage_in]], constant ObjectUniforms& u [[buffer(2)]],
+                                const device Record* records [[buffer(3)]],
+                                const device Material* materials [[buffer(4)]],
+                                const device Object* objects [[buffer(5)]],
+                                const device uint2& hand [[buffer(10), function_constant(kRays)]],
+                                texture2d<uint> places [[texture(0), function_constant(kRays)]],
+                                texture2d<float> mirrored [[texture(1), function_constant(kShine)]],
+                                texture2d<float> mirrors [[texture(2), function_constant(kShine)]],
+                                texturecube_array<float> around [[texture(3), function_constant(kAround)]]) {
+    const Record record = records[uint(in.record + 0.5)];
+    float4 ras;
+    if (kLit) {
+        // The normal interpolated, at the length the original lighting had it.
+        const float len = length(in.nrm);
+        const float3 nrm = len > 0.0 ? in.nrm * ((kCorrected ? 1.0 : in.nrmLength) / len) : in.nrm;
+        LightsSeen seen;
+        if (kRays) {
+            seen = SeenFrom(places, in.pos.xy, -in.eye.z);
+            if (u.inHand != 0) {
+                seen.seen[0] = uint4(hand.x);
+                seen.seen[1] = uint4(hand.y);
+            }
+        }
+        ras = ObjectLit(objects[record.object], in.eye, nrm, u, seen);
+    } else {
+        ras = in.color;
+    }
+    const device Material& m = materials[record.material & 0xFFFFu];
+    if (kShine || kAround) {
+        const float4 plain = Unfogged(m, in.st, ras);
+        const float4 color = kAround ? ShoneAround(plain, m, in.st, in.eye, in.nrm, u, around, record.around)
+                                     : Shone(plain, m, in.st, in.pos.xy, mirrored, mirrors);
+        return float4(Fogged(color.rgb, in.pos.z, u.fog, u.fogColor), color.a);
+    }
+    return Shaded(m, in.st, ras, in.pos.z, u.fog, u.fogColor);
+}
+
 )msl";
 
 }  // namespace frontline::render

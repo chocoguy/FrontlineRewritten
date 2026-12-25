@@ -267,6 +267,8 @@ int main() {
     TestParticles();
     TestCover();
     TestWater();
+    TestShine();
+    TestRays();
     TestEffects();
     TestStickers();
     TestModels();

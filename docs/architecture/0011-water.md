@@ -24,7 +24,7 @@ The disc's water is flat sheets with a still texture that repeats every 10 to 18
 - **By triangle, not by material.** 6_1's sea shares its material with the walls of the underwater scene.
 - **Its time is the game's** (`NativeWaterTick`, from `CScene::Update`), never the frame's ([0005](0005-update-and-drawing.md)). It stops when the game does.
 - **It's drawn after everything solid and before what's blended,** and leaves its depth, so smoke and spray sort against it. (Not where the disc hangs lamps under it: `mirrored`.)
-- **It reflects the sky of [0010](0010-sky.md),** or the fog's color with the original sky. It reflects nothing else.
+- **It reflects the sky of [0010](0010-sky.md),** or the fog's color with the original sky. With ray tracing on it also mirrors what stands around it ([0018](0018-ray-tracing.md)); without, nothing else.
 - **The seam is `NativeWater*`** in `sdk/frontline/scene.h`: which meshes are boats or surf, the time, and when to draw.
 
 ## Writing new code

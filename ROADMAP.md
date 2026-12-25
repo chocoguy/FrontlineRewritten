@@ -47,7 +47,7 @@
 
 ### Graphics
  
-- GR1: Ray tracing on supported Apple Silicon chips
+- ✅ GR1: Ray tracing on supported Apple Silicon chips (Done, a setting, M3 and later: gunfire and explosions cast shadows, and water, glass and metal mirror the level; see docs/port/ray-tracing-plan.md)
 - GR2: MetalFX Frame interpolation for 120hz gameplay
 - GR3: HDR Output
 - GR4: Shadow Maps

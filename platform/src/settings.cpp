@@ -31,6 +31,7 @@ bool g_realisticSky = true;
 bool g_realisticWater = true;
 bool g_realisticEffects = true;
 bool g_flashLights;
+bool g_rayTracing;
 bool g_unfairAI;
 // Degrees across at 4:3; the app's Settings change it while the game runs.
 std::atomic<float> g_fieldOfView{70.0f};
@@ -84,7 +85,7 @@ int CarrotRifleOverride() {
 // FRONTLINE_RESOLUTION, FRONTLINE_WIDESCREEN, FRONTLINE_MSAA,
 // FRONTLINE_DRAW_DISTANCE, FRONTLINE_LIGHTING=original|corrected, FRONTLINE_SHADOWS=off|blob,
 // FRONTLINE_TEXTURE_FILTER=bilinear|bicubic, FRONTLINE_AO=0|1,
-// FRONTLINE_FLASH_LIGHTS=0|1, FRONTLINE_SKY=original|realistic,
+// FRONTLINE_FLASH_LIGHTS=0|1, FRONTLINE_RAYS=0|1, FRONTLINE_SKY=original|realistic,
 // FRONTLINE_WATER=original|realistic, FRONTLINE_EFFECTS=original|realistic,
 // FRONTLINE_UNFAIR_AI=0|1, FRONTLINE_TIME_OF_DAY=original|night, once,
 // over whatever the app set.
@@ -117,6 +118,9 @@ void ApplyOverrides() {
     }
     if (const char* flash = std::getenv("FRONTLINE_FLASH_LIGHTS")) {
         g_flashLights = std::atoi(flash) != 0;
+    }
+    if (const char* rays = std::getenv("FRONTLINE_RAYS")) {
+        g_rayTracing = std::strcmp(rays, "0") != 0;
     }
     if (const char* ao = std::getenv("FRONTLINE_AO")) {
         g_ambientOcclusion = std::strcmp(ao, "0") != 0;
@@ -174,6 +178,7 @@ void frontline::SetRealisticSky(bool on) { g_realisticSky = on; }
 void frontline::SetRealisticWater(bool on) { g_realisticWater = on; }
 void frontline::SetRealisticEffects(bool on) { g_realisticEffects = on; }
 void frontline::SetFlashLights(bool on) { g_flashLights = on; }
+void frontline::SetRayTracing(bool on) { g_rayTracing = on; }
 void frontline::SetUnfairAI(bool on) { g_unfairAI = on; }
 
 void frontline::SetFieldOfView(float degrees) { g_fieldOfView.store(degrees, std::memory_order_relaxed); }
@@ -186,6 +191,8 @@ bool frontline::FastSmoke() { return Settled() && g_fastSmoke; }
 bool frontline::BicubicTextures() { return Settled() && g_bicubicTextures; }
 
 bool frontline::AmbientOcclusion() { return Settled() && g_ambientOcclusion; }
+
+bool frontline::RayTracing() { return Settled() && g_rayTracing && RayTracingSupported(); }
 
 bool frontline::RealisticSky() { return Settled() && g_realisticSky; }
 
@@ -223,11 +230,17 @@ extern "C" float NativeBaseFov(void) {
     return 0.5f * std::fmin(std::fmax(degrees, frontline::kMinFieldOfView), frontline::kMaxFieldOfView);
 }
 
-extern "C" int NativeCorrectedLighting(void) { return Settled() && g_correctedLighting ? 1 : 0; }
+// (Ray tracing needs every light by itself at each pixel, and the flashes' lights
+// to trace to: it has both on.)
+extern "C" int NativeCorrectedLighting(void) {
+    return Settled() && (g_correctedLighting || frontline::RayTracing()) ? 1 : 0;
+}
 
 extern "C" int NativeBlobShadows(void) { return Settled() && g_blobShadows ? 1 : 0; }
 
-extern "C" int NativeFlashLights(void) { return Settled() && g_flashLights ? 1 : 0; }
+extern "C" int NativeFlashLights(void) { return Settled() && (g_flashLights || frontline::RayTracing()) ? 1 : 0; }
+
+extern "C" int NativeRayTracing(void) { return frontline::RayTracing() ? 1 : 0; }
 
 extern "C" int NativeUnfairAI(void) { return Settled() && g_unfairAI ? 1 : 0; }
 

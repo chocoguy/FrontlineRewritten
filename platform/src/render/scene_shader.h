@@ -7,13 +7,20 @@
 namespace frontline::render {
 
 extern const char kSceneShaderSource[];
+extern const char kSurfaceShaderSource[];  // after it and the rays'
 
 // A row of a pass's material table.
 struct SceneMaterial {
     uint64_t texture, sampler;  // GPU resource ids
     uint32_t textured;
     uint32_t bright;  // (what's flat) NATIVE_BRIGHT_*
+    // With ray tracing, what mirrors (shine_file.h): how much of it each place of the
+    // texture has, as a texture's id; the share straight on and glancing, the blur, and
+    // how much of its own color goes for it.
+    uint64_t mask;
+    float share, rim, blur, cover;
 };
+static_assert(sizeof(SceneMaterial) == 48);
 
 // The level: positions in one buffer (3 floats a vertex), the rest in another.
 struct WorldVertex {
@@ -27,8 +34,8 @@ static_assert(sizeof(WorldVertex) == 20);
 
 struct WorldLight {
     float color[4];
-    float pos[4];  // eye space
-    float dir[4];
+    float pos[4];  // eye space; and which it is of the scene's (SceneLightAt)
+    float dir[4];  // and how far it reaches, with ray tracing
     float a[4];
     float k[4];
 };
@@ -127,7 +134,9 @@ struct SceneRecord {
     uint32_t object;
     uint32_t material;   // its row in the low half, kRecord* above
     uint32_t blended;    // added to a vertex's number: its BlendedVertex
+    uint32_t around;     // what's around it, that it mirrors (rays.h MirrorAround), or 0
 };
+static_assert(sizeof(SceneRecord) == 16);
 enum : uint32_t {
     kRecordVertexColors = 1u << 16,  // unlit: the vertices' colors, not the material's
     kRecordBlended = 1u << 17,       // positions and normals from the blended vertices
@@ -135,8 +144,9 @@ enum : uint32_t {
 
 struct ObjectUniforms {
     float fog[4], fogColor[4];
-    uint32_t numPoints, pad[3];
+    uint32_t numPoints, inHand, pad[2];  // (inHand: it's the weapon's)
     float points[16][2][4];  // the scene's point lights: eye-space position and radius; color
+    float view[3][4];        // from the world to the eye
 };
 
 // Buffers.
@@ -235,6 +245,13 @@ enum : uint32_t {
     kMotionLastBlended,
 };
 
+// Which lights reach the weapon in hand (rays.h), and what's seen: a texture.
+constexpr uint32_t kObjectHand = 10, kSurfaceSeen = 0;
+// What shines mirrors (rays.h MirroredInShine): two textures, from
+constexpr uint32_t kSurfaceMirrored = 1;
+// And what's around what's small (rays.h MirroredAround).
+constexpr uint32_t kSurfaceAround = 3;
+
 // Function constants.
 enum : uint32_t {
     kConstantBlended,
@@ -245,6 +262,9 @@ enum : uint32_t {
     kConstantCorrected,
     kConstantSkinned,
     kConstantIds,
+    kConstantRays,
+    kConstantShine,
+    kConstantAround,
 };
 
 }  // namespace frontline::render

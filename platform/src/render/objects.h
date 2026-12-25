@@ -15,6 +15,11 @@ namespace frontline::render {
 // The motion (outputs.h) of what this frame drew solid, once it's all there:
 // draws each thing that moved, by where it and its bones were in the last frame.
 void DrawMotion(const MotionPass& pass);
+// Which of the scene's lights (NativeSceneLights) is in this place in eye space, and
+// its radius and color, which may be over 1; -1 if none is. (The level's come by themselves, NativeWorldLights, but
+// their places are worked out alike, to the last bit.)
+int SceneLightAt(const float pos[3], float* radius, float color[3]);
+
 // The frame is over: it's the last one now.
 void ThingsAreLast();
 // There was no last frame.

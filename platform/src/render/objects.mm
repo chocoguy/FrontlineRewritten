@@ -22,6 +22,7 @@
 #include "os/os_internal.h"
 #include "outputs.h"
 #include "perf.h"
+#include "rays.h"
 #include "scene_gpu.h"
 #include "scene_shader.h"
 #include "stickers_file.h"
@@ -48,6 +49,8 @@ int g_filling[2] = {-1, -1};  // props', characters'
 struct Mesh {
     uint32_t block;
     uint32_t firstVertex, numVertices, firstIndex, numIndices;
+    float low[3], high[3];  // in its own space, or its first vertex's bone's
+    uint8_t bone;
 };
 std::vector<Mesh> g_meshes(1);  // by number; the first is none
 std::unordered_map<uint32_t, uint32_t> g_byList;  // their numbers by their lists' addresses
@@ -62,10 +65,13 @@ struct Queued {
     uint8_t cull;
     bool lit, bicubic;
     bool paint;  // a sticker, which blends among what doesn't
+    bool holes;  // (for the rays) its texture has some
+    enum : uint8_t { kDull, kFlat, kAround } shine;  // it mirrors (rays.h ShinePass, MirrorAround)
 };
 std::vector<Queued> g_queue;
 std::vector<SceneRecord> g_records;
 std::vector<SceneObject> g_objects;
+std::vector<uint64_t> g_ids;            // (NativeObject::id and slot)
 std::vector<uint32_t> g_objectBlended;  // their first blended vertices, or kNone
 std::vector<float> g_transforms;        // 3 x 4 each
 std::vector<short> g_blended;           // BlendedVertex each
@@ -123,6 +129,13 @@ std::vector<Identity> g_identities;  // the pass's objects'
 uint32_t g_viewNumber;                    // the pass's (NoteView)
 bool g_moving;                       // the pass's things are for the motion
 
+// For the rays (rays.h): the pass's objects' places, and what tells one from another
+// and whether it moved.
+std::vector<float> g_places;
+std::vector<uint64_t> g_keys, g_poses;
+std::vector<RayPiece> g_rayPieces;
+bool g_holes, g_shines, g_shinesAround;
+
 uint64_t Hash(uint64_t hash, const void* data, size_t bytes) {
     const uint8_t* p = static_cast<const uint8_t*>(data);
     for (; bytes >= 8; bytes -= 8, p += 8) {
@@ -137,8 +150,7 @@ uint64_t Hash(uint64_t hash, const void* data, size_t bytes) {
     return hash;
 }
 
-uint64_t PoseOf(const NativeObject& o) {
-    uint64_t hash = Hash(0xcbf29ce484222325ull, o.world, 64);
+uint64_t BonesOf(const NativeObject& o, uint64_t hash = 0xcbf29ce484222325ull) {
     if (o.bones != nullptr) {
         hash = Hash(hash, o.bones, (size_t)o.numBones * 48);
     }
@@ -146,6 +158,27 @@ uint64_t PoseOf(const NativeObject& o) {
         hash = Hash(hash, o.blended, (size_t)o.numBlended * 12);
     }
     return hash;
+}
+
+uint64_t PoseOf(const NativeObject& o) { return BonesOf(o, Hash(0xcbf29ce484222325ull, o.world, 64)); }
+
+// Hands the pass's things to the rays.
+void GiveRays() {
+    g_rayPieces.clear();
+    for (size_t i = 0; i < g_queue.size(); i++) {
+        const Queued& q = g_queue[i];
+        const Mesh& m = g_meshes[q.mesh];
+        const Block& b = g_blocks[m.block];
+        const uint32_t material = g_records[i].material;
+        g_rayPieces.push_back({{q.mesh, b.positions, b.vertices, b.indices, m.firstVertex, m.numVertices, m.firstIndex,
+                                m.numIndices},
+                               g_records[i].object,
+                               g_materials[material & 0xFFFFu],
+                               (uint8_t)((q.cull != 0 ? kRayCull : 0) | (q.holes ? kRayHoles : 0)),
+                               (material & kRecordVertexColors) != 0});
+    }
+    AddRayThings({g_part != NATIVE_PART_PROPS, g_part == NATIVE_PART_PROPS && g_blendedPass, &g_objects, &g_transforms,
+                  &g_places, &g_objectBlended, &g_blended, &g_poses, &g_keys, &g_rayPieces});
 }
 
 // Keeps the pass's things for the motion.
@@ -212,14 +245,22 @@ void CheckId(const NativeObject& o) {
 
 bool g_keepReplaced;  // KeepReplacedMeshes
 
+void Clear(Block& b) {
+    LetGoRayMemory(b.positions);
+    LetGoRayMemory(b.vertices);
+    LetGoRayMemory(b.indices);
+    b = {};
+}
+
 void Free(uint32_t number) {
     if (g_keepReplaced) {
         return;
     }
     Mesh& m = g_meshes[number];
     Block& b = g_blocks[m.block];
+    ForgetRayMesh(number);
     if (--b.live == 0 && (int)m.block != g_filling[b.skinned]) {
-        b = {};
+        Clear(b);
     }
     m = {};
     g_freeNumbers.push_back(number);
@@ -246,7 +287,7 @@ uint32_t Add(const void* list, const std::vector<float>* positions, const std::v
     if (filling < 0 || g_blocks[filling].numVertices + numVertices > g_blocks[filling].maxVertices ||
         g_blocks[filling].numIndices + numIndices > g_blocks[filling].maxIndices) {
         if (filling >= 0 && g_blocks[filling].live == 0) {
-            g_blocks[filling] = {};
+            Clear(g_blocks[filling]);
         }
         Block b = {};
         b.skinned = skinned;
@@ -258,6 +299,9 @@ uint32_t Add(const void* list, const std::vector<float>* positions, const std::v
         }
         b.vertices = [device newBufferWithLength:b.maxVertices * sizeof(Vertex) options:MTLResourceStorageModeShared];
         b.indices = [device newBufferWithLength:b.maxIndices * 4 options:MTLResourceStorageModeShared];
+        RayMemory(b.positions);
+        RayMemory(b.vertices);
+        RayMemory(b.indices);
         size_t at = 0;
         while (at < g_blocks.size() && g_blocks[at].vertices != nil) {
             at++;
@@ -269,7 +313,22 @@ uint32_t Add(const void* list, const std::vector<float>* positions, const std::v
         filling = (int)at;
     }
     Block& b = g_blocks[filling];
-    const Mesh mesh = {(uint32_t)filling, b.numVertices, numVertices, b.numIndices, numIndices};
+    Mesh mesh = {(uint32_t)filling, b.numVertices, numVertices, b.numIndices, numIndices};
+    std::fill_n(mesh.low, 3, 1e9f);
+    std::fill_n(mesh.high, 3, -1e9f);
+    for (size_t i = 0; i < vertices.size(); i++) {
+        for (int c = 0; c < 3; c++) {
+            float at;
+            if constexpr (std::is_same_v<Vertex, SkinVertex>) {
+                mesh.bone = vertices[0].bone;
+                at = vertices[i].pos[c] / 16384.0f;
+            } else {
+                at = (*positions)[i * 3 + (size_t)c];
+            }
+            mesh.low[c] = std::min(mesh.low[c], at);
+            mesh.high[c] = std::max(mesh.high[c], at);
+        }
+    }
     if (!skinned) {
         std::memcpy(static_cast<float*>(b.positions.contents) + b.numVertices * 3, positions->data(), numVertices * 12);
     }
@@ -291,6 +350,19 @@ uint32_t Add(const void* list, const std::vector<float>* positions, const std::v
         g_byList[key] = number;
     }
     return number;
+}
+
+// Draws a piece, whose block's vertices are set.
+void DrawPiece(id<MTLRenderCommandEncoder> e, const Mesh& m, uint32_t record) {
+    [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle
+                  indexCount:m.numIndices
+                   indexType:MTLIndexTypeUInt32
+                 indexBuffer:g_blocks[m.block].indices
+           indexBufferOffset:m.firstIndex * 4
+               instanceCount:1
+                  baseVertex:m.firstVertex
+                baseInstance:record];
+    PerfDrew(m.numIndices / 3);
 }
 
 void Encode(id<MTLRenderCommandEncoder> e) {
@@ -319,34 +391,70 @@ void Encode(id<MTLRenderCommandEncoder> e) {
     if (g_part == NATIVE_PART_WEAPON) {
         viewport.zfar = kWeaponDepth;
     }
+    const auto bind = [&](id<MTLRenderCommandEncoder> to) {
+        [to setVertexBuffer:records offset:recordAt atIndex:kObjectRecords];
+        [to setVertexBuffer:objects offset:objectAt atIndex:kObjectObjects];
+        [to setVertexBuffer:transforms offset:transformAt atIndex:kObjectTransforms];
+        [to setVertexBuffer:blended offset:blendedAt atIndex:kObjectBlended];
+        [to setFragmentBytes:&g_uniforms length:sizeof(g_uniforms) atIndex:kObjectUniforms];
+        [to setFragmentBuffer:records offset:recordAt atIndex:kObjectRecords];
+        [to setFragmentBuffer:objects offset:objectAt atIndex:kObjectObjects];
+        [to setFragmentBuffer:materials offset:materialAt atIndex:kObjectMaterials];
+    };
+    // How what mirrors lies, for the rays.
+    id<MTLRenderCommandEncoder> const lies = g_shines ? ShinePass(g_camera) : nil;
+    if (lies != nil) {
+        bind(lies);
+        HalfView(lies, viewport, scissor);
+        [lies setRenderPipelineState:ScenePipeline({.blend = Blend::kReplace, .target = Target::kShine, .lit = true,
+                                                    .corrected = true, .skinned = g_part != NATIVE_PART_PROPS},
+                                                   @"object_vertex", @"object_lies")];
+        for (uint32_t i = 0; i < g_queue.size(); i++) {
+            const Queued& q = g_queue[i];
+            if (q.shine == Queued::kFlat) {
+                const Block& b = g_blocks[g_meshes[q.mesh].block];
+                [lies setVertexBuffer:b.positions offset:0 atIndex:kObjectPositions];
+                [lies setVertexBuffer:b.vertices offset:0 atIndex:kObjectVertices];
+                [lies setCullMode:q.cull != 0 ? MTLCullModeFront : MTLCullModeNone];
+                DrawPiece(lies, g_meshes[q.mesh], i);
+            }
+        }
+        [e setFragmentTexture:MirroredInShine(0) atIndex:kSurfaceMirrored];
+        [e setFragmentTexture:MirroredInShine(1) atIndex:kSurfaceMirrored + 1];
+    }
+    if (g_shinesAround) {
+        [e setFragmentTexture:MirroredAround(g_part == NATIVE_PART_WEAPON) atIndex:kSurfaceAround];
+    }
     [e setViewport:viewport];
     [e setScissorRect:scissor];
-    [e setVertexBuffer:records offset:recordAt atIndex:kObjectRecords];
-    [e setVertexBuffer:objects offset:objectAt atIndex:kObjectObjects];
-    [e setVertexBuffer:transforms offset:transformAt atIndex:kObjectTransforms];
-    [e setVertexBuffer:blended offset:blendedAt atIndex:kObjectBlended];
-    [e setFragmentBytes:&g_uniforms length:sizeof(g_uniforms) atIndex:kObjectUniforms];
-    [e setFragmentBuffer:records offset:recordAt atIndex:kObjectRecords];
-    [e setFragmentBuffer:objects offset:objectAt atIndex:kObjectObjects];
-    [e setFragmentBuffer:materials offset:materialAt atIndex:kObjectMaterials];
+    bind(e);
 
     PipelineKey key;
     key.blend = blends ? Blend::kAlpha : Blend::kTested;
     key.fog = g_fog;
     key.corrected = g_corrected;
     key.skinned = g_part != NATIVE_PART_PROPS;
+    const bool rays = g_corrected && !solid && LightPlaces() != nil;
+    if (rays) {
+        [e setFragmentTexture:LightPlaces() atIndex:kSurfaceSeen];
+        [e setFragmentBuffer:LightsOnHand() offset:0 atIndex:kObjectHand];
+    }
     const Block* block = nullptr;
-    int lit = -1, bicubic = -1, cull = -1, paint = -1;
+    int lit = -1, bicubic = -1, cull = -1, paint = -1, shine = -1;
     for (uint32_t i = 0; i < g_queue.size(); i++) {
         const Queued& q = g_queue[i];
         const Mesh& m = g_meshes[q.mesh];
         if (q.paint && solid) {
             continue;
         }
-        if (q.lit != lit || q.bicubic != bicubic || q.paint != paint) {
+        if (q.lit != lit || q.bicubic != bicubic || q.paint != paint || q.shine != shine) {
             paint = q.paint;
+            shine = q.shine;
+            key.shine = q.shine == Queued::kFlat && lies != nil;
+            key.around = q.shine == Queued::kAround;
             key.blend = blends || q.paint ? Blend::kAlpha : Blend::kTested;
             lit = key.lit = q.lit;
+            key.rays = rays && q.lit;
             bicubic = key.bicubic = q.bicubic;
             if (solid) {  // only its depth; a character's textures have no holes
                 [e setRenderPipelineState:ScenePipeline({.blend = Blend::kTested, .skinned = key.skinned},
@@ -364,15 +472,7 @@ void Encode(id<MTLRenderCommandEncoder> e) {
             [e setVertexBuffer:block->positions offset:0 atIndex:kObjectPositions];
             [e setVertexBuffer:block->vertices offset:0 atIndex:kObjectVertices];
         }
-        [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle
-                      indexCount:m.numIndices
-                       indexType:MTLIndexTypeUInt32
-                     indexBuffer:block->indices
-               indexBufferOffset:m.firstIndex * 4
-                   instanceCount:1
-                      baseVertex:m.firstVertex
-                    baseInstance:i];
-        PerfDrew(m.numIndices / 3);
+        DrawPiece(e, m, i);
     }
 }
 
@@ -479,6 +579,17 @@ void DrawMotion(const MotionPass& pass) {
     }
 }
 
+int SceneLightAt(const float pos[3], float* radius, float color[3]) {
+    for (uint32_t i = 0; i < g_numPoints; i++) {
+        if (std::memcmp(g_points[i][0], pos, 12) == 0) {
+            *radius = g_points[i][0][3];
+            std::memcpy(color, g_points[i][1], 12);
+            return (int)i;
+        }
+    }
+    return -1;
+}
+
 void ForgetThings() {
     g_things[0].Clear();
     g_things[1].Clear();
@@ -503,6 +614,9 @@ void ResetObjects() {
     g_keepReplaced = false;
     g_things[0].Clear();
     g_things[1].Clear();
+    for (Block& b : g_blocks) {
+        Clear(b);
+    }
     g_blocks.clear();
     g_filling[0] = g_filling[1] = -1;
     g_meshes.assign(1, Mesh{});
@@ -575,6 +689,7 @@ extern "C" void NativeObjectsBegin(int part, const float view[3][4], int blended
     g_blendedPass = blended != 0;
     g_corrected = NativeCorrectedLighting() != 0;
     g_queue.clear();
+    g_shines = g_shinesAround = false;
     g_records.clear();
     g_objects.clear();
     g_identities.clear();
@@ -583,17 +698,23 @@ extern "C" void NativeObjectsBegin(int part, const float view[3][4], int blended
     if (g_moving) {
         g_viewNumber = NoteView(view);
     }
+    g_ids.clear();
     g_objectBlended.clear();
     g_transforms.clear();
     g_blended.clear();
     g_materials.clear();
+    g_places.clear();
+    g_keys.clear();
+    g_poses.clear();
     std::memcpy(g_camera, view, sizeof(g_camera));
     std::memset(&g_uniforms, 0, sizeof(g_uniforms));
     std::memcpy(g_uniforms.fog, g_view.fog, sizeof(g_view.fog));
     std::memcpy(g_uniforms.fogColor, g_view.fogColor, sizeof(g_view.fogColor));
+    std::memcpy(g_uniforms.view, view, sizeof(g_uniforms.view));
     g_fog = g_view.fogType;
     if (g_corrected) {
         g_uniforms.numPoints = g_numPoints;
+        g_uniforms.inHand = part == NATIVE_PART_WEAPON ? 1 : 0;
         std::memcpy(g_uniforms.points, g_points, sizeof(g_points));
     }
 }
@@ -630,10 +751,18 @@ extern "C" int NativeObjectAdd(const NativeObject* object) {
     // Its place, or its bones', as the view sees them.
     float seen[3][4];
     Compose(object->world, g_camera, seen);
+    const bool rays = InRayView();
+    if (rays) {
+        g_places.insert(g_places.end(), &seen[0][0], &seen[0][0] + 12);
+        g_keys.push_back((uint64_t)object->id << 32 | object->slot);
+        g_poses.push_back(object->bones != nullptr ? BonesOf(*object) : 0);
+    }
     const size_t at = g_transforms.size();
     o.transform = (uint32_t)(at / 12);
     if (object->bones == nullptr) {
         g_transforms.insert(g_transforms.end(), &seen[0][0], &seen[0][0] + 12);
+    } else if (rays) {  // (its vertices are kept in its own space)
+        g_transforms.insert(g_transforms.end(), &object->bones[0][0][0], &object->bones[0][0][0] + object->numBones * 12);
     } else {
         g_transforms.resize(at + (size_t)object->numBones * 12);
         for (int b = 0; b < object->numBones; b++) {
@@ -645,20 +774,51 @@ extern "C" int NativeObjectAdd(const NativeObject* object) {
         g_blended.insert(g_blended.end(), object->blended[0], object->blended[0] + (size_t)object->numBlended * 6);
     }
     g_objects.push_back(o);
+    g_ids.push_back((uint64_t)object->id << 32 | object->slot);
     return (int)g_objects.size() - 1;
 }
 
 extern "C" void NativeObjectMaterial(const NativeTexture* texture, int cull, int vertexColors) {
-    g_materials.push_back(MaterialFor(texture, &g_bicubic));
+    if (g_part == NATIVE_PART_WEAPON && texture != nullptr) {
+        NoteInHand(*texture);
+    }
+    g_materials.push_back(InRayView() ? RayMaterialFor(texture, &g_holes) : MaterialFor(texture, &g_bicubic));
     g_cull = (uint32_t)cull;
     g_vertexColors = vertexColors != 0;
+}
+
+// What a piece that shines mirrors, if that's what's around it, seen from its middle
+// (MirrorAround). Not what's big, along which that changes, nor flat panes, which mirror as
+// sharply as glass does.
+static uint32_t AroundPiece(const Mesh& m, const SceneObject& o, uint64_t id, float blur) {
+    if (g_part == NATIVE_PART_WEAPON) {
+        const float eye[3] = {};
+        return MirrorAround(g_camera, eye, 1.0f, 0.3f, kInHand);
+    }
+    const float* at = &g_transforms[(size_t)(o.transform + m.bone) * 12];
+    float middle[3], eye[3], size[3];
+    for (int c = 0; c < 3; c++) {
+        middle[c] = (m.low[c] + m.high[c]) * 0.5f;
+        size[c] = (m.high[c] - m.low[c]) * std::sqrt(at[c] * at[c] + at[4 + c] * at[4 + c] + at[8 + c] * at[8 + c]);
+    }
+    std::sort(size, size + 3);
+    if (size[2] > 1.6f || (blur < 0.1f && size[0] < size[2] * 0.25f)) {
+        return 0;
+    }
+    for (int r = 0; r < 3; r++) {
+        eye[r] = at[r * 4] * middle[0] + at[r * 4 + 1] * middle[1] + at[r * 4 + 2] * middle[2] + at[r * 4 + 3];
+    }
+    // (A helmet has a head in it, and a rifle hands on it, that show from inside too. But a
+    // bottle stands on a table.)
+    const float least = blur < 0.1f ? size[0] * 0.45f : size[2] * 0.5f + 0.08f;
+    return MirrorAround(g_camera, eye, size[2], least, id);
 }
 
 extern "C" void NativeObjectPiece(unsigned mesh, int object) {
     if (mesh == 0 || mesh >= g_meshes.size()) {
         return;
     }
-    SceneRecord r = {(uint32_t)object, (uint32_t)g_materials.size() - 1, 0};
+    SceneRecord r = {(uint32_t)object, (uint32_t)g_materials.size() - 1, 0, 0};
     if (g_vertexColors) {
         r.material |= kRecordVertexColors;
     }
@@ -666,8 +826,14 @@ extern "C" void NativeObjectPiece(unsigned mesh, int object) {
         r.material |= kRecordBlended;
         r.blended = g_objectBlended[(size_t)object] - g_meshes[mesh].firstVertex;
     }
+    auto shine = Queued::kDull;
+    if (g_materials.back().share > 0.0f && !InOtherView()) {
+        r.around = AroundPiece(g_meshes[mesh], g_objects[(size_t)object], g_ids[(size_t)object], g_materials.back().blur);
+        shine = r.around != 0 ? Queued::kAround : Queued::kFlat;
+        (r.around != 0 ? g_shinesAround : g_shines) = true;
+    }
     g_records.push_back(r);
-    g_queue.push_back({mesh, (uint8_t)g_cull, !g_vertexColors && g_objects[(size_t)object].numLights != 0, g_bicubic, false});
+    g_queue.push_back({mesh, (uint8_t)g_cull, !g_vertexColors && g_objects[(size_t)object].numLights != 0, g_bicubic, false, g_holes, shine});
 }
 
 static StickerFrame FrameOf(NativeSticker sticker, id<MTLTexture> picture, const NativeStickerPlace& place,
@@ -761,7 +927,7 @@ extern "C" unsigned NativeStickerCloth(unsigned piece, const float cloth[4]) {
 }
 
 extern "C" void NativeObjectSticker(NativeSticker sticker, unsigned mesh, int object) {
-    id<MTLTexture> picture = StickerPicture(stickers::ImageOf(sticker));
+    id<MTLTexture> picture = InRayView() ? nil : StickerPicture(stickers::ImageOf(sticker));
     if (picture == nil) {
         return;
     }
@@ -825,11 +991,17 @@ extern "C" void NativeObjectModelMaterial(unsigned material) {
     g_materials.push_back(material < g_modelMaterials.size() ? MaterialOf(g_modelMaterials[material], ModelSampler())
                                                              : SceneMaterial{});
     g_cull = 0;
-    g_vertexColors = false;
+    g_vertexColors = g_holes = false;
     g_bicubic = BicubicTextures();
 }
 
 extern "C" void NativeObjectsEnd(void) {
+    if (InRayView()) {
+        if (g_part != NATIVE_PART_WEAPON && !g_queue.empty()) {
+            GiveRays();
+        }
+        return;
+    }
     const bool unseen = InOtherView() && (g_part == NATIVE_PART_WEAPON || (g_part == NATIVE_PART_PROPS && g_blendedPass));
     if (!g_queue.empty() && !unseen) {
         Encode(OpenPicture(g_part == NATIVE_PART_WEAPON ? For::kWeapon : For::kScene));
@@ -840,7 +1012,7 @@ extern "C" void NativeObjectsEnd(void) {
     PartEnd(g_part, g_started);
 }
 
-extern "C" void NativeSceneLights(const NativePointLight* lights, int count) {
+extern "C" void NativeSceneLights(const float view[3][4], const NativePointLight* lights, int count) {
     g_numPoints = 0;
     for (int i = 0; i < count && i < NATIVE_MAX_POINT_LIGHTS; i++) {
         const NativePointLight& l = lights[i];
@@ -848,4 +1020,5 @@ extern "C" void NativeSceneLights(const NativePointLight* lights, int count) {
         std::memcpy(g_points[g_numPoints++], point, sizeof(point));
     }
     g_perf.pointLights = std::max<uint64_t>(g_perf.pointLights, g_numPoints);
+    TraceLights(view, lights, (int)g_numPoints);
 }

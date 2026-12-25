@@ -24,6 +24,7 @@ const Field kFields[kNumFields] = {
     {"ripples", 1, [](render::Water& w) { return &w.sea.ripples; }},
     {"whitecaps", 1, [](render::Water& w) { return &w.whitecaps; }},
     {"reflect", 1, [](render::Water& w) { return &w.reflect; }},
+    {"around", 1, [](render::Water& w) { return &w.around; }},
     {"mirrored", 1, [](render::Water& w) { return &w.mirrored; }},
     {"murk", 1, [](render::Water& w) { return &w.murk; }},
     {"surf", 1, [](render::Water& w) { return &w.surf; }},

@@ -8,7 +8,8 @@
 // - FRONTLINE_SCENE_FORMAT=rgba16f: the float picture.
 // - FRONTLINE_SCENE_OUTPUTS=<motion,ids,ui,sun>: those outputs.
 // - FRONTLINE_SCENE_VIEW=<motion|ids|depth|ui|sun|lit> shows one instead of the
-//   picture. lit: what the key light reaches, by comparing the two depths.
+//   picture. lit: what the key light reaches, by comparing the two depths. (rays and
+//   raydiff: rays.h.)
 // - FRONTLINE_MOTION_CHECK=1: a line each second saying how well the last
 //   picture, moved by the motion, predicts the next. (A share of the motion if
 //   it isn't 1, which must do worse.)
@@ -22,7 +23,7 @@
 
 namespace frontline::render {
 
-enum class Show : uint8_t { kPicture, kMotion, kIds, kDepth, kLayer, kSun, kLit };
+enum class Show : uint8_t { kPicture, kMotion, kIds, kDepth, kLayer, kSun, kLit, kRays, kRayDifferences };
 
 struct Wanted {
     bool floatColor;
@@ -45,7 +46,8 @@ void KeepBeforeHud();
 void PutLastLayer(id<MTLRenderCommandEncoder> encoder);
 
 // The scene from the key light (frontline/scene.h NativeViewBegin): its depth
-// alone, by what's solid. While it's being drawn:
+// alone, by what's solid. While it's being drawn (or the rays' view, rays.h, which
+// goes nowhere):
 bool InOtherView();
 id<MTLRenderCommandEncoder> OpenOtherView();
 extern const uint32_t kSunSize;

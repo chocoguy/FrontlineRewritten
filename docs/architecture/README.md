@@ -21,6 +21,7 @@ Phase 0 made these calls before any porting started. Each one records the proble
 | [0015](0015-rewind.md) | Going back in time | The quick save and checkpoints copy all of the game's memory at the end of a frame and put it back in the same run. |
 | [0016](0016-text.md) | Text and menus | The disc's menus stay and run as they did. Core Text draws their words, our pictures stand in for theirs, and a few whole screens are ours. |
 | [0017](0017-weapon-slots.md) | Two guns, crates and loadouts | The player carries any two guns, takes the ones enemies held, refills at crates and picks two before a stage. Native code around the disc's scripts, and one data file. |
+| [0018](0018-ray-tracing.md) | Ray tracing | On top of the painted light: gunfire and blasts cast shadows, and water, glass and metal mirror what's there. Rays are traced ahead of the picture, never in its shaders. |
 
 ## Repo shape
 

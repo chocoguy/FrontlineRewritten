@@ -41,7 +41,8 @@ void CAnimMorph::Draw(CDrawContext& ctx) {
     b.x = b.x / b.w;
     float dy = b.y - a.y;
     float dx = b.x - a.x;
-    if (dx * dx + dy * dy > 1.5f) {
+    // (Rays see it at rest, CDMesh::Draw: blending is most of what drawing him costs.)
+    if (dx * dx + dy * dy > 1.5f && !ctx.m_rays) {
         DMMorphBlend((DMRenderObject_T*)m_render);
     }
     CAnimated::Draw(ctx);

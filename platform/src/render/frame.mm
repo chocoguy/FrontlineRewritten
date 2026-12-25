@@ -34,8 +34,10 @@
 #include "outputs.h"
 #include "perf.h"
 #include "picture.h"
+#include "rays.h"
 #include "replace.h"
 #include "scene_gpu.h"
+#include "shine.h"
 #include "effect_sheets.h"
 #include "sky.h"
 #include "textures.h"
@@ -206,6 +208,9 @@ void Commit() {
         counted = VisibilityDone();
     }
     [g_picture.commands addCompletedHandler:^(id<MTLCommandBuffer> done) {
+        if (done.error != nil) {
+            std::fprintf(stderr, "frontline: a frame: %s\n", done.error.localizedDescription.UTF8String);
+        }
         os_unfair_lock_lock(&g_bufferLock);
         [g_freeBuffers addObjectsFromArray:used];
         os_unfair_lock_unlock(&g_bufferLock);
@@ -214,6 +219,8 @@ void Commit() {
             counted();
         }
     }];
+    EndShine();
+    RayMemorySettled();
     [g_picture.commands commit];
     g_lastCommitted = g_picture.commands;
     g_picture.commands = nil;
@@ -353,6 +360,7 @@ void FrameDone() {
         FrameEnded();
     }
     TakeWaterPreview();
+    UpdateShine();
     if (g_sync && g_lastCommitted != nil) {
         WaitDelivering(g_lastCommitted);
     } else if (g_previousFrame != nil) {
@@ -362,6 +370,7 @@ void FrameDone() {
     if (g_perf.on &&
         PerfFrame(start, NowNanos() - start, (double)g_picture.width * g_picture.height, g_picture.samples)) {
         SecondPassed();
+        RaysSecond();
     }
 }
 
@@ -469,6 +478,7 @@ id<MTLBuffer> Upload(const void* data, uint32_t bytes, uint32_t* offset) {
         os_unfair_lock_unlock(&g_bufferLock);
         if (g_buffer == nil) {
             g_buffer = [g_device newBufferWithLength:kBufferSize options:MTLResourceStorageModeShared];
+            RayMemory(g_buffer);  // (never let go: it's used again)
         }
         [g_frameBuffers addObject:g_buffer];
         g_bufferUsed = 0;
@@ -552,6 +562,12 @@ MTLRenderPipelineDescriptor* PipelineFor(Blend blend, Target target) {
             desc.colorAttachments[1].pixelFormat = MTLPixelFormatR32Uint;
         }
         return desc;
+    case Target::kWater:
+    case Target::kShine:
+        att.blendingEnabled = NO;
+        att.pixelFormat = MTLPixelFormatRGBA16Float;
+        desc.colorAttachments[1].pixelFormat = target == Target::kWater ? MTLPixelFormatR32Float : MTLPixelFormatRG32Float;
+        return desc;
     case Target::kLayer:
         // Its colors are times what they cover, which its alpha adds up.
         att.pixelFormat = MTLPixelFormatRGBA8Unorm;
@@ -605,6 +621,7 @@ void frontline::os::RendererRewinds() { KeepReplacedMeshes(); }
 void frontline::os::RendererRewound() {
     CheckTextures();
     ForgetLastFrame();
+    RaysRewound();
 }
 
 // Rebooting (os/reboot.cpp): the textures and meshes go, since the next run's
@@ -627,6 +644,7 @@ void frontline::os::ResetRenderer() {
     ResetLetters();
     ResetWorld();
     ResetObjects();
+    ResetRays();
     g_view = {.viewport = {0, 0, 640, 448}, .scissor = {0, 0, 640, 448}};
 }
 
@@ -702,6 +720,7 @@ extern "C" void NativeSetFog(int type, float start, float end, float nearZ, floa
     };
     View& v = g_view;
     v.fogType = (uint32_t)type;
+    v.far = farZ;
     v.fog[0] = truncate(std::ldexp(a, -(exponent + 1)));
     v.fog[1] = (float)(uint32_t)(8.388638e6f * b);
     v.fog[2] = truncate(c);

@@ -18,6 +18,7 @@ struct SetupView: View {
     @AppStorage(Settings.bicubicTextures) private var bicubic = Settings.defaultBicubicTextures
     @AppStorage(Settings.ambientOcclusion) private var occlusion = false
     @AppStorage(Settings.flashLights) private var flashLights = false
+    @AppStorage(Settings.rayTracing) private var rayTracing = false
     @AppStorage(Settings.realisticSky) private var realisticSky = Settings.defaultRealisticSky
     @AppStorage(Settings.realisticWater) private var realisticWater = Settings.defaultRealisticWater
     @AppStorage(Settings.realisticEffects) private var realisticEffects = Settings.defaultRealisticEffects
@@ -74,18 +75,29 @@ struct SetupView: View {
                         Text("Original").tag(false)
                         Text("Realistic").tag(true)
                     }
-                    Picker("Lighting", selection: $corrected) {
+                    Picker("Ray tracing", selection: Binding(get: { rays }, set: { rayTracing = $0 })) {
+                        Text("Off (original)").tag(false)
+                        Text("On").tag(true)
+                    }
+                    .disabled(!raysSupported)
+                    if !raysSupported {
+                        Text("Ray tracing needs a Mac with an M3 or later.")
+                            .foregroundStyle(.secondary)
+                    }
+                    Picker("Lighting", selection: withRays($corrected)) {
                         Text("Original").tag(false)
                         Text("Corrected").tag(true)
                     }
+                    .disabled(rays)
                     Picker("Ambient occlusion", selection: $occlusion) {
                         Text("Off (original)").tag(false)
                         Text("On").tag(true)
                     }
-                    Picker("Flash lighting", selection: $flashLights) {
+                    Picker("Flash lighting", selection: withRays($flashLights)) {
                         Text("Off (original)").tag(false)
                         Text("On").tag(true)
                     }
+                    .disabled(rays)
                     Picker("Shadows", selection: $shadows) {
                         Text("Off (original)").tag(false)
                         Text("Blob").tag(true)
@@ -94,7 +106,10 @@ struct SetupView: View {
                         Text("Fast").tag(true)
                         Text("Full resolution").tag(false)
                     }
-                    if corrected {
+                    if rays {
+                        Text("Ray tracing uses Corrected lighting and Flash lighting, so both are on with it.")
+                            .foregroundStyle(.secondary)
+                    } else if corrected {
                         Text("Corrected lighting lights characters and props from the level's light directions, not from the camera.")
                             .foregroundStyle(.secondary)
                     } else if lines >= 2160 && msaa > 1 {
@@ -140,6 +155,14 @@ struct SetupView: View {
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    private var raysSupported: Bool { FrontlineRayTracingSupported() }
+    private var rays: Bool { rayTracing && raysSupported }
+
+    /// A setting that ray tracing has on, whatever was chosen for it.
+    private func withRays(_ choice: Binding<Bool>) -> Binding<Bool> {
+        rays ? .constant(true) : choice
     }
 
     private var discName: String {

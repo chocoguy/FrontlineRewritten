@@ -32,9 +32,10 @@ void NativeGatherSceneLights(const CLightDrawList* list, const CMatrix& worldToC
         NativePointLight& out = lights[count++];
         PSMTXMultVec(view, &pos.x, out.pos);  // as the compartments place them (CCPTMatBin::Link)
         out.radius = light->m_radius;
+        out.size = light->m_size;
         for (int c = 0; c < 3; c++) {
             out.color[c] = light->m_color[c] / 255.0f;  // (0..255, as the folds take them)
         }
     }
-    NativeSceneLights(lights, count);
+    NativeSceneLights(view, lights, count);
 }

@@ -15,6 +15,7 @@
 #include "objects.h"
 #include "os/os_internal.h"
 #include "picture.h"
+#include "rays.h"
 #include "scene_gpu.h"
 #undef BOOL
 
@@ -34,8 +35,8 @@ const Wanted& Wants() {
         const char *outputs = set("FRONTLINE_SCENE_OUTPUTS"), *show = set("FRONTLINE_SCENE_VIEW");
         w.floatColor = std::strcmp(set("FRONTLINE_SCENE_FORMAT"), "rgba16f") == 0;
         w.check = (float)std::atof(set("FRONTLINE_MOTION_CHECK"));
-        static constexpr const char* kNames[] = {"", "motion", "ids", "depth", "ui", "sun", "lit"};
-        for (int i = 1; i < 7; i++) {
+        static constexpr const char* kNames[] = {"", "motion", "ids", "depth", "ui", "sun", "lit", "rays", "raydiff"};
+        for (int i = 1; i < 9; i++) {
             if (std::strcmp(show, kNames[i]) == 0) {
                 w.show = (Show)i;
             }
@@ -43,9 +44,9 @@ const Wanted& Wants() {
         w.layerCheck = std::atoi(set("FRONTLINE_LAYER_CHECK")) != 0;
         w.ids = w.check != 0 || w.show == Show::kIds || std::strstr(outputs, "ids") != nullptr;
         w.sun = w.show == Show::kSun || w.show == Show::kLit || std::strstr(outputs, "sun") != nullptr;
-        w.layer = w.check != 0 || w.layerCheck || w.show == Show::kLayer || std::strstr(outputs, "ui") != nullptr;
+        w.layer = w.check != 0 || w.layerCheck || w.show == Show::kLayer || std::strstr(outputs, "ui") != nullptr || RaysShown();
         w.motion = w.ids || w.show == Show::kMotion || w.show == Show::kDepth || w.show == Show::kLit ||
-                   std::strstr(outputs, "motion") != nullptr;
+                   RaysShown() || std::strstr(outputs, "motion") != nullptr;
         return w;
     }();
     return wanted;
@@ -421,7 +422,7 @@ void PutLastLayer(id<MTLRenderCommandEncoder> encoder) {
     DrawCover(encoder, g_picture.width, g_picture.height);
 }
 
-bool InOtherView() { return g_otherView; }
+bool InOtherView() { return g_otherView || InRayView(); }
 
 id<MTLRenderCommandEncoder> OpenOtherView() {
     if (g_encoder != nil) {
@@ -477,6 +478,9 @@ void MakeOutputs(bool cleared) {
     if (Wants().check != 0) {
         CheckMotion();
     }
+    if (!g_views.empty()) {
+        CheckRays(g_picture.color, g_depth, g_views[0].camera, g_views[0].proj, g_views[0].rect);
+    }
     g_lastViews.swap(g_views);
     g_views.clear();
     ThingsAreLast();
@@ -491,10 +495,16 @@ void FinishFrame(id<MTLTexture> target) {
     static constexpr const char* kFragments[] = {"finish_picture", "show_motion", "show_ids", "show_depth",
                                                  "show_layer",     "show_sun",    "show_lit"};
     const Show show = Wants().show;
+    if ((show == Show::kRays || show == Show::kRayDifferences) && !g_lastViews.empty()) {
+        const SeenView& v = g_lastViews[0];
+        ShowRays(target, g_picture.color, g_depth, show == Show::kRayDifferences, v.camera, v.proj, v.rect);
+        g_layerDrawn = false;
+        return;
+    }
     if (g_finish == nil) {
         MTLRenderPipelineDescriptor* desc = [MTLRenderPipelineDescriptor new];
         desc.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
-        g_finish = Cover(desc, [NSString stringWithUTF8String:kFragments[(int)show]]);
+        g_finish = Cover(desc, [NSString stringWithUTF8String:kFragments[show >= Show::kRays ? 0 : (int)show]]);
     }
     if (g_layer == nil) {
         g_layer = Make(MTLPixelFormatRGBA8Unorm, Wants().layer ? g_picture.width : 1, Wants().layer ? g_picture.height : 1);
@@ -516,6 +526,8 @@ void FinishFrame(id<MTLTexture> target) {
     [e setFragmentBytes:&u length:sizeof(u) atIndex:0];
     id<MTLTexture> textures[3] = {g_picture.color, g_layer, nil};
     switch (show) {
+    case Show::kRays:
+    case Show::kRayDifferences:
     case Show::kPicture: break;
     case Show::kMotion: textures[0] = g_motion; break;
     case Show::kIds: textures[0] = g_ids, textures[1] = g_picture.color; break;
@@ -552,13 +564,17 @@ void ResetOutputs() {
 
 using namespace frontline::render;
 
-extern "C" int NativeViewWanted(int which) { return which == NATIVE_VIEW_KEY_LIGHT && Wants().sun; }
+extern "C" int NativeViewWanted(int which) { return which == NATIVE_VIEW_RAYS ? RaysOn() : Wants().sun; }
 
 // (What's drawn through the view it was: the sky takes the fog the last thing left.)
 static frontline::render::View g_viewBefore;
 
-extern "C" void NativeViewBegin(int, const float view[3][4], const float projection[4][4]) {
+extern "C" void NativeViewBegin(int which, const float view[3][4], const float projection[4][4]) {
     g_viewBefore = g_view;
+    if (which == NATIVE_VIEW_RAYS) {
+        BeginRayView(view);
+        return;
+    }
     g_otherView = true;
     g_sunDrawn = false;
     std::memcpy(g_sunView, view, sizeof(g_sunView));
@@ -567,6 +583,11 @@ extern "C" void NativeViewBegin(int, const float view[3][4], const float project
 }
 
 extern "C" void NativeViewEnd(void) {
+    if (InRayView()) {
+        EndRayView();
+        g_view = g_viewBefore;
+        return;
+    }
     if (g_otherView && !g_sunDrawn) {
         OpenOtherView();  // empty, not the last frame's
     }

@@ -40,6 +40,11 @@ void FrontlineSetAmbientOcclusion(bool on);
 // Flash lighting: gunfire and explosions light what's around them for a
 // moment.
 void FrontlineSetFlashLights(bool on);
+// Ray tracing, on chips that do it in hardware: gunfire and explosions cast
+// shadows, and water, glass and metal mirror what's around them. It has corrected
+// lighting and flash lighting on.
+bool FrontlineRayTracingSupported(void);
+void FrontlineSetRayTracing(bool on);
 // Realistic sky: the GPU draws each stage's sky as it loads, instead of the
 // disc's painted one. On unless turned off.
 void FrontlineSetRealisticSky(bool on);

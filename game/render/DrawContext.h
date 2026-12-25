@@ -82,6 +82,7 @@ public:
     u32 m_objectSlot;  // DRAW_SLOT_*
     const stickers::Worn* m_pStickers;  // what goes on the mesh drawn next, or NULL
     bool m_keyLight;   // it's the key light's view, not a player's (KeyLightView.cpp)
+    bool m_rays;       // it's the rays' (RayView.cpp): m_keyLight is set too
 
     CDrawContext(const CMatrix& view, const CMatrix& proj, const CMatrix& clip,
                  const CMatrix& screen, int arg4);  // 0x8007761C

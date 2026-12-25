@@ -18,7 +18,7 @@ struct WaterUniforms {
     float4 side;      // the waves' squares' sides; the highest waves
     float4 wind;      // the way it blows; the time; whether there's a sky
     float4 surf;      // the breakers' height and length, how many have come in, how high they run up
-    float4 extra;     // how much it hides
+    float4 extra;     // how much it hides; how bright what stands around it is in it
     uint tint, skyTint, boats, pad0;
     float4 boat[16][2];  // its middle, and which way it lies; half its width and length, its speed
 };
@@ -161,10 +161,20 @@ vertex WaterOut water_vertex(uint vid [[vertex_id]], constant WaterUniforms& u [
     return o;
 }
 
-fragment float4 water_fragment(WaterOut in [[stage_in]], constant WaterUniforms& u [[buffer(0)]],
-                               texture2d<float> map [[texture(0)]], texture2d_array<float> moved [[texture(1)]],
-                               texture2d_array<float> slope [[texture(2)]], texture2d<float> pattern [[texture(3)]],
-                               texturecube<float> sky [[texture(4)]]) {
+// How the water lies at a place, and what's on it.
+struct WaterFace {
+    bool dry;
+    float4 here;        // the map's
+    Surf surf;
+    float wake, gusts, breaking;
+    float depth, standing;  // how deep it is as it stands now; and without the film that's drawn on wet sand
+    bool beach, sand;
+    float2 tilt;        // the slopes of all the waves,
+    float rough;        // and how much they vary within the pixel
+};
+
+static WaterFace WaterAt(WaterOut in, constant WaterUniforms& u, texture2d<float> map, texture2d_array<float> moved,
+                         texture2d_array<float> slope, texture2d<float> pattern) {
     const float4 here = map.sample(kMapSampler, (in.at.xy - u.map.xy) * u.map.zw);
     float hull = 1e6, wake = 0.0;
     for (uint b = 0; b < u.boats; b++) {
@@ -180,9 +190,7 @@ fragment float4 water_fragment(WaterOut in [[stage_in]], constant WaterUniforms&
         wake = max(wake, (0.35 + 0.45 * fast) * smoothstep(0.7, 0.0, off));
     }
     // (A boat is dry inside, though its deck may lie lower than the water.)
-    if (here.x < 0.0 || hull < -0.15) {
-        discard_fragment();
-    }
+    const bool dry = here.x < 0.0 || hull < -0.15;
 
     // Gusts and calmer patches, much bigger than the waves, which also hide
     // what repeats.
@@ -228,6 +236,79 @@ fragment float4 water_fragment(WaterOut in [[stage_in]], constant WaterUniforms&
                            SurfRise(max(here.z - 0.12, 0.0), surf.come, surf.wave, surf.size, u.surf);
         tilt += way * clamp(rise / 0.24, -1.6, 1.6) * in.lift;
     }
+    return {dry, here, surf, wake, gusts, breaking, depth, standing, beach, sand, tilt, rough};
+}
+
+// (Seen flat, only the waves' near sides show: a slope that faces away is hidden.)
+static float3 SeenSide(float3 n, float3 toEye) {
+    const float facing = dot(n, toEye);
+    return facing < 0.02 ? normalize(n + toEye * (0.02 - facing)) : n;
+}
+
+// How it lies, for the rays (rays.h BeginWaterMirror).
+struct WaterLies {
+    float4 face [[color(0)]];
+    float ahead [[color(1)]];
+};
+fragment WaterLies water_lies(WaterOut in [[stage_in]], constant WaterUniforms& u [[buffer(0)]],
+                              texture2d<float> map [[texture(0)]], texture2d_array<float> moved [[texture(1)]],
+                              texture2d_array<float> slope [[texture(2)]], texture2d<float> pattern [[texture(3)]]) {
+    const WaterFace w = WaterAt(in, u, map, moved, slope, pattern);
+    if (w.dry) {
+        discard_fragment();
+    }
+    const float3 n = SeenSide(normalize(float3(-w.tilt, 1.0)), normalize(u.eye.xyz - in.at));
+    return {float4(n.xy, sqrt(w.rough), 1.0), -dot(u.view[2], float4(in.at, 1.0))};
+}
+
+// What's mirrored at a pixel that isn't the sky, as the rays found it (rays_water): its
+// light, and how much of what's mirrored it is. Water too rough for the pixel to show
+// smears it: up and down the most, and the more the farther behind the water it is.
+static float4 Mirrored(texture2d<float> colors, texture2d<float> shows, float2 pixel, float away, float flat, float spread,
+                       float across) {
+    constexpr sampler s(filter::linear, mip_filter::linear, address::clamp_to_edge);
+    const float2 one = 1.0 / float2(colors.get_width(), colors.get_height()), at = pixel * 0.5 * one;
+    // (By a crate or a post some of the water around wasn't seen. Farther out, some was.)
+    float least = 0.0;
+    float2 there = shows.sample(s, at, level(0.0)).xy;
+    while (there.x < 0.05 && least < 4.0) {
+        least += 1.0;
+        there = shows.sample(s, at, level(least)).xy;
+    }
+    if (there.x < 0.001) {
+        return float4(0.0);
+    }
+    // (How far what's mirrored around here is, where that isn't the sky.)
+    const float round = max(least, 3.0);
+    const float far = shows.sample(s, at, level(round)).y / max(colors.sample(s, at, level(round)).a, 1e-3);
+    const float tall = min(1.4 * spread * across * far / (far + away), 48.0), wide = tall * flat;
+    float4 sum = 0.0;
+    float share = 0.0;
+    const float smaller = max(least, log2(max(max(wide * 1.5, tall * 0.5), 1.0)));
+    for (int i = -3; i <= 3; i++) {
+        const float2 from = at + float2(0.0, float(i) * tall * 0.5) * one;
+        const float much = exp(-0.125 * float(i * i));
+        sum += colors.sample(s, from, level(smaller)) * much;
+        share += shows.sample(s, from, level(smaller)).x * much;
+    }
+    return sum / max(share, 1e-4);
+}
+
+fragment float4 water_fragment(WaterOut in [[stage_in]], constant WaterUniforms& u [[buffer(0)]],
+                               texture2d<float> map [[texture(0)]], texture2d_array<float> moved [[texture(1)]],
+                               texture2d_array<float> slope [[texture(2)]], texture2d<float> pattern [[texture(3)]],
+                               texturecube<float> sky [[texture(4)]],
+                               texture2d<float> mirrored [[texture(5), function_constant(kRays)]],
+                               texture2d<float> mirrors [[texture(6), function_constant(kRays)]]) {
+    const WaterFace w = WaterAt(in, u, map, moved, slope, pattern);
+    if (w.dry) {
+        discard_fragment();
+    }
+    const float4 here = w.here;
+    const Surf surf = w.surf;
+    const float2 tilt = w.tilt;
+    const float wake = w.wake, gusts = w.gusts, breaking = w.breaking, depth = w.depth, standing = w.standing, rough = w.rough;
+    const bool beach = w.beach, sand = w.sand;
     const float3 to = u.eye.xyz - in.at;
     const float away = length(to);
     const float3 toEye = to / away;
@@ -251,24 +332,27 @@ fragment float4 water_fragment(WaterOut in [[stage_in]], constant WaterUniforms&
         const float3 shown = Tinted(float4(sqrt(saturate(color)), 1.0), u.tint).rgb;
         return float4(Fogged(shown, in.pos.z, u.fog, u.fogColor), 1.0);
     }
-    // (Seen flat, only the waves' near sides show: a slope that faces away is hidden.)
-    const float facing = dot(n, toEye);
-    if (facing < 0.02) {
-        n = normalize(n + toEye * (0.02 - facing));
-    }
+    n = SeenSide(n, toEye);
 
     // The sky in it (Bruneton's way of averaging over rough water).
     const float spread = sqrt(rough);
     const float seen = max(dot(n, toEye), 0.0);
     const float mirror = 0.02 + 0.98 * pow(1.0 - seen, 5.0 * exp(-2.69 * spread)) / (1.0 + 22.7 * pow(spread, 1.5));
-    float3 back = reflect(-toEye, n);
-    back.z = max(abs(back.z), 0.02) + spread * 0.35;
+    const float3 back = WaterMirrors(toEye, n, spread);
     const float3 fogLight = u.fogColor.rgb * u.fogColor.rgb;
     float3 above = fogLight * 0.8, all = above;
     if (u.wind.w > 0.0) {
-        above = sky.sample(kWaveSampler, normalize(back), level(1.0 + 4.0 * saturate(spread * 2.5))).rgb;
+        above = sky.sample(kWaveSampler, back, level(1.0 + 4.0 * saturate(spread * 2.5))).rgb;
         all = sky.sample(kWaveSampler, float3(0.0, 0.0, 1.0), level(5.0)).rgb;
         above = Dimmed(above, u.skyTint);
+    }
+    above *= u.crest.w;
+    if (kRays) {
+        // And what stands around the water before it. (Up close the slopes have no waves
+        // finer than theirs, which would leave it suddenly sharp.)
+        const float4 near = Mirrored(mirrored, mirrors, in.pos.xy, away, saturate(toEye.z), sqrt(rough + 0.0004),
+                                     u.proj[3] * float(mirrored.get_height()) * 0.5);
+        above = above * (1.0 - saturate(near.a)) + near.rgb * u.extra.y;
     }
 
     // The water's own color, by its depth; and the light through a crest that
@@ -279,7 +363,7 @@ fragment float4 water_fragment(WaterOut in [[stage_in]], constant WaterUniforms&
     body += u.crest.rgb * u.crest.rgb * lifted * lifted * (0.35 + 0.65 * pow(1.0 - abs(toEye.z), 2.0));
     // (The night's tint is the level's for the water and its foam, but the sky's
     // for what's mirrored.)
-    float3 color = mix(Dimmed(body, u.tint), above * u.crest.w, saturate(mirror));
+    float3 color = mix(Dimmed(body, u.tint), above, saturate(mirror));
 
     // Foam where crests have broken, and along a hull.
     const float2 wash = in.rest + tilt * 0.15;
@@ -311,7 +395,7 @@ fragment float4 water_fragment(WaterOut in [[stage_in]], constant WaterUniforms&
         // Wet sand: darker, and it shines, until it's dry higher up.
         const float wet = smoothstep(u.surf.w * 1.25, u.surf.w * 0.55, -here.y);
         const float shine = 0.02 + 0.98 * pow(1.0 - saturate(toEye.z), 5.0);
-        const float3 sheen = above * u.crest.w * shine;
+        const float3 sheen = above * shine;
         const float film = max(0.42, shine) * wet;
         const float share = smoothstep(0.0, 0.03, standing);
         color = mix(sheen / max(max(0.42, shine), 0.01), color, share);

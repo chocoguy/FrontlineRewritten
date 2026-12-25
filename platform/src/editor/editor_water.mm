@@ -122,6 +122,7 @@ void Fields(render::Water& w) {
         Color("Crests", w.crest, "The light that comes through the waves");
         Color("Foam", w.foam, "");
         Slider("Reflection", &w.reflect, 0.0f, 2.0f, "How bright the sky is in it");
+        Slider("Surroundings", &w.around, 0.0f, 2.0f, "How bright what stands around it is in it (with ray tracing)");
         bool mirrored = w.mirrored > 0.0f;
         if (ImGui::Checkbox("Lights under it show", &mirrored)) {
             w.mirrored = mirrored ? 1.0f : 0.0f;

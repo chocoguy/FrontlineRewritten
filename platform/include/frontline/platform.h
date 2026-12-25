@@ -103,6 +103,10 @@ void SetSaveChangeCallback(SaveChangeCallback callback);
 //   flash lights: gunfire and explosions light what's around them for a
 //     moment (game/render/FlashLights.cpp); off unless set.
 //     FRONTLINE_FLASH_LIGHTS=0|1 overrides it.
+//   ray tracing: the scene is kept for the GPU to trace rays through
+//     (platform/src/render/rays.h), on chips that do it in hardware; off unless
+//     set. It has corrected lighting and flash lights on. FRONTLINE_RAYS=0|1
+//     overrides it.
 //   realistic sky: the stage's sky is drawn by the GPU as it loads
 //     (platform/src/render/sky.h), for the stages content/levels/sky.json has;
 //     on unless turned off. FRONTLINE_SKY=original|realistic overrides it.
@@ -133,6 +137,7 @@ void SetFastSmoke(bool on);
 void SetBicubicTextures(bool on);
 void SetAmbientOcclusion(bool on);
 void SetFlashLights(bool on);
+void SetRayTracing(bool on);
 void SetRealisticSky(bool on);
 void SetRealisticWater(bool on);
 void SetRealisticEffects(bool on);
@@ -180,6 +185,11 @@ bool BicubicTextures();
 
 // Whether ambient occlusion is on for this run.
 bool AmbientOcclusion();
+
+// Whether this GPU traces rays in hardware (M3 and later), and whether that's on
+// for this run.
+bool RayTracingSupported();
+bool RayTracing();
 
 // Whether stages get the sky the GPU draws.
 bool RealisticSky();

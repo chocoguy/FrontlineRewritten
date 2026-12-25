@@ -6,6 +6,7 @@
 #include "world/Scene.h"
 #include "collision/VolSphere.h"
 #include "math.h"
+#include "frontline/hooks.h"
 #include "frontline/limits.h"
 
 #define ANIMLIGHT_POOL_SIZE NATIVE_MAX_ANIM_LIGHTS
@@ -189,8 +190,13 @@ int CLight::CommitUpdate() {
 int CLight::IsVisible(CDrawContext& ctx) const {
     CVector3 pos;
     GetPosition(pos);
-    CVolSphere sphere(pos, m_radius);
+    CVolSphere sphere(pos, Reach());
     return sphere.TestVisibility(ctx);
+}
+
+// How far it lights the level.
+f32 CLight::Reach() const {
+    return NativeRayTracing() != 0 ? m_radius * NATIVE_LIGHT_REACH : m_radius;
 }
 
 void CLight::Reset() {

@@ -16,6 +16,7 @@
 #include "frontline/scene.h"
 #include "outputs.h"
 #include "perf.h"
+#include "rays.h"
 #include "scene_gpu.h"
 #include "sky.h"
 #include "tint.h"
@@ -239,6 +240,79 @@ int Rings(const float eye[2], Ring* rings) {
         cell *= 2.0f;
     }
     return count;
+}
+
+// Draws it through a pass, whose pipeline and depth test are set.
+void DrawGrid(id<MTLRenderCommandEncoder> e, const WaterUniforms& u) {
+    // (As the camera comes up through it, the water is nearer than the near plane.)
+    [e setDepthClipMode:MTLDepthClipModeClamp];
+    // (Seen from above, the waves' far sides are hidden, and not worth shading.)
+    [e setFrontFacingWinding:MTLWindingCounterClockwise];
+    [e setCullMode:u.eye[2] > u.eye[3] ? MTLCullModeBack : MTLCullModeNone];
+    [e setVertexBytes:&u length:sizeof(u) atIndex:0];
+    [e setFragmentBytes:&u length:sizeof(u) atIndex:0];
+    [e setVertexTexture:g_mapTexture atIndex:0];
+    [e setVertexTexture:WavesMoved() atIndex:1];
+    [e setFragmentTexture:g_mapTexture atIndex:0];
+    [e setFragmentTexture:WavesMoved() atIndex:1];
+    [e setFragmentTexture:WavesSlope() atIndex:2];
+    [e setFragmentTexture:FoamPattern() atIndex:3];
+    Ring rings[kMostRings];
+    const int count = Rings(u.eye, rings);
+    // (The highest waves are about twice the highest third's.)
+    const float most = 2.0f * g_water.sea.height * std::max(g_water.sea.chop, 1.0f) + 2.0f * (g_water.surf + g_water.wash) + 0.2f;
+    for (int i = 0; i < count; i++) {
+        const WaterRing& ring = rings[i].ring;
+        const uint32_t* const first = g_grid.first[rings[i].kind];
+        [e setVertexBytes:&ring length:sizeof(WaterRing) atIndex:1];
+        // The tiles with water in view, those after one another at once.
+        const auto shows = [&](uint32_t tile) {
+            const float side = 2.0f * ring.span / (float)kTiles * ring.cell;
+            float lo[3], hi[3];
+            for (int c = 0; c < 2; c++) {
+                const uint32_t n = c == 0 ? tile % kTiles : tile / kTiles;
+                // (Its corners slide by up to a cell, and the waves move them.)
+                lo[c] = ring.middle[c] - ring.span * ring.cell + (float)n * side - ring.cell - most;
+                hi[c] = lo[c] + side + 2.0f * (ring.cell + most);
+            }
+            if (first[tile] == first[tile + 1] || !AnyWet(lo, hi)) {
+                return false;
+            }
+            lo[2] = u.eye[3] + g_lowest - most;
+            hi[2] = u.eye[3] + g_highest + most;
+            return InView(u, lo, hi);
+        };
+        for (uint32_t tile = 0; tile < kTiles * kTiles; tile++) {
+            const uint32_t from = tile;
+            while (tile < kTiles * kTiles && shows(tile)) {
+                tile++;
+            }
+            if (const uint32_t indices = first[tile] - first[from]; indices != 0) {
+                [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle
+                              indexCount:indices
+                               indexType:MTLIndexTypeUInt32
+                             indexBuffer:g_grid.indices
+                       indexBufferOffset:first[from] * 4];
+                PerfDrew(indices / 3);
+            }
+        }
+    }
+}
+
+// What stands around it, mirrored in it, by rays: whether there's an answer.
+bool TraceMirror(const float view[3][4], const WaterUniforms& u, const MTLViewport& viewport, const MTLScissorRect& scissor) {
+    if (u.eye[2] < u.eye[3]) {
+        return false;  // (from below)
+    }
+    id<MTLRenderCommandEncoder> e = BeginWaterMirror(view);
+    if (e == nil) {
+        return false;
+    }
+    [e setRenderPipelineState:ScenePipeline({.blend = Blend::kReplace, .target = Target::kWater}, @"water_vertex", @"water_lies")];
+    HalfView(e, viewport, scissor);
+    DrawGrid(e, u);
+    EndWaterMirror();
+    return true;
 }
 
 }  // namespace
@@ -484,6 +558,7 @@ extern "C" void NativeWaterDraw(const float view[3][4]) {
     u.surf[2] = (float)std::fmod(g_time * 2.3 / (double)u.surf[1], 4096.0);
     u.surf[3] = g_water.surf > 0.0f ? g_water.wash : 0.0f;
     u.extra[0] = g_water.murk;
+    u.extra[1] = g_water.around;
     u.tint = g_worldTint.load(std::memory_order_relaxed);
     u.skyTint = g_skyTint.load(std::memory_order_relaxed);
     u.boats = (uint32_t)g_boats.size();
@@ -493,73 +568,28 @@ extern "C" void NativeWaterDraw(const float view[3][4]) {
         std::memcpy(u.boat[b], values, sizeof(values));
     }
     AdvanceWaves(g_time, g_water.whitecaps);
-    id<MTLTexture> pattern = FoamPattern(), sky = SkyToReflect(SkyCube());
+    id<MTLTexture> sky = SkyToReflect(SkyCube());
     u.wind[3] = sky != nil ? 1.0f : 0.0f;
+    const bool rays = TraceMirror(view, u, viewport, scissor);
     PipelineKey key;
     key.blend = Blend::kAlpha;
     key.fog = g_view.fogType;
+    key.rays = rays;
     id<MTLRenderCommandEncoder> e = OpenPicture(For::kScene);
     [e setRenderPipelineState:ScenePipeline(key, @"water_vertex", @"water_fragment")];
-    // (What's blended comes later: with nothing kept, what's under it too.)
-    [e setDepthStencilState:DepthState(true, g_water.mirrored <= 0.0f)];
-    // (As the camera comes up through it, the water is nearer than the near plane.)
-    [e setDepthClipMode:MTLDepthClipModeClamp];
+    // (What's blended comes later: with nothing kept, what's under it too. The rays
+    // mirror the lamps themselves.)
+    [e setDepthStencilState:DepthState(true, rays || g_water.mirrored <= 0.0f)];
     // (The wash lies on the sand.)
     [e setDepthBias:-4.0f slopeScale:-1.0f clamp:0.0f];
-    // (Seen from above, the waves' far sides are hidden, and not worth shading.)
-    [e setFrontFacingWinding:MTLWindingCounterClockwise];
-    [e setCullMode:u.eye[2] > u.eye[3] ? MTLCullModeBack : MTLCullModeNone];
     [e setViewport:viewport];
     [e setScissorRect:scissor];
-    [e setVertexBytes:&u length:sizeof(u) atIndex:0];
-    [e setFragmentBytes:&u length:sizeof(u) atIndex:0];
-    [e setVertexTexture:g_mapTexture atIndex:0];
-    [e setVertexTexture:WavesMoved() atIndex:1];
-    [e setFragmentTexture:g_mapTexture atIndex:0];
-    [e setFragmentTexture:WavesMoved() atIndex:1];
-    [e setFragmentTexture:WavesSlope() atIndex:2];
-    [e setFragmentTexture:pattern atIndex:3];
     [e setFragmentTexture:sky atIndex:4];
-    Ring rings[kMostRings];
-    const int count = Rings(u.eye, rings);
-    // (The highest waves are about twice the highest third's.)
-    const float most = 2.0f * g_water.sea.height * std::max(g_water.sea.chop, 1.0f) + 2.0f * (g_water.surf + g_water.wash) + 0.2f;
-    for (int i = 0; i < count; i++) {
-        const WaterRing& ring = rings[i].ring;
-        const uint32_t* const first = g_grid.first[rings[i].kind];
-        [e setVertexBytes:&ring length:sizeof(WaterRing) atIndex:1];
-        // The tiles with water in view, those after one another at once.
-        const auto shows = [&](uint32_t tile) {
-            const float side = 2.0f * ring.span / (float)kTiles * ring.cell;
-            float lo[3], hi[3];
-            for (int c = 0; c < 2; c++) {
-                const uint32_t n = c == 0 ? tile % kTiles : tile / kTiles;
-                // (Its corners slide by up to a cell, and the waves move them.)
-                lo[c] = ring.middle[c] - ring.span * ring.cell + (float)n * side - ring.cell - most;
-                hi[c] = lo[c] + side + 2.0f * (ring.cell + most);
-            }
-            if (first[tile] == first[tile + 1] || !AnyWet(lo, hi)) {
-                return false;
-            }
-            lo[2] = u.eye[3] + g_lowest - most;
-            hi[2] = u.eye[3] + g_highest + most;
-            return InView(u, lo, hi);
-        };
-        for (uint32_t tile = 0; tile < kTiles * kTiles; tile++) {
-            const uint32_t from = tile;
-            while (tile < kTiles * kTiles && shows(tile)) {
-                tile++;
-            }
-            if (const uint32_t indices = first[tile] - first[from]; indices != 0) {
-                [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle
-                              indexCount:indices
-                               indexType:MTLIndexTypeUInt32
-                             indexBuffer:g_grid.indices
-                       indexBufferOffset:first[from] * 4];
-                PerfDrew(indices / 3);
-            }
-        }
+    if (rays) {
+        [e setFragmentTexture:MirroredInWater(0) atIndex:5];
+        [e setFragmentTexture:MirroredInWater(1) atIndex:6];
     }
+    DrawGrid(e, u);
     [e setFrontFacingWinding:MTLWindingClockwise];
     [e setDepthClipMode:MTLDepthClipModeClip];
     [e setDepthBias:0.0f slopeScale:0.0f clamp:0.0f];

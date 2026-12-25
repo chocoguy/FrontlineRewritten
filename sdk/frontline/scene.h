@@ -87,6 +87,10 @@ void NativeSetFog(int type, float start, float end, float nearZ, float farZ, con
 // is kept. The game draws it, before the frame's own view, if it's wanted.
 enum {
     NATIVE_VIEW_KEY_LIGHT,  // from the level's strongest light, around the player
+    // Everything solid around the player, for rays to be traced through
+    // (platform/src/render/rays.h). It's never drawn: its eye space, the camera's
+    // place and the world's axes, is the rays'.
+    NATIVE_VIEW_RAYS,
 };
 int NativeViewWanted(int which);
 // (3 rows of 4 into its eye space; and a CMatrix, orthographic.)
@@ -113,6 +117,10 @@ typedef struct {
     int triangles;  // (a prop's) three vertices each, not a strip
     const void *positions, *normals, *colors, *texCoords;
     unsigned material;  // (the level's) NATIVE_WATER_MATERIAL
+    // (The level's, for the rays) what it's drawn with, as NativeWorldMaterial
+    // and NativeWorldBegin have it.
+    const NativeTexture* texture;
+    int cull, blended;
 } NativeStrip;
 // Which of the level's materials a strip has, to tell the water's by:
 // `compartment` -1 for the shared one's.
@@ -120,12 +128,19 @@ typedef struct {
     ((unsigned)((compartment) + 1) << 20 | (unsigned)((alpha) != 0) << 16 | (unsigned)(number))
 void NativeWorldLoad(const void* owner, const NativeStrip* strips, int count, unsigned* chunks);
 void NativeWorldFree(const void* owner);
+// For the rays' view, which doesn't draw the level: the compartment loaded as
+// `owner` shows; and what a chunk that swaps textures is drawn with now.
+void NativeRaysShown(const void* owner);
+void NativeRaysChunk(unsigned chunk, const NativeTexture* texture, int cull, int blended);
 // A light on the level, in eye space. Its brightness falls off by the angle
 // from `dir` and by the distance: each is a polynomial's three terms.
 typedef struct {
     unsigned char color[4];
     float pos[3], dir[3], angle[3], distance[3];
 } NativeLight;
+// With ray tracing a light on the level ends at this many times its radius. (Without, it
+// goes on as far as the chunks do that are within its radius.)
+#define NATIVE_LIGHT_REACH 1.5f
 enum { NATIVE_MAX_WALL_LIGHTS = 8 };
 // Drawing it: Begin, then the chunks in order, each with the material and
 // lights set last (at most NATIVE_MAX_WALL_LIGHTS), and End draws them. `cull`: whether only
@@ -203,8 +218,10 @@ typedef struct {
     float pos[3];
     float radius;
     float color[3];
+    float size;  // what's nearer to its middle doesn't shade it (with ray tracing)
 } NativePointLight;
-void NativeSceneLights(const NativePointLight* lights, int count);
+// `view`: the camera they'll be drawn through, with the projection and viewport set.
+void NativeSceneLights(const float view[3][4], const NativePointLight* lights, int count);
 
 // The solid scene is drawn, and what's see-through comes next: where ambient
 // occlusion goes over it.
@@ -342,6 +359,10 @@ void NativeWaterBoat(unsigned mesh, const float world[4][4], const float box[4][
 void NativeWaterTick(float seconds);
 // Shows the disc's from the next frame on, to compare (developer only).
 void NativeWaterHide(int hide);
+// The same for ray tracing: nothing is traced; with NATIVE_RAYS_SHINE, glass and metal don't
+// shine, and the rest is.
+enum { NATIVE_RAYS_ALL = 1, NATIVE_RAYS_SHINE = 2 };
+void NativeRaysHide(int what);
 
 // A movie's picture: a plane of 8-bit brightnesses, and two of half its size
 // each way for the blue and the red.

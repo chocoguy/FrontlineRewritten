@@ -43,6 +43,13 @@ The format is in `platform/src/effects_file.h`, and what each field does in
 player's hands, `world` in anyone else's (`platform/src/render/flashes.h`). The editor's Level window changes
 it all as it's drawn (**Effects**), and `tools/effects_survey.py` checks it.
 
+`shine.json` is what mirrors its surroundings with ray tracing (ROADMAP GR1): the disc's textures don't
+say what's glass or metal, so it names those that are, by their picture's hash (as in
+`build/textures/index.json`). Each has a kind (glass, steel, helmet, ...) whose numbers are at the top of
+the file; a number of its own goes over its kind's, and `areas` marks the panes in a picture of a wall.
+The editor's Level window has it under **Reflections**. The fields are in `platform/src/shine_file.h`; how
+it works is in [0018](../../docs/architecture/0018-ray-tracing.md).
+
 `sound.json` is how loud each stage is, in dB against the disc: everything (`all`), gunshots on top
 (`guns`), explosions and the scripts' distant guns (`blasts`), how much of the loudest tops is
 rounded off before the limiter turns everything down (`squeeze`: more is louder and rougher, up to

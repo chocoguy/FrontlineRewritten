@@ -37,6 +37,7 @@ struct Water {
     float shallow[3] = {0.2f, 0.27f, 0.29f}, deep[3] = {0.16f, 0.22f, 0.24f};
     float crest[3] = {0.16f, 0.24f, 0.24f};  // the light that comes through the waves
     float reflect = 1.0f;                    // how bright the sky is in it
+    float around = 1.5f;                     // and what stands around it (with ray tracing)
     float mirrored = 0.0f;                   // over 0: the disc hangs lights under it, to look mirrored; they're to show
     float whitecaps = 0.6f;                  // 0 none; about 1 a storm
     float foam[3] = {0.7f, 0.74f, 0.75f};    // its color
@@ -101,7 +102,7 @@ struct WaterUniforms {
     float side[4];    // the waves' squares'; the highest waves
     float wind[4];    // the way it blows; the time; whether there's a sky
     float surf[4];    // the breakers' height and length, how many have come in, how high they run up
-    float extra[4];   // how much it hides
+    float extra[4];   // how much it hides; how bright what stands around it is in it
     uint32_t tint, skyTint;  // as the level's and the sky's
     uint32_t boats, pad;
     float boat[16][2][4];  // its middle, and which way it lies; half its width and length, its speed

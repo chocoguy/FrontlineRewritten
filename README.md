@@ -30,6 +30,7 @@ This game is not outdated! I want to improve it's playability while maintaining 
 - Longer distance render
 - Per Pixel Lighting
 - Shadows and dynamic lighting
+- Ray tracing on M3 and later: gunfire and explosions cast shadows, and water, glass and metal reflect the level
 - Mods
 - Two weapon slots, with a loadout to pick before each level
 - Take the guns enemies drop, and refill at ammo crates

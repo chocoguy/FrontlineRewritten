@@ -38,6 +38,13 @@ const int kOff = 24;            // of 255: a pixel this different counts
 const int kOffWater = 4;        // (between two waters nothing else differs)
 const int kWorthSaving = 1000;  // one in this many pixels
 const int kWorthSavingWater = 50;
+const int kWorthSavingRays = 200;
+// FRONTLINE_WORLD_TOUR_OF: what the two pictures differ in, with FRONTLINE_WORLD_TOUR_AT.
+enum Of { WATER, RAYS, SHINE };
+const Of s_of = [] {
+    const char* of = getenv("FRONTLINE_WORLD_TOUR_OF");
+    return of == NULL ? WATER : strcmp(of, "rays") == 0 ? RAYS : strcmp(of, "shine") == 0 ? SHINE : WATER;
+}();
 
 struct Stop {
     char name[24];
@@ -319,7 +326,9 @@ void Compare(const Stop& stop, int look, const u8* a, const u8* b, int width, in
     for (int i = 0; i < width * height; i++) {
         off += Off(a + i * 4, b + i * 4, s_asked != NULL ? kOffWater : kOff);
     }
-    if (off <= width * height / (s_asked != NULL ? kWorthSavingWater : kWorthSaving) && s_stopsToo) {
+    const int worth = s_asked == NULL ? kWorthSaving : s_of == WATER ? kWorthSavingWater : kWorthSavingRays;
+    static const bool s_all = getenv("FRONTLINE_WORLD_TOUR_ALL") != NULL;
+    if (off <= width * height / worth && s_stopsToo && !s_all) {
         return;
     }
     const int mission = g_Shell.Get_currentMission(), stage = g_Shell.Get_currentStage();
@@ -378,16 +387,16 @@ bool LookFrom(float rows[3][3], float position[3]) {
     if (s_from == NULL || g_pWorld == NULL) {
         return false;
     }
-    float at[4];
+    float at[5] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
     if (s_frame >= 60 && s_from[strcspn(s_from, ";")] == ';') {
         s_from += strcspn(s_from, ";") + 1;
         s_frame = 0;
     }
-    if (sscanf(s_from, "%f,%f,%f,%f", &at[0], &at[1], &at[2], &at[3]) != 4) {
+    if (sscanf(s_from, "%f,%f,%f,%f,%f", &at[0], &at[1], &at[2], &at[3], &at[4]) < 4) {
         return false;
     }
     s_frame++;
-    Look(at, at[3] * 3.14159265f / 180.0f, rows, position);
+    Look(at, (at[3] + at[4] * s_frame) * 3.14159265f / 180.0f, rows, position);
     return true;
 }
 
@@ -450,11 +459,15 @@ bool Camera(float rows[3][3], float position[3]) {
     const Stop& stop = s_stops[s_view / kLooks];
     if (s_frame == 0 || s_frame == kHold) {
         if (s_asked != NULL) {
-            fprintf(stderr, "frontline: tour: at %s look %d with the %s water\n", stop.name, s_view % kLooks,
-                    s_frame == 0 ? "disc's" : "new");
+            static const char* const kWith[][2] = {{"with the disc's water", "with the new water"},
+                                                   {"without rays", "with rays"},
+                                                   {"without shine", "with shine"}};
+            fprintf(stderr, "frontline: tour: at %s look %d %s\n", stop.name, s_view % kLooks, kWith[s_of][s_frame != 0]);
         }
         g_pWorld->Show(g_pWorld->ShownFor(stop.set, s_frame == 0 && s_asked == NULL));
-        NativeWaterHide(s_frame == 0 && s_asked != NULL);
+        const bool hide = s_frame == 0 && s_asked != NULL;
+        NativeWaterHide(hide && s_of == WATER);
+        NativeRaysHide(!hide ? 0 : s_of == RAYS ? NATIVE_RAYS_ALL : s_of == SHINE ? NATIVE_RAYS_SHINE : 0);
     }
     s_frame++;
     Look(stop.at, (float)(s_view % kLooks) * 2.0f * 3.14159265f / kLooks, rows, position);

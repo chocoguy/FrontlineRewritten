@@ -222,6 +222,11 @@ void CDMesh::Draw(CDrawContext& ctx, DMRenderObject_T* obj) {
     memcpy(drawn->world, ctx.m_pWorld->m, sizeof(drawn->world));
     memcpy(drawn->proj, ctx.m_pProj->m, sizeof(drawn->proj));
     memcpy(&drawn->state, obj, sizeof(drawn->state));
+    if (ctx.m_rays) {
+        // (Not as last blended: another face may have that memory by now.)
+        drawn->state.m_parts[0].m_blended = NULL;
+        drawn->state.m_parts[0].m_numBlended = 0;
+    }
     drawn->object = -1;
     drawn->worn = ctx.m_pStickers != NULL ? *ctx.m_pStickers : stickers::Worn();
     DMGeomPartData_T* data = obj->m_parts;

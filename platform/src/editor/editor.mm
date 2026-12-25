@@ -198,10 +198,10 @@ void Setup() {
     g_ready = true;
 }
 
-// FRONTLINE_EDITOR_SCRIPT=<frame>:m:<x>:<y>|<frame>:d|<frame>:u|<frame>:k:<code>|
-// <frame>:K:<code>[,...] (tests): at each editor frame (counted from the first
-// shown), the mouse moves to x,y (ImGui points), presses or releases its left
-// button, or a key (a Mac key code, decimal) goes down or up.
+// FRONTLINE_EDITOR_SCRIPT=<frame>:m:<x>:<y>|<frame>:d|<frame>:u|<frame>:r|<frame>:R|
+// <frame>:k:<code>|<frame>:K:<code>[,...] (tests): at each editor frame (counted from
+// the first shown), the mouse moves to x,y (ImGui points), presses or releases its left
+// button (d, u) or its right one (r, R), or a key (a Mac key code, decimal) goes down or up.
 void ScriptedInput() {
     static int s_frame = 0;
     static std::string s_script = [] {
@@ -230,8 +230,8 @@ void ScriptedInput() {
             e.down = what == 'k';
         } else {
             e.kind = Event::MouseButton;
-            e.code = 0;
-            e.down = what == 'd';
+            e.code = what == 'r' || what == 'R' ? 1 : 0;
+            e.down = what == 'd' || what == 'r';
         }
         pthread_mutex_lock(&g_lock);
         g_events.push_back(e);

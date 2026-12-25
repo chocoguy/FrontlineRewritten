@@ -119,7 +119,7 @@ static u32 s_endOfChunks = 0;
 static const NativeLight* PlaceLight(CLight* light) {
     NativeLight& to = light->m_native;
     for (int c = 0; c < 4; c++) {
-        to.color[c] = (u8)(int)light->m_color[c];
+        to.color[c] = (u8)(int)(light->m_color[c] < 255.0f ? light->m_color[c] : 255.0f);  // (with rays, world.mm has it whole)
     }
     CVector3 pos;
     light->GetPosition(pos);
@@ -281,7 +281,29 @@ static inline void RenderMaterials(CCPTMatBin* materials, int count, CCptSimpleB
     }
 }
 
+// What the renderer is told of a material: its texture (or NULL), and whether only
+// its front shows.
+static inline const NativeTexture* TextureOf(const CCPTMatBin* material) {
+    return material->m_shape != NULL ? &material->m_texture : NULL;
+}
+static inline int Culled(const CCPTMatBin* material) { return !(material->m_flags & CPTMAT_TWO_SIDED); }
+
+// The rays' view (RayView.cpp) has the whole of it from when it loaded, but for
+// what the texture swaps show.
+static void ShowToRays(const CPTHeader* header) {
+    NativeRaysShown(header);
+    for (int i = 0; i < header->m_numTexSwaps; i++) {
+        const CPTTexSwap* swap = header->m_texSwaps[i];
+        const CCPTMatBin* material = swap->m_material;
+        NativeRaysChunk(swap->m_native, TextureOf(material), Culled(material), material->m_type == 4);
+    }
+}
+
 void CCompartment::Draw(CDrawContext& ctx) {
+    if (ctx.m_rays) {
+        ShowToRays(m_header);
+        return;
+    }
     CCamera* camera = (CCamera*)ctx.m_pCamera;
     camera->GetPosition(g_CamPos);
     g_NearClip = ((CCamera*)ctx.m_pCamera)->m_near;
@@ -396,7 +418,7 @@ void CCompartment::DrawNode(CPTNode& node, unsigned long planes, dwi::fast_vec<C
             f32 hx = node.m_axisX.w;
             f32 hy = node.m_axisY.w;
             f32 hz = node.m_axisZ.w;
-            f32 radius = light->m_radius;
+            f32 radius = light->Reach();
             f32 px = (f32)fabs(node.m_axisX.x * pos.x + node.m_axisX.y * pos.y + node.m_axisX.z * pos.z);
             f32 pz = (f32)fabs(node.m_axisZ.x * pos.x + node.m_axisZ.y * pos.y + node.m_axisZ.z * pos.z);
             f32 py = (f32)fabs(node.m_axisY.x * pos.x + node.m_axisY.y * pos.y + node.m_axisY.z * pos.z);
@@ -771,6 +793,9 @@ static void LoadMesh(CPTHeader* header, int index) {
     }
     for (size_t i = 0; i < chunks.size(); i++) {
         strips[i].material = MaterialNumber(chunks[i]->m_material, header, index);
+        strips[i].texture = TextureOf(chunks[i]->m_material);
+        strips[i].cull = Culled(chunks[i]->m_material);
+        strips[i].blended = chunks[i]->m_material->m_type == 4;
     }
     std::vector<unsigned> numbers(chunks.size());
     NativeWorldLoad(header, strips.data(), (int)strips.size(), numbers.data());

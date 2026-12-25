@@ -8,13 +8,27 @@
 
 #include "frontline/scene.h"
 #include "model_file.h"
+#include "shine_file.h"
 
 namespace frontline::render {
 
 // The decoded texture and its sampler, and whether it's filtered bicubically
-// where it's magnified. False if there's none.
+// where it's magnified. False if there's none. `shine`, with ray tracing: how it
+// mirrors, and how much where, if it does.
+struct TextureShine {
+    const shine::Look* look = nullptr;  // (until the next frame)
+    id<MTLTexture> mask;
+};
+// The weapon in hand is drawn with it. FRONTLINE_SHINE_TRACE=1 says its key, and every
+// texture's as it's first drawn.
+void NoteInHand(const NativeTexture& texture);
 bool TextureFor(const NativeTexture& from, id<MTLTexture> __strong* texture, id<MTLSamplerState> __strong* sampler,
-                bool* bicubic);
+                bool* bicubic, TextureShine* shine = nullptr);
+
+// The same for rays (rays.h): never a replacement. `*holes`: some of its texels
+// don't pass the alpha test.
+bool RayTextureFor(const NativeTexture& from, id<MTLTexture> __strong* texture, id<MTLSamplerState> __strong* sampler,
+                   bool* holes);
 
 // A sticker's picture (stickers_file.h) by its number, `nil` if it can't be
 // read; and forgetting them, as a level's file may number them anew.

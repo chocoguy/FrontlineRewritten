@@ -25,6 +25,7 @@ struct View {
     // a * 2^24 / (b - (z >> shift)) - c, as the console's registers had it.
     float fog[4];  // a, b, c, shift
     float fogColor[4];
+    float far;  // how far ahead anything is drawn, as the fog was told
 };
 extern View g_view;
 // Its viewport and scissor in the picture's pixels; false if nothing shows.
@@ -49,6 +50,8 @@ enum class Target : uint8_t {
     kLayer,      // the HUD's (outputs.mm)
     kSun,        // the key light's depth (outputs.mm)
     kMotion,     // the motion (outputs.mm)
+    kWater,      // how the water lies, for the rays (rays.h BeginWaterMirror)
+    kShine,      // and what else mirrors (ShinePass)
 };
 // The one OpenPicture gave last.
 Target OpenTarget();

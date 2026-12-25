@@ -131,6 +131,9 @@ enum Settings {
     static let ambientOcclusion = "ambientOcclusion"
     /// Gunfire and explosions light what's around them.
     static let flashLights = "flashLights"
+    /// Ray tracing, on chips that do it in hardware (M3 and later). It has
+    /// corrected lighting and flash lighting on.
+    static let rayTracing = "rayTracing"
     /// The sky the GPU draws for each stage as it loads, not the disc's
     /// painted one (on if unset).
     static let realisticSky = "realisticSky"
@@ -228,6 +231,7 @@ enum Settings {
         FrontlineSetBicubicTextures(bicubicTextures(defaults))
         FrontlineSetAmbientOcclusion(defaults.bool(forKey: ambientOcclusion))
         FrontlineSetFlashLights(defaults.bool(forKey: flashLights))
+        FrontlineSetRayTracing(defaults.bool(forKey: rayTracing))
         FrontlineSetRealisticSky(realisticSky(defaults))
         FrontlineSetRealisticWater(realisticWater(defaults))
         FrontlineSetRealisticEffects(realisticEffects(defaults))

@@ -48,8 +48,8 @@ WATER_FILE = ROOT / "content/levels/water.json"
 GUARD = 0.33
 OFF = 4  # of 255: a pixel this different is water
 APART = 15.0  # between two places shown, if there are enough
-# When to stop the game, in seconds: once the picture is up.
-FREEZE, FREEZE_AT = 10, {"6_1": 33}
+# When to stop the game, in seconds: once the picture is up, and a scene before it over.
+FREEZE, FREEZE_AT = 10, {"4_1": 15, "6_1": 33}
 # More places to look from: 6_1 has no path nodes, so on its beach and in its
 # surf; in 1_1 and 5_2 the tour's own don't see the water.
 MORE = {"1_1": "60,-10,-1.9,1,4,3,2;-150,20,-3,6,3,4,5", "5_2": "-70,-505,-32",

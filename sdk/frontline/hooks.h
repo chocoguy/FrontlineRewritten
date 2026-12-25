@@ -56,6 +56,8 @@ int NativeBlobShadows(void);
 // Flash lighting: gunfire and explosions light what's around them for a
 // moment (native/lighting.h).
 int NativeFlashLights(void);
+// Ray tracing: those lights cast shadows, so it matters what they're inside of.
+int NativeRayTracing(void);
 
 // Unfair AI, from the setup screen: Hard's enemies get the "unfair" profile
 // (native/ai.h).

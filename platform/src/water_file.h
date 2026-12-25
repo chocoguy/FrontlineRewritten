@@ -41,7 +41,7 @@ struct Field {
     int count;  // 1, or 3 for a color
     float* (*at)(render::Water&);
 };
-constexpr int kNumFields = 20;
+constexpr int kNumFields = 21;
 constexpr int kNumPlace = 4;  // the first ones: where the water is, not how it looks
 extern const Field kFields[kNumFields];
 

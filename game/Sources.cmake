@@ -117,6 +117,7 @@ set(FRONTLINE_GAME_SOURCES
     render/LightVolumeManager.cpp
     render/MotionBlur.cpp
     render/ParticleSystem.cpp
+    render/RayView.cpp
     render/RenderList.cpp
     render/SceneLights.cpp
     render/Screen.cpp

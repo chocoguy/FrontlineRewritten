@@ -53,6 +53,7 @@
 #include "editor/editor_sky.h"
 #include "editor/editor_crates.h"
 #include "editor/editor_water.h"
+#include "editor/editor_shine.h"
 #include "editor/editor_effects.h"
 #include "editor/editor_speech.h"
 #include "frontline/speech.h"
@@ -713,7 +714,7 @@ void DrawGizmo(const NativeEditorFrame* f, const PictureRect& pic, Document* doc
 // ---- Markers
 
 void DrawMarkers(const NativeEditorFrame* f, const PictureRect& pic) {
-    if (!pic.valid) {
+    if (!pic.valid || frontline::editor::PickingShine()) {  // (they'd hide the surfaces, and take the clicks)
         return;
     }
     ImDrawList* draw = ImGui::GetBackgroundDrawList();
@@ -2467,7 +2468,7 @@ void ViewmodelWindow(const NativeEditorFrame* f, const PictureRect& pic) {
 }
 
 // FRONTLINE_EDITOR_LEVEL=1 opens the Level window from the start (for display dumps).
-void LevelWindow(const NativeEditorFrame* f) {
+void LevelWindow(const NativeEditorFrame* f, const PictureRect& pic) {
     static const bool open = [] {
         const char* v = std::getenv("FRONTLINE_EDITOR_LEVEL");
         return v != nullptr && std::atoi(v) != 0;
@@ -2533,6 +2534,7 @@ void LevelWindow(const NativeEditorFrame* f) {
     LightingControls(f, doc);
     frontline::editor::SkyControls(f);
     frontline::editor::WaterControls(f);
+    frontline::editor::ShineControls(f, pic);
     frontline::editor::EffectsControls(f);
     GradeControls(f);
 
@@ -3058,7 +3060,7 @@ void frontline::editor::BuildUI(const NativeEditorFrame* f, const PictureRect& p
     MainWindow(f);
     ObjectsWindow(f);
     InspectorWindow(f);
-    LevelWindow(f);
+    LevelWindow(f, picture);
     ViewmodelWindow(f, picture);
     SquadWindow(f);
     frontline::editor::ImportsWindow(f != nullptr ? f->mission : 0, f != nullptr ? f->stage : 0,

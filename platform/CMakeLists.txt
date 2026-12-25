@@ -14,6 +14,7 @@ add_library(frontline_platform STATIC
     src/editor/editor_speech.mm
     src/editor/editor_ui.mm
     src/editor/editor_crates.mm
+    src/editor/editor_shine.mm
     src/editor/editor_water.mm
     src/effects_file.mm
     src/effects_format.mm
@@ -62,6 +63,8 @@ add_library(frontline_platform STATIC
     src/render/particles.cpp
     src/render/particles.mm
     src/render/perf.mm
+    src/render/rays.mm
+    src/render/rays_shader.cpp
     src/render/replace.mm
     src/render/scene_gpu.mm
     src/render/scene_shader.cpp
@@ -95,6 +98,8 @@ add_library(frontline_platform STATIC
     src/text.mm
     src/vi.cpp
     src/warp.cpp
+    src/shine_file.mm
+    src/shine_format.mm
     src/water_file.mm
     src/water_format.mm)
 
@@ -124,6 +129,7 @@ set_source_files_properties(
     src/editor/editor_speech.mm
     src/editor/editor_ui.mm
     src/editor/editor_crates.mm
+    src/editor/editor_shine.mm
     src/editor/editor_water.mm
     src/effects_file.mm
     src/effects_format.mm
@@ -144,6 +150,7 @@ set_source_files_properties(
     src/render/outputs.mm
     src/render/particles.mm
     src/render/perf.mm
+    src/render/rays.mm
     src/render/replace.mm
     src/render/scene_gpu.mm
     src/render/sky.mm
@@ -157,6 +164,8 @@ set_source_files_properties(
     src/stickers.mm
     src/stickers_format.mm
     src/text.mm
+    src/shine_file.mm
+    src/shine_format.mm
     src/water_file.mm
     src/water_format.mm
     PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
