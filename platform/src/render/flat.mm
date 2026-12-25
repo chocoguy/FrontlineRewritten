@@ -25,6 +25,8 @@
 namespace frontline::render {
 namespace {
 
+constexpr float kTracerOver = 2.0f;  // with HDR, how many times white a tracer is (hdr.h)
+
 static_assert(sizeof(NativeCorner) == 28 && offsetof(NativeCorner, color) == 12 && offsetof(NativeCorner, st) == 16 &&
               offsetof(NativeCorner, material) == 24);
 
@@ -161,6 +163,7 @@ extern "C" void NativeFlatBegin(int part, const float view[3][4]) {
     uint32_t fog;
     FlatUniforms uniforms = FlatUniformsFor(view, &fog);
     uniforms.tint = part == NATIVE_PART_SKY ? g_skyTint.load(std::memory_order_relaxed) : 0;
+    uniforms.over = part == NATIVE_PART_TRACERS && FloatPicture() ? kTracerOver : 0.0f;
     const Kind kind = KindOf(part);
     if (kind.screen) {
         fog = NATIVE_FOG_NONE;  // (it's by the last thing drawn otherwise)

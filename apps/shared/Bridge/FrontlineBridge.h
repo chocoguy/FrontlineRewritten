@@ -45,6 +45,13 @@ void FrontlineSetFlashLights(bool on);
 // lighting and flash lighting on.
 bool FrontlineRayTracingSupported(void);
 void FrontlineSetRayTracing(bool on);
+// HDR: gunfire, fire, the sun and the moon are brighter than white, on a screen that
+// can show it. The layer must then take RGBA16Float in extended sRGB. The headroom:
+// how many times as bright as white the screen can get now, which changes while
+// the game runs.
+void FrontlineSetHdr(bool on);
+bool FrontlineHdr(void);
+void FrontlineSetHeadroom(float times);
 // Realistic sky: the GPU draws each stage's sky as it loads, instead of the
 // disc's painted one. On unless turned off.
 void FrontlineSetRealisticSky(bool on);

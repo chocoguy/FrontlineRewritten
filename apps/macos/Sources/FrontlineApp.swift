@@ -79,7 +79,7 @@ enum Game {
         guard let disc = Disc.locate() else {
             return false
         }
-        Settings.apply(.standard, aspect: Settings.screenAspect)
+        Settings.apply(.standard, aspect: Settings.screenAspect, showsHdr: Settings.screenShowsHdr)
         Input.publishKeyLabels()
         FrontlineSetSaveFolder(Saves.folder())
         guard FrontlineStart(disc) else {

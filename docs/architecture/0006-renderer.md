@@ -34,7 +34,7 @@ What's drawn through a view takes the projection, the viewport and the fog from 
 
 ## Outputs
 
-What HDR, MetalFX and shadow maps need besides the picture is made on request (`outputs.h`): a float picture, the motion of each pixel, the HUD in its own layer, and the scene's depth from the key light. Whoever wants one says so in `Wants()`; nothing else in the renderer needs to know.
+What HDR, MetalFX and shadow maps need besides the picture is made on request (`outputs.h`): the motion of each pixel, the HUD in its own layer, and the scene's depth from the key light. (HDR's float picture is a setting now: [0019](0019-hdr.md).) Whoever wants one says so in `Wants()`; nothing else in the renderer needs to know.
 
 - **Motion is drawn after the picture,** in a pass of its own over the picture's depth. In the picture's pass it would cost every pixel a second color, with MSAA four.
 - **The key light's view is drawn by the game,** as a second player's would be, not by the renderer from what it has: only the game knows what's out of the player's sight.

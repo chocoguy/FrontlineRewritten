@@ -2,6 +2,8 @@
 #pragma once
 
 #include "imgui.h"
+#include "render/frame.h"
+#include "render/hdr.h"
 
 namespace frontline::editor {
 
@@ -17,5 +19,19 @@ inline bool Slider(const char* label, float* v, float lo, float hi, const char* 
     Tip(tip);
     return changed;
 }
+
+#ifdef __OBJC__
+// With HDR on: the picture's left half without it.
+inline void HdrCompareBox() {
+    if (!render::FloatPicture()) {
+        return;
+    }
+    bool compare = render::HdrCompare();
+    if (ImGui::Checkbox("Compare: the left half without HDR", &compare)) {
+        render::SetHdrCompare(compare);
+    }
+    Tip("What's brighter than white, against how it looks without. It changes nothing in the file.");
+}
+#endif
 
 }  // namespace frontline::editor

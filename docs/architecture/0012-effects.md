@@ -23,7 +23,7 @@ The disc draws every muzzle flash, blast, fire and puff of smoke with a handful 
 - **By effect, not by explosion.** A script starts each part of a blast by itself, so each part has a look.
 - **An effect without a look keeps the disc's picture,** and so does every one with the Effects setting on Original, or until the sheets are ready.
 - **Few and large, not hundreds:** `share` and `most` leave particles out by their seeds, so the same ones stay from frame to frame.
-- **Sheets hold heat, light and thickness, not color,** so one kind serves many effects, and brighter fire (GR3) can come later.
+- **Sheets hold heat, light and thickness, not color,** so one kind serves many effects, and with HDR what's hot is brighter than white (`over`, [hdr-plan.md](../port/hdr-plan.md)).
 - **Smoke hides about as much as the disc's,** within a fifth, so fights aren't easier or harder to see in. The survey holds it to that.
 - **What a shot needs is set in the update** (`CWeapon::StartShot`); drawing only reads it ([0005](0005-update-and-drawing.md)).
 - **While a blast covers much of the screen, the particles go through the fast-smoke buffer** whatever that setting, since the scene's depth can be read there.

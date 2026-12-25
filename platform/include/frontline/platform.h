@@ -107,6 +107,9 @@ void SetSaveChangeCallback(SaveChangeCallback callback);
 //     (platform/src/render/rays.h), on chips that do it in hardware; off unless
 //     set. It has corrected lighting and flash lights on. FRONTLINE_RAYS=0|1
 //     overrides it.
+//   HDR: gunfire, fire, the sun and the moon are brighter than white, on a
+//     screen that can show it (platform/src/render/hdr.h); off unless set, which
+//     the Mac app does for such a screen. FRONTLINE_HDR=0|1 overrides it.
 //   realistic sky: the stage's sky is drawn by the GPU as it loads
 //     (platform/src/render/sky.h), for the stages content/levels/sky.json has;
 //     on unless turned off. FRONTLINE_SKY=original|realistic overrides it.
@@ -138,6 +141,7 @@ void SetBicubicTextures(bool on);
 void SetAmbientOcclusion(bool on);
 void SetFlashLights(bool on);
 void SetRayTracing(bool on);
+void SetHdr(bool on);
 void SetRealisticSky(bool on);
 void SetRealisticWater(bool on);
 void SetRealisticEffects(bool on);
@@ -190,6 +194,9 @@ bool AmbientOcclusion();
 // for this run.
 bool RayTracingSupported();
 bool RayTracing();
+
+// Whether the picture may be brighter than white.
+bool Hdr();
 
 // Whether stages get the sky the GPU draws.
 bool RealisticSky();

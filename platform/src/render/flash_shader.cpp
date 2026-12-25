@@ -54,7 +54,7 @@ struct Flash {
     float4 at;     // its middle, half its width and its height
     float4 shot;   // how far through its life (0 to 1), and the shot's own number
     float4 shape;  // core, tongues, how far they reach, the ball's edge
-    float4 look;   // light, smoke
+    float4 look;   // light, smoke, over
     float4 tint;
 };
 
@@ -69,13 +69,13 @@ static float3 FlashHeat(float heat) {
 // white-hot core in thin burning gas, thrown out in uneven tongues, that dims at
 // once and leaves smoke. Its color is what it adds, and its alpha what it hides:
 // little, as gas is seen through, so it pales by day and stands out at night.
-static float4 FlashAt(float2 p, float age, float shot, float4 shape, float4 look) {
+static float4 FlashAt(float2 p, float age, float shot, float4 shape, float4 look, float3 tint) {
     const float r = length(p), angle = atan2(p.y, p.x);
     const float2 way = p / max(r, 1e-4);
     // It bursts out at once, then slows down.
     const float open = 0.70 + 0.30 * (1.0 - pow(1.0 - age, 3.0));
     const float glow = 0.20 * look.x * pow(1.0 - age, 2.0) * exp(-r * r * 2.6);
-    const float4 around = float4(glow * float3(1.0, 0.68, 0.38), 0.0);
+    const float4 around = float4(glow * float3(1.0, 0.68, 0.38) * tint, 0.0);
     // (Nothing burns past this: most of the square is only aglow.)
     if (r > open * (1.35 * shape.w + 1.25 * shape.z)) {
         return around;
@@ -113,12 +113,14 @@ static float4 FlashAt(float2 p, float age, float shot, float4 shape, float4 look
     heat *= mix(0.42, 0.95, exp(-3.2 * out)) * (1.0 - 0.55 * age) * mix(1.0, saturate(0.7 + 0.9 * churn), age);
     heat += 1.5 * core * (1.0 - 0.75 * age);
     heat *= look.x;
-    const float3 fire = FlashHeat(heat) + around.rgb;
+    const float3 fire = FlashHeat(heat) + glow * float3(1.0, 0.68, 0.38);
     // What's left of it, gray, as the fire goes.
     const float cloud = smoothstep(1.15, 0.2, r / max(open * (shape.w + 0.35 * shape.z), 1e-3) + 0.8 * churn);
     const float smoke = look.y * cloud * (0.75 + 0.6 * fine) * smoothstep(0.1, 0.6, age) * (1.0 - 0.5 * age);
     const float solid = 0.75 * saturate(fire.b * fire.b + 0.25 * fire.r);  // (what's white-hot hides what's behind it)
-    return float4(fire + smoke * 0.5 * (1.0 - solid) * float3(0.78, 0.74, 0.70), max(solid, smoke));
+    // (With HDR the core hides all of what's behind it, which would make it brighter still.)
+    const float hot = look.z > 1.0 ? smoothstep(0.9, 2.1, heat) : 0.0;
+    return float4(Brighter(fire * tint, look.z, hot) + smoke * 0.5 * (1.0 - solid) * float3(0.78, 0.74, 0.70) * tint, max3(solid, smoke, hot));
 }
 
 struct FlashOut {
@@ -139,10 +141,10 @@ vertex FlashOut flash_vertex(uint vid [[vertex_id]], constant Flash& f [[buffer(
 }
 
 fragment float4 flash_fragment(FlashOut in [[stage_in]], constant Flash& f [[buffer(0)]]) {
-    const float4 color = FlashAt(in.at, f.shot.x, f.shot.y, f.shape, f.look);
+    const float4 color = FlashAt(in.at, f.shot.x, f.shot.y, f.shape, f.look, f.tint.rgb);
     // (Nothing is left at the square's edge.)
     const float2 rim = smoothstep(kFlashOver, kFlashOver * 0.8, abs(in.at));
-    return float4(color.rgb * f.tint.rgb, color.a) * rim.x * rim.y;
+    return color * rim.x * rim.y;
 }
 
 // One in the scene: the same, but longer along the barrel the more it's seen
@@ -174,14 +176,14 @@ fragment float4 shot_fragment(FlashOut in [[stage_in]], constant Shot& s [[buffe
     // Half as wide where it leaves the barrel, and widest past its middle.
     float2 p = in.at;
     p.y /= mix(1.0, mix(0.45, 0.85, smoothstep(-0.9, 0.35, p.x)), side);
-    const float4 color = FlashAt(p, s.shot.x, s.shot.y, s.shape, s.look);
+    const float4 color = FlashAt(p, s.shot.x, s.shot.y, s.shape, s.look, s.tint.rgb);
     // (Nor does any of it burn back past the muzzle.)
     const float ahead = mix(1.0, smoothstep(s.shot.z - 0.22, s.shot.z + 0.12, in.at.x), side);
     const float2 rim = smoothstep(kFlashOver, kFlashOver * 0.8, abs(in.at)) * float2(ahead, 1.0);
     // Fog takes from what it adds, though never all (it's far brighter than the
     // scene, so it shows through where that doesn't), and covers what it hides.
     const float fogged = Fogged(float3(0.0), in.pos.z, s.fog, float4(1.0)).r;
-    const float3 light = color.rgb * s.tint.rgb * (1.0 - 0.55 * fogged) + s.fogColor.rgb * color.a * fogged;
+    const float3 light = color.rgb * (1.0 - 0.55 * fogged) + s.fogColor.rgb * color.a * fogged;
     return float4(light, color.a) * rim.x * rim.y;
 }
 )msl";

@@ -40,6 +40,7 @@ const Field kFields[kNumFields] = {
     {"exposure", 1, [](render::Sky& s) { return &s.exposure; }},
     {"blend", 2, [](render::Sky& s) { return s.blend; }},
     {"seed", 1, [](render::Sky& s) { return &s.seed; }},
+    {"over", 1, [](render::Sky& s) { return &s.over; }},
 };
 static_assert(kNumFields <= 32);
 

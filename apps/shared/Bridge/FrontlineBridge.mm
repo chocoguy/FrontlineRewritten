@@ -40,6 +40,9 @@ void FrontlineSetAmbientOcclusion(bool on) { frontline::SetAmbientOcclusion(on);
 void FrontlineSetFlashLights(bool on) { frontline::SetFlashLights(on); }
 bool FrontlineRayTracingSupported(void) { return frontline::RayTracingSupported(); }
 void FrontlineSetRayTracing(bool on) { frontline::SetRayTracing(on); }
+void FrontlineSetHdr(bool on) { frontline::SetHdr(on); }
+bool FrontlineHdr(void) { return frontline::Hdr(); }
+void FrontlineSetHeadroom(float times) { frontline::SetHeadroom(times); }
 void FrontlineSetRealisticSky(bool on) { frontline::SetRealisticSky(on); }
 void FrontlineSetRealisticWater(bool on) { frontline::SetRealisticWater(on); }
 void FrontlineSetRealisticEffects(bool on) { frontline::SetRealisticEffects(on); }

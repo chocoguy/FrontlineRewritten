@@ -20,6 +20,7 @@ constant bool kIds [[function_constant(7)]];  // (the motion) with the things' i
 constant bool kShine [[function_constant(9)]];  // it mirrors what's around it, as the rays found it
 constant bool kAround [[function_constant(10)]];  // the same, by what is all around it
 constant bool kRays [[function_constant(8)]];  // (what's lit) the rays say which lights reach it
+constant bool kHdr [[function_constant(11)]];  // what's lit may be brighter than white (hdr.h)
 constant bool kRigid = !kSkinned;
 constant bool kUnlit = !kLit;
 constant bool kLitOriginal = kLit && !kCorrected;
@@ -48,6 +49,12 @@ static float4 Placed(float3 p, View view, Proj proj, thread float3& eye) {
     return pos;
 }
 
+// With HDR (`over` isn't 0): a color, up to `over` times as bright as white, as it's `hot`,
+// 0 to 1. It stays the color it is without, where 8 bits cut it off at white.
+static float3 Brighter(float3 color, float over, float hot) {
+    return over <= 0.0 ? color : over > 1.0 && hot > 0.0 ? saturate(color) * HdrCoded(1.0 + (over - 1.0) * hot) : saturate(color);
+}
+
 // A color times a level tint (tint.h): RGBA8, 128 = 1.0; 0: none.
 static float4 Tinted(float4 color, uint tint) {
     if (tint != 0) {
@@ -66,7 +73,7 @@ struct Vertex {
 };
 
 struct Light {
-    float4 color, pos, dir, a, k;  // (the fourths: which it is of the rays', of the place; how far it reaches)
+    float4 color, pos, dir, a, k;  // (the fourths: which it is of the rays', of the place; how far it reaches; whether it's a flash)
 };
 
 struct Lights {
@@ -177,9 +184,18 @@ static float3 Fogged(float3 color, float depth, float4 fog, float4 fogColor) {
     return mix(color, fogColor.rgb, f);
 }
 
-// The material's texture times the lit color, the alpha test, and the fog.
-static float4 Unfogged(const device Material& m, float2 st, float4 ras) {
-    float4 color = m.textured != 0 ? saturate(Sample(m, st) * ras) : float4(ras.rgb * 0.5, ras.a);
+// What's lit past white (Outshone), cut off there; or with HDR, a share of it kept, by how
+// much of the light is a shot's or a blast's. The brightest wall gets to 1.6 times white.
+constant float kLitOver = 0.235;
+static float4 LitOver(float4 color, float flash) {
+    const float most = max3(color.r, color.g, color.b);
+    const float4 cut = saturate(color);
+    return kHdr && most > 1.0 ? float4(Brighter(cut.rgb, HdrLight(most), kLitOver * flash), cut.a) : cut;
+}
+
+// The material's texture times the lit color, the alpha test, and the fog. `flash`: LitOver.
+static float4 Unfogged(const device Material& m, float2 st, float4 ras, float flash) {
+    float4 color = m.textured != 0 ? LitOver(Sample(m, st) * ras, flash) : float4(ras.rgb * 0.5, ras.a);
     if (!kBlended) {
         const float a = color.a * 255.0;
         if (kCoverage) {
@@ -193,8 +209,8 @@ static float4 Unfogged(const device Material& m, float2 st, float4 ras) {
     return color;
 }
 
-static float4 Shaded(const device Material& m, float2 st, float4 ras, float depth, float4 fog, float4 fogColor) {
-    float4 color = Unfogged(m, st, ras);
+static float4 Shaded(const device Material& m, float2 st, float4 ras, float flash, float depth, float4 fog, float4 fogColor) {
+    float4 color = Unfogged(m, st, ras, flash);
     color.rgb = Fogged(color.rgb, depth, fog, fogColor);
     return color;
 }
@@ -713,6 +729,15 @@ fragment float4 particle_taken(ParticleOut in [[stage_in]], float4 there [[color
     return float4(max(there.rgb - ParticleColor(in, u, materials).rgb, 0.0), there.a);
 }
 
+// One that adds its color, into a float picture (or with it, the particle buffer): up to
+// white at the most, as 8 bits stop, or what's there if that's brighter (hdr.h).
+fragment float4 particle_added(ParticleOut in [[stage_in]], float4 there [[color(0)]],
+                               constant ParticleUniforms& u [[buffer(2)]],
+                               const device Material* materials [[buffer(3)]]) {
+    const float4 color = ParticleColor(in, u, materials);
+    return float4(min(there.rgb + color.rgb * color.a, max(there.rgb, 1.0)), there.a);
+}
+
 // Flat things: the sky, bullet holes, tracers, pictures on the screen.
 struct FlatVertex {
     packed_float3 pos;
@@ -726,7 +751,9 @@ struct FlatUniforms {
     float proj[8];
     float4 fog;
     float4 fogColor;
-    uint tint, pad0, pad1, pad2;
+    uint tint;
+    float over;  // with HDR, how many times white what's bright is
+    uint pad0, pad1;
 };
 
 struct FlatOut {
@@ -754,6 +781,7 @@ fragment float4 flat_fragment(FlatOut in [[stage_in]], constant FlatUniforms& u 
     float4 color = m.textured != 0 ? Sample(m, in.st) : float4(1.0);
     const float4 bright = m.bright == 0 ? float4(1.0) : m.bright == 1 ? float4(2.0) : float4(2.0, 2.0, 2.0, 4.0);
     color = saturate(color * in.color * bright);
+    color.rgb = Brighter(color.rgb, u.over, smoothstep(0.6, 1.0, max3(color.r, color.g, color.b)));
     color.rgb = Fogged(color.rgb, in.pos.z, u.fog, u.fogColor);
     return color;
 }
@@ -775,9 +803,35 @@ vertex SkyOut sky_vertex(uint vid [[vertex_id]], constant FlatUniforms& u [[buff
     return o;
 }
 
+struct SkyShine {
+    float4 sun;  // the way to it, and its disk's radius
+    float over;
+    uint moon, pad0, pad1;
+};
+
+// How many times brighter a place of the sky is with HDR. The sky's own brightness there
+// says how much a cloud hides.
+static float SkyShone(float3 sky, float3 dir, constant SkyShine& u) {
+    const float off = distance(normalize(dir), u.sun.xyz), bright = max3(sky.r, sky.g, sky.b);
+    const float disk = smoothstep(1.25, 1.0, off / u.sun.w);
+    if (u.moon != 0) {
+        // (A clear one is drawn with seven tenths of white's light where it's brightest, its seas with less.)
+        return 1.0 + (max(u.over / 0.72, 1.0) - 1.0) * disk * smoothstep(0.38, 0.55, bright);
+    }
+    // The sun, and less and less of that around it, where the air or a cloud's edge is bright.
+    const float around = 0.22 * exp(-off * off / (0.105 * 0.105)) * smoothstep(0.7, 0.95, bright);
+    return 1.0 + (u.over - 1.0) * max(disk * smoothstep(0.85, 1.0, bright), around);
+}
+
 fragment float4 sky_fragment(SkyOut in [[stage_in]], constant FlatUniforms& u [[buffer(1)]],
+                             constant SkyShine& shine [[buffer(3)]],
                              texturecube<float> sky [[texture(0)]], sampler s [[sampler(0)]]) {
-    const float4 color = Tinted(float4(sky.sample(s, in.dir).rgb, 1.0), u.tint);
+    const float3 drawn = sky.sample(s, in.dir).rgb;
+    float4 color = Tinted(float4(drawn, 1.0), u.tint);
+    if (kHdr && shine.over > 1.0 && shine.sun.w > 0.0) {
+        const float most = max(max3(color.r, color.g, color.b), 1e-3);
+        color.rgb *= HdrCoded(HdrLight(most) * SkyShone(drawn, in.dir, shine)) / most;
+    }
     return float4(Fogged(color.rgb, in.pos.z, u.fog, u.fogColor), 1.0);
 }
 
@@ -837,10 +891,13 @@ fragment ShineLies object_lies(ObjectOut in [[stage_in]], const device Record* r
 
 // Lays the light it mirrors over a pixel's color. `share`: how much of it.
 static float4 Laid(float4 color, float3 light, float share, float cover) {
+    // (What it mirrors gets to white at the most, but over what's brighter it goes too.)
+    const float over = kHdr ? max(max3(color.r, color.g, color.b), 1.0) : 1.0;
+    color.rgb /= over;
     // (What's seen through stays so, but for what it mirrors.)
     const float alpha = kBlended ? color.a + share * (1.0 - color.a) : 1.0;
     const float3 sum = color.rgb * color.rgb * (kBlended ? color.a : 1.0) * (1.0 - share * cover) + light * share;
-    return float4(sqrt(saturate(sum / max(alpha, 1e-3))), kBlended ? alpha : color.a);
+    return float4(sqrt(saturate(sum / max(alpha, 1e-3))) * over, kBlended ? alpha : color.a);
 }
 
 // The same for the weapon in hand and what's small, which mirror what's around them
@@ -902,6 +959,7 @@ fragment float4 world_fragment(Out in [[stage_in]], constant Uniforms& u [[buffe
                                 texture2d<float> mirrored [[texture(1), function_constant(kShine)]],
                                 texture2d<float> mirrors [[texture(2), function_constant(kShine)]]) {
     float4 ras = in.color;
+    float flash = 0.0;  // how much of the light is a flash's
     if (kLit) {
         // The baked color, plus the lights near the chunk.
         const float len = length(in.nrm);
@@ -926,22 +984,28 @@ fragment float4 world_fragment(Out in [[stage_in]], constant Uniforms& u [[buffe
                 much *= left * left * LightReaches(seen, uint(light.pos.w));
             }
             ras += much * light.color;
+            flash += much * light.a.w * max3(light.color.r, light.color.g, light.color.b);
+        }
+        if (kHdr) {
+            const float3 more = ras.rgb - in.color.rgb;
+            flash = saturate(flash / max(max3(more.r, more.g, more.b), 1e-4));
         }
         ras = kRays ? float4(Outshone(in.color.rgb, ras.rgb - in.color.rgb), saturate(ras.a)) : saturate(ras);
     }
     const device Material& m = materials[in.record & 0xFFFFu];
     if (kShine) {
-        const float4 color = Shone(Unfogged(m, in.st, ras), m, in.st, in.pos.xy, mirrored, mirrors);
+        const float4 color = Shone(Unfogged(m, in.st, ras, flash), m, in.st, in.pos.xy, mirrored, mirrors);
         return float4(Fogged(color.rgb, in.pos.z, u.fog, u.fogColor), color.a);
     }
-    return Shaded(m, in.st, ras, in.pos.z, u.fog, u.fogColor);
+    return Shaded(m, in.st, ras, flash, in.pos.z, u.fog, u.fogColor);
 }
 
 // The game's lights: up to three from the level (or, under the original
 // lighting, the strongest near light for one of them), which corrected
 // lighting takes as directions and the original as places, and corrected
 // lighting's point lights.
-static float4 ObjectLit(const device Object& object, float3 eye, float3 nrm, constant ObjectUniforms& u, LightsSeen seen) {
+static float4 ObjectLit(const device Object& object, float3 eye, float3 nrm, constant ObjectUniforms& u, LightsSeen seen,
+                        thread float& flash) {
     float4 accum = object.ambient;
     for (uint l = 0; l < object.numLights; l++) {
         const float3 to = object.lightDir[l].xyz;
@@ -965,13 +1029,16 @@ static float4 ObjectLit(const device Object& object, float3 eye, float3 nrm, con
             if (weight > 0.0 && dist2 > 0.0) {
                 const float much = weight * max(dot(d * rsqrt(dist2), nrm), 0.0);
                 if (kRays) {
-                    points += u.points[p][1].rgb * much * LightReaches(seen, p);
+                    const float3 more = u.points[p][1].rgb * much * LightReaches(seen, p);
+                    points += more;
+                    flash += u.points[p][1].w * max3(more.r, more.g, more.b);
                 } else {
                     accum.rgb += u.points[p][1].rgb * much;
                 }
             }
         }
     }
+    flash = kHdr ? saturate(flash / max(max3(points.r, points.g, points.b), 1e-4)) : 0.0;
     accum = kRays ? float4(Outshone(saturate(accum.rgb), points), saturate(accum.a)) : saturate(accum);
     float4 color = object.material * accum;
     if (kCorrected) {
@@ -991,6 +1058,7 @@ fragment float4 object_fragment(ObjectOut in [[stage_in]], constant ObjectUnifor
                                 texturecube_array<float> around [[texture(3), function_constant(kAround)]]) {
     const Record record = records[uint(in.record + 0.5)];
     float4 ras;
+    float flash = 0.0;
     if (kLit) {
         // The normal interpolated, at the length the original lighting had it.
         const float len = length(in.nrm);
@@ -1003,18 +1071,18 @@ fragment float4 object_fragment(ObjectOut in [[stage_in]], constant ObjectUnifor
                 seen.seen[1] = uint4(hand.y);
             }
         }
-        ras = ObjectLit(objects[record.object], in.eye, nrm, u, seen);
+        ras = ObjectLit(objects[record.object], in.eye, nrm, u, seen, flash);
     } else {
         ras = in.color;
     }
     const device Material& m = materials[record.material & 0xFFFFu];
     if (kShine || kAround) {
-        const float4 plain = Unfogged(m, in.st, ras);
+        const float4 plain = Unfogged(m, in.st, ras, flash);
         const float4 color = kAround ? ShoneAround(plain, m, in.st, in.eye, in.nrm, u, around, record.around)
                                      : Shone(plain, m, in.st, in.pos.xy, mirrored, mirrors);
         return float4(Fogged(color.rgb, in.pos.z, u.fog, u.fogColor), color.a);
     }
-    return Shaded(m, in.st, ras, in.pos.z, u.fog, u.fogColor);
+    return Shaded(m, in.st, ras, flash, in.pos.z, u.fog, u.fogColor);
 }
 
 )msl";

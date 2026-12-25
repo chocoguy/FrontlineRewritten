@@ -9,6 +9,7 @@
 #include "frontline/scene.h"
 #include "render/scene_shader.h"
 #include "render/water.h"
+#include "render/hdr.h"
 #include "render/water_waves.h"
 #include "scenetest.h"
 #include "water_file.h"
@@ -146,7 +147,7 @@ void TestShaders() {
     std::printf("the water's shaders\n");
     NSError* error = nil;
     id<MTLLibrary> library =
-        [MTLCreateSystemDefaultDevice() newLibraryWithSource:[NSString stringWithFormat:@"%s%s", kSceneShaderSource, kWaterShaderSource]
+        [MTLCreateSystemDefaultDevice() newLibraryWithSource:[NSString stringWithFormat:@"%s%s%s", kHdrShaderSource, kSceneShaderSource, kWaterShaderSource]
                                                      options:nil
                                                        error:&error];
     EXPECT(library != nil, "%s", error.localizedDescription.UTF8String);

@@ -14,6 +14,7 @@
 #include "os/os_internal.h"
 #include "effect_looks.h"
 #include "flashes.h"
+#include "hdr.h"
 #include "outputs.h"
 #include "rays.h"
 #include "textures.h"
@@ -50,7 +51,7 @@ void CompileScene(id<MTLDevice> device, id<MTLCommandQueue> queue) {
             MTLCompileOptions* options = [MTLCompileOptions new];
             options.mathMode = math;
             NSError* error = nil;
-            *to = [device newLibraryWithSource:[NSString stringWithFormat:@"%s%s%s%s%s%s%s", kSceneShaderSource, kRaysShaderSource,
+            *to = [device newLibraryWithSource:[NSString stringWithFormat:@"%s%s%s%s%s%s%s%s", kHdrShaderSource, kSceneShaderSource, kRaysShaderSource,
                                                                              kSurfaceShaderSource, kWaterShaderSource, kNoiseShaderSource,
                                                                              kFlashShaderSource, kLookShaderSource]
                                        options:options
@@ -117,6 +118,8 @@ id<MTLRenderPipelineState> ScenePipeline(const PipelineKey& key, NSString* verte
     [values setConstantValue:&key.rays type:MTLDataTypeBool atIndex:kConstantRays];
     [values setConstantValue:&key.shine type:MTLDataTypeBool atIndex:kConstantShine];
     [values setConstantValue:&key.around type:MTLDataTypeBool atIndex:kConstantAround];
+    const bool hdr = FloatPicture();
+    [values setConstantValue:&hdr type:MTLDataTypeBool atIndex:kConstantHdr];
     __block NSError* error = nil;
     __block id<MTLRenderPipelineState> state = nil;
     os::RunAside(^{

@@ -664,10 +664,11 @@ extern "C" void NativeWorldLights(const NativeLight* const* lights, int count) {
             to.pos[c] = l->pos[c], to.dir[c] = l->dir[c], to.a[c] = l->angle[c], to.k[c] = l->distance[c];
         }
         float radius = 0.0f;
-        float color[3];
+        float color[4];
         const int which = SceneLightAt(l->pos, &radius, color);
         if (which >= 0 && RaysOn()) {
-            std::memcpy(to.color, color, sizeof(color));  // (unlike the game's, not cut off at 1)
+            std::memcpy(to.color, color, 12);  // (unlike the game's, not cut off at 1)
+            to.a[3] = color[3];
         }
         to.pos[3] = (float)which;
         to.dir[3] = radius * kLightReach;

@@ -32,7 +32,7 @@ struct Field {
     int count;  // 1, 2, or 3 for a color or a direction
     float* (*at)(render::Sky&);
 };
-constexpr int kNumFields = 21;
+constexpr int kNumFields = 22;
 extern const Field kFields[kNumFields];
 
 struct Entry {

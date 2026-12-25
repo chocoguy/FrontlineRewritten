@@ -55,8 +55,7 @@ enum class Target : uint8_t {
 };
 // The one OpenPicture gave last.
 Target OpenTarget();
-// RGBA8Unorm, or RGBA16Float: then the scene's colors can go past 1 until the
-// first of what's on the screen, before which they're graded or cut off there.
+// RGBA8Unorm, or RGBA16Float with HDR: then what burns and shines goes past 1 (hdr.h).
 MTLPixelFormat PictureFormat();
 bool FloatPicture();
 
@@ -85,8 +84,8 @@ enum class Blend : uint8_t {
     kSubtract,  // its color taken away
     kDarken,    // what's there, less its alpha of it
 };
-// A pipeline for one, without its functions. (Into a float picture kSubtract
-// isn't blended: its shader stops at 0 itself, which 8 bits did.)
+// A pipeline for one, without its functions. (With a float picture kSubtract and kAdd
+// aren't blended: their shaders stop at 0 and at white themselves, as 8 bits did.)
 MTLRenderPipelineDescriptor* PipelineFor(Blend blend, Target target);
 
 // For the display (display.mm): the texture of the frame shown as the frame

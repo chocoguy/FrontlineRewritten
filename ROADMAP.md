@@ -49,7 +49,7 @@
  
 - ✅ GR1: Ray tracing on supported Apple Silicon chips (Done, a setting, M3 and later: gunfire and explosions cast shadows, and water, glass and metal mirror the level; see docs/port/ray-tracing-plan.md)
 - GR2: MetalFX Frame interpolation for 120hz gameplay
-- GR3: HDR Output
+- ✅ GR3: HDR Output (Done, a setting, on by default on a screen that shows HDR: gunfire, explosions, fire, the sun and the moon are brighter than white; see docs/port/hdr-plan.md)
 - GR4: Shadow Maps
 - GR5: Volumetric smoke and fog (its better looking water came with GR10)
 - ✅ GR7: A brighter more saturated color palette (Applies outside of the D-Day mission) (Done, always on; see docs/port/color-palette-plan.md)

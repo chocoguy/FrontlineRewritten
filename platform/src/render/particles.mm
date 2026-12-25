@@ -89,6 +89,7 @@ void AddFlashEffect(const EffectLook& look, const NativeEmitter& e, float half) 
     flash.ball = 0.75f, flash.reach = 0.4f;  // (a burst, not a star: it's often far off)
     flash.light = look.light;
     flash.frames = look.frames;
+    flash.over = look.kind == EffectKind::kFlash || look.over > 0.0f ? OverOf(look) : flash.over;
     std::memcpy(flash.tint, look.tint, sizeof(flash.tint));
     // (A blast's goes off on the ground, which would cut it in half.)
     const float lift = e.floor > NATIVE_NO_FLOOR ? 0.35f * flash.world : 0.0f;
@@ -252,10 +253,12 @@ void Encode(id<MTLRenderCommandEncoder> e, uint32_t divisor, uint32_t repeat) {
                             : blend == NATIVE_PARTICLES_ADD      ? Blend::kAdd
                             : blend == NATIVE_PARTICLES_SUBTRACT ? Blend::kSubtract
                                                                  : Blend::kAlpha;
-                const bool take = key.blend == Blend::kSubtract && divisor == 0 && FloatPicture();
+                NSString* fragment = !FloatPicture()                                  ? @"particle_fragment"
+                                     : key.blend == Blend::kAdd                       ? @"particle_added"
+                                     : key.blend == Blend::kSubtract && divisor == 0 ? @"particle_taken"
+                                                                                     : @"particle_fragment";
                 [e setRenderPipelineState:ours != 0 ? ScenePipeline(key, @"look_vertex", look)
-                                                    : ScenePipeline(key, @"particle_vertex",
-                                                                    take ? @"particle_taken" : @"particle_fragment")];
+                                                    : ScenePipeline(key, @"particle_vertex", fragment)];
             }
             [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle
                           indexCount:d.particles * 6
@@ -393,6 +396,7 @@ extern "C" void NativeEmitterAdd(const NativeEmitter* from) {
         to.more[0] = look->own, to.more[1] = look->spray;
         // Where `most` leaves many out, the rest hide what those did (they're larger).
         to.more[2] = look->most > 0.0f ? std::max(0.2f * look->share / share, 1.0f) : 1.0f;
+        to.more[3] = FloatPicture() ? OverOf(*look) : 0.0f;
         g_soft |= look->kind != EffectKind::kPuff && look->kind != EffectKind::kChunks;
         if (look->ground > 0.0f && e.floor > NATIVE_NO_FLOOR) {
             for (int i = 0; i < 4; i++) {

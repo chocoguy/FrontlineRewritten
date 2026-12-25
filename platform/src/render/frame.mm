@@ -27,6 +27,7 @@
 #include "frontline/hooks.h"
 #include "frontline/platform.h"
 #include "frontline/scene.h"
+#include "hdr.h"
 #include "letters.h"
 #include "mode.h"
 #include "objects.h"
@@ -71,14 +72,14 @@ struct RunSettings {
     int width;
     float scale;
     int samples;
-    bool fastSmoke, bicubic, ao;
+    bool fastSmoke, bicubic, ao, hdr;
 
     bool operator==(const RunSettings&) const = default;
 };
 RunSettings g_madeFor;
 
 RunSettings CurrentRunSettings() {
-    return {NativeRenderWidth(), RenderScale(), MsaaSamples(), FastSmoke(), BicubicTextures(), AmbientOcclusion()};
+    return {NativeRenderWidth(), RenderScale(), MsaaSamples(), FastSmoke(), BicubicTextures(), AmbientOcclusion(), Hdr()};
 }
 
 // The frames shown, by the addresses of the game's frame buffers (it uses two;
@@ -110,6 +111,8 @@ Target g_target;                          // OpenTarget
 // What the next pass does with the last one's color and depth.
 bool g_clearColor = true, g_clearDepth = true;
 uint8_t g_clearTo[3];
+
+bool g_withoutHdr;  // FRONTLINE_HDR=alternate: this second is
 
 // FRONTLINE_SYNC=1: FrameDone waits for the GPU to finish the frame, instead of
 // letting it run while the game goes on.
@@ -258,7 +261,7 @@ id<MTLTexture> TextureFor(uint32_t address, uint32_t width, uint32_t height) {
     if (at->texture == nil || at->texture.width != width || at->texture.height != height) {
         // Above the original resolution it has mipmaps, made while the display
         // shows it smaller than it is, so it still looks smooth (display.mm).
-        MTLTextureDescriptor* desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
+        MTLTextureDescriptor* desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:PictureFormat()
                                                                                         width:width
                                                                                        height:height
                                                                                     mipmapped:g_picture.scale > 1.0f];
@@ -274,8 +277,8 @@ id<MTLTexture> TextureFor(uint32_t address, uint32_t width, uint32_t height) {
 }
 
 void HashFrame(id<MTLBlitCommandEncoder> blit, id<MTLTexture> texture) {
-    const NSUInteger w = texture.width, h = texture.height;
-    id<MTLBuffer> pixels = [g_device newBufferWithLength:w * h * 4 options:MTLResourceStorageModeShared];
+    const NSUInteger w = texture.width, h = texture.height, bytes = FloatPicture() ? 8 : 4;
+    id<MTLBuffer> pixels = [g_device newBufferWithLength:w * h * bytes options:MTLResourceStorageModeShared];
     [blit copyFromTexture:texture
                      sourceSlice:0
                      sourceLevel:0
@@ -283,13 +286,13 @@ void HashFrame(id<MTLBlitCommandEncoder> blit, id<MTLTexture> texture) {
                       sourceSize:MTLSizeMake(w, h, 1)
                         toBuffer:pixels
                destinationOffset:0
-          destinationBytesPerRow:w * 4
-        destinationBytesPerImage:w * h * 4];
+          destinationBytesPerRow:w * bytes
+        destinationBytesPerImage:w * h * bytes];
     const uint32_t frame = g_frames;
     [g_picture.commands addCompletedHandler:^(id<MTLCommandBuffer>) {
         const uint64_t* words = static_cast<const uint64_t*>(pixels.contents);
         uint64_t hash = 0xcbf29ce484222325ull;
-        for (NSUInteger i = 0; i < w * h / 2; i++) {
+        for (NSUInteger i = 0; i < w * h * bytes / 8; i++) {
             hash = (hash ^ words[i]) * 0x100000001b3ull;
         }
         std::fprintf(stderr, "[framehash] %u %lux%lu %016llx\n", frame, (unsigned long)w, (unsigned long)h, hash);
@@ -340,6 +343,20 @@ void ShowFrame(uint32_t address, const uint8_t* clearColor) {
     Commit();
 }
 
+// The picture is made anew at the next draw, with what's made for its size and format.
+// (The GPU must be done with it.)
+void ForgetPicture() {
+    g_picture = {.scale = 1.0f, .samples = 1};
+    g_clearColor = g_clearDepth = true;
+    ForgetEffects();
+    ForgetOutputs();
+    os_unfair_lock_lock(&g_shownLock);
+    for (Shown& s : g_shown) {
+        s = {};
+    }
+    os_unfair_lock_unlock(&g_shownLock);
+}
+
 // Only submits the frame's work: the GPU doesn't read the game's memory, so the
 // game can go on to the next frame while it draws. Waiting for the frame before
 // keeps at most two in flight.
@@ -371,6 +388,14 @@ void FrameDone() {
         PerfFrame(start, NowNanos() - start, (double)g_picture.width * g_picture.height, g_picture.samples)) {
         SecondPassed();
         RaysSecond();
+        if (HdrShown() == kHdrAlternate) {
+            if (g_lastCommitted != nil) {
+                WaitDelivering(g_lastCommitted);
+            }
+            g_withoutHdr = !g_withoutHdr;
+            ForgetPicture();
+            std::fprintf(stderr, "[hdr] frame %u: %s\n", g_frames, g_withoutHdr ? "without" : "with");
+        }
     }
 }
 
@@ -461,7 +486,8 @@ id<MTLRenderCommandEncoder> OpenPicture(For for_) {
 
 Target OpenTarget() { return g_target; }
 
-bool FloatPicture() { return Wants().floatColor; }
+// (The views and checks of outputs.h are for the picture as it's shown without.)
+bool FloatPicture() { return Hdr() && !g_withoutHdr && Wants().show == Show::kPicture && Wants().check == 0 && !Wants().layerCheck; }
 MTLPixelFormat PictureFormat() { return FloatPicture() ? MTLPixelFormatRGBA16Float : MTLPixelFormatRGBA8Unorm; }
 
 id<MTLBuffer> Upload(const void* data, uint32_t bytes, uint32_t* offset) {
@@ -585,10 +611,13 @@ MTLRenderPipelineDescriptor* PipelineFor(Blend blend, Target target) {
         att.sourceAlphaBlendFactor = MTLBlendFactorZero;
         att.destinationAlphaBlendFactor =
             blend == Blend::kAlpha || blend == Blend::kGlow ? MTLBlendFactorOneMinusSourceAlpha : MTLBlendFactorOne;
+        if (blend == Blend::kAdd && FloatPicture()) {
+            att.blendingEnabled = NO;
+        }
         return desc;
     case Target::kPicture: break;
     }
-    if (blend == Blend::kSubtract && FloatPicture()) {
+    if ((blend == Blend::kSubtract || blend == Blend::kAdd) && FloatPicture()) {
         att.blendingEnabled = NO;
     }
     att.pixelFormat = PictureFormat();
@@ -655,14 +684,7 @@ void frontline::os::ForgetRenderSettings() {
     if (!g_picture.made || CurrentRunSettings() == g_madeFor) {
         return;
     }
-    g_picture = {.scale = 1.0f, .samples = 1};
-    ForgetEffects();
-    ForgetOutputs();
-    os_unfair_lock_lock(&g_shownLock);
-    for (Shown& s : g_shown) {
-        s = {};
-    }
-    os_unfair_lock_unlock(&g_shownLock);
+    ForgetPicture();
 }
 
 extern "C" void NativeSetViewport(float left, float top, float width, float height) {
@@ -758,6 +780,17 @@ static bool ReadDisplayedFrameInPool(uint8_t* rgba, uint32_t* width, uint32_t* h
         // queue, this runs after the frame was drawn.
         id<MTLBuffer> pixels = [Device() newBufferWithLength:w * h * 4 options:MTLResourceStorageModeShared];
         id<MTLCommandBuffer> commands = [Queue() commandBuffer];
+        if (texture.pixelFormat != MTLPixelFormatRGBA8Unorm) {
+            MTLTextureDescriptor* desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
+                                                                                            width:w
+                                                                                           height:h
+                                                                                        mipmapped:NO];
+            desc.usage = MTLTextureUsageRenderTarget;
+            desc.storageMode = MTLStorageModePrivate;
+            id<MTLTexture> plain = [Device() newTextureWithDescriptor:desc];
+            DrawWithoutHdr(commands, texture, plain);
+            texture = plain;
+        }
         id<MTLBlitCommandEncoder> blit = [commands blitCommandEncoder];
         [blit copyFromTexture:texture
                          sourceSlice:0

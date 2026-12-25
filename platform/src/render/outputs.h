@@ -1,11 +1,10 @@
 // What a frame leaves besides its picture, for the features to come (ROADMAP
 // GR1 to GR4): how far each pixel moved since the last frame, which thing is at
 // each, the HUD in a layer of its own, and the scene's depth as the key light
-// sees it. And the picture in float color. Each is made only when something
-// asks for it, and costs nothing otherwise.
+// sees it. Each is made only when something asks for it, and costs nothing
+// otherwise.
 //
 // Until a feature does, these ask (development):
-// - FRONTLINE_SCENE_FORMAT=rgba16f: the float picture.
 // - FRONTLINE_SCENE_OUTPUTS=<motion,ids,ui,sun>: those outputs.
 // - FRONTLINE_SCENE_VIEW=<motion|ids|depth|ui|sun|lit> shows one instead of the
 //   picture. lit: what the key light reaches, by comparing the two depths. (rays and
@@ -26,7 +25,6 @@ namespace frontline::render {
 enum class Show : uint8_t { kPicture, kMotion, kIds, kDepth, kLayer, kSun, kLit, kRays, kRayDifferences };
 
 struct Wanted {
-    bool floatColor;
     bool motion;  // (with the depth, one sample a pixel)
     bool ids;     // (with the motion)
     bool layer;

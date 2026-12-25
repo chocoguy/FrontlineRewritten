@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "render/particles.h"
+#include "render/hdr.h"
 #include "render/scene_shader.h"
 #include "scenetest.h"
 
@@ -176,8 +177,7 @@ struct Gpu {
     Gpu() {
         MTLCompileOptions* options = [MTLCompileOptions new];
         options.mathMode = MTLMathModeSafe;  // as the vertex shaders (scene_gpu.mm)
-        NSString* source = [[NSString stringWithUTF8String:kSceneShaderSource]
-            stringByAppendingString:[NSString stringWithUTF8String:kKernel]];
+        NSString* source = [NSString stringWithFormat:@"%s%s%s", kHdrShaderSource, kSceneShaderSource, kKernel];
         NSError* error = nil;
         id<MTLLibrary> library = [device newLibraryWithSource:source options:options error:&error];
         id<MTLFunction> kernel = [library newFunctionWithName:@"particle_corners"];

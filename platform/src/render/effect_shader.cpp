@@ -86,9 +86,14 @@ fragment float4 particle_take(BlitOut in [[stage_in]], float4 there [[color(0)]]
     return float4(max(there.rgb - max(-c.rgb, 0.0), 0.0), there.a);
 }
 
-// A float picture's colors as far as the display goes, each sample's.
-fragment float4 cut_off(BlitOut in [[stage_in]], float4 there [[color(0)]]) {
-    return float4(saturate(there.rgb), there.a);
+// The buffer over a float picture. What it adds stops at white, as 8 bits do, but
+// for what's brighter by itself (hdr.h).
+fragment float4 particle_over(BlitOut in [[stage_in]], float4 there [[color(0)]],
+                              texture2d<float> particles [[texture(0)]], constant ParticleUniforms& u [[buffer(0)]]) {
+    constexpr sampler s(filter::linear, address::clamp_to_edge);
+    const float4 c = particles.sample(s, in.pos.xy / u.size);
+    const float3 more = max(c.rgb, 0.0);
+    return float4(min(more + there.rgb * c.a, max(max(more, there.rgb), 1.0)), there.a);
 }
 
 // Rewritten's ambient occlusion (effects.mm): creases and
@@ -206,16 +211,18 @@ struct GradeUniforms {
 fragment float4 grade_fragment(BlitOut in [[stage_in]], float4 efb [[color(0)]],
                                constant GradeUniforms& u [[buffer(0)]]) {
     if (in.pos.x < u.shape.w) {
-        return float4(saturate(efb.rgb), efb.a);
+        return efb;
     }
-    float3 c = efb.rgb * u.gain.rgb;
+    // (What's brighter than white is graded as the color it is, and stays as bright.)
+    const float over = max(max3(efb.r, efb.g, efb.b), 1.0);
+    float3 c = efb.rgb / over * u.gain.rgb;
     c = (c - u.shape.z) * u.gain.a + u.shape.z;
     const float l = dot(c, float3(0.2126, 0.7152, 0.0722));
     const float chroma = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
     c = l + (c - l) * (u.shape.x * (1.0 + u.shape.y * (1.0 - saturate(chroma))));
     const float t = saturate(l);
     c += u.shadows.rgb * ((1.0 - t) * (1.0 - t)) + u.highlights.rgb * (t * t);
-    return float4(saturate(c), efb.a);
+    return float4(saturate(c) * over, efb.a);
 }
 )msl";
 

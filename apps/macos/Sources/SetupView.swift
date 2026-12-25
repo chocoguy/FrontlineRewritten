@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The setup screen before the game starts: the picture (render resolution,
-/// widescreen, anti-aliasing, draw distance, sky, water, effects, lighting) and Unfair AI.
+/// widescreen, anti-aliasing, draw distance, sky, water, effects, HDR, lighting) and Unfair AI.
 /// The choices hold for the whole run, since the game can't change them once it's
 /// running.
 struct SetupView: View {
@@ -19,11 +19,13 @@ struct SetupView: View {
     @AppStorage(Settings.ambientOcclusion) private var occlusion = false
     @AppStorage(Settings.flashLights) private var flashLights = false
     @AppStorage(Settings.rayTracing) private var rayTracing = false
+    @AppStorage(Settings.hdr) private var hdr = Settings.defaultHdr
     @AppStorage(Settings.realisticSky) private var realisticSky = Settings.defaultRealisticSky
     @AppStorage(Settings.realisticWater) private var realisticWater = Settings.defaultRealisticWater
     @AppStorage(Settings.realisticEffects) private var realisticEffects = Settings.defaultRealisticEffects
     @AppStorage(Settings.unfairAI) private var unfairAI = false
     @AppStorage(Disc.key) private var discFolder = ""
+    @State private var showsHdr = Settings.screenShowsHdr
 
     var body: some View {
         VStack(spacing: 20) {
@@ -84,6 +86,15 @@ struct SetupView: View {
                         Text("Ray tracing needs a Mac with an M3 or later.")
                             .foregroundStyle(.secondary)
                     }
+                    Picker("HDR", selection: Binding(get: { hdr && showsHdr }, set: { hdr = $0 })) {
+                        Text("Off (original)").tag(false)
+                        Text("On").tag(true)
+                    }
+                    .disabled(!showsHdr)
+                    Text(showsHdr
+                        ? "Gunfire, fire, the sun and the moon are brighter than white."
+                        : "This screen isn't showing HDR. If it can, turn on High Dynamic Range for it in System Settings › Displays.")
+                        .foregroundStyle(.secondary)
                     Picker("Lighting", selection: withRays($corrected)) {
                         Text("Original").tag(false)
                         Text("Corrected").tag(true)
@@ -155,6 +166,9 @@ struct SetupView: View {
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
+            showsHdr = Settings.screenShowsHdr
+        }
     }
 
     private var raysSupported: Bool { FrontlineRayTracingSupported() }

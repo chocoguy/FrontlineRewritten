@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "render/geometry.h"
+#include "render/hdr.h"
 #include "render/rays.h"
 #include "render/scene_shader.h"
 #include "scenetest.h"
@@ -603,7 +604,7 @@ void TestRays() {
     NSError* error = nil;
     MTLCompileOptions* options = [MTLCompileOptions new];
     options.mathMode = MTLMathModeFast;
-    NSString* source = [NSString stringWithFormat:@"%s%s%s%s", kSceneShaderSource, kRaysShaderSource, kSurfaceShaderSource, kTestSource];
+    NSString* source = [NSString stringWithFormat:@"%s%s%s%s%s", kHdrShaderSource, kSceneShaderSource, kRaysShaderSource, kSurfaceShaderSource, kTestSource];
     id<MTLLibrary> library = [device newLibraryWithSource:source options:options error:&error];
     EXPECT(library != nil, "%s", error.localizedDescription.UTF8String);
     if (library == nil || !device.supportsRaytracing) {

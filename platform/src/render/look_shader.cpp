@@ -173,14 +173,17 @@ static float4 LookColor(LookOut in, const device Emitter* emitters, constant Par
     float3 color;
     float cover;
     float3 glow = float3(0.0);
+    float hot = 0.0;  // with HDR, how much of it is brighter than white, and so hides what's behind it
     // The disc's own color was made for where it stands, in that light.
     const float3 tint = mix(e.tint.rgb * u.light.rgb, in.color.rgb * 2.0, e.more.x);
     if (e.kind == kLookFireball) {
         const float4 m = Moment(fires, kFireFrames, in.at, in.age, in.own);
-        const float3 fire = FireHeat(m.x * (0.6 + 0.4 * e.look.y)) * min(e.look.y, 1.0);
+        const float heat = m.x * (0.6 + 0.4 * e.look.y);
+        const float3 fire = FireHeat(heat) * min(e.look.y, 1.0);
         cover = m.z * saturate(e.look.z);
         color = (0.02 + 0.19 * m.y * sqrt(m.y)) * float3(1.0, 0.92, 0.84) * (1.0 - fire) * e.tint.rgb * u.light.rgb;
-        glow = fire;
+        hot = e.more.w > 1.0 ? smoothstep(0.35, 0.95, heat) : 0.0;
+        glow = Brighter(fire, e.more.w, hot);
     } else if (e.kind == kLookFlame) {
         const float heat = Moment(fires, kFireFrames, in.at, in.age, in.own).w;
         cover = 0.55 * saturate(1.5 * heat) * saturate(e.look.z);
@@ -189,6 +192,8 @@ static float4 LookColor(LookOut in, const device Emitter* emitters, constant Par
         // (Its light goes with what it covers, so that many together are one fire, not a
         // white one.)
         glow *= smoothstep(0.0, 0.12, heat) * 1.35;
+        hot = e.more.w > 1.0 ? smoothstep(0.3, 0.8, heat) : 0.0;
+        glow = Brighter(glow, e.more.w, hot);
     } else if (e.kind == kLookDirt || e.kind == kLookSplash) {
         const bool water = e.kind == kLookSplash;
         const float4 m = MomentOf(thrown, kThrownFrames, in.at, in.age, in.own, e.more.y > 0.5 ? 2 : 0, 2);
@@ -213,6 +218,7 @@ static float4 LookColor(LookOut in, const device Emitter* emitters, constant Par
         const float4 all = saturate(puff * in.color * float4(2.0, 2.0, 2.0, 4.0));
         color = all.rgb, cover = all.a;
     }
+    cover = mix(cover, 1.0, hot);
     if (e.look.w > 0.0) {
         cover *= smoothstep(0.0, e.look.w, in.above);
     }

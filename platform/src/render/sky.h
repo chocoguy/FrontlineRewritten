@@ -42,6 +42,9 @@ struct Sky {
     // From the disc's horizon to this sky, in degrees above the horizon.
     float blend[2] = {0.3f, 3.8f};
     float seed = 0.0f;  // other clouds of the same kind
+    // With HDR, how many times white the disk is (0: a sun's 4, a moon's 1.3). It isn't in
+    // the cube: a frame makes it so (scene_shader.cpp SkyShone).
+    float over = 0.0f;
 };
 
 // The stage's sky from now on (null: the disc's), the game thread's. The faces

@@ -12,6 +12,12 @@ extension Settings {
         }
         return frame.width / frame.height
     }
+
+    /// Whether the display can be brighter than white. One that takes HDR10
+    /// can only with High Dynamic Range on in System Settings.
+    @MainActor static var screenShowsHdr: Bool {
+        (NSScreen.main?.maximumPotentialExtendedDynamicRangeColorComponentValue ?? 1) > 1
+    }
 }
 
 struct SettingsView: View {

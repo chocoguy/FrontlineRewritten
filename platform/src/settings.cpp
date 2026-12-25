@@ -32,6 +32,7 @@ bool g_realisticWater = true;
 bool g_realisticEffects = true;
 bool g_flashLights;
 bool g_rayTracing;
+bool g_hdr;
 bool g_unfairAI;
 // Degrees across at 4:3; the app's Settings change it while the game runs.
 std::atomic<float> g_fieldOfView{70.0f};
@@ -85,7 +86,8 @@ int CarrotRifleOverride() {
 // FRONTLINE_RESOLUTION, FRONTLINE_WIDESCREEN, FRONTLINE_MSAA,
 // FRONTLINE_DRAW_DISTANCE, FRONTLINE_LIGHTING=original|corrected, FRONTLINE_SHADOWS=off|blob,
 // FRONTLINE_TEXTURE_FILTER=bilinear|bicubic, FRONTLINE_AO=0|1,
-// FRONTLINE_FLASH_LIGHTS=0|1, FRONTLINE_RAYS=0|1, FRONTLINE_SKY=original|realistic,
+// FRONTLINE_FLASH_LIGHTS=0|1, FRONTLINE_RAYS=0|1, FRONTLINE_HDR=0|1 (or split or show,
+// render/hdr.h), FRONTLINE_SKY=original|realistic,
 // FRONTLINE_WATER=original|realistic, FRONTLINE_EFFECTS=original|realistic,
 // FRONTLINE_UNFAIR_AI=0|1, FRONTLINE_TIME_OF_DAY=original|night, once,
 // over whatever the app set.
@@ -121,6 +123,9 @@ void ApplyOverrides() {
     }
     if (const char* rays = std::getenv("FRONTLINE_RAYS")) {
         g_rayTracing = std::strcmp(rays, "0") != 0;
+    }
+    if (const char* hdr = std::getenv("FRONTLINE_HDR")) {
+        g_hdr = std::strcmp(hdr, "0") != 0;
     }
     if (const char* ao = std::getenv("FRONTLINE_AO")) {
         g_ambientOcclusion = std::strcmp(ao, "0") != 0;
@@ -179,6 +184,7 @@ void frontline::SetRealisticWater(bool on) { g_realisticWater = on; }
 void frontline::SetRealisticEffects(bool on) { g_realisticEffects = on; }
 void frontline::SetFlashLights(bool on) { g_flashLights = on; }
 void frontline::SetRayTracing(bool on) { g_rayTracing = on; }
+void frontline::SetHdr(bool on) { g_hdr = on; }
 void frontline::SetUnfairAI(bool on) { g_unfairAI = on; }
 
 void frontline::SetFieldOfView(float degrees) { g_fieldOfView.store(degrees, std::memory_order_relaxed); }
@@ -193,6 +199,8 @@ bool frontline::BicubicTextures() { return Settled() && g_bicubicTextures; }
 bool frontline::AmbientOcclusion() { return Settled() && g_ambientOcclusion; }
 
 bool frontline::RayTracing() { return Settled() && g_rayTracing && RayTracingSupported(); }
+
+bool frontline::Hdr() { return Settled() && g_hdr; }
 
 bool frontline::RealisticSky() { return Settled() && g_realisticSky; }
 

@@ -144,14 +144,12 @@ void MakeSmoke() {
     att.blendingEnabled = YES;
     att.sourceRGBBlendFactor = MTLBlendFactorOne;
     att.destinationRGBBlendFactor = MTLBlendFactorSourceAlpha;
-    g_smokeOver = Cover(p, @"particle_composite");
+    att.blendingEnabled = !FloatPicture();  // (there the shaders do it: nothing else stops at white, or at 0)
+    g_smokeOver = Cover(p, FloatPicture() ? @"particle_over" : @"particle_composite");
     // (A fragment's color is clamped to 0..1 before it's blended into the
     // picture, so what the particles take away is subtracted by a second draw.)
     att.destinationRGBBlendFactor = MTLBlendFactorOne;
     att.rgbBlendOperation = MTLBlendOperationReverseSubtract;
-    if (FloatPicture()) {
-        att.blendingEnabled = NO;  // (nothing stops it at 0 there but the shader)
-    }
     g_smokeSubtract = Cover(p, FloatPicture() ? @"particle_take" : @"particle_composite");
     if (g_fillDepth == nil) {
         g_fillDepth = DepthState(false, true);
@@ -272,7 +270,7 @@ void MakeAo() {
 bool g_gradeSplit, g_gradeAlternate, g_gradeOff;
 bool g_gradePending;  // 3D since the frame's grade, or its start
 bool g_gradeDone;     // graded; 3D drawn after it stays ungraded
-id<MTLRenderPipelineState> g_grade, g_cutOff;
+id<MTLRenderPipelineState> g_grade;
 
 float Tuned(const char* name, float value) {
     const char* set = std::getenv(name);
@@ -322,7 +320,7 @@ void SetUpEffects() {
 void ForgetEffects() {
     g_smoke = g_smokeDepth = g_aoRaw = g_aoSmooth = nil;
     g_smokeDepthPipeline = g_smokeOver = g_smokeSubtract = nil;
-    g_aoPipeline = g_aoBlur = g_aoOver = g_grade = g_cutOff = nil;
+    g_aoPipeline = g_aoBlur = g_aoOver = g_grade = nil;
 }
 
 void ResetEffects() {
@@ -479,14 +477,6 @@ void GradePicture() {
     }
     g_gradePending = false;
     if (g_gradeDone || g_gradeOff || (g_gradeAlternate && g_otherSecond) || !CurrentGrade(&grade)) {
-        if (FloatPicture()) {
-            // The display shows no more than 1, and what's to go over the
-            // picture is to blend with what it shows.
-            if (g_cutOff == nil) {
-                g_cutOff = Cover(OverPicture(), @"cut_off");
-            }
-            DrawCover(g_picture.encoder, g_cutOff, {0, 0, g_picture.width, g_picture.height});
-        }
         return;
     }
     g_gradeDone = true;

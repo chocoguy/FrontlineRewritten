@@ -111,7 +111,7 @@ bool PlaceShot(const FlashLook& look, const NativeShot& shot, const float view[3
     Fill(to->along, side > 1e-3f ? way[0] / side : 1.0f, side > 1e-3f ? way[1] / side : 0.0f, side, look.jet);
     Fill(to->shot, age, shot.shot, -ahead / (std::max(size, 1e-3f) * (1.0f + look.jet)));
     Fill(to->shape, look.core, look.tongues, look.reach, look.ball);
-    Fill(to->look, look.light * (1.0f - weaker), look.smoke);
+    Fill(to->look, look.light * (1.0f - weaker), look.smoke, FloatPicture() ? look.over : 0.0f);
     std::memcpy(to->tint, look.tint, sizeof(look.tint));
     if (eye[2] >= 0.0f) {
         return false;
@@ -170,7 +170,7 @@ extern "C" void NativeFlashDraw(const NativeFlash* flash, const float view[3][4]
     const float at[4] = {flash->x, flash->y, flash->halfWidth * size, flash->halfHeight * size};
     const float shot[4] = {age, flash->shot};
     const float shape[4] = {look->core, look->tongues, look->reach, look->ball};
-    const float light[4] = {look->light * (1.0f - weaker), look->smoke};
+    const float light[4] = {look->light * (1.0f - weaker), look->smoke, FloatPicture() ? look->over : 0.0f};
     std::memcpy(u.at, at, sizeof(u.at));
     std::memcpy(u.shot, shot, sizeof(u.shot));
     std::memcpy(u.shape, shape, sizeof(u.shape));

@@ -1,6 +1,7 @@
 // The effects' looks: see effect_looks.h.
 
 #include "effect_looks.h"
+#include "flashes.h"
 
 #include <atomic>
 #include <cstdio>
@@ -35,6 +36,18 @@ void Trace(uint32_t effect, bool look) {
 }
 
 }  // namespace
+
+float OverOf(const EffectLook& look) {
+    if (look.over > 0.0f) {
+        return look.over;
+    }
+    switch (look.kind) {
+    case EffectKind::kFlash: return FlashLook().over;
+    case EffectKind::kFireball: return 2.5f;
+    case EffectKind::kFlame: return 1.6f;
+    default: return 1.0f;
+    }
+}
 
 uint32_t EffectId(const char* name) {
     uint32_t crc = ~0u;

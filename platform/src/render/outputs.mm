@@ -33,7 +33,6 @@ const Wanted& Wants() {
             return value != nullptr ? value : "";
         };
         const char *outputs = set("FRONTLINE_SCENE_OUTPUTS"), *show = set("FRONTLINE_SCENE_VIEW");
-        w.floatColor = std::strcmp(set("FRONTLINE_SCENE_FORMAT"), "rgba16f") == 0;
         w.check = (float)std::atof(set("FRONTLINE_MOTION_CHECK"));
         static constexpr const char* kNames[] = {"", "motion", "ids", "depth", "ui", "sun", "lit", "rays", "raydiff"};
         for (int i = 1; i < 9; i++) {
@@ -488,7 +487,7 @@ void MakeOutputs(bool cleared) {
 
 bool NeedsFinish() {
     const Wanted& w = Wants();
-    return w.floatColor || w.layer || w.show != Show::kPicture;
+    return w.layer || w.show != Show::kPicture;
 }
 
 void FinishFrame(id<MTLTexture> target) {
@@ -503,7 +502,7 @@ void FinishFrame(id<MTLTexture> target) {
     }
     if (g_finish == nil) {
         MTLRenderPipelineDescriptor* desc = [MTLRenderPipelineDescriptor new];
-        desc.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
+        desc.colorAttachments[0].pixelFormat = PictureFormat();
         g_finish = Cover(desc, [NSString stringWithUTF8String:kFragments[show >= Show::kRays ? 0 : (int)show]]);
     }
     if (g_layer == nil) {
@@ -544,7 +543,7 @@ void FinishFrame(id<MTLTexture> target) {
 
 void ForgetOutputs() {
     g_layer = g_layerSamples = g_motion = g_ids = g_depth = g_lastPicture = g_beforeHud = nil;
-    g_layerOver = nil;
+    g_layerOver = g_finish = nil;
     g_layerDrawn = g_layerLeftOver = g_haveLast = false;
 }
 

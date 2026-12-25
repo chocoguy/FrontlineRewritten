@@ -45,7 +45,7 @@ final class GameSurfaceView: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         metalLayer.device = FrontlineDevice()
-        metalLayer.pixelFormat = .bgra8Unorm
+        show(hdr: FrontlineHdr())
         metalLayer.backgroundColor = CGColor(gray: 0, alpha: 1)
         wantsLayer = true
     }
@@ -53,6 +53,24 @@ final class GameSurfaceView: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) is not used")
+    }
+
+    /// How the layer takes the picture: its colors are sRGB's, which macOS fits to
+    /// the screen's own. (Sent as they are, they look far too strong on a screen in
+    /// HDR mode, whose red, green and blue are BT.2020's.) In HDR 1 is white and
+    /// what's over it is brighter: the game fits that to the screen itself
+    /// (display.mm), so macOS leaves it alone.
+    func show(hdr: Bool) {
+        metalLayer.pixelFormat = hdr ? .rgba16Float : .bgra8Unorm
+        metalLayer.colorspace = CGColorSpace(name: hdr ? CGColorSpace.extendedSRGB : CGColorSpace.sRGB)
+        metalLayer.wantsExtendedDynamicRangeContent = hdr
+        metalLayer.preferredDynamicRange = hdr ? .high : .standard
+        metalLayer.toneMapMode = hdr ? .never : .automatic
+    }
+
+    /// How many times as bright as white the window's screen can get now.
+    var headroom: Float {
+        Float(window?.screen?.maximumExtendedDynamicRangeColorComponentValue ?? 1)
     }
 
     override func makeBackingLayer() -> CALayer {

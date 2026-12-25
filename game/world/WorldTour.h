@@ -17,7 +17,7 @@
 // instead, and =shine only what glass and metal mirror (tools/rays_survey.py).
 // FRONTLINE_WORLD_TOUR_ALL=1 saves every view.
 //
-// FRONTLINE_LOOK_FROM=<x>,<y>,<z>,<degrees>[,<more each frame>][;...], on its own: the
+// FRONTLINE_LOOK_FROM=<x>,<y>,<z>,<degrees>[,<more each frame>[,<degrees up>]][;...], on its own: the
 // picture is drawn from there while the game goes on where the player is, from each place
 // for 60 frames and from the last for good: to see a fire burn far from the start, or
 // whether water shimmers as the camera turns.

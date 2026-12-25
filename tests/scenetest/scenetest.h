@@ -23,3 +23,4 @@ void TestStickers();  // stickers.mm
 void TestModels();  // models.mm
 void TestRays();  // rays.mm
 void TestShine();  // shine.mm
+void TestHdr();  // hdr.mm

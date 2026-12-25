@@ -34,7 +34,7 @@ struct FinishUniforms {
 fragment float4 finish_picture(CoverOut in [[stage_in]], texture2d<float> picture [[texture(0)]],
                                texture2d<float> layer [[texture(1)]], constant FinishUniforms& u [[buffer(0)]]) {
     const uint2 at = uint2(in.pos.xy);
-    float3 color = saturate(picture.read(at).rgb);
+    float3 color = picture.read(at).rgb;
     if (u.layer != 0) {
         const float4 over = layer.read(at);
         color = over.rgb + color * (1.0 - over.a);

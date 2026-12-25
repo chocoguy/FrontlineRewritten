@@ -137,6 +137,7 @@ unsigned Fields(render::Sky& s) {
         note("glow", Slider("Glow", &s.glow, 0.0f, 2.0f, "Of the air around it"));
         note("disk", Slider("Disk", &s.disk, 0.0f, 3.0f, "Its radius (the real ones are 0.27); 0 hides it", "%.2f deg"));
         note("moon", Slider("Moon", &s.moon, 0.0f, 20.0f, "0 a sun's disk; over 0 a moon's, this bright", "%.1f"));
+        note("over", Slider("Times white", &s.over, 0.0f, 8.0f, "With HDR, the disk; 0 for a sun's 4, or a moon's 1.3", "%.1f"));
         ImGui::TreePop();
     }
     if (ImGui::TreeNodeEx("Clouds", ImGuiTreeNodeFlags_DefaultOpen)) {
@@ -223,6 +224,7 @@ void SkyControls(const NativeEditorFrame* f) {
         render::SetSkyHidden(hidden);
     }
     Tip("Shows the disc's sky till it's unticked. It changes nothing in the file.");
+    HdrCompareBox();
     if (ImGui::BeginCombo("Start from", "another stage's sky")) {
         for (const auto& [name, other] : g_file.stages) {
             if (other.same.empty() && name != key && ImGui::Selectable(name.c_str())) {

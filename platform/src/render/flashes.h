@@ -24,6 +24,7 @@ struct FlashLook {
     float reach = 0.55f;
     float light = 1.0f;
     float smoke = 0.3f;  // what's left as it goes, 0 to 1
+    float over = 4.0f;   // with HDR, how many times white its core is
     float tint[3] = {1.0f, 1.0f, 1.0f};
     std::vector<int> guns;  // whose it is, by weapon type; none: every other gun's
 };

@@ -579,11 +579,11 @@ void DrawMotion(const MotionPass& pass) {
     }
 }
 
-int SceneLightAt(const float pos[3], float* radius, float color[3]) {
+int SceneLightAt(const float pos[3], float* radius, float color[4]) {
     for (uint32_t i = 0; i < g_numPoints; i++) {
         if (std::memcmp(g_points[i][0], pos, 12) == 0) {
             *radius = g_points[i][0][3];
-            std::memcpy(color, g_points[i][1], 12);
+            std::memcpy(color, g_points[i][1], 16);
             return (int)i;
         }
     }
@@ -1016,7 +1016,7 @@ extern "C" void NativeSceneLights(const float view[3][4], const NativePointLight
     g_numPoints = 0;
     for (int i = 0; i < count && i < NATIVE_MAX_POINT_LIGHTS; i++) {
         const NativePointLight& l = lights[i];
-        const float point[2][4] = {{l.pos[0], l.pos[1], l.pos[2], l.radius}, {l.color[0], l.color[1], l.color[2], 0.0f}};
+        const float point[2][4] = {{l.pos[0], l.pos[1], l.pos[2], l.radius}, {l.color[0], l.color[1], l.color[2], l.flash != 0 ? 1.0f : 0.0f}};
         std::memcpy(g_points[g_numPoints++], point, sizeof(point));
     }
     g_perf.pointLights = std::max<uint64_t>(g_perf.pointLights, g_numPoints);

@@ -404,7 +404,7 @@ The first changes to the picture since E2 began. Each was only a reading of the 
 | `FRONTLINE_FREEZE_AT=<seconds>` | Stops the game from then on, still drawn, but without its HUD. With `FRONTLINE_DISPLAY_RATE` and `FRONTLINE_DISPLAY_DUMP`, for comparing two builds' pictures (`tools/picture_diff.py`) |
 | `FRONTLINE_DISPLAY_DUMP_RATE=<n>`, `_FROM=<seconds>` | Pictures a second for `FRONTLINE_DISPLAY_DUMP`, and from when |
 | `FRONTLINE_PERF=1` | Lines each second: frame, GPU and game thread times, each part's, the particles, memory |
-| `FRONTLINE_SCENE_FORMAT=rgba16f` | The float picture |
+| `FRONTLINE_HDR=1` | The float picture, since GR3 ([hdr-plan.md](hdr-plan.md)); it was `FRONTLINE_SCENE_FORMAT=rgba16f` |
 | `FRONTLINE_SCENE_OUTPUTS=<motion,ids,ui,sun>` | Makes those outputs, for what they cost |
 | `FRONTLINE_SCENE_VIEW=motion\|ids\|depth\|ui\|sun\|lit` | Shows one instead of the picture. `lit`: what the key light reaches |
 | `FRONTLINE_MOTION_CHECK=1` | A line each second: how well the motion predicts the next picture. `0.9`: with that share of it, as a control |

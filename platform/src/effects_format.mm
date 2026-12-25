@@ -25,6 +25,7 @@ const Field<render::EffectLook> kFields[kNumFields] = {
     {"flash", 1, [](render::EffectLook& l) { return &l.flash; }},
     {"spray", 1, [](render::EffectLook& l) { return &l.spray; }},
     {"own", 1, [](render::EffectLook& l) { return &l.own; }},
+    {"over", 1, [](render::EffectLook& l) { return &l.over; }},
 };
 
 const Field<render::FlashLook> kFlashFields[kNumFlashFields] = {
@@ -40,6 +41,7 @@ const Field<render::FlashLook> kFlashFields[kNumFlashFields] = {
     {"reach", 1, [](render::FlashLook& l) { return &l.reach; }},
     {"light", 1, [](render::FlashLook& l) { return &l.light; }},
     {"smoke", 1, [](render::FlashLook& l) { return &l.smoke; }},
+    {"over", 1, [](render::FlashLook& l) { return &l.over; }},
     {"tint", 3, [](render::FlashLook& l) { return l.tint; }},
 };
 

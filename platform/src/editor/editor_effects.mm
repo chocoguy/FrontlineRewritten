@@ -136,6 +136,7 @@ bool LookFields(EffectLook& l) {
     bool changed = Number("Size", &l.size, 0.0f, 4.0f, "Times the disc's; 0 isn't drawn");
     if (fire) {
         changed |= Number("Light", &l.light, 0.0f, 3.0f, "How bright its fire is");
+        changed |= Number("Times white", &l.over, 0.0f, 8.0f, "With HDR, its hottest fire; 0 for as much as its kind has", "%.1f");
     }
     if (l.kind == kFlash) {
         changed |= Number("Frames", &l.frames, 1.0f, 12.0f, "How long it lasts, at 60 a second", "%.0f");
@@ -178,6 +179,7 @@ bool FlashFields(FlashLook& l) {
     changed |= Number("Tongues", &l.tongues, 0.0f, 10.0f, "How many are thrown out of that", "%.0f");
     changed |= Number("Reach", &l.reach, 0.0f, 1.5f, "How far those go past it");
     changed |= Number("Light", &l.light, 0.0f, 2.0f, "");
+    changed |= Number("Times white", &l.over, 0.0f, 8.0f, "With HDR, its core", "%.1f");
     changed |= Number("Smoke", &l.smoke, 0.0f, 1.0f, "What's left as it goes");
     changed |= Number("Ahead", &l.ahead, 0.0f, 0.5f, "How far before the muzzle, in meters: the gun hides what's behind it");
     return changed | Tint(l.tint, "Its light's color, times this");
@@ -373,6 +375,7 @@ void EffectsControls(const NativeEditorFrame* f) {
         render::SetEffectsHidden(hidden);
     }
     Tip("Shows the disc's effects and flashes till it's unticked. It changes nothing in the file.");
+    HdrCompareBox();
 
     const std::map<std::string, uint32_t> names = render::EffectNames();
     List(names);

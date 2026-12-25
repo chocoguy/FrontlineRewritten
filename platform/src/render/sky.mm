@@ -48,6 +48,7 @@ struct Job {
     NSArray<id<MTLTexture>>* faces;  // the disc's
     uint32_t size;
     bool draft;
+    float over = 0.0f;  // (Sky::over; the game thread's)
     id<MTLTexture> cube;
     dispatch_group_t done;
     std::atomic<bool> dropped{false};  // not wanted any more
@@ -80,6 +81,8 @@ uint64_t Mix(uint64_t h, const void* data, size_t size) {  // FNV-1a
     }
     return h;
 }
+
+float OverOf(const Sky& s) { return s.over > 0.0f ? s.over : s.moon > 0.0f ? 1.3f : 4.0f; }
 
 SkyUniforms UniformsFor(const Sky& s) {
     SkyUniforms u = {};
@@ -321,6 +324,7 @@ std::shared_ptr<Job> Start(const Sky& sky, const char* stage, bool draft) {
         key = Mix(key, ADDR_TO_PTR(const uint8_t, t.texels), TextureLevelSize(t.format, t.width, t.height));
     }
     if (g_kept != nullptr && g_kept->key == key && !g_kept->dropped && !(Finished(*g_kept) && g_kept->failed)) {
+        g_kept->over = OverOf(sky);  // (which the cube has nothing of)
         return g_kept;  // a restart, or the stage before had the same
     }
     NSMutableArray<id<MTLTexture>>* faces = [NSMutableArray array];
@@ -334,6 +338,7 @@ std::shared_ptr<Job> Start(const Sky& sky, const char* stage, bool draft) {
         [faces addObject:texture];
     }
     auto job = std::make_shared<Job>();
+    job->over = OverOf(sky);
     job->key = key;
     job->stage = stage;
     job->uniforms = uniforms;
@@ -491,6 +496,9 @@ extern "C" void NativeSkyDraw(const float view[3][4]) {
     [e setScissorRect:scissor];
     [e setVertexBytes:&uniforms length:sizeof(uniforms) atIndex:kFlatUniforms];
     [e setFragmentBytes:&uniforms length:sizeof(uniforms) atIndex:kFlatUniforms];
+    const SkyUniforms& sky = g_sky->uniforms;
+    SkyShine shine = {{sky.sun[0], sky.sun[1], sky.sun[2], sky.extra[3]}, FloatPicture() ? g_sky->over : 0.0f, sky.blend[2] > 0.0f ? 1u : 0u, {}};
+    [e setFragmentBytes:&shine length:sizeof(shine) atIndex:kSkyShine];
     [e setFragmentTexture:g_sky->cube atIndex:0];
     [e setFragmentSamplerState:sampler atIndex:0];
     [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:36];

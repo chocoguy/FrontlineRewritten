@@ -36,7 +36,7 @@ struct WorldLight {
     float color[4];
     float pos[4];  // eye space; and which it is of the scene's (SceneLightAt)
     float dir[4];  // and how far it reaches, with ray tracing
-    float a[4];
+    float a[4];    // and 1 if it's a shot's or a blast's
     float k[4];
 };
 
@@ -174,7 +174,7 @@ struct SceneEmitter {
     uint32_t material, kind;  // (an EffectKind)
     float look[4], tint[4];   // (effect_looks.h) size, light, cover, ground; tint, burst
     float height[4];          // how far a place in its space is above the ground: times this, and the last added
-    float more[4];            // own, spray, and how many of its own thickness one is
+    float more[4];            // own, spray, how many of its own thickness one is; over (0 without HDR)
 };
 static_assert(sizeof(SceneEmitter) == 384);
 
@@ -199,7 +199,8 @@ struct FlatUniforms {
     float proj[8];
     float fog[4], fogColor[4];
     uint32_t tint;   // the sky's, as the level's
-    uint32_t pad[3];
+    float over;      // with HDR, how many times white what's bright is (or 0)
+    uint32_t pad[2];
 };
 
 // Buffers.
@@ -207,7 +208,17 @@ enum : uint32_t {
     kFlatVertices,
     kFlatUniforms,
     kFlatMaterials,
+    kSkyShine,
 };
+
+// What shines in the sky the GPU drew (sky.h).
+struct SkyShine {
+    float sun[4];    // the way to it, and its disk's radius (as an angle; 0: none)
+    float over;      // with HDR, how many times white that is (or 0)
+    uint32_t moon;   // it's the moon
+    uint32_t pad[2];
+};
+static_assert(sizeof(SkyShine) == 32);
 
 // Textures: a movie's planes (movie.mm).
 enum : uint32_t {
@@ -265,6 +276,7 @@ enum : uint32_t {
     kConstantRays,
     kConstantShine,
     kConstantAround,
+    kConstantHdr,
 };
 
 }  // namespace frontline::render

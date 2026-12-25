@@ -52,6 +52,7 @@ add_library(frontline_platform STATIC
     src/render/flat.mm
     src/render/frame.mm
     src/render/geometry.cpp
+    src/render/hdr.cpp
     src/render/letters.mm
     src/render/look_shader.cpp
     src/render/sheet_shader.cpp

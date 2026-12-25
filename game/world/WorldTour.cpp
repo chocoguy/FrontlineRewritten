@@ -372,10 +372,10 @@ void Compare(const Stop& stop, int look, const u8* a, const u8* b, int width, in
     fclose(f);
 }
 
-// The way `yaw` (in radians, 0 along x) from there, level.
-void Look(const float at[3], float yaw, float rows[3][3], float position[3]) {
-    const float c = cosf(yaw), s = sinf(yaw);
-    const float basis[3][3] = {{s, -c, 0.0f}, {c, s, 0.0f}, {0.0f, 0.0f, 1.0f}};  // right, front, up
+// The way `yaw` (in radians, 0 along x) from there, level or `up` by as many.
+void Look(const float at[3], float yaw, float rows[3][3], float position[3], float up = 0.0f) {
+    const float c = cosf(yaw), s = sinf(yaw), cu = cosf(up), su = sinf(up);
+    const float basis[3][3] = {{s, -c, 0.0f}, {c * cu, s * cu, su}, {-c * su, -s * su, cu}};  // right, front, up
     memcpy(rows, basis, sizeof(basis));
     memcpy(position, at, 3 * sizeof(float));
 }
@@ -387,16 +387,16 @@ bool LookFrom(float rows[3][3], float position[3]) {
     if (s_from == NULL || g_pWorld == NULL) {
         return false;
     }
-    float at[5] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+    float at[6] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
     if (s_frame >= 60 && s_from[strcspn(s_from, ";")] == ';') {
         s_from += strcspn(s_from, ";") + 1;
         s_frame = 0;
     }
-    if (sscanf(s_from, "%f,%f,%f,%f,%f", &at[0], &at[1], &at[2], &at[3], &at[4]) < 4) {
+    if (sscanf(s_from, "%f,%f,%f,%f,%f,%f", &at[0], &at[1], &at[2], &at[3], &at[4], &at[5]) < 4) {
         return false;
     }
     s_frame++;
-    Look(at, (at[3] + at[4] * s_frame) * 3.14159265f / 180.0f, rows, position);
+    Look(at, (at[3] + at[4] * s_frame) * 3.14159265f / 180.0f, rows, position, at[5] * 3.14159265f / 180.0f);
     return true;
 }
 

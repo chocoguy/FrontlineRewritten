@@ -141,6 +141,7 @@ void NativeMuzzleFlashLight(const CVector3& muzzle, const CVector3& dir, bool pl
     if (light == NULL) {
         return;
     }
+    light->m_flash = true;
     light->m_size = kMuzzleSize;
     const f32 ahead = BeforeWall(muzzle, dir, player ? kPlayerAhead : kMuzzleAhead);
     light->SetPosition(CVector3(muzzle.x + dir.x * ahead, muzzle.y + dir.y * ahead, muzzle.z + dir.z * ahead));
@@ -155,6 +156,7 @@ void NativeExplosionLight(const CVector3& center, float radius) {
     const Strength& how = How();
     const f32 reach = radius * how.blastRadiusTimes;
     light->m_radius = reach < how.blastRadiusMin ? how.blastRadiusMin : reach > how.blastRadiusMax ? how.blastRadiusMax : reach;
+    light->m_flash = true;
     const f32 size = radius * kBlastSizeTimes;
     light->m_size = size < kBlastSizeMin ? kBlastSizeMin : size > kBlastSizeMax ? kBlastSizeMax : size;
     light->SetPosition(CVector3(center.x, center.y, center.z + BeforeWall(center, CVector3(0.0f, 0.0f, 1.0f), kBlastRise)));
@@ -212,6 +214,7 @@ static void PlaceTestLights(const CMatrix& worldToCamera) {
         CLight* light = CLight::CreateFlash(&s_info[n]);
         if (light != NULL) {
             light->m_size = blast ? kBlastSizeMin : shot ? kMuzzleSize : light->m_size;
+            light->m_flash = blast || shot;
             light->SetPosition(pos);
         }
         at = strchr(at, ';');

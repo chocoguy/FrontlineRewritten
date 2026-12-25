@@ -18,7 +18,7 @@ void DrawMotion(const MotionPass& pass);
 // Which of the scene's lights (NativeSceneLights) is in this place in eye space, and
 // its radius and color, which may be over 1; -1 if none is. (The level's come by themselves, NativeWorldLights, but
 // their places are worked out alike, to the last bit.)
-int SceneLightAt(const float pos[3], float* radius, float color[3]);
+int SceneLightAt(const float pos[3], float* radius, float color[4]);  // (the fourth: 1 for a shot's or a blast's)
 
 // The frame is over: it's the last one now.
 void ThingsAreLast();

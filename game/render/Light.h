@@ -77,6 +77,7 @@ public:
         const NativeLight none = {};
         m_native = none;
         m_size = 0.4f;  // (a lamp's glass and shade)
+        m_flash = false;
         m_native.dir[0] = -dir.x;
         m_native.dir[1] = -dir.y;
         m_native.dir[2] = -dir.z;
@@ -119,6 +120,7 @@ public:
     /* 0xC0 */ f32 m_spotAngle;  // radians
     /* 0xC4 */ f32 m_radius;
     f32 m_size;  // how big what shines is: nothing nearer to its middle shades it (ray tracing)
+    bool m_flash;  // a shot's or a blast's
     f32 Reach() const;
     virtual const CLight* AsLight() const { return this; }  // 0x800777C0
     virtual CLight* AsLight() { return this; }  // 0x800777C4

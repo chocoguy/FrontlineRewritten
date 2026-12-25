@@ -41,7 +41,11 @@ struct EffectLook {
     float flash = 0.0f;   // half the width of a flash it goes off with, in meters (0: none)
     float spray = 0.0f;   // dirt and water: 1 for loose bits of it, not a column
     float own = 0.0f;     // how much of its color is the disc's (0: all the tint, 1: none)
+    float over = 0.0f;    // with HDR, how many times white its hottest fire is (0: its kind's)
 };
+
+// `over`, or its kind's.
+float OverOf(const EffectLook& look);
 
 using EffectLooks = std::unordered_map<uint32_t, EffectLook>;  // by id
 

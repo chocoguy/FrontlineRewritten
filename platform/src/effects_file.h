@@ -41,7 +41,7 @@ struct Field {
     int count;  // 1, or 3 for a color
     float* (*at)(Look&);
 };
-constexpr int kNumFields = 12, kNumFlashFields = 13;
+constexpr int kNumFields = 13, kNumFlashFields = 14;
 extern const Field<render::EffectLook> kFields[kNumFields];
 extern const Field<render::FlashLook> kFlashFields[kNumFlashFields];
 extern const char* const kKindNames[render::kNumEffectKinds];

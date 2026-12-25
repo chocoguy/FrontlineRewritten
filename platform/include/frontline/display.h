@@ -22,4 +22,10 @@ void Present(id<CAMetalDrawable> drawable, double time);
 // can change at any time.
 void SetPictureSize(float share);
 
+// How many times as bright as white the screen can get now, 1 for a screen (or a
+// moment) that can't. It changes with the screen's brightness, so the app says so each
+// refresh. Only for a drawable in RGBA16Float, whose colors are then extended sRGB's;
+// others stop at white. FRONTLINE_HDR_HEADROOM=<times> stands in for it.
+void SetHeadroom(float times);
+
 }  // namespace frontline

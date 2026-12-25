@@ -219,6 +219,7 @@ typedef struct {
     float radius;
     float color[3];
     float size;  // what's nearer to its middle doesn't shade it (with ray tracing)
+    int flash;   // a shot's or a blast's: with HDR what it lights up can be brighter than white
 } NativePointLight;
 // `view`: the camera they'll be drawn through, with the projection and viewport set.
 void NativeSceneLights(const float view[3][4], const NativePointLight* lights, int count);

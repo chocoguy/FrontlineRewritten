@@ -134,6 +134,9 @@ enum Settings {
     /// Ray tracing, on chips that do it in hardware (M3 and later). It has
     /// corrected lighting and flash lighting on.
     static let rayTracing = "rayTracing"
+    /// Gunfire, fire, the sun and the moon brighter than white, on a screen
+    /// that can show it (on if unset).
+    static let hdr = "hdr"
     /// The sky the GPU draws for each stage as it loads, not the disc's
     /// painted one (on if unset).
     static let realisticSky = "realisticSky"
@@ -167,9 +170,14 @@ enum Settings {
     static let defaultMsaa = 4
     static let defaultFastSmoke = true
     static let defaultBicubicTextures = true
+    static let defaultHdr = true
     static let defaultRealisticSky = true
     static let defaultRealisticWater = true
     static let defaultRealisticEffects = true
+
+    static func hdr(_ defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: hdr) == nil ? defaultHdr : defaults.bool(forKey: hdr)
+    }
 
     static func realisticSky(_ defaults: UserDefaults) -> Bool {
         defaults.object(forKey: realisticSky) == nil ? defaultRealisticSky : defaults.bool(forKey: realisticSky)
@@ -220,7 +228,8 @@ enum Settings {
 
     /// Hands the game the setup screen's settings, for the whole run; call
     /// before FrontlineStart. `aspect`: the screen's, which widescreen follows.
-    static func apply(_ defaults: UserDefaults, aspect: CGFloat) {
+    /// `showsHdr`: whether it can show more than white.
+    static func apply(_ defaults: UserDefaults, aspect: CGFloat, showsHdr: Bool = false) {
         FrontlineSetRenderLines(Int32(renderLines(defaults)))
         FrontlineSetWidescreen(defaults.bool(forKey: widescreen) ? Float(aspect) : 0)
         FrontlineSetMsaa(Int32(msaa(defaults)))
@@ -232,6 +241,7 @@ enum Settings {
         FrontlineSetAmbientOcclusion(defaults.bool(forKey: ambientOcclusion))
         FrontlineSetFlashLights(defaults.bool(forKey: flashLights))
         FrontlineSetRayTracing(defaults.bool(forKey: rayTracing))
+        FrontlineSetHdr(showsHdr && hdr(defaults))
         FrontlineSetRealisticSky(realisticSky(defaults))
         FrontlineSetRealisticWater(realisticWater(defaults))
         FrontlineSetRealisticEffects(realisticEffects(defaults))

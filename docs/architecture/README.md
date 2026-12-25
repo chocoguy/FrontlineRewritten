@@ -22,6 +22,7 @@ Phase 0 made these calls before any porting started. Each one records the proble
 | [0016](0016-text.md) | Text and menus | The disc's menus stay and run as they did. Core Text draws their words, our pictures stand in for theirs, and a few whole screens are ours. |
 | [0017](0017-weapon-slots.md) | Two guns, crates and loadouts | The player carries any two guns, takes the ones enemies held, refills at crates and picks two before a stage. Native code around the disc's scripts, and one data file. |
 | [0018](0018-ray-tracing.md) | Ray tracing | On top of the painted light: gunfire and blasts cast shadows, and water, glass and metal mirror what's there. Rays are traced ahead of the picture, never in its shaders. |
+| [0019](0019-hdr.md) | HDR | Fire, the sun and the moon are drawn brighter than white, and fitted to the screen as it's shown. Everything else is as without it. |
 
 ## Repo shape
 
