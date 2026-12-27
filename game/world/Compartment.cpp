@@ -248,6 +248,37 @@ void CCompartment::DrawNodeShadows(CPTNode& node, CCharacterShadow& shadow) {
     }
 }
 
+static void NodeChunksIn(CPTNode& node, const CVolBox& box, void (*found)(const CPTChunk&, void*), void* to) {
+    CVolBox bounds;
+    SetNodeBox(bounds, node);
+    CCollision collision;
+    if (bounds.TestCollision(box, collision, false) == CLSN_NONE) {
+        return;
+    }
+    const CPTChunk* chunk = node.m_chunks;
+    for (int i = 0; i < node.m_numChunks; i++, chunk++) {
+        if (NativeShadowDarkens(*chunk)) {
+            found(*chunk, to);
+        }
+    }
+    for (int i = 0; i < 2; i++) {
+        if (node.m_children[i] != NULL) {
+            NodeChunksIn(*node.m_children[i], box, found, to);
+        }
+    }
+}
+
+void CCompartment::ChunksIn(const CVolBox& box, void (*found)(const CPTChunk&, void*), void* to) const {
+    if (m_header != NULL) {
+        NodeChunksIn(m_header->m_nodes[0], box, found, to);
+    }
+}
+
+void CCompartment::DrawMark(int i) {
+    g_pCurrentShadow = NULL;
+    g_pRenderList->Render(g_CptShadowBin, (void*)(uptr)i);
+}
+
 int CCompartment::IsVisible(CDrawContext&) const {
     return 1;
 }

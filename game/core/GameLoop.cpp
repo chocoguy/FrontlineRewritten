@@ -4,6 +4,9 @@
 #include "core/GameLoop.h"
 #include "core/LevelState.h"
 #include "ai/enhanced/EnhancedAI.h"
+#include "world/Beach.h"
+#include "world/Gear.h"
+#include "render/ScorchMarks.h"
 #include "world/Corpses.h"
 #include "weapons/EnemyGrenades.h"
 #include "player/RegenHealth.h"
@@ -236,6 +239,7 @@ void Gameloop_Init(GameloopProgressFn progress, CSprite*, CSprite* sprite) {
     NativeAILevelStart(g_Shell.Get_currentDifficulty(), g_bInMultiplayerMode);
     stickers::LevelStart(mission, stage);
     NativeCorpsesLevelStart(g_bInMultiplayerMode);
+    beach::LevelStart(mission, stage, g_bInMultiplayerMode);
     NativeHealthLevelStart(g_Shell.Get_currentDifficulty(), g_bInMultiplayerMode);
     NativeGrenadesLevelStart(g_Shell.Get_currentDifficulty(), g_bInMultiplayerMode);
     if (g_bInMultiplayerMode) {
@@ -417,6 +421,9 @@ void Gameloop_Shutdown() {
     }
     BSUtilShutdownScriptingSystem();
     NativeCorpsesReset();
+    beach::Reset();
+    gear::Reset();
+    scorch::Reset();
     g_AnimObjFactory.Shutdown();
     g_BulletFactory.Shutdown();
     g_WeaponFactory.Shutdown();
@@ -486,6 +493,9 @@ void Gameloop_Restart() {
     g_pWorld->EnterSet(g_idSet);
 
     NativeCorpsesReset();
+    beach::Reset();
+    gear::Reset();
+    scorch::Reset();
     g_AnimObjFactory.Reset();
     CStaticObjectFactory::Reset();
     CParticleSystem::Reset();

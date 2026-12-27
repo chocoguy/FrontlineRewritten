@@ -1,0 +1,37 @@
+{
+  "format": "frontline-level-overlay",
+  "version": 1,
+  "stage": "6_2",
+  "edits": [
+    {"record": 32, "class": "3A5E75AD", "at": [35.812, 19.114, -5.208], "set": [{"offset": "0x48", "width": 4, "value": 1832377697, "field": "kind: dday_ranger_bm35_ht02"}], "note": "only Rangers landed here (29th Division helmet)"},
+    {"record": 62, "class": "3A5E75AD", "at": [32.733, -3.944, -6.685], "set": [{"offset": "0x98", "width": 4, "value": 1465967725, "field": "gun 1: Kar98k (type 12)"}, {"offset": "0xA0", "width": 4, "value": 2204583047, "field": "gun 3: stick grenade (type 34), as his rank gives"}], "note": "fewer MP40s: they were for NCOs"},
+    {"record": 65, "class": "3A5E75AD", "at": [67.06, -17.982, 5.745], "set": [{"offset": "0x98", "width": 4, "value": 1465967725, "field": "gun 1: Kar98k (type 12)"}, {"offset": "0x9C", "width": 4, "value": 2204583047, "field": "gun 2: stick grenade (type 34), as his rank gives"}], "note": "fewer MP40s: they were for NCOs"},
+    {"record": 67, "class": "3A5E75AD", "at": [40.395, -10.218, 5.745], "set": [{"offset": "0x98", "width": 4, "value": 1465967725, "field": "gun 1: Kar98k (type 12)"}, {"offset": "0x9C", "width": 4, "value": 2204583047, "field": "gun 2: stick grenade (type 34), as his rank gives"}], "note": "fewer MP40s: they were for NCOs"},
+    {"record": 69, "class": "3A5E75AD", "at": [-10.098, -18.338, 5.745], "set": [{"offset": "0x98", "width": 4, "value": 1465967725, "field": "gun 1: Kar98k (type 12)"}, {"offset": "0xA0", "width": 4, "value": 2204583047, "field": "gun 3: stick grenade (type 34), as his rank gives"}], "note": "fewer MP40s: they were for NCOs"},
+    {"record": 86, "class": "3A5E75AD", "at": [35.178, 19.445, -5.208], "set": [{"offset": "0x48", "width": 4, "value": 1832377697, "field": "kind: dday_ranger_bm35_ht02"}], "note": "only Rangers landed here (29th Division helmet)"},
+    {"record": 91, "class": "3A5E75AD", "at": [27.994, -12.669, 5.745], "set": [{"offset": "0x98", "width": 4, "value": 1465967725, "field": "gun 1: Kar98k (type 12)"}, {"offset": "0xA0", "width": 4, "value": 2204583047, "field": "gun 3: stick grenade (type 34), as his rank gives"}], "note": "fewer MP40s: they were for NCOs"},
+    {"record": 93, "class": "3A5E75AD", "at": [32.461, 1.667, -7.003], "set": [{"offset": "0x98", "width": 4, "value": 511224671, "field": "gun 1: Walther P38 (type 2)"}], "note": "a machine gunner's own gun is a pistol"},
+    {"record": 216, "class": "3A5E75AD", "at": [-17.966, -8.291, 5.745], "set": [{"offset": "0x98", "width": 4, "value": 1465967725, "field": "gun 1: Kar98k (type 12)"}, {"offset": "0x9C", "width": 4, "value": 2204583047, "field": "gun 2: stick grenade (type 34), as his rank gives"}], "note": "fewer MP40s: they were for NCOs"},
+    {"record": 227, "class": "3A5E75AD", "at": [23.189, -15.88, 5.745], "set": [{"offset": "0x98", "width": 4, "value": 1465967725, "field": "gun 1: Kar98k (type 12)"}, {"offset": "0x9C", "width": 4, "value": 2204583047, "field": "gun 2: stick grenade (type 34), as his rank gives"}], "note": "fewer MP40s: they were for NCOs"},
+    {"record": 250, "class": "3A5E75AD", "at": [-6.722, -10.528, 5.745], "set": [{"offset": "0x98", "width": 4, "value": 1465967725, "field": "gun 1: Kar98k (type 12)"}, {"offset": "0x9C", "width": 4, "value": 2204583047, "field": "gun 2: stick grenade (type 34), as his rank gives"}], "note": "fewer MP40s: they were for NCOs"},
+    {"record": 253, "class": "3A5E75AD", "at": [-13.265, -9.262, 5.745], "set": [{"offset": "0x98", "width": 4, "value": 1465967725, "field": "gun 1: Kar98k (type 12)"}, {"offset": "0x9C", "width": 4, "value": 2204583047, "field": "gun 2: stick grenade (type 34), as his rank gives"}], "note": "fewer MP40s: they were for NCOs"},
+    {"record": 280, "class": "3A5E75AD", "at": [-18.828, 0.61, 11.503], "set": [{"offset": "0x98", "width": 4, "value": 511224671, "field": "gun 1: Walther P38 (type 2)"}], "note": "a machine gunner's own gun is a pistol"},
+    {"record": 281, "class": "3A5E75AD", "at": [-11.693, 0.61, 11.541], "set": [{"offset": "0x98", "width": 4, "value": 511224671, "field": "gun 1: Walther P38 (type 2)"}], "note": "a machine gunner's own gun is a pistol"},
+    {"record": 283, "class": "3A5E75AD", "at": [-12.332, 0.61, 11.541], "set": [{"offset": "0x98", "width": 4, "value": 1465967725, "field": "gun 1: Kar98k (type 12)"}, {"offset": "0x9C", "width": 4, "value": 2204583047, "field": "gun 2: stick grenade (type 34), as his rank gives"}], "note": "fewer MP40s: they were for NCOs"}
+  ],
+  "imports": {
+    "types": [
+      "dday_ranger_bm35_ht02"
+    ]
+  },
+  "ranks": {
+    "records": [
+      {"record": 93, "class": "3A5E75AD", "at": [32.461, 1.667, -7.003], "rank": "guard", "note": "mans the MG42"}
+    ]
+  },
+  "insignia": {
+    "records": [
+      {"record": 33, "class": "3A5E75AD", "at": [34.206, 17.365, -5.312], "wear": ["us-corporal"], "note": "at the trench's start"}
+    ]
+  }
+}

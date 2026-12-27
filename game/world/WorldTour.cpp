@@ -15,6 +15,8 @@
 #include "player/PlayerObject.h"
 #include "render/Camera.h"
 #include "render/Stickers.h"
+#include "world/Boats.h"
+#include "world/Gear.h"
 #include "script/ScriptTypes.h"
 #include "ui/ShellMenu.h"
 #include "world/PropertyData.h"
@@ -403,7 +405,8 @@ bool LookFrom(float rows[3][3], float position[3]) {
 }  // namespace
 
 bool Camera(float rows[3][3], float position[3]) {
-    if (LookFrom(rows, position) || stickers::Camera(rows, position)) {
+    if (LookFrom(rows, position) || stickers::Camera(rows, position) || gear::Camera(rows, position) ||
+        boats::Camera(rows, position)) {
         return true;
     }
     static const bool s_on = getenv("FRONTLINE_WORLD_TOUR") != NULL;

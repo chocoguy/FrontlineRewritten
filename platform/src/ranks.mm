@@ -198,6 +198,28 @@ bool Parse(NSDictionary* root, NativeRankRules& r, std::string& error) {
         }
         r.numStages++;
     }
+    if (id helmets = root[@"helmets"]) {
+        if (![helmets isKindOfClass:NSArray.class]) {
+            error = "\"helmets\" isn't a list of stages";
+            return false;
+        }
+        for (id key in (NSArray*)helmets) {
+            int m = 0, s = 0;
+            NativeRankStage* found = nullptr;
+            if ([key isKindOfClass:NSString.class] && std::sscanf([(NSString*)key UTF8String], "%d_%d", &m, &s) == 2) {
+                for (int i = 0; i < r.numStages; i++) {
+                    if (r.stages[i].mission == m && r.stages[i].stage == s) {
+                        found = &r.stages[i];
+                    }
+                }
+            }
+            if (found == nullptr) {
+                error = "\"helmets\": each is a stage of \"stages\"";
+                return false;
+            }
+            found->helmets = 1;
+        }
+    }
     NSDictionary* dress = root[@"dress"];
     if (![dress isKindOfClass:NSDictionary.class]) {
         error = "no \"dress\"";

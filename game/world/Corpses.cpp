@@ -25,6 +25,7 @@
 #include "script/ScriptGameObject.h"
 #include "script/ScriptTypes.h"
 #include "weapons/GroundGuns.h"
+#include "world/Beach.h"
 #include "world/Scene.h"
 #include "world/StaticObject.h"
 #include "world/StaticObjectFactory.h"
@@ -135,6 +136,7 @@ bool NativeCorpseKeep(CSoldierObject* soldier) {
     soldier->m_pLocalBound = &c.localBound;
     soldier->m_pWorldBound = &c.worldBound;
     groundguns::FromSoldier(soldier);  // (if it's still in his hands)
+    beach::Dropped(soldier);
     soldier->RemoveWeapons();
     u32 head = soldier->FindAttachPoint("head");
     if (head != (u32)-1 && soldier->m_attachType[head] == SOLDIER_ATTACH_OBJECT) {
@@ -213,6 +215,17 @@ void NativeCorpsesDraw(CDrawContext& ctx) {
             soldier->Draw(ctx);
         }
     }
+}
+
+int NativeCorpsesNear(float x, float y, float radius) {
+    int count = 0;
+    for (int i = 0; i < s_numCorpses; i++) {
+        CVector3 at;
+        s_corpses[i].soldier->GetPosition(at);
+        const float dx = at.x - x, dy = at.y - y;
+        count += dx * dx + dy * dy < radius * radius;
+    }
+    return count;
 }
 
 void NativeCorpsesReset() {

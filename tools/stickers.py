@@ -25,6 +25,7 @@ import math
 import re
 import struct
 import sys
+import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -117,6 +118,28 @@ def by_hand(stage, soldiers, problems):
     return out
 
 
+def composed(rules, imports):
+    """(CRC, look, the uniform's stage) of the overlay's composed soldier types."""
+    path = A.types_path(None)
+    types = {t.get("name"): t for t in A.read_types(path)} if path else {}
+    for name in imports.get("types", []):
+        t = types.get(name)
+        if t is None:
+            continue  # (tools/assets.py check says so)
+        base_stage, crc = t["base"].split(":")
+        found = A.stage(base_stage).find(int(crc, 16))
+        if found is None:
+            continue
+        f, look_stage = list(found[1]), base_stage
+        for part, field in (("body", 1), ("uniform", 2), ("face", 3), ("faceTexture", 4), ("headgear", 7)):
+            if t.get(part) == "none":
+                f[field] = 0
+            elif part in t:
+                part_stage, f[field] = t[part].split(":")
+                look_stage = part_stage if part == "uniform" else look_stage
+        yield zlib.crc32(name.encode("latin1")), R.Look(rules, f), look_stage
+
+
 def wearers(rules, stage, problems):
     """Every placed soldier with a character look, as the game would make him."""
     everyone, _ = R.stage_soldiers(stage, problems)
@@ -130,6 +153,8 @@ def wearers(rules, stage, problems):
         found = A.stage(e["from"]).find(int(str(e["crc"]), 16)) if "from" in e and "crc" in e else None
         if found:
             looks.setdefault(int(str(e["crc"]), 16), (R.Look(rules, found[1]), e["from"]))
+    for crc, look, look_stage in composed(rules, (overlay or {}).get("imports") or {}):
+        looks.setdefault(crc, (look, look_stage))
     hand = by_hand(stage, everyone, problems)
     out = []
     for s in everyone:

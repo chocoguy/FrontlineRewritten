@@ -60,6 +60,11 @@ wear one of its civilian "looks" (on one of its "bodies") instead, or keep
 the disc's if there's none. With none for the rank at all, he keeps the disc
 look.
 
+On a stage in "helmets" (the front line: D-Day) a field uniform with a helmet
+fits every rank but contractor, and is the only new look handed out: NCOs and
+officers keep their helmets, and only those the disc dresses in a cap that
+fits their rank wear one.
+
 Borrowing ("borrow" block, written by `borrow --write`; the game imports
 exactly what it lists): a soldier needing a new look whose stage has none of
 the rank's "borrow" dress:headgear (its whole "looks" list without one) in his
@@ -116,6 +121,7 @@ KIND_WORD = 0x48
 GUN_WORDS = (0x98, 0x9C, 0xA0)
 TEAM_WORD = 0x35
 NO_WEAPON = 0xFB9630C9
+HELMET_LOOK = ("field", "helmet")
 AT_TOLERANCE = 0.01
 FORMAT = "frontline-ranks"
 
@@ -142,6 +148,7 @@ class Rules:
         self.root = json.loads(Path(path).read_text())
         r = self.root
         self.stages = r.get("stages", {})
+        self.helmets = r.get("helmets", [])  # stages where a new look always has a helmet
         self.dress_table = r.get("dress", {})
         self.headgear_rules = r.get("headgear", [])
         self.branch_rules = r.get("branches", [])
@@ -456,6 +463,7 @@ class Stage:
             self.looks.setdefault(look.crc, look)
         everyone, overlay_branches = stage_soldiers(name, self.problems)
         self.branches = overlay_branches or rules.stages.get(name) or []
+        self.helmets = name in rules.helmets
         self.skipped = collections.Counter()
         self.soldiers = []
         for s in everyone:
@@ -547,7 +555,7 @@ class Stage:
             elif self.fits(s.rank, s.look):
                 continue
             else:
-                tiers, bodies = self.rules.borrow_tiers(s.rank), None
+                tiers, bodies = self.tiers(s.rank, self.rules.borrow_tiers(s.rank)), None
                 branch = s.look.branch if s.look.branch in self.branches else None
             fz = frozenset(bodies) if bodies else None
             if not any(self.look_matches(lk, t, branch, bodies) for lk in self.looks.values() for t in tiers):
@@ -581,7 +589,7 @@ class Stage:
         wanted = {}
         for need, n in needs.items():
             rank, branch, tiers, bodies = need
-            full = tuple(self.rules.looks_of(rank)) if bodies is None else tiers
+            full = tuple(self.tiers(rank, self.rules.looks_of(rank))) if bodies is None else tiers
             for b, t in ((branch, tiers), (branch, full), (None, tiers), (None, full)):
                 if (b, t) != (branch, tiers) and any(self.look_matches(lk, x, b, bodies)
                                                      for lk in self.looks.values() for x in t):
@@ -635,9 +643,16 @@ class Stage:
         return (self.rules.uniformed_workers == "soldier" and look.dress == "worker"
                 and look.hg in ("sidecap", "fieldcap"))
 
+    def tiers(self, rank, tiers):
+        """The dress:headgear a new look for the rank may be: `tiers`, or a helmet only on
+        a stage in "helmets"."""
+        return [HELMET_LOOK] if self.helmets and rank != "contractor" else tiers
+
     def fits(self, rank, look):
         if self.rules.avoids(rank, look):
             return False
+        if self.helmets and rank != "contractor" and (look.dress, look.hg) == HELMET_LOOK:
+            return self.branch_ok(look)
         if self.uniformed_worker(look) and rank in ("grunt", "guard", "nco"):
             return self.branch_ok(look)
         return (look.dress, look.hg) in self.rules.looks_of(rank) and self.branch_ok(look)
@@ -761,7 +776,7 @@ class Stage:
         if self.fits(s.rank, s.look) and not s.civvies:
             s.look_why = "fits"
             return
-        tiers = [(t, None) for t in self.rules.looks_of(s.rank)]
+        tiers = [(t, None) for t in self.tiers(s.rank, self.rules.looks_of(s.rank))]
         if s.civvies:  # civilian clothes, else the disc's (which fit)
             _, civ, bodies, _ = self.rules.civvies(s.rank)
             tiers = [(t, bodies) for t in civ]
@@ -1091,6 +1106,9 @@ def cmd_check(args):
     for name in names:
         if name not in rules.stages:
             problems.append(f"stages: {name} has no branches")
+    for name in rules.helmets:
+        if name not in rules.stages:
+            problems.append(f"helmets: {name} isn't in \"stages\"")
     for key, dress in rules.dress_table.items():
         if dress not in DRESSES:
             problems.append(f"dress {key}: no dress \"{dress}\" ({', '.join(DRESSES)})")

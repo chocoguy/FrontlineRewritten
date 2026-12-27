@@ -5,6 +5,7 @@
 // check, mounted-gun points), the hint and prompt text, and fog/vibration/
 // particle/sound helpers.
 #include "script/BuiltIns.h"
+#include "world/Beach.h"
 #include "world/imports/Imports.h"
 #include "ai/enhanced/EnhancedAI.h"
 #include "ui/HitMarkers.h"
@@ -1273,6 +1274,7 @@ void BIFunc_RegisterTimerEvent(int** sp, void*) {
         delay = NativeAIScriptTimer(delay, BIFArg(sp, 1));
     }
     delay = NativeModScriptTimer(delay, BIFArg(sp, 1));
+    delay = beach::ScriptTimer(delay);
     BSRegisterTimerEvent(delay, BIFArg(sp, 1), g_pBSObject, ADDR_TO_PTR(void, BIFArg(sp, 2)), (ETimerReplaceMethod)0);
     BIFPop(sp);
 }
@@ -1341,6 +1343,8 @@ void BIFunc_GetRandomInteger(int** sp, void*) {
     value = NativeGrenadeScriptRandom(lo, hi, value);
     // Rewritten's weapons: the tanks' machine guns fire slower.
     value = NativeWeaponScriptRandom(lo, hi, value);
+    // Rewritten's D-Day: the beach picks who falls, not where he walks.
+    value = beach::ScriptRandom(lo, hi, value);
     BIFPop(sp);
     BIFReturn(sp, value);
 }
@@ -1352,6 +1356,7 @@ void BIFunc_GetRandomFloat(int** sp, void*) {
     if (lo != hi) {
         value = MathFunRandomReal(lo, hi);
     }
+    value = beach::ScriptFloat(value);
     BIFPop(sp);
     BIFReturnF(sp, value);
 }
@@ -1464,6 +1469,8 @@ void BIFunc_CanICreateChild(int** sp, void*) {
         g_numActiveSoldiers < g_maxActiveSoldiers) {
         can = true;
     }
+    // Rewritten's D-Day: how many come from the boats is the beach's to say.
+    can = beach::CanCreate(can);
     BIFPop(sp);
     BIFReturn(sp, can);
 }
@@ -2953,7 +2960,8 @@ void BIFunc_PlaySound(int** sp, void* self) {
     int handle = -1;
     int sound = BIFArg(sp, 0);
     CVector3 offset(0.0f, 0.0f, 0.0f);
-    if (sound != -1) {
+    // (Rewritten's D-Day: the many men on the beach don't all shout.)
+    if (sound != -1 && beach::MayPlay(sound)) {
         handle = PlaySoundFromTriggerOrObject(g_pBSObject->m_trigger, g_pBSObject, self, sound, BIFArg(sp, 1), offset);
     }
     BIFPop(sp);
@@ -2973,6 +2981,11 @@ void BIFunc_EndSound(int** sp, void*) {
 // sounds (types 7/8/14/15 on a soldier) are also kept in g_SoundSchedule.
 void BIFunc_AEMSEvent(int** sp, void* self) {
     int handle = -1;
+    if (beach::EmitterSilent()) {
+        BIFPop(sp);
+        BIFReturn(sp, handle);
+        return;
+    }
     int mode = BIFArg(sp, 0);
     int* data = ADDR_TO_PTR(int, BIFArg(sp, 1));
     int eventHandle = BIFArg(sp, 2);
@@ -3122,6 +3135,11 @@ void BIFunc_ResetParticleSystemRotation(int** sp, void*) {
 // Starts particle effect `type` at the object (its bounding-volume centre
 // for plain static objects) or the trigger, offset by (x, y, z).
 void BIFunc_CreateParticleSystemByType(int** sp, void* self) {
+    if (beach::EmitterSilent()) {
+        BIFPop(sp);
+        BIFReturn(sp, 0);
+        return;
+    }
     CVector3 offset;
     int type = BIFArg(sp, 0);
     offset.x = BIFArgF(sp, 1);
@@ -3928,6 +3946,10 @@ static void AdjustAim(CVector3& dir, float spread) {
 // attachment `attach`, or its position, or its trigger) at `to` (leading a
 // moving AI target), with `spread`.
 void BIFunc_FireProjectile(int** sp, void* self) {
+    if (beach::EmitterSilent()) {
+        BIFPop(sp);
+        return;
+    }
     float speed = 5.0f;
     int bulletType = 0;
     float spread = BIFArgF(sp, 1);
@@ -4552,6 +4574,10 @@ void BIFunc_GiveEnemyGrenadeWeapon(int** sp, void* self) {
 // Fires weapon `crc`'s projectile from `from` (as BIFunc_FireProjectile) at
 // the point `t` (0..1) along spline path `path`.
 void BIFunc_FireProjectileAtPath(int** sp, void* self) {
+    if (beach::EmitterSilent()) {
+        BIFPop(sp);
+        return;
+    }
     float speed = 5.0f;
     int bulletType = 0;
     float spread = BIFArgF(sp, 1);

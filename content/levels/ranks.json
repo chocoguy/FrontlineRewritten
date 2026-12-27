@@ -25,6 +25,9 @@
     "6_2": ["army"]
   },
 
+  "helmets": ["6_1", "6_2"],
+  "helmetsNote": "The front line: every new look handed out here has a helmet, and a man in one keeps it whatever his rank (NCOs and officers show theirs on their shoulders). Those the disc dresses in a cap that fits their rank keep it (the bunker's desks).",
+
   "dress": {
     "BM01": "field", "BM02": "field", "BM03": "field", "BM04": "field", "BM05": "field",
     "BM13": "field", "BM14": "field", "BM17": "field", "BM21": "field", "BM32": "field",
@@ -196,13 +199,6 @@
       { "rank": "nco", "from": "2_2", "crc": "F03B456C" },
       { "rank": "officer", "from": "2_2", "crc": "751DFA94" },
       { "rank": "officer", "from": "5_1", "crc": "A0AFAF9A" }
-    ],
-    "6_1": [
-      { "rank": "nco", "from": "4_1", "crc": "1D52FEBA" },
-      { "rank": "officer", "from": "4_1", "crc": "0504AEC2" }
-    ],
-    "6_2": [
-      { "rank": "nco", "from": "2_2", "crc": "5972597B" }
     ]
   }
 }

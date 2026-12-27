@@ -7,6 +7,7 @@
 #include "ai/SoldierObject.h"
 #include "weapons/Weapon.h"
 #include "weapons/WeaponFactory.h"
+#include "world/Beach.h"
 #include "world/HierObject.h"
 #include "world/StaticObject.h"
 #include "ai/AIFilter.h"
@@ -1423,6 +1424,10 @@ void CPlayerObject::HandleBulletCollision(CBullet* bullet, const CCollision& cls
     }
     if (projectile != NULL || impact) {
         ISceneNode* firedBy = bullet->GetFiredBy();
+        // Rewritten's D-Day: bullets from nobody come twice as fast.
+        if (projectile != NULL && !beach::PlayerHit(firedBy)) {
+            return;
+        }
         if (projectile != NULL) {
             shottrace::HitPlayer(firedBy);
         }

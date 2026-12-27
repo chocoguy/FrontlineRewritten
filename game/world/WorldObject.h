@@ -48,6 +48,7 @@ public:
     virtual const IVolume* GetWorldBoundingVolume(ISceneNode::EVolumeType) const;  // 0x800B64E4
     virtual const IVolume* GetLocalBoundingVolume(ISceneNode::EVolumeType) const;  // 0x800B64EC
     void DrawShadows(CDrawContext&);  // 0x800B64F4
+    void ChunksIn(const CVolBox& box, void (*found)(const CPTChunk&, void*), void* to) const;  // (CCompartment's)
     virtual void Draw(CDrawContext&);  // 0x800B658C
     // Shows what the last set entered asks for, and takes on its bounds.
     virtual int BeginUpdate(float);  // 0x800B6630

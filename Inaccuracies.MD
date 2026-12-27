@@ -1,51 +1,51 @@
 MOH Inaccuracy fix list:
 
 -- MISSION 1 - D-Day ---- Level 1 - Your Finest Hour
-2LT Patterson was attached to a company from the 2nd Ranger Battalion. There should only be troops from that unit during the level
+✅ 2LT Patterson was attached to a company from the 2nd Ranger Battalion. There should only be troops from that unit during the level (only Rangers now; also in 29th Division helmets)
 M1 Helmet should be olive drab green
 (Chin straps buckled, too big)
-Troops should have the unit Ranger badge on the right sleeve
-Field jackets are missing their unit and rank insignia (Rank: CPL and above only, NCOs only)
+✅ Troops should have the unit Ranger badge on the right sleeve (on the left sleeve, where the collectors' pages have it)
+✅ Field jackets are missing their unit and rank insignia (Rank: CPL and above only, NCOs only)
 Soldiers are armed with M1 Garands, but pouches are for the BAR rifle, BAR belt has 6 pouches
 Pistol holsters should not be present for riflemen, only AGs and MGs carry them
 Gas detection brassards should be more widespread, only a couple wear the flak vest
-No medics should be present
-Morphine tartrate instead of syringes
+✅ No medics should be present (a Ranger helps the wounded man)
+✅ Morphine tartrate instead of syringes (the syringe is gone with the medic)
 2-27 in boat: Replace with PA I2-24
 USN helmet should be a dark gray color instead of white
-Vessels should be further out
-Naval bombardment should not happen when they are approaching
-Allied plane painted incorrectly
-No dumb aircraft at beach
+Vessels should be way further out
+✅ Naval bombardment should not happen when they are approaching because risk of fratricide (the disc's already ends early in the ride)
+✅ Allied plane painted incorrectly (gone)
+✅ No planes passed by the beach during the landings
 M1 Garand missing front aperture
 Pistol appears cocked in all positions
 M1 Garand fails to remain slid back when empty
-1st in troops remove
-American canteen texture change
+✅ Some troops wear helmets with 1st Infantry Div marking, they should not be there.
+✅ American canteen texture change (none left: health comes back on its own)
 Shovels undersized
 Beach should be longer (300 yd)
 Thompson lacks rear sight peephole
 Thompson bolt stuck in rear position
-Cocking unnecessary because open bolt
-Horrible depiction of bangalores
-Germans wear soft covers, should be proper helmets
+✅ Cocking unnecessary because open bolt
+Horrible depiction of bangalores, It's just a bunch of metal stitched together 
+✅ Germans wear soft covers, should be proper helmets (but for the bunker's desks)
 German helmets should have chin straps, no decals on them
 Heer (army) troops have some stuff missing
 Uniforms are outdated
 Shoulder straps are positioned backwards
 Some don't have shoulder straps at all
-Lack of rank structure
-Too many armed with Walthers and MP40s
+✅ Lack of rank structure
+✅ Too many armed with Walthers and MP40s (MP40s in the bunker: 14 of 51, from 26)
 Soldiers should shoot right-handed instead of left-handed
-Machine gunners should only have pistols
-MG42 way faster fire rate
+✅ Machine gunners should only have pistols
+✅ MG42 way faster fire rate (on the beach: twice the disc's, 600 to 900 a minute; real ones did 1200)
 "KartoffelSuppe" instead of Katofel Suppe (potato soup)
 Containers should just be text of what they contain, no logos
 Smoke grenade reskin
-German canteens in bunker instead of American ones
-Waffen SS soldiers in bunker, should not be there
-Instead of autumn camo, should have summer/spring pattern
-Different branches should not be fighting side by side
+✅ German canteens in bunker instead of American ones (none left, as above)
+✅ Waffen SS soldiers in bunker, should not be there
+✅ Instead of autumn camo, should have summer/spring pattern (only the SS men wore it)
+✅ Different branches should not be fighting side by side
 
 
 

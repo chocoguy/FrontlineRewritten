@@ -153,12 +153,14 @@ void NativeWorldEnd(void);
 
 // The blob shadows: the level's chunks drawn again over themselves, darkened by
 // `blob`, a soft disk projected onto them (game/render/BlobShadows.cpp). Begin,
-// then each shadow with the chunks it reaches, and End draws them.
+// then each shadow with the chunks it reaches, and End draws them. So are the marks of shells
+// (game/render/ScorchMarks.cpp), which need no `blob` (it can be NULL).
 typedef struct {
     // A place in the world, times these, is a place in the blob: across it, and
     // down the shadow's slab, 0 to 1.
     float across[2][4], down[4];
     float fade;  // 0 to 1
+    float scorch;  // 0: the blob. Otherwise a burst shell's mark, not its picture, each number another
 } NativeShadow;
 void NativeShadowsBegin(const float view[3][4], const NativeTexture* blob);
 void NativeShadowAdd(const NativeShadow* shadow);

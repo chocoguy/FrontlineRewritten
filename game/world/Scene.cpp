@@ -2,7 +2,9 @@
 // drawing.
 #include "world/Scene.h"
 #include "ai/enhanced/EnhancedAI.h"
+#include "world/Beach.h"
 #include "world/Corpses.h"
+#include "world/Gear.h"
 #include "frontline/hooks.h"
 #include "render/Lighting.h"
 #include "render/BlobShadows.h"
@@ -558,6 +560,7 @@ void CScene::Draw(CViewport& viewport, CScreen& screen, CRenderList&, CFog& fog)
     if (NativeCorpsesOn()) {
         NativeCorpsesDraw(ctx);
     }
+    gear::Draw(ctx);
     m_world->DrawShadows(ctx);
     m_deferMods = false;
     RunModCommands(this);
@@ -585,6 +588,7 @@ void CScene::DrawSolid(CDrawContext& ctx) {
     if (NativeCorpsesOn()) {
         NativeCorpsesDraw(ctx);
     }
+    gear::Draw(ctx);
     m_deferMods = false;
     RunModCommands(this);
 }
@@ -652,6 +656,8 @@ void CScene::Advance(float dt) {
     if (NativeCorpsesOn()) {
         NativeCorpsesUpdate(dt);
     }
+    beach::Update(dt);
+    gear::Update(dt);
     for (node = m_pFirst; node != NULL; node = View(node)->m_next) {
         node->CommitAI();
     }

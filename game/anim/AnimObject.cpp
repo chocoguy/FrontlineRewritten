@@ -6,6 +6,7 @@
 // velocity, and snaps to the ground.
 #include "anim/AnimObject.h"
 
+#include "world/Beach.h"
 #include "world/AnimatedVolume.h"
 #include "collision/VolFiber.h"
 #include "math/Line.h"
@@ -438,6 +439,15 @@ float CAnimObject::DetectGround() {
     CCollision clsn;
     int result = CLSN_NONE;
     m_noGround = 0;
+    // Rewritten's D-Day: the deck and the ramp of a landing craft, which move.
+    float deck;
+    if (beach::OnDeck(this, &deck) && m_tm.m[3][2] < deck + 0.05f) {
+        field_0x2454 = 1;
+        m_forced = 0;
+        m_falling = 0;
+        m_footstepSound = 1;
+        return deck - m_tm.m[3][2] > 0.0f ? deck - m_tm.m[3][2] : 0.0f;
+    }
     if (field_0x24B3 && (!m_forced || m_velocity.z < 0.0f)) {
         const IVolume* world =
             g_scene.m_world->GetWorldBoundingVolume((ISceneNode::EVolumeType)0);

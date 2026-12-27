@@ -408,6 +408,13 @@ bool Animated(int type) {
     return true;
 }
 int g_numBranches;
+bool g_helmets;  // the stage is in "helmets": only looks with a helmet are handed out
+
+// A field uniform with a helmet, which any rank but contractor wears there.
+bool HelmetLook(int rank, const Look* look) {
+    return g_helmets && rank != NATIVE_RANK_CONTRACTOR && look->dress == NATIVE_DRESS_FIELD &&
+           look->head == NATIVE_HEAD_HELMET;
+}
 
 bool BranchOk(const Look* look) {
     if (look->branch == NATIVE_BRANCH_ANY || look->branch == NATIVE_BRANCH_SPECIAL) {
@@ -438,6 +445,9 @@ bool BodyIn(const Look* look, const char (*list)[NATIVE_RANK_NAME], int count) {
 bool Fits(int rank, const Look* look) {
     if (BodyIn(look, g_rules->ranks[rank].avoid, g_rules->ranks[rank].numAvoid)) {
         return false;  // the rank's "avoid" (a leader in an apron)
+    }
+    if (HelmetLook(rank, look)) {
+        return BranchOk(look);
     }
     if (UniformedWorker(look) && (rank == NATIVE_RANK_GRUNT || rank == NATIVE_RANK_GUARD || rank == NATIVE_RANK_NCO)) {
         return BranchOk(look);
@@ -907,13 +917,14 @@ void ChooseLook(Soldier& s) {
     const NativeRankRule& rule = g_rules->ranks[s.rank];
     const unsigned bit = 1u << s.rank;
     // Civvies try only the civilian looks (else keep the disc's, which fits).
-    const int numTiers = s.civvies ? rule.numCivviesLooks : rule.numLooks;
+    const bool helmet = g_helmets && s.rank != NATIVE_RANK_CONTRACTOR && !s.civvies;
+    const int numTiers = s.civvies ? rule.numCivviesLooks : helmet ? 1 : rule.numLooks;
     const NativeRankRule* civvies = s.civvies ? &rule : NULL;
     const bool mine = InBranches(s.look->branch);
     const Look* cands[kMaxLooks];
     for (int l = 0; l < numTiers; l++) {
-        const int dress = s.civvies ? rule.civviesDress[l] : rule.lookDress[l];
-        const int head = s.civvies ? rule.civviesHead[l] : rule.lookHead[l];
+        const int dress = s.civvies ? rule.civviesDress[l] : helmet ? (int)NATIVE_DRESS_FIELD : rule.lookDress[l];
+        const int head = s.civvies ? rule.civviesHead[l] : helmet ? (int)NATIVE_HEAD_HELMET : rule.lookHead[l];
         // Preferences, as the tool's: his uniform in his branch, his branch,
         // his uniform, any.
         for (int pref = 0; pref < 4; pref++) {
@@ -1165,9 +1176,11 @@ extern "C" void NativeApplyRanks(void) {
     }
     // The stage's branches (the overlay may replace them: GatherSoldiers).
     g_numBranches = 0;
+    g_helmets = false;
     for (int i = 0; i < g_rules->numStages; i++) {
         if (g_rules->stages[i].mission == g_mission && g_rules->stages[i].stage == g_stage) {
             g_numBranches = g_rules->stages[i].numBranches;
+            g_helmets = g_rules->stages[i].helmets != 0;
             memcpy(g_branches, g_rules->stages[i].branches, sizeof(g_branches));
         }
     }

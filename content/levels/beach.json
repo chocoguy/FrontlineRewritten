@@ -1,0 +1,84 @@
+{
+  "format": "frontline-beach",
+  "version": 1,
+  "note": "D-Day's beach (docs/port/dday-plan.md): the men who come from the boats, run by game/world/Beach.cpp. Meters; +y is inland. Read as the level loads. tools/beach_survey.py check looks at the places, tools/beach_survey.py plays the landing and counts.",
+  "stages": {
+    "6_1": {
+      "aliveNote": "men from the boats alive at once",
+      "alive": 70,
+      "surviveNote": "the share of them that reaches the shingle (0.03 more do: some get past where they were to fall), and how many stay there at most",
+      "survive": 0.47,
+      "hold": 25,
+      "rushNote": "a rush: how many men get up together, seconds between two, how near each other they are, how far they run in one go, and how long a man stays down at least",
+      "rush": [3, 6],
+      "rushEvery": [1.0, 2.2],
+      "rushReach": 14,
+      "leg": [8, 20],
+      "wait": [2.5, 7],
+      "shoutNote": "seconds between two shouts by the men who huddle, over the whole beach: the disc has one line for it, so more is a chorus",
+      "shoutEvery": [30, 60],
+      "helmetsNote": "the share of the dead whose helmet comes off and lies beside them (every one drops his gun), and how far a shell's black mark on the sand reaches from its middle",
+      "helmets": 0.35,
+      "scorch": [1.7, 2.6],
+      "gunnersNote": "the bunkers' machine gunners: each one's spawner in the .bpd, and the stretch of the beach (from x, to x) where whoever falls falls to him, and nobody does while he's dead. Seconds between their first appearances, and how far from the player the men are that they leave alone",
+      "gunners": [[312, -20, 20.5], [308, 20.5, 32], [306, 32, 46], [307, 46, 65], [310, 65, 82], [313, 82, 120]],
+      "gunnersEvery": 1.5,
+      "gunnersSpare": 9,
+      "boatsNote": "landing craft: where each comes to rest (its middle; the bow is 4.5 m ahead, and the ramp 1.7 m more; clear of the disc's four, and inland of its invisible wall, from 0, -137 to 17, -145 and 79, -145 to 115, -128), how many are on their way or unloading at once, how many men come out of one and the seconds between two, meters a second, the seconds between two boats setting out, the share that's hit and burns where it lies, and at most how many do. The record is the one whose sound the blast has",
+      "boats": {
+        "lanes": [[8.8, -140.5], [26.5, -143.5], [44, -143.5], [55.5, -143.5], [69, -143.5], [79.8, -143], [88, -140.5]],
+        "atOnce": 6, "load": 20, "pace": 0.55, "speed": 6, "every": [5, 11], "hit": 0.25, "wrecks": 3, "sound": 10
+      },
+      "landNote": "how wide the beach is, where the sea ends, where a man has made it, and before where nobody falls",
+      "landX": [7, 98],
+      "surfY": -112,
+      "shingleY": -62,
+      "firstDeathY": -126,
+      "solidNote": "what men run round: the middle, and half the width and length. From the stage's collision",
+      "solid": [
+        [76.6, -63.8, 0.8, 0.55], [12.1, -64.8, 0.4, 0.3], [90.1, -65.8, 1.1, 0.75], [41.9, -71.3, 1.2, 0.95], [60.4, -71.6, 1.1, 1.0], [20.5, -74.3, 1.1, 0.8],
+        [80.9, -75.2, 1.25, 1.2], [39.5, -75.9, 0.9, 1.25], [67.1, -76.1, 1.1, 1.05], [25.6, -79.0, 0.95, 0.5], [83.6, -82.6, 1.1, 1.0], [32.4, -83.2, 1.1, 0.95],
+        [53.9, -83.2, 1.1, 0.9], [48.2, -83.4, 1.1, 0.8], [3.1, -84.6, 1.1, 0.8], [70.4, -85.2, 0.75, 1.1], [20.2, -94.6, 1.1, 1.05], [42.4, -94.6, 1.2, 1.1],
+        [12.6, -95.1, 0.4, 0.6], [80.6, -95.9, 0.95, 1.1], [50.4, -98.6, 1.05, 1.25], [54.0, -98.4, 1.1, 1.05], [96.5, -99.6, 1.1, 1.05], [66.0, -101.9, 1.1, 1.0],
+        [40.4, -104.5, 1.2, 1.1], [16.9, -104.9, 1.1, 1.1], [56.6, -105.4, 1.1, 1.05], [32.6, -106.2, 0.7, 1.05], [61.2, -106.8, 1.1, 0.9], [80.6, -106.9, 1.1, 1.0],
+        [49.6, -107.1, 1.1, 1.05], [22.4, -107.2, 1.5, 1.2], [20.0, -108.2, 1.1, 0.8], [35.3, -108.2, 0.7, 0.9], [4.9, -108.6, 1.2, 1.0], [58.0, -108.9, 1.1, 1.05],
+        [46.2, -109.9, 1.1, 0.8], [84.5, -110.3, 1.1, 0.95], [72.2, -111.0, 1.1, 0.9], [25.6, -112.9, 1.1, 0.95], [33.4, -115.1, 4.7, 2.8], [17.5, -117.4, 0.9, 3.45],
+        [45.4, -117.8, 1.2, 3.3], [58.9, -117.9, 0.95, 3.4], [79.2, -120.1, 0.95, 3.4], [93.1, -122.2, 0.9, 3.4], [69.4, -120.4, 0.2, 0.75], [0.6, -120.8, 0.6, 1.0],
+        [6.9, -120.5, 0.2, 0.75], [89.4, -120.6, 0.2, 0.7], [21.2, -122.7, 0.2, 0.7], [54.5, -123.3, 1.1, 1.05], [75.2, -122.9, 0.25, 0.7], [41.2, -125.7, 1.1, 0.8],
+        [71.5, -128.8, 0.9, 3.45], [31.4, -131.1, 0.95, 3.45], [53.0, -132.2, 0.9, 3.25], [84.5, -132.4, 0.9, 3.4], [64.8, -130.2, 1.1, 0.8], [21.5, -130.8, 1.1, 1.0],
+        [48.0, -130.8, 1.1, 1.0], [13.1, -135.8, 0.95, 3.45], [35.6, -133.8, 1.1, 0.8], [68.2, -133.8, 1.1, 0.8]
+      ],
+      "keepOutNote": "where nobody gets down, with a radius: the disc's own scenes, and the way through the wire",
+      "keepOut": [
+        [66.4, -102.9, 2.5], [84.2, -83.8, 2.5], [47.3, -86.4, 2.5], [21.1, -76.3, 2.5], [60.2, -76.0, 2.5], [81.8, -96.6, 2.5],
+        [80.6, -98.0, 2.5], [37.8, -114.7, 2.5], [96.0, -60.9, 2.5], [42.6, -59.5, 2.5], [44.5, -57.0, 5.5]
+      ],
+      "coverNote": "where they drop, on the seaward side of something or in a crater, and how",
+      "cover": [
+        [76.6, -65.2, "huddle"], [90.1, -67.4, "huddle"], [41.1, -73.1, "kneel"], [42.9, -73.1, "huddle"], [59.6, -73.4, "kneel"], [61.4, -73.4, "huddle"],
+        [80.9, -77.2, "huddle"], [39.5, -78.0, "huddle"], [66.3, -78.0, "kneel"], [68.0, -78.0, "huddle"], [25.6, -80.3, "huddle"], [31.6, -85.0, "kneel"],
+        [33.4, -85.0, "huddle"], [53.1, -85.0, "kneel"], [54.9, -85.0, "huddle"], [70.4, -87.1, "huddle"],
+        [19.4, -96.5, "kneel"], [21.1, -96.5, "huddle"], [41.6, -96.5, "kneel"], [43.4, -96.5, "huddle"], [50.4, -100.7, "huddle"], [53.2, -100.3, "kneel"],
+        [55.0, -100.3, "huddle"], [95.8, -101.5, "kneel"], [97.5, -101.5, "huddle"], [39.6, -106.4, "kneel"], [41.4, -106.4, "huddle"], [16.1, -106.8, "kneel"],
+        [17.8, -106.8, "huddle"], [55.9, -107.3, "kneel"], [32.6, -108.1, "huddle"], [61.2, -108.5, "huddle"], [79.8, -108.8, "kneel"],
+        [81.5, -108.8, "huddle"], [48.9, -109.0, "kneel"], [50.6, -109.0, "huddle"], [19.2, -109.8, "kneel"], [20.9, -109.8, "huddle"],
+        [35.3, -110.0, "huddle"], [57.2, -110.8, "kneel"], [59.0, -110.8, "huddle"], [45.5, -111.5, "kneel"],
+        [47.2, -111.5, "huddle"], [83.8, -112.1, "kneel"], [85.5, -112.1, "huddle"], [71.5, -112.8, "kneel"], [73.2, -112.8, "huddle"], [24.9, -114.7, "kneel"],
+        [26.6, -114.7, "huddle"], [29.6, -119.0, "kneel"], [31.4, -118.8, "kneel"], [33.4, -118.6, "kneel"], [35.4, -118.8, "kneel"], [17.5, -121.7, "kneel"],
+        [45.4, -121.9, "kneel"], [58.9, -122.2, "kneel"], [79.2, -124.3, "kneel"], [93.1, -126.5, "kneel"], 
+        [53.8, -125.2, "kneel"], [55.5, -125.2, "huddle"], [40.5, -127.3, "kneel"], [42.2, -127.3, "huddle"], [8.6, -76.1, "huddle"], [10.5, -75.1, "huddle"],
+        [12.4, -76.1, "huddle"], [54.4, -75.9, "huddle"], [56.3, -74.9, "huddle"], [77.9, -86.7, "huddle"], [79.8, -85.7, "huddle"], [81.7, -86.7, "huddle"]
+      ],
+      "holdsNote": "where those who made it stay, at the foot of the shingle. The gap in the middle is the player's way up",
+      "holds": [
+        [8.2, -59.8, "huddle"], [9.6, -59.7, "huddle"], [11.8, -59.7, "kneel"], [13.9, -60.2, "huddle"], [15.4, -60.1, "huddle"], [17.5, -59.9, "huddle"],
+        [19.4, -58.9, "kneel"], [21.5, -56.9, "kneel"], [23.2, -56.8, "huddle"], [25.0, -56.7, "huddle"], [26.8, -56.6, "huddle"], [29.1, -58.3, "huddle"],
+        [30.9, -57.7, "huddle"], [32.9, -57.4, "huddle"], [34.8, -56.4, "kneel"], [36.8, -56.6, "kneel"], [50.2, -58.2, "huddle"], [52.4, -59.0, "huddle"],
+        [54.1, -58.6, "kneel"], [56.0, -57.9, "kneel"], [58.2, -57.2, "huddle"], [59.8, -56.6, "huddle"], [62.1, -56.4, "kneel"], [64.0, -56.8, "huddle"],
+        [65.7, -56.5, "kneel"], [67.5, -56.5, "huddle"], [69.4, -56.6, "kneel"], [71.1, -56.4, "huddle"], [73.6, -56.6, "huddle"], [75.0, -56.5, "huddle"],
+        [77.2, -56.5, "huddle"], [79.2, -56.7, "huddle"], [80.9, -56.7, "kneel"], [83.1, -56.4, "huddle"], [84.6, -56.6, "huddle"], [86.9, -56.5, "huddle"],
+        [88.3, -56.8, "kneel"]
+      ]
+    }
+  }
+}

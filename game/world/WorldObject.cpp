@@ -9,6 +9,7 @@
 #include "collision/CollisionContact.h"
 #include "weapons/Bullet.h"
 #include "ai/AIDoodad.h"
+#include "render/ScorchMarks.h"
 #include "render/ParticleSystem.h"
 #include "render/Decal.h"
 #include "core/GameLoop.h"
@@ -351,6 +352,13 @@ void CWorldObject::DrawShadows(CDrawContext& ctx) {
         if (c.IsDrawEnabled() && c.IsVisible(ctx)) {
             c.DrawShadows(ctx);
         }
+    }
+    scorch::Draw(ctx);
+}
+
+void CWorldObject::ChunksIn(const CVolBox& box, void (*found)(const CPTChunk&, void*), void* to) const {
+    for (int i = 0; i < m_numCompartments; i++) {
+        m_compartments[i].ChunksIn(box, found, to);
     }
 }
 

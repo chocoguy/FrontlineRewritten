@@ -17,6 +17,7 @@
 #include "core/GameConfig.h"
 #include "render/RenderBin.h"
 #include "render/CharacterShadow.h"
+#include "render/ScorchMarks.h"
 #include "render/Texture.h"
 #include "frontline/hooks.h"
 #include "frontline/scene.h"
@@ -26,8 +27,9 @@ namespace {
 
 // What CCptShadowBin::Render queues: a shadow and a node it reaches.
 struct Queued {
-    PTR32(CCharacterShadow) shadow;
+    PTR32(CCharacterShadow) shadow;  // NULL: a mark on the ground
     PTR32(CPTNode) node;
+    int mark;
 };
 
 // Where the blob is for `shadow`: across its slab, 0..1 along the box's x and
@@ -50,34 +52,34 @@ bool Place(const CCharacterShadow& shadow, NativeShadow& place) {
     along(box.m_axisX, width, place.across[0]);
     along(box.m_axisY, depth, place.across[1]);
     along(box.m_axisZ, height, place.down);
+    place.scorch = 0.0f;
     const float alpha = shadow.m_alpha;
     place.fade = (u8)(255.0f * (alpha < 0.0f ? 0.0f : alpha > 1.0f ? 1.0f : alpha) + 0.5f) / 255.0f;
     return true;
 }
 
-// A node's chunks that a shadow falls on. Not blended ones (water, glass):
-// darkening them darkens what's seen through them too. (m_type: the bin,
-// render/BlobShadows.h.)
-bool Darkens(const CPTChunk& chunk) {
+}  // namespace
+
+// (m_type: the bin, render/BlobShadows.h.)
+bool NativeShadowDarkens(const CPTChunk& chunk) {
     return chunk.m_list != NULL && chunk.m_material != NULL && chunk.m_material->m_type != 4;
 }
-
-}  // namespace
 
 void NativeBlobShadowLevelStart() { g_config.noCharacterShadows = NativeBlobShadows() == 0 ? 1 : 0; }
 
 void NativeBlobShadowRender(CDmaPacket& packet, CPTNode* node, CCharacterShadow* shadow) {
-    if (NativeBlobShadows() == 0 || node == NULL || shadow == NULL) {
+    if (shadow != NULL && (NativeBlobShadows() == 0 || node == NULL)) {
         return;
     }
     Queued* queued = (Queued*)packet.m_ptr;
     queued->shadow = shadow;
-    queued->node = node;
+    queued->node = shadow != NULL ? node : NULL;
+    queued->mark = shadow != NULL ? 0 : (int)(uptr)node;
     packet.m_ptr += sizeof(Queued);
 }
 
 void NativeBlobShadowLink(CDmaTag* tag, CTexture* texture, const float view[3][4]) {
-    if (NativeBlobShadows() == 0 || tag == NULL || texture == NULL) {
+    if (tag == NULL) {
         return;
     }
     // The blob, clamped: it's drawn over whole chunks, and past the slab the
@@ -85,14 +87,24 @@ void NativeBlobShadowLink(CDmaTag* tag, CTexture* texture, const float view[3][4
     // it's smaller than its texels: the smaller levels (which are made for it,
     // and filtered anisotropically) blur the disk into its edge, and far off it
     // would run out in streaks.
-    NativeTexture blob = texture->m_native;
-    NativeTextureMask(&blob);
-    NativeShadowsBegin(view, &blob);
+    NativeTexture blob;
+    if (texture != NULL) {
+        blob = texture->m_native;
+        NativeTextureMask(&blob);
+    }
+    NativeShadowsBegin(view, texture != NULL ? &blob : NULL);
     CCharacterShadow* current = NULL;
     bool placed = false;
     for (; tag != NULL; tag = tag->m_next) {
         const Queued* queued = (const Queued*)tag->m_data;
         CCharacterShadow* shadow = queued->shadow;
+        if (shadow == NULL) {
+            scorch::Link(queued->mark);
+            continue;
+        }
+        if (texture == NULL) {
+            continue;
+        }
         if (shadow != current) {
             current = shadow;
             NativeShadow place;
@@ -104,7 +116,7 @@ void NativeBlobShadowLink(CDmaTag* tag, CTexture* texture, const float view[3][4
         const CPTNode& node = *(CPTNode*)queued->node;
         const CPTChunk* chunk = node.m_chunks;
         for (int i = 0; placed && i < node.m_numChunks; i++, chunk++) {
-            if (Darkens(*chunk)) {
+            if (NativeShadowDarkens(*chunk)) {
                 const CCPTMatBin* material = chunk->m_material;
                 NativeShadowChunk(chunk->m_native, material->m_shape != NULL ? &material->m_texture : NULL,
                                   !(material->m_flags & CPTMAT_TWO_SIDED));

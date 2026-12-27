@@ -1,0 +1,61 @@
+{
+  "format": "frontline-level-overlay",
+  "version": 1,
+  "stage": "6_1",
+  "edits": [
+    {"record": 18, "class": "3A5E75AD", "at": [220.094, -167.106, -42.106], "set": [{"offset": "0x48", "width": 4, "value": 940546919, "field": "kind: dday_ranger_bm34_ht05"}], "note": "no medics: a Ranger in the boat"},
+    {"record": 60, "class": "8841BC2F", "at": [-15.57, -2208.232, -117.064], "delete": true, "note": "no planes over the beach during the landings: the crashing C-47"},
+    {"record": 74, "class": "8841BC2F", "at": [157.854, -164.868, -42.845], "delete": true, "note": "no planes over the beach during the landings: a Navy fighter"},
+    {"record": 75, "class": "8841BC2F", "at": [163.688, -164.696, -42.845], "delete": true, "note": "no planes over the beach during the landings: a Navy fighter"},
+    {"record": 76, "class": "8841BC2F", "at": [173.293, -164.661, -42.845], "delete": true, "note": "no planes over the beach during the landings: a Stuka"},
+    {"record": 123, "class": "3A5E75AD", "at": [45.002, -139.642, -23.544], "set": [{"offset": "0x48", "width": 4, "value": 1975990892, "field": "kind: dday_ranger_bm36_ht05"}], "note": "only Rangers landed here (29th Division helmet)"},
+    {"record": 125, "class": "3A5E75AD", "at": [56.917, -138.108, -23.526], "set": [{"offset": "0x48", "width": 4, "value": 2380412031, "field": "kind: dday_ranger_bm35_ht08"}], "note": "no medics"},
+    {"record": 127, "class": "3A5E75AD", "at": [66.744, -138.939, -23.466], "set": [{"offset": "0x48", "width": 4, "value": 3530545232, "field": "kind: dday_ranger_bm35_ht02a"}], "note": "only Rangers landed here (1st Division helmet)"},
+    {"record": 129, "class": "3A5E75AD", "at": [17.792, -141.607, -23.526], "set": [{"offset": "0x48", "width": 4, "value": 1975990892, "field": "kind: dday_ranger_bm36_ht05"}], "note": "only Rangers landed here (29th Division helmet)"},
+    {"record": 131, "class": "3A5E75AD", "at": [54.237, -139.222, -23.526], "set": [{"offset": "0x48", "width": 4, "value": 1975990892, "field": "kind: dday_ranger_bm36_ht05"}], "note": "only Rangers landed here (29th Division helmet)"},
+    {"record": 142, "class": "3A5E75AD", "at": [81.782, -96.595, -21.147], "set": [{"offset": "0x48", "width": 4, "value": 940546919, "field": "kind: dday_ranger_bm34_ht05"}], "note": "no medics: a Ranger helps the wounded man"},
+    {"record": 196, "class": "3A5E75AD", "at": [84.231, -83.798, -21.016], "set": [{"offset": "0x48", "width": 4, "value": 3530545232, "field": "kind: dday_ranger_bm35_ht02a"}], "note": "only Rangers landed here (1st Division helmet)"},
+    {"record": 271, "class": "3A5E75AD", "at": [96.012, -60.921, -19.516], "set": [{"offset": "0x48", "width": 4, "value": 1975990892, "field": "kind: dday_ranger_bm36_ht05"}], "note": "the bangalore man: only Rangers landed here (29th Division helmet)"},
+    {"record": 279, "class": "3A5E75AD", "at": [60.243, -76.023, -20.866], "set": [{"offset": "0x48", "width": 4, "value": 46140154, "field": "kind: dday_ranger_bm36_ht04"}], "note": "only Rangers landed here (1st Division helmet)"},
+    {"record": 290, "class": "8841BC2F", "at": [51.76, -3.006, -6.05], "delete": true, "note": "the mannequins in the bunkers: the gunners are there from the landing on"},
+    {"record": 298, "class": "D5D636C1", "at": [0.0, 0.0, 0.0], "delete": true, "note": "no planes over the beach during the landings: the Stuka's strafing"},
+    {"record": 299, "class": "8841BC2F", "at": [91.268, 38.684, -15.875], "delete": true, "note": "no planes over the beach during the landings: a Stuka"},
+    {"record": 306, "class": "3A5E75AD", "at": [38.043, 7.704, -4.303], "set": [{"offset": "0x98", "width": 4, "value": 511224671, "field": "gun 1: Walther P38 (type 2)"}, {"offset": "0x3A", "width": 2, "value": 420, "field": "p19: ticks after a dead one is gone"}], "note": "a machine gunner's own gun is a pistol; his relief comes about 10 s after he falls"},
+    {"record": 307, "class": "3A5E75AD", "at": [53.85, 7.637, -5.281], "set": [{"offset": "0x98", "width": 4, "value": 511224671, "field": "gun 1: Walther P38 (type 2)"}, {"offset": "0x3A", "width": 2, "value": 420, "field": "p19: ticks after a dead one is gone"}], "note": "a machine gunner's own gun is a pistol; his relief comes about 10 s after he falls"},
+    {"record": 308, "class": "3A5E75AD", "at": [25.685, -13.308, -4.461], "set": [{"offset": "0x98", "width": 4, "value": 511224671, "field": "gun 1: Walther P38 (type 2)"}, {"offset": "0x3A", "width": 2, "value": 420, "field": "p19: ticks after a dead one is gone"}], "note": "a machine gunner's own gun is a pistol; his relief comes about 10 s after he falls"},
+    {"record": 310, "class": "3A5E75AD", "at": [77.336, -4.577, -4.389], "set": [{"offset": "0x98", "width": 4, "value": 511224671, "field": "gun 1: Walther P38 (type 2)"}, {"offset": "0x3A", "width": 2, "value": 420, "field": "p19: ticks after a dead one is gone"}], "note": "a machine gunner's own gun is a pistol; his relief comes about 10 s after he falls"},
+    {"record": 312, "class": "3A5E75AD", "at": [15.066, -13.768, -4.191], "set": [{"offset": "0x98", "width": 4, "value": 511224671, "field": "gun 1: Walther P38 (type 2)"}, {"offset": "0x3A", "width": 2, "value": 420, "field": "p19: ticks after a dead one is gone"}], "note": "a machine gunner's own gun is a pistol; his relief comes about 10 s after he falls"},
+    {"record": 313, "class": "3A5E75AD", "at": [87.016, -4.842, -4.594], "set": [{"offset": "0x98", "width": 4, "value": 511224671, "field": "gun 1: Walther P38 (type 2)"}, {"offset": "0x3A", "width": 2, "value": 420, "field": "p19: ticks after a dead one is gone"}], "note": "a machine gunner's own gun is a pistol; his relief comes about 10 s after he falls"},
+    {"record": 471, "class": "8841BC2F", "at": [95.252, 33.427, -15.934], "delete": true, "note": "the medic's syringe"},
+    {"record": 534, "class": "D5D636C1", "at": [-0.045, -0.001, 0.0], "delete": true, "note": "no planes over the beach during the landings: flak bursts"},
+    {"record": 567, "class": "8841BC2F", "at": [-63.5, -1513.716, 333.088], "delete": true, "note": "no planes over the beach during the landings: C-47s"},
+    {"record": 568, "class": "8841BC2F", "at": [1049.2, -1773.656, 436.135], "delete": true, "note": "no planes over the beach during the landings: C-47s"},
+    {"record": 569, "class": "8841BC2F", "at": [-786.5, -1999.217, 523.789], "delete": true, "note": "no planes over the beach during the landings: C-47s"},
+    {"record": 570, "class": "8841BC2F", "at": [341.8, -2224.255, 615.559], "delete": true, "note": "no planes over the beach during the landings: C-47s"}
+  ],
+  "level": {"maxActiveSoldiers": 125},
+  "imports": {
+    "weapons": [
+      {"type": 2, "from": "6_2", "name": "WALTHERP38"}
+    ],
+    "types": [
+      "dday_ranger_bm34_ht05",
+      "dday_ranger_bm35_ht02a",
+      "dday_ranger_bm35_ht08",
+      "dday_ranger_bm36_ht04",
+      "dday_ranger_bm36_ht05"
+    ]
+  },
+  "insignia": {
+    "records": [
+      {"record": 13, "class": "3A5E75AD", "at": [220.079, -168.681, -42.256], "wear": ["us-sergeant"], "note": "in the player's boat"},
+      {"record": 59, "class": "3A5E75AD", "at": [217.752, -165.791, -42.106], "wear": ["us-corporal"], "note": "in the player's boat"},
+      {"record": 195, "class": "3A5E75AD", "at": [66.411, -102.906, -21.517], "wear": ["us-sergeant"], "note": "one of the four pinned men"},
+      {"record": 250, "class": "3A5E75AD", "at": [47.325, -86.42, -21.382], "wear": ["us-corporal"], "note": "one of the four pinned men"},
+      {"record": 271, "class": "3A5E75AD", "at": [96.012, -60.921, -19.516], "wear": ["us-corporal"], "note": "the bangalore man"},
+      {"record": 128, "class": "3A5E75AD", "at": [75.214, -138.431, -23.526], "wear": ["us-corporal"], "note": "runs up the beach"},
+      {"record": 500, "class": "3A5E75AD", "at": [73.582, -141.181, -23.526], "wear": ["us-sergeant"], "note": "runs up the beach"},
+      {"record": 538, "class": "3A5E75AD", "at": [14.979, -141.516, -23.526], "wear": ["us-corporal"], "note": "runs up the beach"}
+    ]
+  }
+}

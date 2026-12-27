@@ -1,0 +1,12 @@
+{
+  "format": "frontline-soldier-types",
+  "version": 1,
+  "types": [
+    {"name": "dday_ranger_bm36_ht05", "base": "6_1:F52F7821", "headgear": "6_1:GM11GT22_HelmetUSDDayRanger.msh", "note": "D-Day: a 2nd Ranger Battalion helmet; was in a 29th Division helmet"},
+    {"name": "dday_ranger_bm36_ht04", "base": "6_1:5E4BFBC2", "headgear": "6_1:GM11GT22_HelmetUSDDayRanger.msh", "note": "D-Day: a 2nd Ranger Battalion helmet; was in a 1st Division helmet"},
+    {"name": "dday_ranger_bm35_ht02a", "base": "6_1:93A022B4", "headgear": "6_1:GM11GT22_HelmetUSDDayRanger.msh", "note": "D-Day: a 2nd Ranger Battalion helmet; was in a 1st Division helmet"},
+    {"name": "dday_ranger_bm34_ht05", "base": "6_1:7F780B6D", "uniform": "6_1:BT23", "headgear": "6_1:GM11GT22_HelmetUSDDayRanger.msh", "note": "D-Day: a 2nd Ranger Battalion helmet; was a medic"},
+    {"name": "dday_ranger_bm35_ht08", "base": "6_1:0939D050", "uniform": "6_1:BT23", "headgear": "6_1:GM11GT22_HelmetUSDDayRanger.msh", "note": "D-Day: a 2nd Ranger Battalion helmet; was a medic"},
+    {"name": "dday_ranger_bm35_ht02", "base": "6_2:DEF8C531", "headgear": "6_2:GM11GT22_HelmetUSDDayRanger.msh", "note": "D-Day: a 2nd Ranger Battalion helmet; was in a 29th Division helmet"}
+  ]
+}

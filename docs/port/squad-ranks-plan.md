@@ -40,7 +40,8 @@ At level start, in this order (`tools/ranks.py --help` has the full rules):
 3. An area with 3 or more other fighters gets about one NCO per 4.5 of them, spread over its groups.
 4. Other Roamers are grunts; everyone else is a guard.
 
-- **Looks:** a soldier keeps the disc's look if it fits his rank and the stage's branches. Otherwise he gets one from the stage, or one of the whole soldier records the stage borrows from at most 2 others (the `"borrow"` block, 12 stages).
+- **Looks:** a soldier keeps the disc's look if it fits his rank and the stage's branches. Otherwise he gets one from the stage, or one of the whole soldier records the stage borrows from at most 2 others (the `"borrow"` block, 10 stages).
+- **At the front** (`"helmets"`: D-Day's two stages, 2026-12-26) every look handed out has a helmet, and NCOs and officers who wear one keep it.
 - **Repeatable:** every choice is seeded by stage, soldier and purpose, so restarts give the same soldiers. The tool and the game make the same choices.
 - **By hand:** a stage overlay's `"ranks"` block sets a soldier's rank or the stage's branches.
 

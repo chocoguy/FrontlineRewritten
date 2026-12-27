@@ -2,6 +2,7 @@
 #include "ai/SoldierObject.h"
 #include "ai/ShotTrace.h"
 #include "ai/enhanced/EnhancedAI.h"
+#include "world/Beach.h"
 #include "world/Corpses.h"
 #include "weapons/RewrittenWeapons.h"
 #include "world/AnimatedVolume.h"
@@ -479,6 +480,10 @@ void CSoldierObject::HandleBulletCollision(CBullet* bullet, const CCollision& cl
         if (thrown != NULL) {
             thrown->Explode();
         }
+        return;
+    }
+    // Rewritten's D-Day: the gunners in the bunkers are the player's.
+    if (beach::Shielded(this, bullet->GetFiredBy())) {
         return;
     }
     BS_STRUCT_HitByBulletInfo_struct* event =

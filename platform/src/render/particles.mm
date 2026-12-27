@@ -163,6 +163,20 @@ void Thin(NativeEmitter& e, float share, std::vector<NativeEmission>& kept) {
     e.numEmissions = (int)kept.size();
 }
 
+// Leaves the first of a gun's puffs: it comes out in as many as the shot's smoke lasts frames,
+// all but on top of each other. The ones left hide what they all did (`more[2]`).
+void ThinPuff(NativeEmitter& e, float share, std::vector<NativeEmission>& kept) {
+    const float lasts = 0.1f;  // seconds a shot smokes, on the disc
+    kept.clear();
+    for (int i = 0; i < e.numEmissions; i++) {
+        if (e.emissions[i].emitterAge < lasts * share) {
+            kept.push_back(e.emissions[i]);
+        }
+    }
+    e.emissions = kept.data();
+    e.numEmissions = (int)kept.size();
+}
+
 // Six indices for every four vertices, for as many particles as a draw has had.
 id<MTLBuffer> g_quads;
 uint32_t g_numQuads;
@@ -365,7 +379,11 @@ extern "C" void NativeEmitterAdd(const NativeEmitter* from) {
     const float share = ours ? ShareOf(*look, e) : 1.0f;
     if (share < 1.0f) {
         static std::vector<NativeEmission> kept;
-        Thin(e, share, kept);
+        if (look->kind == EffectKind::kPuff) {
+            ThinPuff(e, share, kept);
+        } else {
+            Thin(e, share, kept);
+        }
         particles = (uint32_t)(e.rate * e.numEmissions);
         if (particles == 0) {
             return;
@@ -395,7 +413,9 @@ extern "C" void NativeEmitterAdd(const NativeEmitter* from) {
         to.kind = (uint32_t)look->kind;
         to.more[0] = look->own, to.more[1] = look->spray;
         // Where `most` leaves many out, the rest hide what those did (they're larger).
-        to.more[2] = look->most > 0.0f ? std::max(0.2f * look->share / share, 1.0f) : 1.0f;
+        to.more[2] = look->kind == EffectKind::kPuff ? 1.0f / std::max(share, 0.05f)
+                     : look->most > 0.0f            ? std::max(0.2f * look->share / share, 1.0f)
+                                                    : 1.0f;
         to.more[3] = FloatPicture() ? OverOf(*look) : 0.0f;
         g_soft |= look->kind != EffectKind::kPuff && look->kind != EffectKind::kChunks;
         if (look->ground > 0.0f && e.floor > NATIVE_NO_FLOOR) {

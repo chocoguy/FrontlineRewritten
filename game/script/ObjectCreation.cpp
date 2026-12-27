@@ -950,8 +950,8 @@ CStaticObject* NativeAddLyingObject(CStaticMesh* mesh, const CMatrix& tm) {
 void NativeMoveProp(CStaticObject* obj, const CMatrix& tm) {
     obj->SetTMLocalToWorld(tm);
     CVolBox* world = (CVolBox*)obj->GetWorldBoundingVolume((ISceneNode::EVolumeType)3);
-    *world = *(const CVolBox*)obj->GetLocalBoundingVolume((ISceneNode::EVolumeType)3);
-    obj->SetWorldBoundingVolume((ISceneNode::EVolumeType)3, world);
+    // (SetWorldBoundingVolume wouldn't: it's the same box as before.)
+    world->TransformedCopy(*(const CVolBox*)obj->GetLocalBoundingVolume((ISceneNode::EVolumeType)3), tm);
     NativeCheckTriggers(obj);
 }
 

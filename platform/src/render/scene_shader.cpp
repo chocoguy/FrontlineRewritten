@@ -234,12 +234,13 @@ fragment void world_solid(Out in [[stage_in]], const device Material* materials 
 // The blob shadows: the level again, darkened.
 struct Shadow {
     float4 across[2], down;
-    float fade, pad0, pad1, pad2;
+    float fade, scorch, pad0, pad1;
 };
 
 struct ShadowUniforms {
     float4 view[3];
     float proj[8];
+    float4 fog;
 };
 
 struct ShadowOut {
@@ -248,6 +249,7 @@ struct ShadowOut {
     float3 at;  // across the blob, and down the slab
     float record [[SAME_ALL_OVER]];
     float fade [[SAME_ALL_OVER]];
+    float scorch [[SAME_ALL_OVER]];
 };
 
 vertex ShadowOut shadow_vertex(uint vid [[vertex_id]], uint iid [[instance_id]],
@@ -265,7 +267,36 @@ vertex ShadowOut shadow_vertex(uint vid [[vertex_id]], uint iid [[instance_id]],
     o.at.z = s.down.x * p.x + s.down.y * p.y + s.down.z * p.z + s.down.w * 1.0;
     o.record = float(records[verts[vid].chunk]);
     o.fade = s.fade;
+    o.scorch = s.scorch;
     return o;
+}
+
+// Smooth noise, 0 to 1.
+static float Rough(float2 p) {
+    const float2 cell = floor(p), f = p - cell, w = f * f * (3.0 - 2.0 * f);
+    float corner[4];
+    for (int i = 0; i < 4; i++) {
+        const float2 c = cell + float2(i & 1, i >> 1);
+        corner[i] = fract(sin(dot(c, float2(127.1, 311.7))) * 43758.5453);
+    }
+    return mix(mix(corner[0], corner[1], w.x), mix(corner[2], corner[3], w.x), w.y);
+}
+
+// A burst shell's mark at `at` (across it, 0 to 1, and down it): burnt in the middle, thrown
+// outward in streaks, and nothing on what stands well above the ground or lies below.
+static float Scorched(float3 at, float which) {
+    const float2 p = at.xy * 2.0 - 1.0;
+    const float far = length(p), height = abs(at.z * 2.0 - 1.0);
+    if (far >= 1.0 || height >= 1.0) {
+        return 0.0;
+    }
+    const float2 way = far > 0.001 ? p / far : float2(1.0, 0.0), other = float2(which * 7.31, which * 3.17);
+    const float streaks = 0.65 * Rough(way * 3.5 + other) + 0.35 * Rough(way * 9.0 - other);
+    const float spots = 0.5 * Rough(p * 4.0 + other) + 0.3 * Rough(p * 11.0 - other) + 0.2 * Rough(p * 27.0 + other);
+    const float edge = far * (1.5 - streaks) + 0.7 * (spots - 0.5);
+    const float grain = 0.6 * Rough(p * 38.0 + other) + 0.4 * Rough(p * 90.0 - other);
+    const float burnt = 1.0 - smoothstep(0.1, 0.4, edge), dust = 1.0 - smoothstep(0.25, 0.8, edge);
+    return (0.5 * burnt + 0.5 * dust) * (0.55 + 0.9 * smoothstep(0.2, 0.8, grain)) * 0.8 * (1.0 - smoothstep(0.8, 1.0, far)) * (1.0 - smoothstep(0.5, 1.0, height));
 }
 
 // The level's blob is a soft disk in its color, white in the middle and dark
@@ -276,17 +307,25 @@ vertex ShadowOut shadow_vertex(uint vid [[vertex_id]], uint iid [[instance_id]],
 // nothing. The same again down the blob's middle column, at the height in the
 // slab, so what's well above or below (a sea floor seen through water) gets
 // nothing either.
-fragment float4 shadow_fragment(ShadowOut in [[stage_in]], const device Material* materials [[buffer(4)]]) {
+fragment float4 shadow_fragment(ShadowOut in [[stage_in]], constant ShadowUniforms& u [[buffer(2)]],
+                                const device Material* materials [[buffer(4)]]) {
     const device Material& blob = materials[0];
     const device Material& m = materials[uint(in.record + 0.5)];
     const float solid = m.textured != 0 ? m.texture.sample(m.s, in.st).a : 1.0;
-    const float4 across = blob.texture.sample(blob.s, in.at.xy), down = blob.texture.sample(blob.s, float2(0.5, in.at.z));
     // Only where the chunk passes its own alpha test, so a fence darkens just
     // where it's solid.
     if (round(solid * 255.0) <= 160.0) {
         discard_fragment();
     }
-    const float dark = in.fade * across.r * across.a * down.r * down.a;
+    float dark;
+    if (in.scorch > 0.0) {
+        // (Far off, what it darkens is mostly fog.)
+        dark = in.fade * Scorched(in.at, floor(in.scorch)) * (1.0 - Fogged(float3(0.0), in.pos.z, u.fog, float4(1.0)).r);
+    } else {
+        const float4 across = blob.texture.sample(blob.s, in.at.xy);
+        const float4 down = blob.texture.sample(blob.s, float2(0.5, in.at.z));
+        dark = in.fade * across.r * across.a * down.r * down.a;
+    }
     if (round(dark * 255.0) <= 0.0) {
         discard_fragment();
     }

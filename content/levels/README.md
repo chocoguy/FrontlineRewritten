@@ -13,7 +13,7 @@ A file can also borrow from other stages (the `"imports"` block): soldier types,
 (with their fire sounds) and the player's first-person guns. They load from their home stage with
 its textures and sounds, even in stages that lack them. `soldier-types.json`, when present, defines
 composed soldier types: a base soldier with parts (body, uniform, face, headgear, voice) from any
-stage, which a stage imports by name. Placed soldiers use what's imported through their kind and gun
+stage, which a stage imports by name (D-Day's Rangers, who only needed another helmet). Placed soldiers use what's imported through their kind and gun
 fields. The level editor's Imports window browses the stages and edits both files; `tools/assets.py`
 lists what each stage holds, what an import pulls in, and checks the types file. The design and
 format are in [docs/port/imports-plan.md](../../docs/port/imports-plan.md).
@@ -75,6 +75,10 @@ together, and who wears them by uniform, body, stage and rank. The format is in
 block (format in `platform/src/overlay.h`; the editor's Inspector, "insignia" under a soldier, edits it),
 as 1_1's sergeants and 2_1's Cpl. Barnes have. `tools/stickers.py survey` shows what everyone wears, and
 `tools/stickers.py check` validates it all against the disc.
+
+`beach.json` is the men who come from the boats on D-Day (`docs/port/dday-plan.md`): how many, what
+share makes it, how they rush, where they take cover and stay, the bunkers' gunners, and the landing craft. It explains each number itself.
+`tools/beach_survey.py check` looks at the places, and `tools/beach_survey.py` plays the landing.
 
 `guns.json` is the player's guns (ROADMAP GPM9, ME6), by weapon type: which one each enemy gun gives
 (`enemyGuns`, null for none), the rounds in a dropped one (`rounds`), the most a gun has in reserve (`most`,

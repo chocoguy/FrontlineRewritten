@@ -302,6 +302,10 @@ public:
     CDB* m_cdb;
     bool m_drawEnabled;  // shown, and solid with it (CWorldObject::Show)
     void DrawNodeShadows(CPTNode&, CCharacterShadow&);  // 0x80074438
+    // For marks on the ground (render/ScorchMarks.h): the chunks in `box` that a shadow would
+    // darken, and queueing mark `i`.
+    void ChunksIn(const CVolBox& box, void (*found)(const CPTChunk&, void*), void* to) const;
+    static void DrawMark(int i);
     virtual int IsVisible(CDrawContext&) const;  // 0x80074C08
     virtual int IsDrawEnabled() const;  // 0x80074C10
     static void SetShadowTexture(CTexture&);  // 0x80074C18

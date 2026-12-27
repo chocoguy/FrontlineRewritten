@@ -118,10 +118,14 @@ vertex LookOut look_vertex(uint vid [[vertex_id]], uint iid [[instance_id]],
 }
 
 // A gun's puff: soft, uneven, and a little lighter on top. As the disc's picture,
-// half solid in the middle.
-static float4 Puff(float2 at, float age, float own) {
+// half solid in the middle. One this near fills the view, and a machine gun's stand there a dozen
+// deep: the fine folds can't be told apart in those, and cost the most.
+constant float kPuffNear = 1.6;
+static float4 Puff(float2 at, float age, float own, float away) {
     const float3 p = float3(at * 1.5, own * 91.0 + age * 0.7);
-    const float body = FlashTurbulence(p, 4), above = FlashTurbulence(p + float3(0.0, 0.35, 0.0), 2);
+    const bool near = away < kPuffNear;
+    const float body = FlashTurbulence(p, near ? 2 : 4);
+    const float above = near ? body - 0.1 : FlashTurbulence(p + float3(0.0, 0.35, 0.0), 2);
     const float r = length(at);
     const float cover = smoothstep(0.95, 0.15, r + 0.55 * body) * (0.62 + 0.5 * body);
     const float shade = 0.53 + 0.16 * saturate(0.5 + 1.6 * (body - above)) + 0.06 * at.y;
@@ -214,9 +218,12 @@ static float4 LookColor(LookOut in, const device Emitter* emitters, constant Par
         }
         color = (0.10 + 0.42 * m.y) * float3(1.03, 1.0, 0.96) * (0.8 + 0.4 * fract(in.own * 11.0)) * tint;
     } else {
-        const float4 puff = Puff(in.at, in.age, in.own) * float4(e.tint.rgb, e.look.z);
+        const float4 puff = Puff(in.at, in.age, in.own, in.off.x) * float4(e.tint.rgb, e.look.z);
         const float4 all = saturate(puff * in.color * float4(2.0, 2.0, 2.0, 4.0));
-        color = all.rgb, cover = all.a;
+        // (Where it stands for all of a shot's, it's as thick as they'd be by then: the last comes
+        // out as this one is an eighth through.)
+        const float many = 1.0 + (e.more.z - 1.0) * saturate(in.age * 8.0);
+        color = all.rgb, cover = 1.0 - pow(1.0 - all.a, many);
     }
     cover = mix(cover, 1.0, hot);
     if (e.look.w > 0.0) {

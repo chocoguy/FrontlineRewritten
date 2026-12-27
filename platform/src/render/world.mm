@@ -444,6 +444,7 @@ void EncodeShadows(id<MTLRenderCommandEncoder> e) {
     }
     PipelineKey key;
     key.blend = Blend::kDarken;
+    key.fog = g_view.fogType;
     [e setRenderPipelineState:ScenePipeline(key, @"shadow_vertex", @"shadow_fragment")];
     [e setDepthStencilState:DepthState(true, false)];
     [e setViewport:viewport];
@@ -706,6 +707,7 @@ extern "C" void NativeShadowsBegin(const float view[3][4], const NativeTexture* 
     g_shadowIndices = 0;
     std::memcpy(g_shadowUniforms.view, view, sizeof(g_shadowUniforms.view));
     std::memcpy(g_shadowUniforms.proj, g_view.projection, sizeof(g_view.projection));
+    std::memcpy(g_shadowUniforms.fog, g_view.fog, sizeof(g_view.fog));
 }
 
 extern "C" void NativeShadowAdd(const NativeShadow* shadow) {
@@ -713,6 +715,7 @@ extern "C" void NativeShadowAdd(const NativeShadow* shadow) {
     std::memcpy(s.across, shadow->across, sizeof(s.across));
     std::memcpy(s.down, shadow->down, sizeof(s.down));
     s.fade = shadow->fade;
+    s.scorch = shadow->scorch;
     g_shadows.push_back(s);
 }
 
@@ -731,7 +734,7 @@ extern "C" void NativeShadowChunk(unsigned chunk, const NativeTexture* texture, 
 }
 
 extern "C" void NativeShadowsEnd(void) {
-    if (!g_darkened.empty() && !InOtherView() && g_shadowMaterials[0].textured != 0) {
+    if (!g_darkened.empty() && !InOtherView()) {
         EncodeShadows(OpenPicture(For::kScene));
     }
     PartEnd(NATIVE_PART_SHADOWS, g_started);

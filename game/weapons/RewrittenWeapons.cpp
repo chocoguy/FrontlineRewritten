@@ -54,6 +54,7 @@
 #include "weapons/NewGuns.h"
 #include "weapons/RewrittenWeapons.h"
 #include "weapons/Slots.h"
+#include "world/Beach.h"
 
 namespace {
 
@@ -425,6 +426,9 @@ void NativeWeaponReloaded(const CWeapon* weapon) {
 }
 
 void NativeWeaponFired(const CWeapon* weapon) {
+    if (weapon->m_weaponType == kNestMG42) {
+        beach::GunnerFired(weapon->m_pHolder);
+    }
     if (TraceOn() && weapon->m_weaponType == kNestMG42) {
         std::fprintf(stderr, "[weapons] %.3f nest bullet %p\n", Seconds(), (void*)weapon->m_pHolder);
     }
@@ -683,11 +687,15 @@ float NativeBulletDamage(int bulletType, float damage) {
 // still in the gun, Rewritten passes the gun's bolt or slide step quickly and
 // silently (AnimSeqSkip: its events don't happen). Each segment ends before
 // the finish. Ticks are the animation's, 60 a second.
+//
+// The Thompson never cocks: it fires from an open bolt, and an empty magazine holds
+// the bolt back, so a new one is all it needs.
 namespace {
 struct TacticalReload {
     int type;
     float from, to;  // ticks
     float speed;     // how fast the segment passes (0: at once)
+    bool empty;      // cut after an empty magazine too: the bolt is still back
 };
 // Picked from slowed-down frame dumps (FRONTLINE_RELOAD_SPEED=0.1): every
 // magazine gun seats its new magazine, then dips while a hand works the bolt
@@ -701,7 +709,7 @@ const TacticalReload kTacticalReloads[] = {
     {kWaltherP38, 75.0f, 140.0f, kSkipSpeed},     // slide release at 96 (144)
     {kSilencedPistol, 88.0f, 152.0f, kSkipSpeed}, // slide at 104 (156)
     {kGewehr43, 101.0f, 192.0f, kSkipSpeed},      // bolt at 112 (196)
-    {kThompson, 158.0f, 222.0f, kSkipSpeed},      // cocking handle at 172 (228)
+    {kThompson, 158.0f, 222.0f, kSkipSpeed, true},  // cocking handle at 172 (228)
     {kMP40, 158.0f, 222.0f, kSkipSpeed},          // bolt at 172 (227)
     {kStG44, 113.0f, 204.0f, kSkipSpeed},         // cocking handle at 127 (208)
     {kBAR, 158.0f, 228.0f, kSkipSpeed},           // charging handle at 176 (232)
@@ -744,7 +752,7 @@ float NativeAnimChannelSkip(void* animated, AnimChannel_t* chan, float* grow) {
         }
     }
     const TacticalReload* t = TacticalOf(weapon);
-    if (t == NULL || weapon->m_pWeapon->m_clipAmmo <= 0 || !WeaponsOn() || pos + *grow <= t->from ||
+    if (t == NULL || (weapon->m_pWeapon->m_clipAmmo <= 0 && !t->empty) || !WeaponsOn() || pos + *grow <= t->from ||
         pos >= t->to) {
         return 0.0f;
     }

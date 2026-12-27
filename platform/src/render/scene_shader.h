@@ -70,13 +70,14 @@ enum : uint32_t {
 // number is the shadow's.
 struct SceneShadow {
     float across[2][4], down[4];
-    float fade, pad[3];
+    float fade, scorch, pad[2];
 };
 static_assert(sizeof(SceneShadow) == 64);
 
 struct ShadowUniforms {
     float view[3][4];
     float proj[8];
+    float fog[4];
 };
 
 // Buffers. A record is a chunk's material's row; the blob is the first.

@@ -48,6 +48,9 @@ void NativeCorpsesUpdate(float dt);
 // CScene::Draw, after the scene's nodes: draws the bodies in view.
 void NativeCorpsesDraw(CDrawContext& ctx);
 
+// How many lie within `radius` of a place (seen from above).
+int NativeCorpsesNear(float x, float y, float radius);
+
 // The level restarts or ends: forgets the bodies (before the factory's
 // Reset or Shutdown takes their slots back).
 void NativeCorpsesReset();

@@ -4,6 +4,7 @@
 add_library(frontline_platform STATIC
     src/address.cpp
     src/aram.cpp
+    src/beach.mm
     src/dvd.cpp
     src/editor/editor.mm
     src/editor/editor_catalog.mm
@@ -121,6 +122,7 @@ target_include_directories(frontline_platform PRIVATE src)
 
 # The renderer, the editor and what reads the overlays are Objective-C++.
 set_source_files_properties(
+    src/beach.mm
     src/editor/editor.mm
     src/editor/editor_catalog.mm
     src/editor/editor_doc.mm

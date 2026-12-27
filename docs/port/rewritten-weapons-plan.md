@@ -60,6 +60,8 @@ The switch also covers Rewritten's older gun changes: the faster guns, the semi-
 | StG 44 | 113–204 | 208 | 3.62 s | about 2.3 s |
 | BAR | 158–228 | 232 | 4.02 s | about 3.0 s |
 
+The Thompson's is cut after an empty magazine too (2026-12-26): it fires from an open bolt, which an empty magazine holds back, so there's nothing to cock.
+
 The M1 Garand and the Springfield keep their whole reload. The Winchester has no bolt step; see below.
 
 ## Facts the design rests on

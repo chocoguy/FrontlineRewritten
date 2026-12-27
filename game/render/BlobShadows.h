@@ -14,6 +14,7 @@ class CTexture;
 struct CDmaPacket;
 struct CDmaTag;
 struct CPTNode;
+struct CPTChunk;
 
 // The scene's shadow list natively (CScene's 20 overflow with the kept
 // bodies); CCharacterShadow::Draw stops there.
@@ -22,7 +23,12 @@ enum { NATIVE_MAX_SHADOWS = 96 };
 // LoadLevelSettings: turns the shadows on for the level, or leaves them off.
 void NativeBlobShadowLevelStart();
 
-// CCptShadowBin::Render: queues `node` under `shadow`.
+// A chunk that a shadow falls on. Not blended ones (water, glass): darkening them darkens
+// what's seen through them too.
+bool NativeShadowDarkens(const CPTChunk& chunk);
+
+// CCptShadowBin::Render: queues `node` under `shadow`. With no shadow, `node` is the number of a
+// mark on the ground (render/ScorchMarks.h); those are there with the shadows off too.
 void NativeBlobShadowRender(CDmaPacket& packet, CPTNode* node, CCharacterShadow* shadow);
 
 // CCptShadowBin::Link: draws the queued nodes darkened by their shadows'

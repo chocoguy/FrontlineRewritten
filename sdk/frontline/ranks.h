@@ -121,6 +121,7 @@ typedef struct {
     int mission, stage;
     int numBranches;
     int branches[4];  // NATIVE_BRANCH_*, the first is the stage's main one
+    int helmets;      // "helmets": a new look here always has a helmet, and one fits any rank but contractor
 } NativeRankStage;
 
 typedef struct {

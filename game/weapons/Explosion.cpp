@@ -2,6 +2,7 @@
 #include "weapons/Explosion.h"
 #include "ai/enhanced/EnhancedAI.h"
 #include "ui/HitMarkers.h"
+#include "world/Beach.h"
 #include "world/SceneNode.h"
 #include "world/MovingSceneNode.h"
 #include "collision/Volume.h"
@@ -273,6 +274,7 @@ CExplosion::CExplosion(CScene& scene, CVector3 center, float radius, float loudn
     if (NativeFlashLights()) {
         NativeExplosionLight(center, radius);
     }
+    beach::Blast(center);
     scene.VisitAllNodesInVolume(*this, m_sphere, (ISceneNode::EVolumeType)0, true);
     if (scene.m_world != NULL) {
         scene.m_world->HandleExplosion(*this);

@@ -10,7 +10,7 @@
 ### Gameplay
 
 - ✅ GP1: Quicksave feature (Mac Exclusive) (Done: F3 saves and F4 loads, kept in memory until the level ends; see docs/port/quicksave-plan.md)
-- GP2: Increased enemy/allied count in scenes (Most notably the D-Day mission)
+- ✅ GP2: Increased enemy/allied count in scenes (Most notably the D-Day mission) (Done for D-Day, always on in single player: about 70 men, real gunners, landing craft; other stages have as many as before. See docs/port/dday-plan.md)
 - GP3: Unlimited bullet holes, Corpses don't disappear like the original (The corpses are done: they stay for the whole stage, and so do their guns; see docs/port/weapon-slots-plan.md. The bullet holes are open)
 - ✅ GP4: Aim down real iron sights instead of zoom on crosshairs (Done, always on in single player; see docs/port/iron-sights-plan.md)
 - GP6: No transition between 2 part missions
@@ -26,7 +26,7 @@
 - GP17: Disguise system underused, should complete entire levels with diguise
 - GP18: "Random" mod, THe whole game but everything is random (Random voice lines, random uniforms, etc..)
 - ⚠️ GP20: Enhanced Enemy speech system, enemies can hold conversations and the unused dialogue is implemented (Built, always on in single player; on the back burner with open items: giving lines to specific soldiers, tuning by ear; see docs/port/speech-plan.md)
-- GP21: Inaccuracies: Refer to Inaccuracies.md
+- GP21: Inaccuracies: Refer to Inaccuracies.md (Started: D-Day's easy ones are done and marked there; what's left needs models, textures or animations of our own. See docs/port/dday-plan.md)
 - GP22: In game trainer
 - ✅ GP23: Add ability to walk while aiming instead of strafing (Done, always on in single player: half pace while aiming; see "Walking while aiming" in docs/port/iron-sights-plan.md)
 - ✅ GP24: Upon player death, play enemy taunt (Done, always on in single player except D-Day; see "Death taunts" in docs/port/speech-plan.md)

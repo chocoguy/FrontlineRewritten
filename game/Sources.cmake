@@ -47,8 +47,11 @@ set(FRONTLINE_GAME_SOURCES
     world/Alarm.cpp
     world/AnimatedVolume.cpp
     world/AttachableObject.cpp
+    world/Beach.cpp
+    world/Boats.cpp
     world/Compartment.cpp
     world/Corpses.cpp
+    world/Gear.cpp
     world/HierObject.cpp
     world/LevelFile.cpp
     world/PropertyData.cpp
@@ -120,6 +123,7 @@ set(FRONTLINE_GAME_SOURCES
     render/RayView.cpp
     render/RenderList.cpp
     render/SceneLights.cpp
+    render/ScorchMarks.cpp
     render/Screen.cpp
     render/SkyBox.cpp
     render/Sprite.cpp
