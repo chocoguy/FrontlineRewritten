@@ -89,7 +89,7 @@ HeldParticles g_held;
 uint32_t g_divisor;  // the picture's pixels along a side of a buffer pixel (1: only for what's soft)
 bool g_buffered;     // the last frame's went to the buffer
 // The buffer is used from this many screens covered, and until they cover less
-// than the second (so a scene near the line doesn't flicker between the two).
+// than the second (so a scene near the line doesn't flicker between the two). So for kSoftFrom.
 constexpr double kBufferFrom[2] = {11.8, 4.7};  // [with the weapon in hand to come]
 constexpr double kBufferUntil = 0.7;            // (times the above)
 // Blasts of ours always are, unless they're too small to matter: there the scene's
@@ -372,10 +372,11 @@ void ResolveParticles(bool weaponNext) {
     case kCompare:
         buffer = buffer && g_otherSecond;
         break;
-    default:
-        buffer = (buffer && screens >= kBufferFrom[weaponNext] * (g_buffered ? kBufferUntil : 1.0)) ||
-                 (held.soft && screens >= kSoftFrom);
+    default: {
+        const double enough = g_buffered ? kBufferUntil : 1.0;
+        buffer = (buffer && screens >= kBufferFrom[weaponNext] * enough) || (held.soft && screens >= kSoftFrom * enough);
         break;
+    }
     }
     g_buffered = buffer;
     g_perf.screens += screens;

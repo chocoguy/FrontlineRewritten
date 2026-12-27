@@ -373,14 +373,15 @@ void CParticleSystem::UpdateSystem(float dt) {
         m_emitTime = m_emitTime + (float)(delay * ((int)dt / delay + 1));
         int expired = (int)(m_emitTime - lastEmit) / delay;
         expired *= GetEmmisionRate();
-        int seed = GetSeed();
-        g_CurrentSeed = seed;
+        g_CurrentSeed = GetSeed();
         for (int i = 0; i < expired; i++) {
             for (int j = 0; j < PARTICLE_RANDOM_PER_PARTICLE; j++) {
-                seed = ParticleRand();
+                ParticleRand();
             }
         }
-        SetSeed(seed);
+        // (The original kept only the last number, the state's low 15 bits. They're all its
+        // particles need, but ours are told apart by the rest too, and would change places.)
+        SetSeed(g_CurrentSeed);
     }
     if (m_emitting) {
         float systemLifetime = GetSystemLifetime();

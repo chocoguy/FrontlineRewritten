@@ -50,7 +50,7 @@ The user commits after each, and looks at N2 to N5 before the next.
 - **Few and large, not hundreds:** the disc stacks up to 300 of one picture. `share` leaves some out by their seeds, always keeping the first 0.04 s' or a blast would start in pieces. For a gun's puff it leaves the first of each shot's, as thick as all of them (2026-12-26: a mounted machine gun's filled the screen 53 times over).
 - **A blast is one thing:** `burst` has its parts fly out of the middle at once and slow down, ending where the disc's do; one that comes out late is as far burnt as the blast is by then; and it's white-hot for a tenth of a second whatever its size.
 - **At the ground:** `ground` fades a look out over that height. The ground is looked for once, as the effect is placed (`CInstancedParticleSystem::m_floor`), so a blast in the air isn't cut. 
-- **At a wall or a hedge:** while a blast of ours covers more than 0.08 of the screen, the particles go through the particle buffer whatever the smoke setting (`HeldParticles::soft`), where the scene's depth can be read, and it fades out where it meets something solid. Before, its straight cuts showed as pale shards. The pass costs about 1.3 ms at 1440 lines.
+- **At a wall or a hedge:** while a blast of ours covers more than 0.08 of the screen (and until it's under 0.7 of that), the particles go through the particle buffer whatever the smoke setting (`HeldParticles::soft`), where the scene's depth can be read, and it fades out where it meets something solid. Before, its straight cuts showed as pale shards. The pass costs about 1.3 ms at 1440 lines.
 - **Light:** smoke and soot take the light volume the weapon in hand is in (`NativeSmokeLight`), so they're dim and blue at night. The disc's are as pale anywhere.
 - **Earth and water** (`dirt`, `splash`): streaks that thin out into clods or drops, each patch turned to fly out of the blast. `spray` has the loose bits only. Bits right at the camera fade, or they'd be as large as snowballs.
 - **Flames** (`flame`) stay on what's burning and lick up about as far as the disc's particles rise; those go up over one another, which with ours looked like stacked roofs.
@@ -118,6 +118,17 @@ The user commits after each, and looks at N2 to N5 before the next.
 - **Still not tried:** split screen, multiplayer's maps, iPhone and Apple TV.
 
 - **To compare pictures,** at most three games at a time, and four tries: the moment a freeze falls on wanders.
+
+## Flicker (2026-12-26)
+
+Fires and smoke that go on and on flickered: every time an emission died, about half of the particles left out and kept changed places, and the kept ones changed shape.
+
+- **Why:** the disc's `UpdateSystem` moves a system's seed on, but kept only the last random number, the low 15 bits of the generator's state. The disc's particles need no more. `Thin` and the shader's `own` read the higher bits too. The whole state is kept now, and the disc's particles are the same as before.
+- **Blinking,** the mean of |frame - half of (the one before + the one after)| from a still camera: the campfire in 2_1 0.73 before, 0.21 after, 0.32 with the disc's; the burning car in 1_1 0.076 before, 0.040 after.
+- **Also:** a fire covering about 0.08 of the screen went back and forth between the picture and the particle buffer (28 to 79% of the frames in it, 58 m from the campfire). It changes once now, and stays.
+- **The survey can't see flicker:** it compares single moments. Film every frame with `FRONTLINE_RETRACE_RATE=30`, `FRONTLINE_DISPLAY_RATE=30`, `FRONTLINE_DISPLAY_DUMP_RATE=30` and a still `FRONTLINE_LOOK_FROM`.
+- **The survey's refinery is past its guard since:** 26 to 28% less than the disc's, from 17 to 18. Over six seeds it hides as much as before (21% less, 20 before): the look was always about a fifth thin, and the survey's one seed had been a lucky one. Its look is as it was. (With `refinery_smoke_1_3`'s `cover` at 1.9, not 1.5, it hides 6 to 17% less over four seeds.)
+- **The game:** the nine test programs in `build/release`; `tools/smoke.py --draw-check` on the boot and all 19 stages.
 
 ## Switches (development)
 
