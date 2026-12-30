@@ -10,6 +10,7 @@
 
 // The game's headers define BOOL as int; Objective-C's is bool.
 #define BOOL FRONTLINE_GAME_BOOL
+#include "ahead.h"
 #include "color_grade.h"
 #include "frontline/platform.h"
 #include "frontline/scene.h"
@@ -25,30 +26,41 @@ extern const char kEffectShaderSource[];
 
 namespace {
 
-id<MTLLibrary> g_library;
 id<MTLDepthStencilState> g_fillDepth;  // writes the depth everywhere
 
-// A pipeline for one triangle over all of what `desc` draws into.
-id<MTLRenderPipelineState> Cover(MTLRenderPipelineDescriptor* desc, NSString* fragment) {
-    __block id<MTLRenderPipelineState> state = nil;
-    os::RunAside(^{
+[[noreturn]] void Fail(NSString* what, NSError* error) {
+    std::fprintf(stderr, "frontline: %s: %s\n", what.UTF8String, error.localizedDescription.UTF8String);
+    std::abort();
+}
+
+// (Not on the game's threads.)
+id<MTLLibrary> Library() {
+    static id<MTLLibrary> library;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
         NSError* error = nil;
-        if (g_library == nil) {
-            g_library = [Device() newLibraryWithSource:[NSString stringWithUTF8String:kEffectShaderSource]
-                                               options:nil
-                                                 error:&error];
-        }
-        desc.vertexFunction = [g_library newFunctionWithName:@"blit_vertex"];
-        desc.fragmentFunction = [g_library newFunctionWithName:fragment];
-        if (desc.fragmentFunction != nil) {
-            state = [Device() newRenderPipelineStateWithDescriptor:desc error:&error];
-        }
-        if (state == nil) {
-            std::fprintf(stderr, "frontline: %s: %s\n", fragment.UTF8String, error.localizedDescription.UTF8String);
-            std::abort();
+        library = [Device() newLibraryWithSource:[NSString stringWithUTF8String:kEffectShaderSource] options:nil error:&error];
+        if (library == nil) {
+            Fail(@"effect shaders", error);
         }
     });
-    return state;
+    return library;
+}
+
+// A pipeline for one triangle over all of what `like` draws into, made in the background.
+// (From a copy: the caller may go on to change it for the next.)
+AheadRef Cover(MTLRenderPipelineDescriptor* like, NSString* fragment) {
+    MTLRenderPipelineDescriptor* const desc = [like copy];
+    return MakeAhead(fragment, ^id {
+        NSError* error = nil;
+        desc.vertexFunction = [Library() newFunctionWithName:@"blit_vertex"];
+        desc.fragmentFunction = [Library() newFunctionWithName:fragment];
+        id state = desc.fragmentFunction != nil ? [Device() newRenderPipelineStateWithDescriptor:desc error:&error] : nil;
+        if (state == nil) {
+            Fail(fragment, error);
+        }
+        return state;
+    });
 }
 
 // A descriptor for one over the picture, writing its color.
@@ -61,8 +73,8 @@ MTLRenderPipelineDescriptor* OverPicture() {
     return p;
 }
 
-void DrawCover(id<MTLRenderCommandEncoder> e, id<MTLRenderPipelineState> pipeline, MTLScissorRect scissor) {
-    [e setRenderPipelineState:pipeline];
+void DrawCover(id<MTLRenderCommandEncoder> e, const AheadRef& pipeline, MTLScissorRect scissor) {
+    [e setRenderPipelineState:pipeline->Get()];
     [e setDepthStencilState:DepthState(false, false)];
     [e setCullMode:MTLCullModeNone];
     [e setViewport:(MTLViewport){0, 0, (double)g_picture.width, (double)g_picture.height, 0, 1}];
@@ -85,9 +97,16 @@ void DrawCover(id<MTLRenderCommandEncoder> e, id<MTLRenderPipelineState> pipelin
 // The buffer needs the picture's pass stopped, which costs a store and a load of
 // all of it. So it's used from more screens covered in cutscenes, where the
 // scene is light, than in play, with the weapon in hand to come.
+//
+// The smoke of the player's own gun has a buffer to itself while it's thick, a smaller
+// one: each puff fills much of the view and an automatic's stand there by the dozen, some
+// 50 screens of them, worked out live. They're the softest thing there is, where spray's
+// droplets and sparks would blur that small. It's nearer than all the rest, so it goes
+// over them.
 HeldParticles g_held;
 uint32_t g_divisor;  // the picture's pixels along a side of a buffer pixel (1: only for what's soft)
 bool g_buffered;     // the last frame's went to the buffer
+bool g_hazed;        // and its haze to its own
 // The buffer is used from this many screens covered, and until they cover less
 // than the second (so a scene near the line doesn't flicker between the two). So for kSoftFrom.
 constexpr double kBufferFrom[2] = {11.8, 4.7};  // [with the weapon in hand to come]
@@ -95,17 +114,24 @@ constexpr double kBufferUntil = 0.7;            // (times the above)
 // Blasts of ours always are, unless they're too small to matter: there the scene's
 // depth can be read, so they fade out at a wall and aren't cut off by it.
 constexpr double kSoftFrom = 0.08;
+// The haze's is used from this many screens of it, and is about this many lines high.
+constexpr double kHazeFrom = 4.0;
+constexpr uint32_t kHazeLines = 360;
 
-id<MTLTexture> g_smoke, g_smokeDepth;
-id<MTLRenderPipelineState> g_smokeDepthPipeline, g_smokeOver, g_smokeSubtract;
-MTLScissorRect g_smokeRect;
-bool g_smokeWaits, g_smokeSubtracts;  // it's to go over the picture when its pass resumes
+struct ParticleBuffer {
+    uint32_t divisor;
+    id<MTLTexture> color, depth;
+    MTLScissorRect rect;
+    bool waits, subtracts;  // it's to go over the picture when its pass resumes
+};
+ParticleBuffer g_smoke, g_haze;
+AheadRef g_smokeDepthPipeline, g_smokeOver, g_smokeSubtract;
 
 // FRONTLINE_PARTICLES, for measuring and comparing: off (not drawn), alternate
 // (only every other second of FRONTLINE_PERF's), full (always into the
 // picture), buffer (always into the buffer), compare (the two on alternate
-// seconds).
-enum { kAuto, kOff, kAlternate, kFull, kBuffer, kCompare };
+// seconds), haze (thick haze into its own buffer only on alternate seconds).
+enum { kAuto, kOff, kAlternate, kFull, kBuffer, kCompare, kHaze };
 int g_mode;
 bool g_otherSecond;
 
@@ -115,11 +141,11 @@ struct SmokeUniforms {
     float size[2];
 };
 
-void MakeSmoke() {
-    if (g_smoke != nil) {
+void Make(ParticleBuffer& b, uint32_t divisor) {
+    if (b.color != nil) {
         return;
     }
-    const uint32_t d = g_divisor;
+    const uint32_t d = b.divisor = divisor;
     MTLTextureDescriptor* desc =
         [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA16Float
                                                            width:(g_picture.width + d - 1) / d
@@ -127,12 +153,17 @@ void MakeSmoke() {
                                                        mipmapped:NO];
     desc.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
     desc.storageMode = MTLStorageModePrivate;
-    g_smoke = [Device() newTextureWithDescriptor:desc];
+    b.color = [Device() newTextureWithDescriptor:desc];
     desc.pixelFormat = MTLPixelFormatDepth32Float;
     desc.usage = MTLTextureUsageRenderTarget;
     desc.storageMode = MTLStorageModeMemoryless;  // made and used within its pass
-    g_smokeDepth = [Device() newTextureWithDescriptor:desc];
+    b.depth = [Device() newTextureWithDescriptor:desc];
+    if (g_fillDepth == nil) {
+        g_fillDepth = DepthState(false, true);
+    }
+}
 
+void PlanSmoke() {
     MTLRenderPipelineDescriptor* p = [MTLRenderPipelineDescriptor new];
     p.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA16Float;
     p.colorAttachments[0].writeMask = MTLColorWriteMaskNone;
@@ -151,26 +182,23 @@ void MakeSmoke() {
     att.destinationRGBBlendFactor = MTLBlendFactorOne;
     att.rgbBlendOperation = MTLBlendOperationReverseSubtract;
     g_smokeSubtract = Cover(p, FloatPicture() ? @"particle_take" : @"particle_composite");
-    if (g_fillDepth == nil) {
-        g_fillDepth = DepthState(false, true);
-    }
 }
 
-SmokeUniforms UniformsForSmoke() {
-    return {g_divisor, 0, {(float)(g_smoke.width * g_divisor), (float)(g_smoke.height * g_divisor)}};
+SmokeUniforms UniformsFor(const ParticleBuffer& b) {
+    return {b.divisor, 0, {(float)(b.color.width * b.divisor), (float)(b.color.height * b.divisor)}};
 }
 
-// Lays the particle buffer over the picture.
-void DrawSmoke(id<MTLRenderCommandEncoder> e) {
-    g_smokeWaits = false;
-    SmokeUniforms u = UniformsForSmoke();
-    [e setFragmentTexture:g_smoke atIndex:0];
+// Lays a particle buffer over the picture.
+void DrawBuffer(id<MTLRenderCommandEncoder> e, ParticleBuffer& b) {
+    b.waits = false;
+    SmokeUniforms u = UniformsFor(b);
+    [e setFragmentTexture:b.color atIndex:0];
     [e setFragmentBytes:&u length:sizeof(u) atIndex:0];
-    DrawCover(e, g_smokeOver, g_smokeRect);
-    if (g_smokeSubtracts) {
+    DrawCover(e, g_smokeOver, b.rect);
+    if (b.subtracts) {
         u.negative = 1;
         [e setFragmentBytes:&u length:sizeof(u) atIndex:0];
-        DrawCover(e, g_smokeSubtract, g_smokeRect);
+        DrawCover(e, g_smokeSubtract, b.rect);
     }
 }
 
@@ -222,7 +250,7 @@ struct AoUniforms {
 bool g_ao, g_aoShow, g_aoAlternate;
 float g_aoRadius = 0.9f, g_aoStrength = 0.8f, g_aoReach = 60.0f;
 id<MTLTexture> g_aoRaw, g_aoSmooth;
-id<MTLRenderPipelineState> g_aoPipeline, g_aoBlur, g_aoOver;
+AheadRef g_aoPipeline, g_aoBlur, g_aoOver;
 AoUniforms g_aoUniforms;
 MTLScissorRect g_aoRect;
 uint32_t g_aoFrame = ~0u;  // the frame that has its occlusion
@@ -242,6 +270,9 @@ void MakeAo() {
     g_aoRaw = [Device() newTextureWithDescriptor:desc];
     desc.pixelFormat = MTLPixelFormatR8Unorm;
     g_aoSmooth = [Device() newTextureWithDescriptor:desc];
+}
+
+void PlanAo() {
     MTLRenderPipelineDescriptor* p = [MTLRenderPipelineDescriptor new];
     p.colorAttachments[0].pixelFormat = MTLPixelFormatRG16Float;
     g_aoPipeline = Cover(p, g_picture.samples > 1 ? @"ao_fragment_ms" : @"ao_fragment");
@@ -270,7 +301,7 @@ void MakeAo() {
 bool g_gradeSplit, g_gradeAlternate, g_gradeOff;
 bool g_gradePending;  // 3D since the frame's grade, or its start
 bool g_gradeDone;     // graded; 3D drawn after it stays ungraded
-id<MTLRenderPipelineState> g_grade;
+AheadRef g_grade;
 
 float Tuned(const char* name, float value) {
     const char* set = std::getenv(name);
@@ -284,8 +315,8 @@ void SetUpEffects() {
     if (!read) {
         read = true;
         if (const char* particles = std::getenv("FRONTLINE_PARTICLES")) {
-            static const char* const kNames[] = {"auto", "off", "alternate", "full", "buffer", "compare"};
-            for (int i = 0; i < 6; i++) {
+            static const char* const kNames[] = {"auto", "off", "alternate", "full", "buffer", "compare", "haze"};
+            for (int i = 0; i < 7; i++) {
                 if (std::strcmp(particles, kNames[i]) == 0) {
                     g_mode = i;
                 }
@@ -315,17 +346,25 @@ void SetUpEffects() {
             divisor != nullptr ? (uint32_t)std::atoi(divisor) : (uint32_t)std::lround(g_picture.scale / 1.5f);
         g_divisor = std::clamp(g_divisor, 1u, 4u);
     }
+    PlanSmoke();
+    if (g_ao) {
+        PlanAo();
+    }
+    if (!Mode1999()) {
+        g_grade = Cover(OverPicture(), @"grade_fragment");
+    }
 }
 
 void ForgetEffects() {
-    g_smoke = g_smokeDepth = g_aoRaw = g_aoSmooth = nil;
-    g_smokeDepthPipeline = g_smokeOver = g_smokeSubtract = nil;
-    g_aoPipeline = g_aoBlur = g_aoOver = g_grade = nil;
+    g_smoke = g_haze = {};
+    g_aoRaw = g_aoSmooth = nil;
+    g_smokeDepthPipeline = g_smokeOver = g_smokeSubtract = nullptr;
+    g_aoPipeline = g_aoBlur = g_aoOver = g_grade = nullptr;
 }
 
 void ResetEffects() {
     g_held = {};
-    g_smokeWaits = g_aoWaits = false;
+    g_smoke.waits = g_haze.waits = g_aoWaits = false;
     g_gradePending = g_gradeDone = false;
 }
 
@@ -336,12 +375,14 @@ void PassBegan() {
         [g_picture.encoder setFragmentBytes:&g_aoUniforms length:sizeof(g_aoUniforms) atIndex:0];
         DrawCover(g_picture.encoder, g_aoOver, g_aoRect);
     }
-    if (g_smokeWaits) {
-        DrawSmoke(g_picture.encoder);
+    for (ParticleBuffer* b : {&g_smoke, &g_haze}) {
+        if (b->waits) {
+            DrawBuffer(g_picture.encoder, *b);
+        }
     }
 }
 
-bool ResultsWait() { return g_smokeWaits || g_aoWaits; }
+bool ResultsWait() { return g_smoke.waits || g_haze.waits || g_aoWaits; }
 
 bool FastSmokeOn() { return g_divisor > 1; }
 
@@ -354,13 +395,54 @@ void HoldParticles(const HeldParticles& particles) {
     g_held = particles;
 }
 
+// Draws `those` into a buffer, with the picture's pass ended.
+static void Fill(ParticleBuffer& b, const HeldParticles& held, Those those) {
+    MTLRenderPassDescriptor* pass = [MTLRenderPassDescriptor renderPassDescriptor];
+    pass.colorAttachments[0].texture = b.color;
+    pass.colorAttachments[0].loadAction = MTLLoadActionClear;
+    pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 1);  // nothing added, everything shows
+    pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+    pass.depthAttachment.texture = b.depth;
+    pass.depthAttachment.loadAction = MTLLoadActionDontCare;
+    pass.depthAttachment.storeAction = MTLStoreActionDontCare;
+    if (g_perf.on) {
+        pass.visibilityResultBuffer = g_visibility;
+    }
+    id<MTLRenderCommandEncoder> e = [g_picture.commands renderCommandEncoderWithDescriptor:pass];
+    [e setFrontFacingWinding:MTLWindingClockwise];
+    const SmokeUniforms u = UniformsFor(b);
+    [e setRenderPipelineState:g_smokeDepthPipeline->Get()];
+    [e setDepthStencilState:g_fillDepth];
+    [e setFragmentTexture:g_picture.depth atIndex:0];
+    [e setFragmentBytes:&u length:sizeof(u) atIndex:0];
+    [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+    StartCounting(e, b.divisor * b.divisor * g_picture.samples);
+    held.draw(e, b.divisor, Repeat(), those);
+    [e endEncoding];
+    // Over the picture: the rectangle the particles lie in, and a buffer pixel
+    // more each way for the smoothing.
+    const NSUInteger pad = b.divisor;
+    const MTLScissorRect& s = held.scissor;
+    const NSUInteger x0 = s.x > pad ? s.x - pad : 0, y0 = s.y > pad ? s.y - pad : 0;
+    const NSUInteger x1 = std::min<NSUInteger>(s.x + s.width + pad, g_picture.width);
+    const NSUInteger y1 = std::min<NSUInteger>(s.y + s.height + pad, g_picture.height);
+    b.rect = {x0, y0, x1 - x0, y1 - y0};
+    b.subtracts = held.subtracts && those != Those::kHaze;
+    b.waits = true;
+}
+
 void ResolveParticles(bool weaponNext) {
     if (g_held.draw == nil) {
         return;
     }
     const HeldParticles held = g_held;
     g_held = {};
-    const double screens = held.pixels * Repeat() / ((double)g_picture.width * g_picture.height);
+    const double picture = (double)g_picture.width * g_picture.height;
+    const bool without = g_mode == kFull || (g_mode == kCompare && !g_otherSecond) || (g_mode == kHaze && g_otherSecond);
+    const bool haze = g_divisor > 1 && !without &&
+                      held.hazeDrawn / picture >= kHazeFrom * (g_hazed ? kBufferUntil : 1.0);
+    g_hazed = haze;
+    const double screens = (held.pixels - (haze ? held.haze : 0.0)) * Repeat() / picture;
     bool buffer = g_divisor > 1;
     switch (g_mode) {
     case kFull:
@@ -379,52 +461,30 @@ void ResolveParticles(bool weaponNext) {
     }
     }
     g_buffered = buffer;
-    g_perf.screens += screens;
-    g_perf.buffered += buffer ? 1 : 0;
+    g_perf.screens += held.pixels * Repeat() / picture;
+    g_perf.buffered += buffer || haze ? 1 : 0;
+    const Those rest = haze ? Those::kRest : Those::kAll;
     BeginPass();
     Drew3D();
     if (!buffer) {
         const bool counting = StartCounting(g_picture.encoder, 1);
-        held.draw(g_picture.encoder, 0, Repeat());
+        held.draw(g_picture.encoder, 0, Repeat(), rest);
         if (counting) {
             [g_picture.encoder setVisibilityResultMode:MTLVisibilityResultModeDisabled offset:0];
         }
-        return;
+        if (!haze) {
+            return;
+        }
     }
     EndPass();
-    MakeSmoke();
-    MTLRenderPassDescriptor* pass = [MTLRenderPassDescriptor renderPassDescriptor];
-    pass.colorAttachments[0].texture = g_smoke;
-    pass.colorAttachments[0].loadAction = MTLLoadActionClear;
-    pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 1);  // nothing added, everything shows
-    pass.colorAttachments[0].storeAction = MTLStoreActionStore;
-    pass.depthAttachment.texture = g_smokeDepth;
-    pass.depthAttachment.loadAction = MTLLoadActionDontCare;
-    pass.depthAttachment.storeAction = MTLStoreActionDontCare;
-    if (g_perf.on) {
-        pass.visibilityResultBuffer = g_visibility;
+    if (buffer) {
+        Make(g_smoke, g_divisor);
+        Fill(g_smoke, held, rest);
     }
-    id<MTLRenderCommandEncoder> e = [g_picture.commands renderCommandEncoderWithDescriptor:pass];
-    [e setFrontFacingWinding:MTLWindingClockwise];
-    const SmokeUniforms u = UniformsForSmoke();
-    [e setRenderPipelineState:g_smokeDepthPipeline];
-    [e setDepthStencilState:g_fillDepth];
-    [e setFragmentTexture:g_picture.depth atIndex:0];
-    [e setFragmentBytes:&u length:sizeof(u) atIndex:0];
-    [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
-    StartCounting(e, g_divisor * g_divisor * g_picture.samples);
-    held.draw(e, g_divisor, Repeat());
-    [e endEncoding];
-    // Over the picture: the rectangle the particles lie in, and a buffer pixel
-    // more each way for the smoothing.
-    const NSUInteger pad = g_divisor;
-    const MTLScissorRect& s = held.scissor;
-    const NSUInteger x0 = s.x > pad ? s.x - pad : 0, y0 = s.y > pad ? s.y - pad : 0;
-    const NSUInteger x1 = std::min<NSUInteger>(s.x + s.width + pad, g_picture.width);
-    const NSUInteger y1 = std::min<NSUInteger>(s.y + s.height + pad, g_picture.height);
-    g_smokeRect = {x0, y0, x1 - x0, y1 - y0};
-    g_smokeSubtracts = held.subtracts;
-    g_smokeWaits = true;
+    if (haze) {
+        Make(g_haze, std::clamp((g_picture.height + kHazeLines / 2) / kHazeLines, g_divisor, 8u));
+        Fill(g_haze, held, Those::kHaze);
+    }
 }
 
 void OccludeScene() {
@@ -455,7 +515,7 @@ void OccludeScene() {
         pass.colorAttachments[0].loadAction = MTLLoadActionDontCare;
         pass.colorAttachments[0].storeAction = MTLStoreActionStore;
         id<MTLRenderCommandEncoder> e = [g_picture.commands renderCommandEncoderWithDescriptor:pass];
-        [e setRenderPipelineState:step == 0 ? g_aoPipeline : g_aoBlur];
+        [e setRenderPipelineState:(step == 0 ? g_aoPipeline : g_aoBlur)->Get()];
         [e setFragmentTexture:step == 0 ? g_picture.depth : g_aoRaw atIndex:0];
         [e setFragmentBytes:&u length:sizeof(u) atIndex:0];
         [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
@@ -482,9 +542,6 @@ void GradePicture() {
     }
     g_gradeDone = true;
     g_perf.grades++;
-    if (g_grade == nil) {
-        g_grade = Cover(OverPicture(), @"grade_fragment");
-    }
     const GradeUniforms u = MakeGradeUniforms(grade, g_gradeSplit || GradeCompare() ? g_picture.width * 0.5f : 0.0f);
     [g_picture.encoder setFragmentBytes:&u length:sizeof(u) atIndex:0];
     DrawCover(g_picture.encoder, g_grade, {0, 0, g_picture.width, g_picture.height});

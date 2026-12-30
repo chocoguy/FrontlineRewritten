@@ -13,6 +13,7 @@
 
 #include "effects_file.h"
 #include "grade.h"
+#include "render/ahead.h"
 #include "render/tint.h"
 #include "sky_file.h"
 #include "water_file.h"
@@ -1299,6 +1300,7 @@ extern "C" void NativeLevelLightingFor(int mission, int stage, NativeLevelLighti
     frontline::render::SetLevelTints((flags & frontline::overlay::kLevelWorldTint) ? lighting.worldTint : nullptr,
                                  (flags & frontline::overlay::kLevelSkyTint) ? lighting.skyTint : nullptr,
                                  lighting.worldLift);
+    frontline::render::PlanForLevel();
     *out = lighting.game;
     out->flags &= 0xFFFF;  // the game's flags only
 }

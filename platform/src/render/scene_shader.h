@@ -184,7 +184,9 @@ struct ParticleUniforms {
     float fog[4], fogColor[4];
     float light[4];  // on smoke, 1 being a clear day's
     float dim[4];    // the disc's own colors at another time of day: by night, as the level's (tint.h)
-    uint32_t divisor, pad[3];  // the picture's pixels along a side of the buffer's, into that
+    uint32_t divisor;  // the picture's pixels along a side of the buffer's, into that
+    uint32_t haze;     // it's the one for thick haze, too small for its fine folds
+    uint32_t pad[2];
 };
 
 // Buffers.

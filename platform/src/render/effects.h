@@ -10,11 +10,18 @@
 namespace frontline::render {
 
 // The particles, held until whatever's drawn next.
+enum class Those : uint8_t {
+    kAll,
+    kHaze,  // the smoke of the player's own gun, right at the camera: nearer than the rest
+    kRest,
+};
 struct HeldParticles {
-    // Draws them, `repeat` times over; into the particle buffer, whose pixels
+    // Draws them, `repeat` times over; into a particle buffer, whose pixels
     // are `divisor` of the picture's a side, unless it's 0.
-    void (^draw)(id<MTLRenderCommandEncoder> encoder, uint32_t divisor, uint32_t repeat);
+    void (^draw)(id<MTLRenderCommandEncoder> encoder, uint32_t divisor, uint32_t repeat, Those those);
     double pixels;  // of the picture's that they cover, added up
+    double haze;    // the haze's part of it, and how much that is as it's drawn
+    double hazeDrawn;
     MTLScissorRect scissor;
     bool subtracts;  // some take color away
     bool soft;       // some fade out where they meet the scene, which only the buffer's can see

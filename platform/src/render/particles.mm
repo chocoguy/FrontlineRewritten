@@ -44,6 +44,7 @@ struct Draw {
     bool ours;  // drawn by its look
     uint32_t emitter;
     int shot = -1;  // or it's this muzzle flash instead
+    bool haze = false;  // Those::kHaze
 };
 std::vector<Draw> g_draws;
 std::vector<SceneEmitter> g_emitters;
@@ -51,6 +52,8 @@ std::vector<NativeEmission> g_emissions;
 std::vector<SceneMaterial> g_materials;
 std::vector<NativeEmitter> g_given;          // to be sampled at the end
 std::vector<std::array<float, 16>> g_places;  // (theirs, which `world` points at)
+std::vector<float> g_hazes;                   // (how much larger than reckoned it's drawn, or 0: not the haze)
+constexpr float kHazeNear = 3.0f;  // meters
 std::vector<ShotUniforms> g_flashes;  // the muzzle flashes, far to near, to go among them
 size_t g_nextFlash;
 std::vector<ShotUniforms> g_shots;  // the flashes in the pass
@@ -197,9 +200,9 @@ void MakeQuads(uint32_t count) {
     }
 }
 
-// Draws the pass; into the particle buffer, whose pixels are `divisor` of the
+// Draws `those` of the pass; into a particle buffer, whose pixels are `divisor` of the
 // picture's a side, if it isn't 0. `repeat` times (FRONTLINE_PARTICLE_REPEAT).
-void Encode(id<MTLRenderCommandEncoder> e, uint32_t divisor, uint32_t repeat) {
+void Encode(id<MTLRenderCommandEncoder> e, uint32_t divisor, uint32_t repeat, Those those) {
     uint32_t emitterAt, emissionAt, materialAt;
     id<MTLBuffer> emitters =
         Upload(g_emitters.data(), (uint32_t)(g_emitters.size() * sizeof(SceneEmitter)), &emitterAt);
@@ -223,6 +226,7 @@ void Encode(id<MTLRenderCommandEncoder> e, uint32_t divisor, uint32_t repeat) {
         scissor.width = x1 - scissor.x, scissor.height = y1 - scissor.y;
     }
     g_uniforms.divisor = divisor;
+    g_uniforms.haze = those == Those::kHaze ? 1 : 0;
     NSString* look = @"look_fragment";
     if (divisor != 0) {
         [e setFragmentTexture:g_picture.depth atIndex:2];
@@ -250,6 +254,9 @@ void Encode(id<MTLRenderCommandEncoder> e, uint32_t divisor, uint32_t repeat) {
     for (uint32_t r = 0; r < repeat; r++) {
         for (uint32_t i = 0; i < g_draws.size(); i++) {
             const Draw& d = g_draws[i];
+            if (those != Those::kAll && d.haze != (those == Those::kHaze)) {
+                continue;
+            }
             if (d.shot >= 0) {
                 PipelineKey glow = key;
                 glow.blend = Blend::kGlow, glow.bicubic = false;
@@ -289,8 +296,8 @@ void Encode(id<MTLRenderCommandEncoder> e, uint32_t divisor, uint32_t repeat) {
     }
 }
 
-// The picture's pixels the pass covers, reckoned.
-double Cover() {
+// The picture's pixels the pass covers, reckoned, and the haze's part of them.
+void Cover(HeldParticles* held) {
     ParticleCover onto = {{g_viewport.originX, g_viewport.originY, g_viewport.width, g_viewport.height},
                           {(double)g_scissor.x, (double)g_scissor.y, (double)g_scissor.width, (double)g_scissor.height},
                           {},
@@ -302,22 +309,29 @@ double Cover() {
     // it's among them.
     static uint32_t turn;
     static uint32_t frame;
-    static double smooth;
+    static double smooth, smoothHaze, smoothDrawn;
     const uint32_t stride = std::max(g_particles / kSamples, 1u);
     uint32_t next = turn++ % stride;
-    double pixels = 0;
+    double pixels = 0, haze = 0, drawn = 0;
     for (size_t i = 0; i < g_given.size(); i++) {
         NativeEmitter& e = g_given[i];
         e.world = reinterpret_cast<const float(*)[4]>(g_places[i].data());
         e.emissions = &g_emissions[g_emitters[i].emission];
-        pixels += EmitterCover(e, onto, stride, &next);
+        const double covers = EmitterCover(e, onto, stride, &next);
+        pixels += covers;
+        haze += g_hazes[i] > 0.0f ? covers : 0.0;
+        drawn += covers * g_hazes[i];
     }
     if (FrameNumber() - frame > 1) {
-        smooth = pixels;  // none were drawn just before
+        smooth = pixels, smoothHaze = haze, smoothDrawn = drawn;  // none were drawn just before
     }
     frame = FrameNumber();
     smooth += (pixels - smooth) * kSmoothing;
-    return smooth;
+    smoothHaze += (haze - smoothHaze) * kSmoothing;
+    smoothDrawn += (drawn - smoothDrawn) * kSmoothing;
+    held->pixels = smooth;
+    held->haze = smoothHaze;
+    held->hazeDrawn = smoothDrawn;
 }
 
 }  // namespace
@@ -334,6 +348,7 @@ extern "C" void NativeEmittersBegin(const float view[3][4]) {
     g_materials.clear();
     g_given.clear();
     g_places.clear();
+    g_hazes.clear();
     g_particles = 0;
     g_texture = nullptr;
     std::memcpy(g_camera, view, sizeof(g_camera));
@@ -376,7 +391,8 @@ extern "C" void NativeEmitterAdd(const NativeEmitter* from) {
     }
     SceneEmitter to = {};
     Compose(e.world, g_camera, to.place);
-    AddFlashes(to.place[0][3] * to.place[0][3] + to.place[1][3] * to.place[1][3] + to.place[2][3] * to.place[2][3]);
+    const float away = to.place[0][3] * to.place[0][3] + to.place[1][3] * to.place[1][3] + to.place[2][3] * to.place[2][3];
+    AddFlashes(away);
     const EffectLook* look = e.effect != 0 ? LookOf(e.effect) : PlacedLook(e);
     if (look != nullptr && CanDraw(*look, e.blend)) {
         if (look->size <= 0.0f) {
@@ -441,7 +457,10 @@ extern "C" void NativeEmitterAdd(const NativeEmitter* from) {
     }
     g_emitters.push_back(to);
     g_emissions.insert(g_emissions.end(), e.emissions, e.emissions + e.numEmissions);
-    g_draws.push_back({particles, (uint8_t)e.blend, g_bicubic, ours, (uint32_t)g_emitters.size() - 1});
+    const bool haze = ours && look->kind == EffectKind::kPuff && away < kHazeNear * kHazeNear;
+    g_draws.push_back({.particles = particles, .blend = (uint8_t)e.blend, .bicubic = g_bicubic, .ours = ours,
+                       .emitter = (uint32_t)g_emitters.size() - 1, .haze = haze});
+    g_hazes.push_back(haze ? look->size * look->size : 0.0f);
     if (ours && look->flash > 0.0f) {
         AddFlashEffect(*look, *from, look->flash);
     }
@@ -466,9 +485,11 @@ extern "C" void NativeEmittersEnd(void) {
         held.subtracts = subtracts;
         held.scissor = g_scissor;
         held.soft = g_soft;
-        held.pixels = FastSmokeOn() || g_soft ? Cover() : 0;
-        held.draw = ^(id<MTLRenderCommandEncoder> encoder, uint32_t divisor, uint32_t repeat) {
-            Encode(encoder, divisor, repeat);
+        if (FastSmokeOn() || g_soft) {
+            Cover(&held);
+        }
+        held.draw = ^(id<MTLRenderCommandEncoder> encoder, uint32_t divisor, uint32_t repeat, Those those) {
+            Encode(encoder, divisor, repeat, those);
         };
         HoldParticles(held);
     }

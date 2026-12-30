@@ -45,6 +45,7 @@ add_library(frontline_platform STATIC
     src/photo.mm
     src/prompts.cpp
     src/ranks.mm
+    src/render/ahead.mm
     src/render/color_grade.cpp
     src/render/content_key.cpp
     src/render/display.mm
@@ -154,6 +155,7 @@ set_source_files_properties(
     src/overlay.mm
     src/photo.mm
     src/ranks.mm
+    src/render/ahead.mm
     src/render/display.mm
     src/render/effects.mm
     src/render/effect_sheets.mm

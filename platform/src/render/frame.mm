@@ -27,6 +27,7 @@
 #include "frontline/hooks.h"
 #include "frontline/platform.h"
 #include "frontline/scene.h"
+#include "ahead.h"
 #include "hdr.h"
 #include "letters.h"
 #include "mode.h"
@@ -123,11 +124,14 @@ bool g_hash;
 
 // Makes the device and starts compiling the shaders in the background: the app
 // asks for it on the main thread when its window opens, so compiling overlaps
-// the boot. (SceneReady waits for them, at the first draw.)
+// the boot. (What's made of them waits for them: scene_gpu.mm.)
 void InitDevice() {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         g_device = MTLCreateSystemDefaultDevice();
+#if TARGET_OS_OSX
+        g_device.shouldMaximizeConcurrentCompilation = YES;
+#endif
         g_queue = [g_device newCommandQueue];
         g_freeBuffers = [NSMutableArray array];
         PerfStart();
@@ -176,6 +180,7 @@ void MakePicture() {
     desc.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
     p.depth = [g_device newTextureWithDescriptor:desc];
     SetUpEffects();
+    PlanScene();
 }
 
 // Ends the pass. `unused`: the next one clears the depth and, with
@@ -675,6 +680,11 @@ void frontline::os::ResetRenderer() {
     ResetObjects();
     ResetRays();
     g_view = {.viewport = {0, 0, 640, 448}, .scissor = {0, 0, 640, 448}};
+}
+
+void frontline::render::PlanForLevel() {
+    MakePicture();
+    PlanScene();
 }
 
 // Exit Game, before the stopped game starts again (no game thread runs, and

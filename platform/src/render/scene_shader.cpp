@@ -682,7 +682,7 @@ struct ParticleUniforms {
     float4 fog;
     float4 fogColor;
     float4 light, dim;
-    uint divisor, pad[3];
+    uint divisor, haze, pad[2];
 };
 
 // The original's random numbers: seed = seed * 0x41C64E6D + 0x3039, of which

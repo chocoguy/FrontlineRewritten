@@ -27,6 +27,7 @@ The disc draws every muzzle flash, blast, fire and puff of smoke with a handful 
 - **Smoke hides about as much as the disc's,** within a fifth, so fights aren't easier or harder to see in. The survey holds it to that.
 - **What a shot needs is set in the update** (`CWeapon::StartShot`); drawing only reads it ([0005](0005-update-and-drawing.md)).
 - **While a blast covers much of the screen, the particles go through the fast-smoke buffer** whatever that setting, since the scene's depth can be read there.
+- **Thick smoke from the player's own gun has a buffer of its own,** about 360 lines high, with Smoke on Fast (`Those::kHaze`). An automatic leaves some 50 screens of faint puffs right at the camera: at 1440 lines the B.A.R. took the game from 60 to about 43 fps, and now it stays at 60. It's the softest thing there is, so it looks the same that small (at most 25 of 255 off, in 490 of 3.7 million pixels by more than 8). Spray and sparks don't, so they stay in the larger one.
 
 ## Writing new code
 

@@ -68,6 +68,8 @@ The code in `game/` and `sdk/` is ours to change directly; there's no GameCube b
   python3 tools/picture_diff.py --closest old1.ppm old2.ppm old3.ppm -- new1.ppm new2.ppm new3.ppm
   ```
   `MTL_DEBUG_LAYER=1` has Metal check every call.
+- **Stutter:** `FRONTLINE_PIPELINE_TRACE=1` says when all the planned shaders are made, and names each the game had to wait for (`[pipelines] late: ...`). Only the first screen of a run may be: anything else belongs in `PlanScene` ([0006](architecture/0006-renderer.md)). macOS remembers what it has made, so to see what a new player does, run a copy of the headless program from inside an `.app` with a bundle identifier that's never been used.
+- **Smoke:** `FRONTLINE_PARTICLES=haze` with `FRONTLINE_PERF=1` and `FRONTLINE_FREEZE_AT` draws thick gun smoke into its own small buffer only every other second, to compare in one stopped moment. The Mac's GPU is shared with whatever else is running, so compare within a run.
 - **Before handing over a build,** load a few levels with the debug build (`build/ninja`) at the settings it'll be played at, with the replacement textures: it's several times slower at loading them, which has found a crash the release build hid.
 - **Code check, for changes meant to do nothing** (moves, renames, removing dead code): snapshot the game's compiled code before and after, and compare. Every function should come out the same.
   ```sh

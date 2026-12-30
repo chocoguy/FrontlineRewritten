@@ -32,6 +32,16 @@ A frame is one pass over one picture, in the order the bins had: the sky, the so
 
 What's drawn through a view takes the projection, the viewport and the fog from it. A part says for itself how it's blended and tested against the depth.
 
+## Pipelines are made ahead
+
+Metal takes about 25 ms to make a pipeline the first time a Mac sees it, and macOS keeps it until the shaders or the system change. Made as they were first drawn, they froze the game for a new player: 0.4 s at the first shot of 1_2, and again at a bullet hole.
+
+- **What the settings can need is planned as the picture is made** (`PlanScene` in `scene_gpu.mm`, `SetUpEffects` in `effects.mm`), and again as a stage loads. Four workers make it in the background (`ahead.h`): 77 with ray tracing on, all there about 4 s after a Mac's first start, 2 of them for the shaders themselves, and in 5 ms from then on.
+- **Whoever needs one first makes it.** If the game gets to one before the workers do, it makes that one itself and the sound goes on.
+- **They're made on the player's Mac, not shipped:** Xcode's Metal compiler is a download of its own, which players who build the game wouldn't have.
+- **Something new that's drawn** goes in `PlanScene` with the key its pass makes. If it's forgotten it still works, but holds up its first frame: `FRONTLINE_PIPELINE_TRACE=1` names it (`[pipelines] late: ...`).
+- **A description given to a worker is a copy.** One that was changed for the next pipeline while the last was being made turned gun smoke black.
+
 ## Outputs
 
 What HDR, MetalFX and shadow maps need besides the picture is made on request (`outputs.h`): the motion of each pixel, the HUD in its own layer, and the scene's depth from the key light. (HDR's float picture is a setting now: [0019](0019-hdr.md).) Whoever wants one says so in `Wants()`; nothing else in the renderer needs to know.

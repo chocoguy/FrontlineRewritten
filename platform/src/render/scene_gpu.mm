@@ -7,12 +7,15 @@
 #include <cstdlib>
 #include <map>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 // The game's headers define BOOL as int; Objective-C's is bool.
 #define BOOL FRONTLINE_GAME_BOOL
+#include "frontline/hooks.h"
 #include "frontline/platform.h"
 #include "os/os_internal.h"
+#include "ahead.h"
 #include "effect_looks.h"
 #include "flashes.h"
 #include "hdr.h"
@@ -28,12 +31,19 @@ namespace {
 id<MTLLibrary> g_vertexLibrary, g_fragmentLibrary;
 dispatch_group_t g_compile;
 
+// Made for this, by these functions. (Their names are constants, the same one wherever
+// they're written.)
 struct Pipeline {
     uint64_t key;
-    NSString *vertex, *fragment;
-    id<MTLRenderPipelineState> state;
+    const void *vertex, *fragment;
+    bool operator==(const Pipeline&) const = default;
 };
-std::vector<Pipeline> g_pipelines;
+struct HashPipeline {
+    size_t operator()(const Pipeline& p) const {
+        return (size_t)((p.key ^ (uint64_t)p.vertex * 31 ^ (uint64_t)p.fragment * 131) * 0x9E3779B97F4A7C15ull >> 16);
+    }
+};
+std::unordered_map<Pipeline, AheadRef, HashPipeline> g_pipelines;
 
 // Holds every texture a material table names: the GPU finds them there, and
 // they live as long as it does.
@@ -79,32 +89,29 @@ void CompileScene(id<MTLDevice> device, id<MTLCommandQueue> queue) {
     }
 }
 
-// Waits for the shaders, before the first pipeline.
+// Waits for the shaders, before anything's made of them. (Not on the game's threads.)
 static void WaitForShaders() {
-    static bool compiled;  // (the game thread's)
-    if (!compiled) {
-        while (dispatch_group_wait(g_compile, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_MSEC)) != 0) {
-            os::SafePoint();
-        }
-        compiled = true;
-        if (g_vertexLibrary == nil || g_fragmentLibrary == nil || g_residency == nil) {
-            std::abort();
-        }
+    dispatch_group_wait(g_compile, DISPATCH_TIME_FOREVER);
+    if (g_vertexLibrary == nil || g_fragmentLibrary == nil || g_residency == nil) {
+        std::abort();
     }
 }
 
-id<MTLRenderPipelineState> ScenePipeline(const PipelineKey& key, NSString* vertex, NSString* fragment) {
-    WaitForShaders();
-    const Target target = key.target == Target::kPicture ? OpenTarget() : key.target;
+[[noreturn]] static void Fail(NSString* what, NSError* error) {
+    std::fprintf(stderr, "frontline: %s: %s\n", what.UTF8String, error.localizedDescription.UTF8String);
+    std::abort();
+}
+
+// The one there is, or has it made. (The game thread's.)
+static const AheadRef& PlanPipeline(const PipelineKey& key, Target target, NSString* vertex, NSString* fragment) {
     const uint64_t packed = (uint64_t)key.blend | (uint64_t)Samples() << 8 | (uint64_t)key.fog << 16 |
                             (uint64_t)target << 29 | (uint64_t)FloatPicture() << 32 | (uint64_t)key.lit << 25 |
                             (uint64_t)key.bicubic << 26 | (uint64_t)key.corrected << 27 | (uint64_t)key.skinned << 28 |
                             (uint64_t)key.rays << 33 | (uint64_t)key.shine << 34 | (uint64_t)key.around << 35 |
                             (uint64_t)Mode1999() << 36;
-    for (const Pipeline& p : g_pipelines) {
-        if (p.key == packed && p.vertex == vertex && p.fragment == fragment) {
-            return p.state;
-        }
+    AheadRef& made = g_pipelines[{packed, (__bridge const void*)vertex, (__bridge const void*)fragment}];
+    if (made != nullptr) {
+        return made;
     }
     MTLRenderPipelineDescriptor* desc = PipelineFor(key.blend, target);
     const bool coverage = desc.alphaToCoverageEnabled, blended = key.blend != Blend::kTested;
@@ -124,84 +131,193 @@ id<MTLRenderPipelineState> ScenePipeline(const PipelineKey& key, NSString* verte
     [values setConstantValue:&hdr type:MTLDataTypeBool atIndex:kConstantHdr];
     const bool old = Mode1999();
     [values setConstantValue:&old type:MTLDataTypeBool atIndex:kConstant1999];
-    __block NSError* error = nil;
-    __block id<MTLRenderPipelineState> state = nil;
-    os::RunAside(^{
-        NSError* failure = nil;
-        desc.vertexFunction = [g_vertexLibrary newFunctionWithName:vertex constantValues:values error:&failure];
+    NSString* name = fragment != nil ? fragment : vertex;
+    if (TracePipelines()) {
+        name = [NSString stringWithFormat:@"%@ %@ blend %d target %d fog %u%s%s%s%s%s%s%s", vertex, fragment, (int)key.blend,
+                                          (int)target, key.fog, key.lit ? " lit" : "", key.bicubic ? " bicubic" : "",
+                                          key.corrected ? " corrected" : "", key.skinned ? " skinned" : "",
+                                          key.rays ? " rays" : "", key.shine ? " shine" : "", key.around ? " around" : ""];
+    }
+    made = MakeAhead(name, ^id {
+        WaitForShaders();
+        NSError* error = nil;
+        desc.vertexFunction = [g_vertexLibrary newFunctionWithName:vertex constantValues:values error:&error];
         if (desc.vertexFunction != nil && fragment != nil) {
-            desc.fragmentFunction = [g_fragmentLibrary newFunctionWithName:fragment constantValues:values error:&failure];
+            desc.fragmentFunction = [g_fragmentLibrary newFunctionWithName:fragment constantValues:values error:&error];
         }
+        id<MTLRenderPipelineState> state = nil;
         if (desc.vertexFunction != nil && (desc.fragmentFunction != nil || fragment == nil)) {
-            state = [Device() newRenderPipelineStateWithDescriptor:desc error:&failure];
+            state = [Device() newRenderPipelineStateWithDescriptor:desc error:&error];
         }
-        error = failure;
-    });
-    if (state == nil) {
-        std::fprintf(stderr, "frontline: %s: %s\n", vertex.UTF8String, error.localizedDescription.UTF8String);
-        std::abort();
-    }
-    g_pipelines.push_back({packed, vertex, fragment, state});
-    return state;
-}
-
-id<MTLComputePipelineState> SceneKernel(NSString* name) {
-    static NSMutableDictionary<NSString*, id<MTLComputePipelineState>>* made = [NSMutableDictionary dictionary];
-    if (id<MTLComputePipelineState> state = made[name]; state != nil) {
+        if (state == nil) {
+            Fail(vertex, error);
+        }
         return state;
-    }
-    WaitForShaders();
-    __block id<MTLComputePipelineState> state = nil;
-    __block NSError* error = nil;
-    os::RunAside(^{
-        NSError* failure = nil;
-        id<MTLFunction> function = [g_fragmentLibrary newFunctionWithName:name];
-        state = function != nil ? [Device() newComputePipelineStateWithFunction:function error:&failure] : nil;
-        error = failure;
     });
-    if (state == nil) {
-        std::fprintf(stderr, "frontline: %s: %s\n", name.UTF8String, error.localizedDescription.UTF8String);
-        std::abort();
-    }
-    made[name] = state;
-    return state;
+    return made;
 }
 
-static std::map<std::string, RayPipeline> g_rayKernels;
+id<MTLRenderPipelineState> ScenePipeline(const PipelineKey& key, NSString* vertex, NSString* fragment) {
+    return PlanPipeline(key, key.target == Target::kPicture ? OpenTarget() : key.target, vertex, fragment)->Get();
+}
 
-void MakeRayKernels(NSArray<NSString*>* names) {
-    WaitForShaders();
-    std::vector<RayPipeline> made(names.count);
-    RayPipeline* const to = made.data();
-    os::RunAside(^{
-        dispatch_apply(names.count, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^(size_t i) {
+static std::map<std::string, AheadRef> g_kernels, g_rayKernels;
+
+static const AheadRef& PlanKernel(NSString* name) {
+    AheadRef& made = g_kernels[name.UTF8String];
+    if (made == nullptr) {
+        made = MakeAhead(name, ^id {
+            WaitForShaders();
             NSError* error = nil;
-            to[i] = MakeRayPipeline(Device(), g_fragmentLibrary, names[i], &error);
-            if (to[i].state == nil) {
-                std::fprintf(stderr, "frontline: %s: %s\n", names[i].UTF8String, error.localizedDescription.UTF8String);
-                std::abort();
+            id<MTLFunction> function = [g_fragmentLibrary newFunctionWithName:name];
+            id state = function != nil ? [Device() newComputePipelineStateWithFunction:function error:&error] : nil;
+            if (state == nil) {
+                Fail(name, error);
             }
+            return state;
         });
-    });
-    for (size_t i = 0; i < made.size(); i++) {
-        g_rayKernels[names[i].UTF8String] = made[i];
     }
+    return made;
+}
+
+id<MTLComputePipelineState> SceneKernel(NSString* name) { return PlanKernel(name)->Get(); }
+
+// (What it makes is the kernel and its two tables: RayPipeline's.)
+static const AheadRef& PlanRayKernel(NSString* name) {
+    AheadRef& made = g_rayKernels[name.UTF8String];
+    if (made == nullptr) {
+        made = MakeAhead(name, ^id {
+            WaitForShaders();
+            NSError* error = nil;
+            const RayPipeline p = MakeRayPipeline(Device(), g_fragmentLibrary, name, &error);
+            if (p.state == nil) {
+                Fail(name, error);
+            }
+            return @[ p.state, p.holes, p.leaves ];
+        });
+    }
+    return made;
 }
 
 void SetRayKernel(id<MTLComputeCommandEncoder> e, NSString* name) {
-    if (g_rayKernels.find(name.UTF8String) == g_rayKernels.end()) {
-        MakeRayKernels(@[ name ]);
+    NSArray* const made = PlanRayKernel(name)->Get();
+    RayPipeline{made[0], made[1], made[2]}.Set(e);
+}
+
+// The keys are those the passes make for themselves (world.mm, objects.mm, particles.mm
+// and the rest), for what's been seen on the disc's 19 stages: scenes in linear fog, the
+// weapon in hand and the screen in none. FRONTLINE_PIPELINE_TRACE names what's missing.
+void PlanScene() {
+    constexpr uint32_t kFog = NATIVE_FOG_LINEAR;
+    const bool rays = RayTracing(), corrected = NativeCorrectedLighting() != 0, bicubic = BicubicTextures();
+    const auto plan = [](const PipelineKey& key, NSString* vertex, NSString* fragment) {
+        PlanPipeline(key, key.target, vertex, fragment);
+    };
+
+    // The screen, which is up first; lines and marks in the level are drawn as it is.
+    plan({.fog = kFog, .bicubic = bicubic}, @"flat_vertex", @"flat_fragment");
+    plan({.bicubic = bicubic}, @"flat_vertex", @"flat_fragment");
+    plan({}, @"flat_vertex", @"flat_fragment");
+    plan({.blend = Blend::kReplace}, @"flat_vertex", @"movie_fragment");
+
+    // The level, and how what mirrors in it lies.
+    for (const Blend blend : {Blend::kTested, Blend::kAlpha}) {
+        for (const bool lit : {false, true}) {
+            for (int shine = 0; shine <= (rays ? 1 : 0); shine++) {
+                plan({.blend = blend, .fog = kFog, .lit = lit, .bicubic = bicubic, .shine = shine != 0, .rays = lit && rays},
+                     @"world_vertex", @"world_fragment");
+            }
+        }
+        if (rays) {
+            plan({.blend = blend == Blend::kTested ? blend : Blend::kReplace, .target = Target::kShine, .lit = true, .corrected = true},
+                 @"world_vertex", @"world_lies");
+        }
     }
-    g_rayKernels[name.UTF8String].Set(e);
+
+    // Props, characters and the weapon in hand. `seen`: rays say which lights reach them.
+    const auto object = [&](PipelineKey key) {
+        key.corrected = corrected;
+        for (int seen = 0; seen <= (rays && key.lit ? 1 : 0); seen++) {
+            key.rays = seen != 0;
+            plan(key, @"object_vertex", @"object_fragment");
+        }
+    };
+    for (const Blend blend : {Blend::kTested, Blend::kAlpha}) {
+        for (const bool lit : {true, false}) {
+            object({.blend = blend, .fog = kFog, .lit = lit, .bicubic = bicubic});
+            if (rays) {
+                object({.blend = blend, .fog = kFog, .lit = lit, .bicubic = bicubic, .shine = true});
+                object({.blend = blend, .fog = kFog, .lit = lit, .bicubic = bicubic, .around = true});
+            }
+        }
+    }
+    object({.fog = kFog, .lit = true, .bicubic = bicubic, .skinned = true});
+    object({.lit = true, .bicubic = bicubic, .skinned = true});
+    if (rays) {
+        object({.lit = true, .bicubic = bicubic, .skinned = true, .around = true});
+        plan({.blend = Blend::kReplace, .target = Target::kShine, .lit = true, .corrected = true}, @"object_vertex", @"object_lies");
+    }
+    if (bicubic) {  // (what has no texture)
+        object({.fog = kFog, .lit = true});
+        object({.fog = kFog, .lit = true, .skinned = true});
+        object({.lit = true, .skinned = true});
+    }
+
+    // What lies on the level, and what's round it.
+    if (NativeBlobShadows() != 0) {
+        plan({.blend = Blend::kDarken, .fog = kFog}, @"shadow_vertex", @"shadow_fragment");
+        plan({.blend = Blend::kDarken}, @"shadow_vertex", @"shadow_fragment");
+    }
+    plan({.fog = kFog}, @"sky_vertex", @"sky_fragment");
+    if (RealisticWater()) {
+        plan({.fog = kFog}, @"water_vertex", @"water_fragment");
+        if (rays) {
+            plan({.fog = kFog, .rays = true}, @"water_vertex", @"water_fragment");
+            plan({.blend = Blend::kReplace, .target = Target::kWater}, @"water_vertex", @"water_lies");
+        }
+    }
+
+    // Particles, into the picture and the buffer for heavy smoke, and the guns' flashes.
+    for (const Target target : {Target::kPicture, Target::kParticles}) {
+        const bool buffer = target == Target::kParticles, hdr = FloatPicture();
+        const PipelineKey key = {.fog = kFog, .target = target, .bicubic = bicubic};
+        const auto particles = [&](Blend blend, NSString* fragment) {
+            PipelineKey one = key;
+            one.blend = blend;
+            plan(one, @"particle_vertex", fragment);
+        };
+        particles(Blend::kAlpha, @"particle_fragment");
+        particles(Blend::kAdd, hdr ? @"particle_added" : @"particle_fragment");
+        particles(Blend::kSubtract, hdr && !buffer ? @"particle_taken" : @"particle_fragment");
+        if (RealisticEffects()) {
+            PipelineKey glow = key;
+            glow.blend = Blend::kGlow;
+            plan(glow, @"look_vertex", !buffer ? @"look_fragment" : Samples() > 1 ? @"look_soft_ms" : @"look_soft");
+            glow.bicubic = false;
+            plan(glow, @"shot_vertex", @"shot_fragment");
+        }
+    }
+    if (RealisticEffects()) {
+        plan({.blend = Blend::kGlow}, @"flash_vertex", @"flash_fragment");
+    }
+
+    if (rays) {
+        for (NSString* name in @[ @"rays_skin", @"rays_lights_even", @"rays_around_smaller" ]) {
+            PlanKernel(name);
+        }
+        for (NSString* name in @[ @"rays_lights", @"rays_lights_hand", @"rays_shine", @"rays_around", @"rays_water" ]) {
+            PlanRayKernel(name);
+        }
+    }
 }
 
 void SetRayCover(id<MTLRenderCommandEncoder> e, NSString* fragment) {
     static id<MTLRenderPipelineState> state;  // (there's only the one: rays_show)
     static id<MTLIntersectionFunctionTable> holes;
     if (state == nil) {
-        WaitForShaders();
         __block NSError* error = nil;
         os::RunAside(^{
+            WaitForShaders();
             NSError* failure = nil;
             id<MTLFunction> hole = [g_fragmentLibrary newFunctionWithName:@"rays_hole"];
             MTLRenderPipelineDescriptor* desc = [MTLRenderPipelineDescriptor new];

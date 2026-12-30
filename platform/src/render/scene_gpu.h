@@ -34,10 +34,13 @@ id<MTLRenderPipelineState> ScenePipeline(const PipelineKey& key, NSString* verte
 id<MTLComputePipelineState> SceneKernel(NSString* name);
 // Sets one that traces rays, with the tables its searches need (rays.h RayPipeline); and
 // a triangle over all of an RGBA8 target through a fragment function that does.
-// Make has them ready: the first shot would wait most of a second for its own.
-void MakeRayKernels(NSArray<NSString*>* names);
 void SetRayKernel(id<MTLComputeCommandEncoder> e, NSString* name);
 void SetRayCover(id<MTLRenderCommandEncoder> e, NSString* fragment);
+
+// Has what a level can need with the run's settings made in the background, so that
+// the first of anything drawn doesn't hold up its frame (ahead.h). Costs next to
+// nothing when it's all there. With the picture made.
+void PlanScene();
 
 // The material for a texture (null: untextured). `*bicubic`: how it's
 // magnified.

@@ -573,11 +573,6 @@ void Start() {
         g_used = [Device() newFence];
         const char* rays = std::getenv("FRONTLINE_RAYS");
         g_alternate = rays != nullptr && std::strcmp(rays, "alternate") == 0;
-        const uint64_t start = NowNanos();
-        MakeRayKernels(@[ @"rays_lights", @"rays_lights_hand", @"rays_water", @"rays_shine", @"rays_around" ]);
-        if (g_perf.on) {
-            std::fprintf(stderr, "[perf] rays: kernels made in %.0f ms\n", (double)(NowNanos() - start) * 1e-6);
-        }
     });
 }
 

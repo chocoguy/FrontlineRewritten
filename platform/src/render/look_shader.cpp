@@ -119,15 +119,18 @@ vertex LookOut look_vertex(uint vid [[vertex_id]], uint iid [[instance_id]],
 
 // A gun's puff: soft, uneven, and a little lighter on top. As the disc's picture,
 // half solid in the middle. One this near fills the view, and a machine gun's stand there a dozen
-// deep: the fine folds can't be told apart in those, and cost the most.
+// deep: the fine folds can't be told apart in those, and cost the most. (So for all that go
+// into the haze's buffer, `near`.)
 constant float kPuffNear = 1.6;
-static float4 Puff(float2 at, float age, float own, float away) {
+static float4 Puff(float2 at, float age, float own, bool near) {
     const float3 p = float3(at * 1.5, own * 91.0 + age * 0.7);
-    const bool near = away < kPuffNear;
     const float body = FlashTurbulence(p, near ? 2 : 4);
-    const float above = near ? body - 0.1 : FlashTurbulence(p + float3(0.0, 0.35, 0.0), 2);
     const float r = length(at);
     const float cover = smoothstep(0.95, 0.15, r + 0.55 * body) * (0.62 + 0.5 * body);
+    if (cover <= 0.0) {
+        return float4(0.0);
+    }
+    const float above = near ? body - 0.1 : FlashTurbulence(p + float3(0.0, 0.35, 0.0), 2);
     const float shade = 0.53 + 0.16 * saturate(0.5 + 1.6 * (body - above)) + 0.06 * at.y;
     return float4(float3(shade) * float3(1.03, 1.0, 0.96), saturate(cover));
 }
@@ -218,7 +221,7 @@ static float4 LookColor(LookOut in, const device Emitter* emitters, constant Par
         }
         color = (0.10 + 0.42 * m.y) * float3(1.03, 1.0, 0.96) * (0.8 + 0.4 * fract(in.own * 11.0)) * tint;
     } else {
-        const float4 puff = Puff(in.at, in.age, in.own, in.off.x) * float4(e.tint.rgb, e.look.z);
+        const float4 puff = Puff(in.at, in.age, in.own, u.haze != 0 || in.off.x < kPuffNear) * float4(e.tint.rgb, e.look.z);
         const float4 all = saturate(puff * in.color * float4(2.0, 2.0, 2.0, 4.0));
         // (Where it stands for all of a shot's, it's as thick as they'd be by then: the last comes
         // out as this one is an eighth through.)

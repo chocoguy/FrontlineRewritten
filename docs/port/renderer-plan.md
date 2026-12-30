@@ -411,7 +411,7 @@ The first changes to the picture since E2 began. Each was only a reading of the 
 | `FRONTLINE_LAYER_CHECK=1` | A line each second: the HUD through its layer against the HUD drawn over the picture |
 | `FRONTLINE_SCENE_IDS=1` | Reports a drawn thing without an id, or two with the same |
 | `FRONTLINE_TEXCHECK=1` | Hashes textures at every draw and reports one that changed though it was taken to be the same |
-| `FRONTLINE_PARTICLES=off\|alternate\|full\|buffer\|compare` | How the particles are drawn (`effects.mm`) |
+| `FRONTLINE_PARTICLES=off\|alternate\|full\|buffer\|compare\|haze` | How the particles are drawn (`effects.mm`) |
 | `FRONTLINE_AO=show\|alternate`, `FRONTLINE_GRADE=split\|alternate\|0` | The effects alone, by turns, or off |
 | `FRONTLINE_FRAME_HASH=1` | A line per frame with a hash of it |
 | `FRONTLINE_SYNC=1` | Waits for the GPU at the end of each frame |
