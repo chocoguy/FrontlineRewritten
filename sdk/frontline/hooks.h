@@ -152,9 +152,16 @@ typedef struct {
 } NativeInput;
 
 // Takes the keyboard and mouse input for controller `port` since the last
-// take (once per frame, from CInputManager::Update). `playing` tells the app
-// whether the mouse is looking around now, so it can capture the pointer.
-void NativeTakeInput(int port, int playing, NativeInput* input);
+// take (once per frame, from CInputManager::Update). `now` tells the app what it's
+// for: the mouse looks around while playing and while a camera of the player's flies
+// (ui/FreeCamera.h), so it can capture the pointer.
+enum { NATIVE_INPUT_MENUS, NATIVE_INPUT_PLAYING, NATIVE_INPUT_CAMERA, NATIVE_INPUT_LIVE_CAMERA };
+void NativeTakeInput(int port, int now, NativeInput* input);
+
+// Whether the player can have such a camera: on the Mac only, for now.
+int NativeFreeCameraOffered(void);
+// Whether the app asked for the live one, on or off, since the last time (F5).
+int NativeTakeFreeCameraAsked(void);
 
 // On-screen controls (prompts and menu button icons) show the keyboard's
 // keys or the controller's own text and icons, by which was used last.
@@ -180,6 +187,14 @@ enum {
     NATIVE_LABEL_MENU_B,
     NATIVE_LABEL_MENU_X,
     NATIVE_LABEL_MENU_Y,
+    NATIVE_LABEL_FORWARD,
+    NATIVE_LABEL_LEFT,
+    NATIVE_LABEL_BACK,
+    NATIVE_LABEL_RIGHT,
+    NATIVE_LABEL_JUMP,
+    NATIVE_LABEL_WALK,
+    NATIVE_LABEL_RELOAD,
+    NATIVE_LABEL_FIRE,
     NATIVE_NUM_LABELS,
 };
 const char* NativeKeyLabel(int label);

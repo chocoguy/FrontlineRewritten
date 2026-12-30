@@ -25,6 +25,7 @@ Phase 0 made these calls before any porting started. Each one records the proble
 | [0019](0019-hdr.md) | HDR | Fire, the sun and the moon are drawn brighter than white, and fitted to the screen as it's shown. Everything else is as without it. |
 | [0020](0020-beach-director.md) | D-Day's beach | A director runs the disc's own men across the sand, who falls, the gunners and the landing craft, by one data file. The scripts and the objectives are as they were. |
 | [0021](0021-disguise-director.md) | Playing in disguise | Each soldier of On Track and Repunzel is fooled or knows, on his own. A director answers his script for him, stops him to ask for papers, and has leaders recognise the player. |
+| [0022](0022-free-camera.md) | Photo mode and the live camera | Only the picture is drawn from somewhere else, and the game never sees its camera moved. The player's controls go to the camera, and nothing hurts him while he's filmed. |
 
 ## Repo shape
 

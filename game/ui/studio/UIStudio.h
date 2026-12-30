@@ -59,6 +59,9 @@ typedef void (*UISPluginFnc)(void* data, unsigned long event, unsigned long numP
                              UISParam_t* params, UISParam_t* results);
 
 // The UI ("iSiren") runtime's public API.
+// Drawn in its full color, whatever its script does with it (ui/PhotoEntry.cpp), or NULL.
+extern const UISControlInfo_t* g_uisSteady;
+
 extern "C" {
 void UISIdleProcess(UISInfo_t* ui, unsigned long frames);  // 0x80087F08
 void UISDrawObjects(UISInfo_t* ui, unsigned long arg);  // 0x80087FAC

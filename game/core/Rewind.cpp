@@ -6,6 +6,7 @@
 #include "ai/enhanced/EnhancedAI.h"
 #include "core/GameLoop.h"
 #include "core/Main.h"
+#include "ui/FreeCamera.h"
 #include "ui/ControllerConfig.h"
 #include "player/InputManager.h"
 #include "player/PlayerObject.h"
@@ -89,7 +90,8 @@ bool GoBack(int slot) {
 bool CanSave() {
     CPlayerObject* player = g_scene.GetPlayer(0);
     return player != NULL && !player->m_dead && player->m_deathTime <= 0.0f &&
-           !(g_uiGameState & GAMESTATE_LEVEL_DONE) && !g_Pause.bIsGamePaused() && !NativeEditorFrozen();
+           !(g_uiGameState & GAMESTATE_LEVEL_DONE) && !g_Pause.bIsGamePaused() && !NativeEditorFrozen() &&
+           !freecamera::On();
 }
 
 // What's been asked for and couldn't be done yet: a frame may have to pass.
@@ -120,7 +122,8 @@ bool HoldsGrenade(CPlayerObject* player) { return player->m_cookTime >= 0.0f || 
 
 void Checkpoints(float dt) {
     CPlayerObject* player = g_scene.GetPlayer(0);
-    if (g_Pause.bIsGamePaused() || NativeEditorFrozen() || player == NULL) {
+    // (While he's being filmed it waits: he may be anywhere in the fight.)
+    if (g_Pause.bIsGamePaused() || NativeEditorFrozen() || freecamera::On() || player == NULL) {
         return;
     }
     const int health = Health(player);
@@ -196,6 +199,8 @@ void Point(float dt) {
             } else {
                 s_asked = NATIVE_REWIND_ASKED_SAVE;
             }
+        } else {
+            freecamera::Say("No quick save while filming");
         }
     } else if (s_asked & NATIVE_REWIND_ASKED_LOAD) {
         if (!NativeRewindHas(NATIVE_REWIND_QUICK)) {

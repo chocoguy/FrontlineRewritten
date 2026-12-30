@@ -73,6 +73,9 @@ extern CFog g_fog;  // 0x80194C50
 extern CRenderList theRenderList;  // 0x80194FBC
 extern CFadeIn g_FadeIn;  // 0x80196A6C
 extern CCheats g_cheats;  // 0x80196A94
+// Whether nothing hurts the player now: the cheat code, or he's being filmed
+// (ui/FreeCamera.h).
+bool PlayerUnhurt();
 extern float g_DefaultMotionBlur;  // 0x8034D960
 extern float g_SlowMOHMotionBlur;  // 0x8034D964
 extern u8* pInternalFont;  // 0x8034D974

@@ -14,7 +14,7 @@
 - GP3: Unlimited bullet holes, Corpses don't disappear like the original (The corpses are done: they stay for the whole stage, and so do their guns; see docs/port/weapon-slots-plan.md. The bullet holes are open)
 - ✅ GP4: Aim down real iron sights instead of zoom on crosshairs (Done, always on in single player; see docs/port/iron-sights-plan.md)
 - GP6: No transition between 2 part missions
-- GP7: Free flying camera for picture mode
+- ✅ GP7: Free flying camera for picture mode (Done, single player on the Mac: photo mode in the pause menu stops the game and saves pictures, and F5 flies a live camera to film the battle, which Patterson can't be hurt in. See docs/architecture/0022-free-camera.md)
 - ✅ GP9: Squad AI, Enemies are smarter and manuever properly (Done, always on in single player; see docs/port/squad-ai-plan.md. Extended with enemy ranks and squad leaders: built, not yet played through; see docs/port/squad-ranks-plan.md)
 - GP10: Co-Op Campaign
 - GP11: LAN PvP Multiplayer and ability to play against bots

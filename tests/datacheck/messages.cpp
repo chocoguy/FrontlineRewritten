@@ -37,6 +37,7 @@ const char* const kLongestLabels[] = {
 // pad.cpp's defaults, which the app's default bindings match.
 const char* const kDefaultLabels[NATIVE_NUM_LABELS] = {
     "F", "C", "Right Mouse Button", "Esc", "H", "Mouse Wheel", "Return", "Esc", "X", "Y",
+    "W", "A", "S", "D", "Space", "Left Shift", "R", "Left Mouse Button",
 };
 
 }  // namespace

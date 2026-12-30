@@ -21,6 +21,7 @@
 #include "render/Screen.h"
 #include "render/Viewport.h"
 #include "core/GameConfig.h"
+#include "ui/FreeCamera.h"
 #include "ui/ShellMenu.h"
 #include "math/MathFun.h"
 #include "core/Main.h"
@@ -191,7 +192,7 @@ void CPlayerWeaponObject::CreateEjectedShell(int type) {
 
 int CPlayerWeaponObject::IsDrawEnabled() const {
     int enabled = 0;
-    if (m_active && !m_pPlayer->m_hideWeapon) {
+    if (m_active && !m_pPlayer->m_hideWeapon && !freecamera::On()) {
         enabled = 1;
     }
     return enabled;

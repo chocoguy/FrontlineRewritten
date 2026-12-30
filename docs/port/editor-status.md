@@ -137,7 +137,7 @@ The overlay now looks at the level. While the overlay shows, the game freezes, a
 - **`game/editor/EditorView.cpp`:**
   - **`NativeEditorBeginDraw`**, before the single player's `g_scene.Draw` in `GameLoop`:
     - It takes a frame buffer (only while the overlay shows) and records the game's camera.
-    - While the free camera flies, it moves whichever camera the scene draws with to the editor's rows, and rebuilds `m_worldToCamera` and `m_worldToClip`, and the camera's scene extents, as `AttemptUpdate` would.
+    - While the free camera flies, it moves whichever camera the scene draws with to the editor's rows, and rebuilds `m_worldToCamera` and `m_worldToClip`, and the camera's scene extents, as `AttemptUpdate` would. (Since 2026-12-30 that's `game/render/FreeView.cpp`, which the player's free camera uses too: [free-camera-plan.md](free-camera-plan.md).)
   - **`NativeEditorEndDraw`** puts the camera back exactly (matrices, frustum, extents), then fills:
     - every record (from `g_pTriggerObjects`), with its script's thread 0 state when that script is still the record's (script objects are pooled: `m_uniqueID != -1` and `m_trigger` matching);
     - the live objects, from `g_pGermanList`, `g_pTankList` and `g_pBoxList`: scene node position, script data health, and the AI's `m_status`, move mode and target;

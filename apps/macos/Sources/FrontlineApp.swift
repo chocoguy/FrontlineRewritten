@@ -82,6 +82,7 @@ enum Game {
         Settings.apply(.standard, aspect: Settings.screenAspect, showsHdr: Settings.screenShowsHdr)
         Input.publishKeyLabels()
         FrontlineSetSaveFolder(Saves.folder())
+        FrontlineSetPhotoFolder(Photos.folder())
         guard FrontlineStart(disc) else {
             let alert = NSAlert()
             alert.messageText = "The game couldn't start"
@@ -91,6 +92,15 @@ enum Game {
         }
         DisplayAwake.start()
         return true
+    }
+}
+
+/// The folder photo mode's pictures go in (platform/src/photo.mm makes it), in
+/// Pictures.
+enum Photos {
+    static func folder() -> String? {
+        FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("Frontline Rewritten", isDirectory: true).path
     }
 }
 

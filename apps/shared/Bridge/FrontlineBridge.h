@@ -129,6 +129,9 @@ void FrontlineControlDone(const char* note);
 // The folder saves are kept in (made if missing). Set before FrontlineStart;
 // without it, nothing is saved.
 void FrontlineSetSaveFolder(const char* folder);
+// The folder photo mode's pictures go in, made when there's one to save. Call before
+// FrontlineStart; without it none are saved.
+void FrontlineSetPhotoFolder(const char* folder);
 
 // Exit Game: with it offered, the game's main menu shows "B EXIT GAME", and B
 // there makes FrontlineTakeExitGameRequest true once (poll it each refresh).
@@ -245,6 +248,14 @@ void FrontlineSetPadActions(int port, uint32_t actions);
 // Whether controller 1's player is playing (in a level, not paused, no menu
 // up): the mouse looks around then.
 bool FrontlineIsPlaying(void);
+// Whether they're flying a camera of their own (photo mode, or the live one): the mouse
+// looks around then too, and a controller's buttons are the menus'.
+bool FrontlineIsFlyingCamera(void);
+// Whether it's the live one: the game goes on meanwhile.
+bool FrontlineIsLiveCamera(void);
+// Turns the live one on or off (the Mac app's F5). It does nothing in menus, paused, or
+// while the player's dying. Any thread.
+void FrontlineToggleLiveCamera(void);
 
 // The keys prompts and menu icons name (NATIVE_LABEL_* in frontline/hooks.h).
 enum {
@@ -258,6 +269,14 @@ enum {
     FrontlineLabelMenuB,
     FrontlineLabelMenuX,
     FrontlineLabelMenuY,
+    FrontlineLabelForward,
+    FrontlineLabelLeft,
+    FrontlineLabelBack,
+    FrontlineLabelRight,
+    FrontlineLabelJump,
+    FrontlineLabelWalk,
+    FrontlineLabelReload,
+    FrontlineLabelFire,
 };
 
 // Tells the game what the key for `label` is called ("F", "Right Mouse

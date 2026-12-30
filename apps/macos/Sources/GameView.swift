@@ -105,7 +105,7 @@ final class GameSurfaceView: NSView {
         for (name, object) in pauses {
             NotificationCenter.default.addObserver(forName: name, object: object, queue: .main) { _ in
                 MainActor.assumeIsolated {
-                    if Settings.pausesInBackground && FrontlineIsPlaying() {
+                    if Settings.pausesInBackground && (FrontlineIsPlaying() || FrontlineIsLiveCamera()) {
                         FrontlinePressAction(0, UInt32(FrontlineActionPause))
                     }
                 }
@@ -179,8 +179,9 @@ final class GameSurfaceView: NSView {
     // The game reads the keyboard through GCKeyboard; key events only reach
     // the level editor's overlay (and F1 toggles it), F2, which turns
     // texture replacements off and on when there are any, F3 and F4, which make
-    // and load the quick save, and O, which turns the Winchester's slam fire on
-    // and off (the Settings window's toggle).
+    // and load the quick save, F5, which flies the live camera or puts it away,
+    // and O, which turns the Winchester's slam fire on and off (the Settings
+    // window's toggle).
 
     /// Whether the level editor's overlay has the keyboard and mouse.
     private var editing: Bool { FrontlineEditorVisible() }
@@ -189,6 +190,7 @@ final class GameSurfaceView: NSView {
     private static let f2KeyCode: UInt16 = 0x78
     private static let f3KeyCode: UInt16 = 0x63
     private static let f4KeyCode: UInt16 = 0x76
+    private static let f5KeyCode: UInt16 = 0x60
     private static let oKeyCode: UInt16 = 0x1F
 
     override func keyDown(with event: NSEvent) {
@@ -217,6 +219,8 @@ final class GameSurfaceView: NSView {
                 FrontlineQuickSave()
             case Self.f4KeyCode:
                 FrontlineQuickLoad()
+            case Self.f5KeyCode:
+                FrontlineToggleLiveCamera()
             case Self.oKeyCode:
                 let defaults = UserDefaults.standard
                 defaults.set(!defaults.bool(forKey: Settings.slamFire), forKey: Settings.slamFire)

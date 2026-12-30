@@ -59,6 +59,9 @@ extern KEYMAP g_config_keymap[];  // per-port keymaps, 0x104 bytes apart (KEYMAP
 // This frame's keyboard and mouse input on controller `dev` (mouse look, for
 // the player; the actions are already in the input events).
 const NativeInput& NativeFrameInput(int dev);
+// The same for the player's free camera (ui/FreeCamera.h). While it's live the player
+// gets nothing.
+const NativeInput& NativeCameraInput(int dev);
 
 // The forward and back keys as the stick's Y, -127 (forward) to 127, without
 // the pad's own stick (event 7 has whichever is further).

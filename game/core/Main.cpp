@@ -29,6 +29,7 @@
 #include "render/KeyLightView.h"
 #include "render/RayView.h"
 #include "render/Fader.h"
+#include "render/FreeView.h"
 #include "render/Font.h"
 #include "core/GameConfig.h"
 #include "player/InputManager.h"
@@ -49,6 +50,7 @@
 #include "weapons/PlayerWeaponObject.h"
 #include "weapons/ProjectileBullet.h"
 #include "core/Publisher.h"
+#include "ui/FreeCamera.h"
 #include "ui/SubtitleLog.h"
 #include "ui/UserMessages.h"
 #include "core/EASystemBridge.h"
@@ -336,6 +338,8 @@ static void LoadTheGame() {
     SendRenderList();
 }
 
+bool PlayerUnhurt() { return g_cheats.m_invincible || freecamera::Now() == freecamera::LIVE; }
+
 // What of the 2D over the scene shows this frame (single player).
 enum {
     OVERLAY_HUD = 1,
@@ -398,6 +402,7 @@ static void GameLoop() {
     DebugProfTimerPause(4);
     DebugProfTimerResume(1);
 
+    freecamera::TakeAsked();
     g_inputMgr.Update(dt);
     if (g_bInMultiplayerMode) {
         CMotionBlur::SetAmount(0.0f);
@@ -413,7 +418,12 @@ static void GameLoop() {
     // The level editor (developer only) freezes the game: no update, as if
     // paused, but no pause menu.
     const bool editorFrozen = NativeEditorFrozen() != 0;
-    if (!g_Pause.bIsGamePaused() && !editorFrozen) {
+    // The player's free camera (ui/FreeCamera.h); photo mode freezes it too.
+    freecamera::Update(dt);
+    if (freecamera::On()) {
+        CMotionBlur::SetAmount(0.0f);
+    }
+    if (!g_Pause.bIsGamePaused() && !editorFrozen && freecamera::Now() != freecamera::PHOTO) {
         int pauseState = g_Pause.field_0x88;
         if (pauseState >= 5 || pauseState == 0) {
             if (g_bInMultiplayerMode && g_Shell.m_mpTimeLimitOn) {
@@ -489,6 +499,10 @@ static void GameLoop() {
         subtitles::Update(dt);
     }
 
+    if (freecamera::On()) {
+        overlays = 0;  // (his HUD, over a picture that isn't his view)
+    }
+
     // The update is done: from here the frame is drawn, which changes nothing
     // in the game (docs/architecture/0005; the pause menu, over a stopped game,
     // still animates as it draws).
@@ -537,16 +551,21 @@ static void GameLoop() {
         }
         for (int i = times; i > 0; i--) {
             DrawOverlays(overlays);
+            if (freecamera::Now() == freecamera::LIVE) {
+                freecamera::DrawControls();
+            }
             if (i == 1) {
                 g_Pause.PauseDraw(frames);
             }
             NativeEditorBeginDraw();  // the editor's free camera, while it flies
+            freecamera::BeginDraw();  // the player's
             drawcheck::Begin();
             NativeDrawKeyLightView(g_scene, g_screen, theRenderList, g_fog);
             NativeDrawRayView(g_scene, g_screen, theRenderList, g_fog);
             g_scene.Draw(g_viewport, g_screen, theRenderList, g_fog);
             drawcheck::End();
-            NativeEditorEndDraw(editorFrozen);  // the camera put back; the editor's snapshot
+            freeview::End();
+            NativeEditorEndDraw(editorFrozen);  // the editor's snapshot
             if (i > 1) {
                 theRenderList.Restart();
             }

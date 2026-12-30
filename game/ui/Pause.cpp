@@ -11,6 +11,8 @@
 #include "audio/Sound.h"
 #include "world/LevelFile.h"
 #include "ui/UserMessages.h"
+#include "ui/FreeCamera.h"
+#include "ui/PhotoEntry.h"
 #include "ui/GameMessage.h"
 #include "ui/studio/UISTypes.h"
 #include "ui/ShellMenu.h"
@@ -116,8 +118,12 @@ bool Pause::bIsGamePaused() {
 
 // Paused: the menu, then the objectives (a checkbox and the text per row).
 void Pause::PauseDraw(unsigned long frames) {
-    if (m_paused) {
+    if (m_paused && freecamera::Now() == freecamera::PHOTO) {
+        freecamera::DrawControls();
+    } else if (m_paused) {
+        photoentry::BeginDraw(m_studio, !field_0x94);
         m_studio.iSirenDrawProcessFnc(frames);
+        photoentry::EndDraw(m_studio, !field_0x94);
         if (!field_0x94) {
             int y = 100;
             for (u32 i = 0; i < 100; i++) {
@@ -199,7 +205,25 @@ void Pause::PauseUpdate(unsigned long frames) {
         }
     }
 
+    // Photo mode: the menu waits underneath. B leaves it (and isn't the menu's), and so
+    // does an unplugged controller, which the menu says.
+    if (m_paused && freecamera::Now() == freecamera::PHOTO) {
+        const int port = g_PauseScreenLockedController >= 0 ? g_PauseScreenLockedController : 0;
+        if (ready && g_inputMgr.GetValue(port, 0x7F) == 0) {
+            return;
+        }
+        freecamera::Set(freecamera::OFF);
+        float sfx, music;
+        SoundGetVolumes(sfx, music);
+        PauseSound((int)(32767.0f * sfx));
+        if (ready) {
+            return;
+        }
+    }
+
     if (pause && !m_paused) {
+        freecamera::Set(freecamera::OFF);  // (the live one)
+        photoentry::Open();
         m_studio.iSirenActivateScreen(0, 1);
         MUSIC_Pause(true);
         float sfx, music;
@@ -209,7 +233,7 @@ void Pause::PauseUpdate(unsigned long frames) {
         m_paused = pause;
         g_cheatSequenceIndex = 0;
     } else if (m_paused || (field_0x88 >= 1 && field_0x88 < 6)) {
-        m_studio.iSirenUpdate(frames);
+        m_studio.iSirenUpdate(frames, m_paused ? photoentry::Update(m_studio, !field_0x94) : 0);
     }
 
     // Pause-screen cheat codes, as sequences of button bits.

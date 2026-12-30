@@ -1,7 +1,9 @@
 // Input events: each frame, every port's buttons and axes are mapped to event
 // values through the active KEYMAP.
 #include "player/InputManager.h"
+#include "string.h"
 #include "math/MathFun.h"
+#include "ui/FreeCamera.h"
 #include "ui/Pause.h"
 #include "ui/ShellMenu.h"
 #include "ea/sys/pad.h"
@@ -49,6 +51,7 @@ const NativeBinding kMenuBindings[] = {
 const int kScopeZoomFrames = 5;
 
 NativeInput s_native[NUM_INPUT_DEVICES];
+NativeInput s_camera[NUM_INPUT_DEVICES];  // the same, for a camera that has the player's
 u32 s_nativeHeld[NUM_INPUT_DEVICES];  // last frame's, to find presses
 int s_wheelPresses[NUM_INPUT_DEVICES];  // weapon switches still to send
 int s_scopeZoom[NUM_INPUT_DEVICES];     // frames of scope zoom still to send
@@ -58,6 +61,14 @@ int s_scopeZoom[NUM_INPUT_DEVICES];     // frames of scope zoom still to send
 bool Playing() {
     int state = g_Pause.field_0x88;
     return (g_uiGameState & GAMESTATE_IN_LEVEL) && !g_Pause.bIsGamePaused() && !(state >= 1 && state < 6);
+}
+
+int InputFor() {
+    switch (freecamera::Now()) {
+    case freecamera::PHOTO: return NATIVE_INPUT_CAMERA;
+    case freecamera::LIVE: return NATIVE_INPUT_LIVE_CAMERA;
+    default: return Playing() ? NATIVE_INPUT_PLAYING : NATIVE_INPUT_MENUS;
+    }
 }
 
 void SetNativeEvents(CInputEvent* events, const NativeBinding* bindings, int count, u32 held, u32 pressed) {
@@ -84,6 +95,21 @@ const NativeInput& NativeFrameInput(int dev) {
     return s_native[dev];
 }
 
+const NativeInput& NativeCameraInput(int dev) {
+    return s_camera[dev];
+}
+
+// Everything let go but Start, which pauses: a camera has the controls.
+static void HoldPlayer(int dev, CInputEvent* events) {
+    const int pause = events[0x79].value;
+    for (int i = 0; i < NUM_INPUT_EVENTS; i++) {
+        events[i].value = 0;
+    }
+    events[0x79].value = pause;
+    memset(&s_native[dev], 0, sizeof(s_native[dev]));
+    s_wheelPresses[dev] = s_scopeZoom[dev] = 0;
+}
+
 // How far the keys push the stick: half with Walk held.
 static int KeysReach(u32 held) {
     return (held & NATIVE_ACTION_WALK) ? 0x40 : 0x7F;
@@ -96,6 +122,9 @@ int NativeKeysBack(int dev) {
 }
 
 bool NativeEventHeld(int dev, int event) {
+    if (freecamera::HoldsPlayer()) {
+        return false;
+    }
     const CInputEvent& e = g_inputMgr.GetEvents(dev)[event];
     // A press-only event keeps the button's own value in `prev`.
     if (((e.flags & INPUTEVENT_PRESS) ? e.prev : e.value) != 0) {
@@ -137,9 +166,15 @@ static void ApplyNativeInput(CInputManager* mgr, u32 dev, CInputEvent* events) {
         }
     }
 
+    // Photo mode over the pause menu: Pause leaves it, as B does.
+    const bool photo = freecamera::Now() == freecamera::PHOTO;
+    if (photo && (pressed & NATIVE_ACTION_PAUSE)) {
+        pressed |= NATIVE_ACTION_MENU_B;
+    }
+
     // Pause again (Esc) continues, as the pause menu's Continue does. B would
     // move the menu's cursor to Quit.
-    if ((pressed & NATIVE_ACTION_PAUSE) && (g_uiGameState & GAMESTATE_IN_LEVEL) && g_Pause.bIsGamePaused() &&
+    if (!photo && (pressed & NATIVE_ACTION_PAUSE) && (g_uiGameState & GAMESTATE_IN_LEVEL) && g_Pause.bIsGamePaused() &&
         (g_PauseScreenLockedController == -1 || g_PauseScreenLockedController == (int)dev)) {
         UISParam_t result;
         GameMessage(2, 0, 0, 0, NULL, &result);
@@ -190,7 +225,8 @@ void CInputManager::Update(float frames) {
     m_anyInput = 0;
     CDeviceManager::Update();
     for (int dev = 0; dev < NUM_INPUT_DEVICES; dev++) {
-        NativeTakeInput(dev, dev == 0 && Playing(), &s_native[dev]);
+        NativeTakeInput(dev, dev == 0 ? InputFor() : NATIVE_INPUT_MENUS, &s_native[dev]);
+        s_camera[dev] = s_native[dev];
     }
     NativePromptsUpdate();
     NativeExitGameUpdate();
@@ -319,6 +355,9 @@ void CInputManager::Update(float frames) {
         ApplyNativeInput(this, dev, events);
         if (s_native[dev].held != 0 || s_native[dev].pressed != 0) {
             m_anyInput = 1;
+        }
+        if (freecamera::HoldsPlayer()) {
+            HoldPlayer(dev, events);
         }
     }
 

@@ -116,6 +116,7 @@ set(FRONTLINE_GAME_SOURCES
     render/Fader.cpp
     render/FlashLights.cpp
     render/Font.cpp
+    render/FreeView.cpp
     render/KeyLightView.cpp
     render/Light.cpp
     render/LightVolumeManager.cpp
@@ -212,6 +213,7 @@ set(FRONTLINE_GAME_SOURCES
     audio/SoundTable.cpp
     # ui/
     ui/ControllerConfig.cpp
+    ui/FreeCamera.cpp
     ui/GameMessage.cpp
     ui/GrenadeIndicator.cpp
     ui/HintIcons.cpp
@@ -223,6 +225,7 @@ set(FRONTLINE_GAME_SOURCES
     ui/JournalScreen.cpp
     ui/LoadoutScreen.cpp
     ui/OwnScreens.cpp
+    ui/PhotoEntry.cpp
     ui/SaveScreens.cpp
     ui/ShellMenu.cpp
     ui/TextOverrides.cpp

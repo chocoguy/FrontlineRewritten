@@ -45,6 +45,7 @@
 #include "player/PlayerObject.h"
 #include "world/PropertyData.h"
 #include "core/Publisher.h"
+#include "ui/FreeCamera.h"
 #include "ui/SubtitleLog.h"
 #include "ui/UserMessages.h"
 #include "core/EASystemBridge.h"
@@ -372,6 +373,7 @@ void Gameloop_Init(GameloopProgressFn progress, CSprite*, CSprite* sprite) {
     skybox->SetTextures();
     InitTimeStampStuff();
     subtitles::Init();
+    freecamera::Init();
     LoadLevelSettings();
     progress(NULL, sprite, 0.6f);
     progress(NULL, sprite, 0.6f);
@@ -413,6 +415,7 @@ void Gameloop_Shutdown() {
     DebugProfTimerDumpAll();
     ResetTimeStampStuff();
     subtitles::Shutdown();
+    freecamera::Shutdown();
     g_scene.Shutdown();
     CSkyBox::DestroyInstance();
     for (int i = 0; i < g_NumPlayers; i++) {

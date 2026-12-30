@@ -28,6 +28,7 @@
 #include "render/Fader.h"
 #include "render/FadeOut.h"
 #include "render/Color.h"
+#include "ui/FreeCamera.h"
 #include "ui/Pause.h"
 #include "ui/ShellMenu.h"
 #include "script/BuiltIns.h"
@@ -1468,7 +1469,7 @@ void CPlayerObject::HandleBulletCollision(CBullet* bullet, const CCollision& cls
         if (NativeAIOn() && projectile != NULL) {
             event->m_damage = NativeAIDamageDealt(firedBy, event->m_damage);
         }
-        if (g_cheats.m_invincible) {
+        if (PlayerUnhurt()) {
             event->m_damage = 0;
         } else if (g_cheats.field_0xE) {
             event->m_damage = 1000;
@@ -2690,7 +2691,7 @@ void CPlayerObject::FinishUpdate(float) {
 // the crosshair, scope overlays (sniper scopes with their crosshair lines,
 // binoculars) and the mounted gun's muzzle flash.
 void CPlayerObject::Draw(CDrawContext& ctx) {
-    if (ctx.field_0x114 != (int)field_0x768) {
+    if (ctx.field_0x114 != (int)field_0x768 || freecamera::On()) {
         return;
     }
     if (!g_Pause.bIsGamePaused() && !g_bMPEndLevel) {
@@ -3466,7 +3467,7 @@ int CPlayerObject::BeginUpdate(float dt) {
         m_falling = 0;
         fall = m_fallStart - m_tm.m[3][2];
         if (fall > 4.0f) {
-            if (g_cheats.m_invincible) {
+            if (PlayerUnhurt()) {
                 TriggerScriptEvent(0xE8, NULL, false);
             } else if (m_fallingDamage) {
                 m_ui.AddHitDirection(1);

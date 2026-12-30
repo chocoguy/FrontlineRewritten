@@ -67,8 +67,8 @@ void IStudio::iSirenDrawProcessFnc(unsigned long arg) {
     UISDrawObjects(m_ui, arg);
 }
 
-void IStudio::iSirenUpdate(unsigned long frames) {
-    iSirenEventProcessFnc();
+void IStudio::iSirenUpdate(unsigned long frames, u32 heldBack) {
+    iSirenEventProcessFnc(heldBack);
     UISIdleProcess(m_ui, frames);
 }
 
@@ -83,14 +83,21 @@ void IStudio::iSirenShutDown() {
     m_param4 = 0;
 }
 
-void IStudio::iSirenEventProcessFnc() {
+void IStudio::Press(int port, int button) {
+    float value = 1.0f;
+    UISProcessEvent(m_ui, port + 1, button, 1, &value, 0);
+}
+
+void IStudio::iSirenEventProcessFnc(u32 heldBack) {
 #define BUTTON(i)                                                          \
-    if (g_inputMgr.GetValue(port, ISTUDIO_FIRST_BUTTON_EVENT + (i)) != 0) { \
+    if (!(heldBack >> (i) & 1) &&                                          \
+        g_inputMgr.GetValue(port, ISTUDIO_FIRST_BUTTON_EVENT + (i)) != 0) { \
         value = 1.0f;                                                      \
         UISProcessEvent(m_ui, port + 1, (i), 1, &value, 0);                \
     }
 #define ANALOG(i)                                                                  \
-    if ((value = g_inputMgr.GetValue(port, ISTUDIO_FIRST_ANALOG_EVENT + (i))) != 0.0f) { \
+    if (!(heldBack >> (ISTUDIO_NUM_BUTTONS + (i)) & 1) &&                          \
+        (value = g_inputMgr.GetValue(port, ISTUDIO_FIRST_ANALOG_EVENT + (i))) != 0.0f) { \
         UISProcessEvent(m_ui, port + 1, ISTUDIO_NUM_BUTTONS + (i), 1, &value, 0);  \
     }
     float value;

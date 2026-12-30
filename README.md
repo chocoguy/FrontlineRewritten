@@ -93,6 +93,8 @@ The game saves by itself after each stage, and you can keep as many named saves 
 | Hint from HQ / frag counts | H / hold Tab |
 | Pause / continue | Esc |
 | Quick save / quick load | F3 / F4 (with fn on most Mac keyboards). Gone when the level ends |
+| Live camera, to film the battle: you stand still and can't be hurt | F5, and F5 again to go back |
+| Photo mode: fly round the stopped game and save pictures | In the pause menu |
 
 | Menus | Keys |
 |---|---|

@@ -223,6 +223,8 @@ static void _ParseTransforms(UISInfo_t* info, UISTransformAction action, UISScre
 
 // Sends `event` to the screen's plugin objects, then draws the control tree
 // under control `index` with each control's tint and transform applied.
+const UISControlInfo_t* g_uisSteady;
+
 static void _ParseObjects(UISInfo_t* info, UISScreen_t* screen, unsigned long index,
                           unsigned long event) {
     float mul[4] = {1.0f, 1.0f, 1.0f, 1.0f};
@@ -249,8 +251,12 @@ static void _ParseObjects(UISInfo_t* info, UISScreen_t* screen, unsigned long in
     add[1] = a[1];
     add[2] = a[2];
     add[3] = a[3];
-    UISSetColorMultipler(mul[0] * ci->colorMul[0], mul[1] * ci->colorMul[1],
-                         mul[2] * ci->colorMul[2], mul[3] * ci->colorMul[3]);
+    if (ci == g_uisSteady) {
+        UISSetColorMultipler(mul[0], mul[1], mul[2], mul[3]);
+    } else {
+        UISSetColorMultipler(mul[0] * ci->colorMul[0], mul[1] * ci->colorMul[1],
+                             mul[2] * ci->colorMul[2], mul[3] * ci->colorMul[3]);
+    }
     UISSetColorAdditive(add[0] + ci->colorAdd[0], add[1] + ci->colorAdd[1],
                         add[2] + ci->colorAdd[2], add[3] + ci->colorAdd[3]);
     info->transform(UIS_TRANSFORM_BEGIN, &control->info->transform);

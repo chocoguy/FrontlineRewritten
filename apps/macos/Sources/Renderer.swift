@@ -91,7 +91,7 @@ final class Renderer: NSObject {
             // The level editor's overlay, while it shows, has the keyboard and
             // mouse (development builds only): the game gets neither.
             let editing = FrontlineEditorVisible()
-            view.updateCapture(playing: FrontlineIsPlaying() && !editing)
+            view.updateCapture(playing: (FrontlineIsPlaying() || FrontlineIsFlyingCamera()) && !editing)
             input.sendKeyboardMouse(focused: view.focused && !editing)
             if FrontlineHdr() {
                 updateHdr(view, at: link.timestamp)

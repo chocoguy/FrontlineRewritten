@@ -3786,7 +3786,7 @@ void BIFunc_PlayerSuperAimMode(int** sp, void*) {
 
 void BIFunc_IsPlayerInvincible(int** sp, void*) {
     BIFPop(sp);
-    BIFReturn(sp, g_cheats.m_invincible);
+    BIFReturn(sp, PlayerUnhurt());
 }
 
 // Ejects a shell casing of `type` from the player's weapon.

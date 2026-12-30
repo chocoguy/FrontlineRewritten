@@ -18,12 +18,13 @@
 // RIGHT, and SUP SDOWN SLEFT SRIGHT push the main stick. Names starting with @
 // are keyboard and mouse actions: @FIRE, @JUMP, @MENU_A, ... (NATIVE_ACTION_*),
 // @LOOKLEFT @LOOKRIGHT @LOOKUP @LOOKDOWN turn the mouse at a radian a second,
-// and @WHEELUP @WHEELDOWN scroll a notch. @TYPE=<text> types it, and
+// and @WHEELUP @WHEELDOWN scroll a notch. @LIVE_CAMERA is the Mac app's F5. @TYPE=<text> types it, and
 // @TYPE=ENTER, BACKSPACE and ESC those keys. With FRONTLINE_INPUT_TWO=1 there's a
 // controller 2 that does the same buttons and sticks, for a multiplayer match. With
 // FRONTLINE_INPUT_CLOCK=level the seconds are the level's, as FRONTLINE_PLACE's are,
 // so that they don't drift apart on a busy machine or at another speed.
 
+#include <TargetConditionals.h>
 #include <pthread.h>
 
 #include <algorithm>
@@ -55,7 +56,8 @@ PADSamplingCallback g_samplingCallback;
 NativeInput g_keyboardMouse[4];
 // The game actions held on controller buttons (SetPadActions), added to them.
 uint32_t g_padActions[4];
-bool g_playing;
+std::atomic<bool> g_liveCameraAsked;
+int g_inputFor;  // NATIVE_INPUT_*, as the game last said
 
 // Exit Game (SetExitGameOffered): a press of B, on any controller, while
 // the main menu offers it asks the app (TakeExitGameRequest). The app
@@ -72,6 +74,7 @@ unsigned g_promptDeviceChanges;
 // What the keys are called, as the app binds them (Input.swift) until it says.
 char g_keyLabels[NATIVE_NUM_LABELS][32] = {
     "F", "C", "Right Mouse Button", "Esc", "H", "Mouse Wheel", "Return", "Esc", "X", "Y",
+    "W", "A", "S", "D", "Space", "Left Shift", "R", "Left Mouse Button",
 };
 
 void UsedDevice(int device) {
@@ -142,6 +145,7 @@ enum : u32 {
     kScriptLookDown,
     kScriptWheelUp,
     kScriptWheelDown,
+    kScriptLiveCamera,
 };
 
 u32 ScriptNativeBit(const char* name) {
@@ -186,6 +190,7 @@ u32 ScriptNativeBit(const char* name) {
         {"LOOKDOWN", kScriptLookDown},
         {"WHEELUP", kScriptWheelUp},
         {"WHEELDOWN", kScriptWheelDown},
+        {"LIVE_CAMERA", kScriptLiveCamera},
     };
     for (auto& n : kNames) {
         if (std::strcmp(name, n.name) == 0) {
@@ -196,7 +201,7 @@ u32 ScriptNativeBit(const char* name) {
     return 0;
 }
 
-bool IsScriptMouse(u32 bits) { return bits >= kScriptLookLeft && bits <= kScriptWheelDown; }
+bool IsScriptMouse(u32 bits) { return bits >= kScriptLookLeft && bits <= kScriptLiveCamera; }
 
 u32 ScriptBit(const char* name) {
     static const struct {
@@ -290,7 +295,7 @@ void ApplyScript(PADStatus* status) {
 void ScriptLook(float last, float t, NativeInput* input) {
     for (int i = 0; i < g_scriptLength; i++) {
         const Press& p = g_script[i];
-        if (!p.native || !IsScriptMouse(p.bits) || p.bits == kScriptWheelUp || p.bits == kScriptWheelDown) {
+        if (!p.native || !IsScriptMouse(p.bits) || p.bits >= kScriptWheelUp) {
             continue;
         }
         float from = last > p.time ? last : p.time;
@@ -323,6 +328,9 @@ void ApplyNativeScript(NativeInput* input) {
                 input->held |= p.bits;
             }
             continue;
+        }
+        if (p.bits == kScriptLiveCamera && p.time > last && p.time <= t) {
+            frontline::ToggleLiveCamera();
         }
         if (p.bits == kScriptWheelUp || p.bits == kScriptWheelDown) {
             if (p.time > last && p.time <= t) {
@@ -494,9 +502,19 @@ extern "C" const char* NativeKeyLabel(int label) {
     return copies[label];
 }
 
-bool frontline::IsPlaying() { return __atomic_load_n(&g_playing, __ATOMIC_RELAXED); }
+bool frontline::IsPlaying() { return __atomic_load_n(&g_inputFor, __ATOMIC_RELAXED) == NATIVE_INPUT_PLAYING; }
 
-extern "C" void NativeTakeInput(int port, int playing, NativeInput* input) {
+bool frontline::IsFlyingCamera() { return __atomic_load_n(&g_inputFor, __ATOMIC_RELAXED) >= NATIVE_INPUT_CAMERA; }
+
+bool frontline::IsLiveCamera() { return __atomic_load_n(&g_inputFor, __ATOMIC_RELAXED) == NATIVE_INPUT_LIVE_CAMERA; }
+
+void frontline::ToggleLiveCamera() { g_liveCameraAsked.store(true); }
+
+extern "C" int NativeTakeFreeCameraAsked(void) { return g_liveCameraAsked.exchange(false); }
+
+extern "C" int NativeFreeCameraOffered(void) { return TARGET_OS_OSX; }
+
+extern "C" void NativeTakeInput(int port, int now, NativeInput* input) {
     // Exit Game, confirmed: the game's input update, once a frame on its main
     // loop, is where it halts (PADRead runs in the retrace interrupt).
     if (port == 0 && g_exitConfirmed.load(std::memory_order_acquire) && frontline::os::CanLeaveHere()) {
@@ -516,7 +534,7 @@ extern "C" void NativeTakeInput(int port, int playing, NativeInput* input) {
     g_keyboardMouse[port].wheel = 0;
     pthread_mutex_unlock(&g_lock);
     if (port == 0) {
-        __atomic_store_n(&g_playing, playing != 0, __ATOMIC_RELAXED);
+        __atomic_store_n(&g_inputFor, now, __ATOMIC_RELAXED);
         NativeInput script = {};
         ApplyNativeScript(&script);
         if (script.held != 0 || script.lookRight != 0 || script.lookUp != 0 || script.wheel != 0) {
@@ -639,7 +657,8 @@ void frontline::os::ResetPad() {
     for (u32& motor : g_motor) {
         motor = PAD_MOTOR_STOP;
     }
-    __atomic_store_n(&g_playing, false, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_inputFor, NATIVE_INPUT_MENUS, __ATOMIC_RELAXED);
+    g_liveCameraAsked.store(false);
     g_atExitMenu.store(false);
     NativeTextEntry(0);
     g_exitRequested.store(false);

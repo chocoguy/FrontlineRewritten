@@ -2,9 +2,7 @@
 //
 // Around the single player's g_scene.Draw (GameLoop, Moh2.cpp):
 // - NativeEditorBeginDraw draws the frame from the editor's free camera, when
-//   it flies: whichever camera the scene draws with (the player's, or a
-//   cutscene's) is moved there for the draw and put back exactly afterwards,
-//   so the game never sees it moved.
+//   it flies, so the game never sees its own moved (render/FreeView.h).
 // - NativeEditorEndDraw fills the editor's frame: the camera, every placed
 //   object (record), the live soldiers, tanks and boxes, and the selected
 //   record's bytes.
@@ -25,6 +23,7 @@
 #include "ui/ShellMenu.h"
 #include "script/ScriptTypes.h"
 #include "render/Camera.h"
+#include "render/FreeView.h"
 #include "world/EffectsTour.h"
 #include "world/WorldTour.h"
 #include "math/Matrix.h"
@@ -49,15 +48,6 @@
 extern BPDHeader* g_pBPDHeader;  // propdat.cpp
 
 namespace {
-
-// The scene's camera as it was before the editor moved it.
-struct Saved {
-    bool active;
-    CCamera* camera;
-    CMatrix localToWorld, worldToCamera, worldToClip;
-    CFrustum frustum;
-    float extents[4];
-} g_saved;
 
 NativeEditorFrame* g_frame;  // being filled this frame, or NULL
 
@@ -266,7 +256,6 @@ void CameraRows(const CCamera* camera, float rows[3][3], float position[3]) {
 }  // namespace
 
 extern "C" void NativeEditorBeginDraw(void) {
-    g_saved.active = false;
     g_frame = NativeEditorBeginFrame();
     CCamera* camera = g_scene.m_camera;
     if (camera == NULL) {
@@ -294,31 +283,7 @@ extern "C" void NativeEditorBeginDraw(void) {
     }
     float rows[3][3], position[3];
     if (worldtour::Camera(rows, position) || NativeEditorCamera(rows, position)) {
-        g_saved.active = true;
-        g_saved.camera = camera;
-        g_saved.localToWorld = camera->m_localToWorld;
-        g_saved.worldToCamera = camera->m_worldToCamera;
-        g_saved.worldToClip = camera->m_worldToClip;
-        g_saved.frustum = camera->m_frustum;
-        CSceneExtentNode* extents[4] = {camera->m_extentMinX, camera->m_extentMinY, camera->m_extentMaxX,
-                                        camera->m_extentMaxY};
-        for (int i = 0; i < 4; i++) {
-            g_saved.extents[i] = extents[i] != NULL ? extents[i]->m_value : 0.0f;
-        }
-        camera->SetBasis(CVector3(rows[0][0], rows[0][1], rows[0][2]), CVector3(rows[1][0], rows[1][1], rows[1][2]),
-                         CVector3(rows[2][0], rows[2][1], rows[2][2]));
-        camera->SetPosition(CVector3(position[0], position[1], position[2]));
-        // As AttemptUpdate would, without touching the projection.
-        camera->UpdateWorldToCamera();
-        camera->m_worldToClip.Multiply(camera->m_worldToCamera, camera->m_projection);
-        if (!g_bInMultiplayerMode) {
-            float values[4] = {position[0], position[1], position[0], position[1]};
-            for (int i = 0; i < 4; i++) {
-                if (extents[i] != NULL) {
-                    extents[i]->m_value = values[i];
-                }
-            }
-        }
+        freeview::Begin(camera, rows, position);
     }
     effectstour::Step(camera, NativeEditorFrozen() != 0);
     if (g_frame != NULL) {
@@ -334,25 +299,6 @@ extern "C" void NativeEditorBeginDraw(void) {
 }
 
 extern "C" void NativeEditorEndDraw(int frozen) {
-    if (g_saved.active) {
-        CCamera* camera = g_saved.camera;
-        camera->m_localToWorld = g_saved.localToWorld;
-        camera->m_worldToCamera = g_saved.worldToCamera;
-        camera->m_worldToClip = g_saved.worldToClip;
-        camera->m_frustum = g_saved.frustum;
-        camera->m_worldToCameraValid = true;
-        camera->m_frustumValid = true;
-        CSceneExtentNode* extents[4] = {camera->m_extentMinX, camera->m_extentMinY, camera->m_extentMaxX,
-                                        camera->m_extentMaxY};
-        if (!g_bInMultiplayerMode) {
-            for (int i = 0; i < 4; i++) {
-                if (extents[i] != NULL) {
-                    extents[i]->m_value = g_saved.extents[i];
-                }
-            }
-        }
-        g_saved.active = false;
-    }
     NativeEditorFrame* f = g_frame;
     g_frame = NULL;
     if (f == NULL) {

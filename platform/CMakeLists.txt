@@ -41,6 +41,7 @@ add_library(frontline_platform STATIC
     src/os/time.cpp
     src/controls.cpp
     src/pad.cpp
+    src/photo.mm
     src/prompts.cpp
     src/ranks.mm
     src/render/color_grade.cpp
@@ -142,6 +143,7 @@ set_source_files_properties(
     src/model_file.mm
     src/model_format.mm
     src/overlay.mm
+    src/photo.mm
     src/ranks.mm
     src/render/display.mm
     src/render/effects.mm

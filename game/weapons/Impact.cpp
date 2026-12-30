@@ -176,7 +176,7 @@ int CImpact::DamageClosestObject() {
     if (NativeAIOn()) {
         event->m_damage = NativeAIDamageTaken(m_pClosest, event->m_damage);
     }
-    if (g_cheats.m_invincible && m_pClosest->AsPlayerObject() != NULL) {
+    if (PlayerUnhurt() && m_pClosest->AsPlayerObject() != NULL) {
         event->m_damage = 0;
     }
     if (m_pClosest->AsPlayerObject() != NULL) {

@@ -174,7 +174,7 @@ bool CExplosion::Visit(ISceneNode& node) {
         event->m_side = 1;
     }
     if (node.AsPlayerObject() != NULL) {
-        if (g_cheats.m_invincible) {
+        if (PlayerUnhurt()) {
             event->m_damage = 0;
         } else if (g_cheats.field_0xE) {
             event->m_damage = 1000;

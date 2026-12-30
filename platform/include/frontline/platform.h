@@ -71,6 +71,10 @@ void StartOffscreenDisplay(double rate);
 // or empty keeps none. Set before the game starts. FRONTLINE_SAVES overrides it.
 void SetSaveFolder(const char* folder);
 
+// The folder photo mode's pictures go in (platform/src/photo.mm); null or empty: none
+// are saved. Set before the game starts. FRONTLINE_PHOTOS overrides it.
+void SetPhotoFolder(const char* folder);
+
 // Called after each change to a save: the file at `path` was written in full,
 // or `removed`. On the game's thread, so it must return at once (the tvOS app
 // backs the saves up in its user defaults).
@@ -271,6 +275,14 @@ void SetKeyLabel(int label, const char* text);
 // the intro screens), when the mouse looks around rather than the menus
 // being up.
 bool IsPlaying();
+// Whether they're flying a camera of their own (photo mode, or the live one): the mouse
+// looks around then too, and a controller's buttons are the menus'.
+bool IsFlyingCamera();
+// Whether it's the live one: the game goes on meanwhile.
+bool IsLiveCamera();
+// Turns the live one on or off, at the game's next frame (the Mac app's F5). It does
+// nothing in menus, paused, or while the player's dying. Any thread.
+void ToggleLiveCamera();
 
 // Exit Game, back to the app's setup screen. With it offered, the main menu
 // shows "B EXIT GAME", and B there makes TakeExitGameRequest true once. The

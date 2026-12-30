@@ -852,7 +852,7 @@ void CScene::ExcludeCollision(const ISceneNode& n0, const ISceneNode& n1, int fr
                 event->m_damage = 0x7FFFFFFF;
                 event->m_firedBy = NULL;
                 event->m_side = 0;
-                if (g_cheats.m_invincible) {
+                if (PlayerUnhurt()) {
                     event->m_damage = 0;
                 }
                 BSObjectTriggerEvent(((ISceneNode*)player)->GetScriptObject(), 0x2B, event, NULL, false);

@@ -118,6 +118,8 @@ void FrontlineControlDone(const char* note) { frontline::ControlDone(note); }
 
 void FrontlineSetSaveFolder(const char* folder) { frontline::SetSaveFolder(folder); }
 
+void FrontlineSetPhotoFolder(const char* folder) { frontline::SetPhotoFolder(folder); }
+
 void FrontlineSetExitGameOffered(bool offered) { frontline::SetExitGameOffered(offered); }
 
 bool FrontlineTakeExitGameRequest(void) { return frontline::TakeExitGameRequest(); }
@@ -195,7 +197,7 @@ constexpr bool SameActionBits() {
 }
 static_assert(SameActionBits());
 static_assert(FrontlineLabelUse == NATIVE_LABEL_USE && FrontlineLabelMenuY == NATIVE_LABEL_MENU_Y &&
-              FrontlineLabelMenuY + 1 == NATIVE_NUM_LABELS);
+              FrontlineLabelFire + 1 == NATIVE_NUM_LABELS);
 
 void FrontlineSetKeyboardMouse(int port, uint32_t actions, float lookRight, float lookUp, int wheel) {
     frontline::SetKeyboardMouse(port, actions, lookRight, lookUp, wheel);
@@ -210,6 +212,9 @@ void FrontlinePressAction(int port, uint32_t actions) { frontline::PressAction(p
 void FrontlineSetPadActions(int port, uint32_t actions) { frontline::SetPadActions(port, actions); }
 
 bool FrontlineIsPlaying(void) { return frontline::IsPlaying(); }
+bool FrontlineIsFlyingCamera(void) { return frontline::IsFlyingCamera(); }
+bool FrontlineIsLiveCamera(void) { return frontline::IsLiveCamera(); }
+void FrontlineToggleLiveCamera(void) { frontline::ToggleLiveCamera(); }
 
 void FrontlineSetKeyLabel(int label, const char* text) { frontline::SetKeyLabel(label, text); }
 

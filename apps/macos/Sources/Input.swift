@@ -19,6 +19,10 @@ final class Input {
             (FrontlineLabelHint, FrontlineActionHint), (FrontlineLabelMenuA, FrontlineActionMenuA),
             (FrontlineLabelMenuB, FrontlineActionMenuB), (FrontlineLabelMenuX, FrontlineActionMenuX),
             (FrontlineLabelMenuY, FrontlineActionMenuY),
+            (FrontlineLabelForward, FrontlineActionForward), (FrontlineLabelLeft, FrontlineActionLeft),
+            (FrontlineLabelBack, FrontlineActionBack), (FrontlineLabelRight, FrontlineActionRight),
+            (FrontlineLabelJump, FrontlineActionJump), (FrontlineLabelWalk, FrontlineActionWalk),
+            (FrontlineLabelReload, FrontlineActionReload), (FrontlineLabelFire, FrontlineActionFire),
         ]
         for (label, action) in labels {
             // An unbound action still needs a name in its prompts.

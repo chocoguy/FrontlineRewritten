@@ -677,7 +677,7 @@ void CStaticObject::OnCollision(const CCollision& clsn) {
         event.field_0x10 = 9;
         event.field_0x8 = 1;
         event.field_0xC = 5;
-        if (g_cheats.m_invincible && other->AsPlayerObject() != NULL) {
+        if (PlayerUnhurt() && other->AsPlayerObject() != NULL) {
             event.m_damage = 0;
         }
         if (other->GetScriptObject() != NULL) {
@@ -1228,7 +1228,7 @@ void CStaticObject::AttemptCollisionDamage(const CCollision& clsn) {
         event.field_0x10 = 9;
         event.field_0x8 = 1;
         event.field_0xC = 5;
-        if (g_cheats.m_invincible && other->AsPlayerObject() != NULL) {
+        if (PlayerUnhurt() && other->AsPlayerObject() != NULL) {
             event.m_damage = 0;
         }
         if (other->GetScriptObject() != NULL) {

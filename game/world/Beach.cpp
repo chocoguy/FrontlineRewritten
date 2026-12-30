@@ -23,6 +23,7 @@
 #include "script/ScriptObject.h"
 #include "script/ScriptTypes.h"
 #include "render/ScorchMarks.h"
+#include "ui/FreeCamera.h"
 #include "world/Boats.h"
 #include "world/Corpses.h"
 #include "world/Gear.h"
@@ -1085,12 +1086,14 @@ void UpdateDismissals() {
     for (int i = 0; i < s_numMen; i++) {
         const Man& m = s_men[i];
         holding += m.made && m.phase != kDying;
-        if ((m.phase == kHolding || (m.made && m.phase == kDown) || (inland && m.phase == kDown)) && !InView(player, m.at) &&
+        if ((m.phase == kHolding || (m.made && m.phase == kDown) || (inland && m.phase == kDown)) &&
+            !InView(player, m.at) && !freecamera::Sees(m.at.x, m.at.y) &&
             (oldest < 0 || m.since < s_men[oldest].since)) {
             oldest = i;
         }
     }
     if (oldest >= 0 && (inland || holding > s_beach.hold)) {
+        Tell(s_men[oldest], "was sent away");
         BSObjectTriggerEvent(s_men[oldest].script, kEventRemove, NULL, NULL, false);
     }
 }
