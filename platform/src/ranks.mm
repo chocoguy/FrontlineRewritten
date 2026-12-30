@@ -198,12 +198,21 @@ bool Parse(NSDictionary* root, NativeRankRules& r, std::string& error) {
         }
         r.numStages++;
     }
-    if (id helmets = root[@"helmets"]) {
-        if (![helmets isKindOfClass:NSArray.class]) {
-            error = "\"helmets\" isn't a list of stages";
+    // Lists of stages with a rule of their own.
+    static const struct {
+        NSString* name;
+        int NativeRankStage::*flag;
+    } kLists[] = {{@"helmets", &NativeRankStage::helmets}, {@"readable", &NativeRankStage::readable}};
+    for (const auto& list : kLists) {
+        id stages = root[list.name];
+        if (stages == nil) {
+            continue;
+        }
+        if (![stages isKindOfClass:NSArray.class]) {
+            error = "\"" + std::string(list.name.UTF8String) + "\" isn't a list of stages";
             return false;
         }
-        for (id key in (NSArray*)helmets) {
+        for (id key in (NSArray*)stages) {
             int m = 0, s = 0;
             NativeRankStage* found = nullptr;
             if ([key isKindOfClass:NSString.class] && std::sscanf([(NSString*)key UTF8String], "%d_%d", &m, &s) == 2) {
@@ -214,10 +223,10 @@ bool Parse(NSDictionary* root, NativeRankRules& r, std::string& error) {
                 }
             }
             if (found == nullptr) {
-                error = "\"helmets\": each is a stage of \"stages\"";
+                error = "\"" + std::string(list.name.UTF8String) + "\": each is a stage of \"stages\"";
                 return false;
             }
-            found->helmets = 1;
+            found->*list.flag = 1;
         }
     }
     NSDictionary* dress = root[@"dress"];
@@ -317,21 +326,6 @@ bool Parse(NSDictionary* root, NativeRankRules& r, std::string& error) {
         }
         for (int b = 0; b < rule.numAvoid; b++) {
             Lower(rule.avoid[b]);
-        }
-        if (NSDictionary* c = d[@"civvies"]) {
-            if (![c isKindOfClass:NSDictionary.class] || !Real(c[@"share"], &rule.civviesShare) ||
-                !Looks(c[@"from"], rule.civviesFromDress, rule.civviesFromHead, &rule.numCivviesFrom, 4) ||
-                !Looks(c[@"looks"], rule.civviesDress, rule.civviesHead, &rule.numCivviesLooks, 4) ||
-                !Strings(c[@"bodies"], rule.civviesBodies, &rule.numCivviesBodies, 8, "civvies bodies", error)) {
-                if (error.empty()) {
-                    error = std::string("\"ranks\" ") + kRankNames[i] +
-                            ": \"civvies\" needs \"share\", and \"from\" and \"looks\" of dress:headgear (at most 4)";
-                }
-                return false;
-            }
-            for (int b = 0; b < rule.numCivviesBodies; b++) {
-                Lower(rule.civviesBodies[b]);
-            }
         }
     }
     NSDictionary* guns = root[@"guns"];

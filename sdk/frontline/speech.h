@@ -17,7 +17,8 @@ extern "C" {
 #define NATIVE_SPEECH_NAME 24
 
 // Where a line is: stage <mission>_<stage>'s bank `bank` (0 its ScrBnk, n
-// Load<n>.abk), said as AEMS event `event` (7 or 0xE) {category, variant}.
+// Load<n>.abk), said as AEMS event `event` (7 or 0xE) {category, variant}; or
+// one only a voice set has: event 15, `variant` its patch.
 typedef struct {
     int mission, stage, bank;
     int event, category, variant;
@@ -29,6 +30,7 @@ typedef struct {
     int ranks;                          // a bit per NATIVE_RANK_* that may say it
     int chef;                           // fit tag "chef": said only by cooks
     int assigned;                       // given to a soldier by the stage's overlay ("speech")
+    int answer;                         // answers another in a written exchange: not said alone
     float seconds;
     int numSources;  // the stage's own first, then the rest in catalog order
     NativeSpeechSource sources[NATIVE_SPEECH_MAX_SOURCES];
@@ -36,7 +38,7 @@ typedef struct {
 
 // A written exchange (lines.json "conversations") whose every line fits the
 // stage: turns in order, each a speaker slot (0 A, 1 B, 2 C) and a line id.
-#define NATIVE_SPEECH_MAX_CONVERSATIONS 48
+#define NATIVE_SPEECH_MAX_CONVERSATIONS 96
 #define NATIVE_SPEECH_MAX_TURNS 8
 typedef struct {
     char id[NATIVE_SPEECH_NAME];
@@ -67,7 +69,11 @@ typedef struct {
     // The stage's Load banks with a whole voice set (event 15): each a voice.
     int numVoiceSets;
     int voiceSets[NATIVE_SPEECH_MAX_VOICE_SETS];
+    // The Load bank with a character's own shouts (event 15 from variant
+    // NATIVE_SPEECH_CHARACTER_VARIANT on: the cooks', Sturmgeist's), 0 if none has.
+    int characterBank;
 } NativeSpeechTable;
+#define NATIVE_SPEECH_CHARACTER_VARIANT 11
 
 // Platform: the lines enemies may say in stage <mission>_<stage>: speaker
 // "enemy", a category that's reused (not story, pa or civilian), every fit
@@ -95,6 +101,10 @@ typedef struct {
 // stays valid until the next call.
 int NativeLevelSpeech(int mission, int stage, const NativeSpeechAssignment** out);
 
+// Platform: where the ScrBnk or Load line `id` ("4_1:0:17") is said from, and how long it
+// is. 0 if addresses.json hasn't got it.
+int NativeSpeechFind(const char* id, NativeSpeechSource* out, float* seconds);
+
 // What an enemy says as the player dies (lines.json "deathTaunts", GP24): the
 // phrases, each one or more recordings (lines), each where it can be said from.
 // text: the subtitle shown in place of the recordings' own ("" keeps theirs).
@@ -104,7 +114,7 @@ int NativeLevelSpeech(int mission, int stage, const NativeSpeechAssignment** out
 typedef struct {
     char id[NATIVE_SPEECH_NAME];
     float seconds;
-    NativeSpeechSource source;  // event 15: one of a voice set, `variant` its patch
+    NativeSpeechSource source;
 } NativeDeathTauntLine;
 typedef struct {
     char text[NATIVE_DEATH_TAUNT_TEXT];

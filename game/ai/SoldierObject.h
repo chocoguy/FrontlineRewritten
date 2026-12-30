@@ -49,6 +49,14 @@ enum {
 
 enum { SOLDIER_NUM_WEAPONS = 9, SOLDIER_NUM_ATTACH = 8 };
 
+// Rewritten: the soldier whose gun is on his back, or on its way, while he asks for the
+// player's papers (ai/enhanced/Gestures.cpp), and where it is then.
+class CMatrix;
+namespace disguise {
+extern const void* g_slinger;
+void Sling(unsigned point, CMatrix& tm);
+}
+
 // size 0x44B0; vtable 0x801882F0
 // Weapons, objects attached to the skeleton's attach points (hands, head),
 // a morph-target face (expressions, blinking, jaw), head tracking, bullet
@@ -201,6 +209,9 @@ public:
     void GetAttachPointTM(CMatrix& out, u32 point) {
         out.Multiply(m_bones[m_anim.m_pSkel->matrices[point].joint], m_tm);
         out.Multiply(m_attachTM[point], out);
+        if (disguise::g_slinger == this) {
+            disguise::Sling(point, out);
+        }
     }
 
     virtual CAIDoodad* GetAIDoodad();  // 0x80032B00

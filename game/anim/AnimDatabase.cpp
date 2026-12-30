@@ -32,9 +32,9 @@ void CAnimDatabase::Init() {
 
 // Note: with both groups taken by other types, the file goes into a third,
 // out-of-range group (as in the original).
-void CAnimDatabase::AddFile(AnimFileFormat_t* file, CAnimDebugFile*) {
+void CAnimDatabase::AddFile(AnimFileFormat_t* file, CAnimDebugFile*, u8* end) {
     AnimFileFormat_t* copy = CopyAnimFileFormatStructureToDynMem(file);
-    UploadFramesToARAM(copy, *file->frames, (u8*)file->frames);
+    UploadFramesToARAM(copy, *file->frames, end != NULL ? end : (u8*)file->frames);
     u16 type = AnimFileGetObjectType(copy);
     int g = 0;
     if (type != m_groups[0].objectType) {

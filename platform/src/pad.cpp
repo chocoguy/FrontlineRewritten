@@ -20,7 +20,9 @@
 // @LOOKLEFT @LOOKRIGHT @LOOKUP @LOOKDOWN turn the mouse at a radian a second,
 // and @WHEELUP @WHEELDOWN scroll a notch. @TYPE=<text> types it, and
 // @TYPE=ENTER, BACKSPACE and ESC those keys. With FRONTLINE_INPUT_TWO=1 there's a
-// controller 2 that does the same buttons and sticks, for a multiplayer match.
+// controller 2 that does the same buttons and sticks, for a multiplayer match. With
+// FRONTLINE_INPUT_CLOCK=level the seconds are the level's, as FRONTLINE_PLACE's are,
+// so that they don't drift apart on a busy machine or at another speed.
 
 #include <pthread.h>
 
@@ -247,6 +249,15 @@ void LoadScript() {
     }
 }
 
+std::atomic<float> g_levelClock{-1};
+
+// The time the script runs by.
+float ScriptClock() {
+    static const char* const s_clock = std::getenv("FRONTLINE_INPUT_CLOCK");
+    static const bool s_level = s_clock != nullptr && std::strcmp(s_clock, "level") == 0;
+    return s_level ? g_levelClock.load() : (float)frontline::os::RunTime() / OS_TIMER_CLOCK;
+}
+
 // Controller 1 with the script's presses at this moment.
 void ApplyScript(PADStatus* status) {
     if (g_scriptLength < 0) {
@@ -255,7 +266,7 @@ void ApplyScript(PADStatus* status) {
     if (g_scriptLength == 0) {
         return;
     }
-    float t = (float)frontline::os::RunTime() / OS_TIMER_CLOCK;
+    float t = ScriptClock();
     u32 held = 0;
     for (int i = 0; i < g_scriptLength; i++) {
         if (!g_script[i].native && t >= g_script[i].time && t < g_script[i].time + g_script[i].duration) {
@@ -299,7 +310,7 @@ void ApplyNativeScript(NativeInput* input) {
     if (g_scriptLength < 0) {
         LoadScript();
     }
-    float t = (float)frontline::os::RunTime() / OS_TIMER_CLOCK;
+    float t = ScriptClock();
     float last = g_scriptLastTake < 0 ? t : g_scriptLastTake.load();
     g_scriptLastTake = t;
     for (int i = 0; i < g_scriptLength; i++) {
@@ -344,6 +355,8 @@ void ClampTrigger(u8* trigger, u8 min, u8 max) {
 }
 
 }  // namespace
+
+extern "C" void NativeLevelClock(float seconds) { g_levelClock = seconds; }
 
 void PadSample() {
     if (g_samplingCallback != nullptr) {

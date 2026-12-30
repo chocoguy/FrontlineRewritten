@@ -25,6 +25,8 @@
     "6_2": ["army"]
   },
 
+  "readable": ["2_3", "4_1"],
+  "readableNote": "Played in disguise (GP17): the player must tell from afar who will recognize him. Grunts and guards wear helmets, NCOs side caps and officers peaked caps; no other headgear fits them.",
   "helmets": ["6_1", "6_2"],
   "helmetsNote": "The front line: every new look handed out here has a helmet, and a man in one keeps it whatever his rank (NCOs and officers show theirs on their shoulders). Those the disc dresses in a cap that fits their rank keep it (the bunker's desks).",
 
@@ -77,10 +79,8 @@
   "ranks": {
     "contractor": {
       "looks": ["worker:bare", "worker:worker", "worker:civhat", "worker:fieldcap", "worker:sidecap",
-                "civilian:bare", "civilian:civhat"],
-      "civvies": { "share": 30, "from": ["worker:bare"], "looks": ["civilian:bare", "civilian:civhat"],
-                   "bodies": ["BM10", "BM25", "BM26", "BM27", "BM40"],
-                   "note": "This share of contractors in bare-headed work clothes (\"from\": not welders or cooks, whose headgear goes with their job) wear civilian clothes instead, borrowed where the stage has none. BM24 (a dress) and BM16 (a waiter) are left out." },
+                "worker:officercap", "civilian:bare", "civilian:civhat"],
+      "looksNote": "Every worker and civilian on the disc fits, so contractors keep the clothes they had there.",
       "guns": "handgun", "primary": 2, "grenade": false,
       "ai": { "move": false, "flank": false, "charge": false, "aimScale": 1.6, "reactScale": 1.5 }
     },
@@ -144,9 +144,6 @@
     "1_1": [
       { "rank": "nco", "from": "2_2", "crc": "5972597B" }
     ],
-    "1_2": [
-      { "rank": "contractor", "from": "1_3", "crc": "EB4E3C38" }
-    ],
     "2_1": [
       { "rank": "nco", "from": "2_2", "crc": "10EEAC72" },
       { "rank": "nco", "from": "2_2", "crc": "1958E059" },
@@ -155,7 +152,6 @@
       { "rank": "nco", "from": "2_2", "crc": "F7568175" }
     ],
     "3_1": [
-      { "rank": "contractor", "from": "2_2", "crc": "DB55F664" },
       { "rank": "nco", "from": "2_2", "crc": "10EEAC72" },
       { "rank": "nco", "from": "2_2", "crc": "1958E059" },
       { "rank": "nco", "from": "2_2", "crc": "5972597B" },
@@ -184,8 +180,6 @@
       { "rank": "officer", "from": "4_1", "crc": "0504AEC2" }
     ],
     "5_1": [
-      { "rank": "contractor", "from": "2_1", "crc": "BB8C25A6" },
-      { "rank": "contractor", "from": "2_1", "crc": "E22D5B24" },
       { "rank": "grunt", "from": "5_2", "crc": "C922358E" },
       { "rank": "officer", "from": "2_1", "crc": "569476EF" }
     ],

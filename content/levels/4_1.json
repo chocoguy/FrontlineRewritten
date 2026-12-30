@@ -1,0 +1,48 @@
+{
+  "format": "frontline-level-overlay",
+  "version": 1,
+  "stage": "4_1",
+  "edits": [
+    {"record": 195, "class": "3A5E75AD", "at": [40.419, 47.857, -9.394], "delete": true, "note": "GP17: the officer whose uniform was stolen no longer runs out to blow the disguise (nor calls the four men of group 5)"},
+    {"record": 236, "class": "3A5E75AD", "at": [39.293, 52.412, -9.404], "set": [{"offset": "0x48", "width": 4, "value": 1307425024, "field": "kind: 4DEDB900 (a guard of the stage)"}], "note": "GP17: papers are checked by enlisted men; officers will recognise the player"},
+    {"record": 247, "class": "3A5E75AD", "at": [18.821, 24.407, -8.841], "set": [{"offset": "0x48", "width": 4, "value": 988449174, "field": "kind: 3AEA8996 (a guard of the stage)"}], "note": "GP17: an enlisted guard checks the papers at the station's doors"},
+    {"record": 260, "class": "3A5E75AD", "at": [18.791, 24.486, -8.841], "set": [{"offset": "0x48", "width": 4, "value": 988449174, "field": "kind: 3AEA8996 (a guard of the stage)"}], "note": "GP17: the same man, as seen from the hotel's window"},
+    {"record": 234, "class": "3A5E75AD", "at": [-17.115, -34.066, -1.904], "set": [{"offset": "0x48", "width": 4, "value": 4251453965, "field": "kind: FD680A0D (a helmet)"}], "note": "GP17: a helmet, as enlisted men wear here"},
+    {"clone": 216, "class": "3A5E75AD", "at": [-91.13, -53.933, -6.347], "position": [14.2, 2.2, -6.3], "orientation": [0.7071, 0, 0, -0.7071], "note": "GP17: on patrol (disguise.json) in the station hall: an NCO paces across it; go behind him"},
+    {"clone": 216, "class": "3A5E75AD", "at": [-91.13, -53.933, -6.347], "position": [14, -22.8, -8.299999999999999], "orientation": [0.7337, 0, 0, -0.6794], "note": "GP17: on patrol (disguise.json) in below the stairs to the controls: a man who asks"}
+  ],
+  "ranks": {
+    "records": [
+      {"record": 236, "class": "3A5E75AD", "at": [39.293, 52.412, -9.404], "rank": "guard", "note": "GP17: checks papers"},
+      {"record": 247, "class": "3A5E75AD", "at": [18.821, 24.407, -8.841], "rank": "guard", "note": "GP17: checks papers"},
+      {"record": 260, "class": "3A5E75AD", "at": [18.791, 24.486, -8.841], "rank": "guard", "note": "GP17: checks papers"},
+      {"record": 241, "class": "3A5E75AD", "at": [19.924, -38.316, -1.904], "rank": "guard", "note": "GP17: he looks at his table, not at the player, so he doesn't wear an NCO's cap"},
+      {"record": 210, "class": "3A5E75AD", "at": [-63.646, -34.207, -5.229], "rank": "grunt", "note": "GP17: there's no way round him (tools/disguise_survey.py leaders), so he only asks for papers"},
+      {"record": 249, "class": "3A5E75AD", "at": [-106.99, -41.399, -8.56], "rank": "grunt", "note": "GP17: there's no way round him (tools/disguise_survey.py leaders), so he only asks for papers"},
+      {"record": 218, "class": "3A5E75AD", "at": [-80.796, -18.06, -6.347], "rank": "grunt", "note": "GP17: there's no way round him (tools/disguise_survey.py leaders), so he only asks for papers"},
+      {"record": 203, "class": "3A5E75AD", "at": [-15.509, -17.957, -1.904], "rank": "nco", "note": "GP17: the NCO instead of 210; he walks, so he can be waited for"},
+      {"record": 254, "class": "3A5E75AD", "at": [-97.003, -14.219, -2.787], "rank": "nco", "note": "GP17: the NCO instead of 249; he walks, so he can be waited for"},
+      {"record": 242, "class": "3A5E75AD", "at": [14.586, -37.25, -1.904], "rank": "guard", "note": "GP17: at his desk, he doesn't look out for the player"},
+      {"record": 245, "class": "3A5E75AD", "at": [22.541, -12.279, -6.186], "rank": "guard", "note": "GP17: he sits, and couldn't stop the player"},
+      {"record": 246, "class": "3A5E75AD", "at": [23.395, -14.287, -6.186], "rank": "guard", "note": "GP17: he sits, and couldn't stop the player"},
+      {"record": 216, "class": "3A5E75AD", "at": [-91.13, -53.933, -6.347], "rank": "grunt", "note": "GP17: with officer 215 he'd leave no way through the station"},
+      {"record": 225, "class": "3A5E75AD", "at": [-122.088, -63.356, -8.561], "rank": "grunt", "note": "GP17: there's no way round him (tools/disguise_survey.py leaders), so he only asks for papers"},
+      {"record": 253, "class": "3A5E75AD", "at": [-96.048, -14.219, -2.787], "rank": "nco", "note": "GP17: the NCO instead of 216; he walks, so he can be waited for"},
+      {"record": 222, "class": "3A5E75AD", "at": [-107.488, -36.693, -8.56], "rank": "nco", "note": "GP17: the NCO instead of 225"},
+      {"clone": 0, "class": "3A5E75AD", "at": [-91.13, -53.933, -6.347], "rank": "nco", "note": "GP17: the station hall: an NCO paces across it; go behind him"},
+      {"clone": 1, "class": "3A5E75AD", "at": [-91.13, -53.933, -6.347], "rank": "grunt", "note": "GP17: below the stairs to the controls: a man who asks"}
+    ]
+  },
+  "speech": {
+    "records": [
+      {"record": 200, "class": "3A5E75AD", "at": [3.186, -33.546, -1.904], "lines": ["2_3:0:16"], "only": true, "note": "GP20: the cook"},
+      {"record": 232, "class": "3A5E75AD", "at": [-11.405, 23.452, -9.352], "lines": ["2_2:0:37", "4_2:0:5"], "note": "GP20: gossips in the street"},
+      {"record": 233, "class": "3A5E75AD", "at": [-10.389, 23.54, -9.287], "lines": ["2_2:0:5"], "note": "GP20: answers 232"},
+      {"record": 245, "class": "3A5E75AD", "at": [22.541, -12.279, -6.186], "lines": ["1_3:0:12"], "note": "GP20: sits in the station"},
+      {"record": 246, "class": "3A5E75AD", "at": [23.395, -14.287, -6.186], "lines": ["2_2:9:20"], "note": "GP20: sits in the station: answers 245"},
+      {"record": 251, "class": "3A5E75AD", "at": [-39.787, -56.795, -5.183], "lines": ["2_1:0:7"], "note": "GP20: waits by the trains"},
+      {"record": 252, "class": "3A5E75AD", "at": [-38.154, -56.727, -5.183], "lines": ["1_2:0:8"], "note": "GP20: waits by the trains: answers 251"},
+      {"record": 219, "class": "3A5E75AD", "at": [-111.901, -29.49, -3.013], "lines": ["3_1:0:29"], "note": "GP20: at his desk"}
+    ]
+  }
+}

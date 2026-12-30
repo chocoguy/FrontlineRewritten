@@ -54,21 +54,22 @@ his disc look if it fits his rank (the rank's "looks" list of dress:headgear,
 and the stage's branches); otherwise he gets a look for the rank's first
 dress:headgear the stage has one for, from its own character records and
 those it borrows for the rank, preferring his own uniform in his own branch,
-then his branch, then his uniform. A rank's "civvies" makes its share
-(percent) of soldiers whose disc look fits and is one of its "from" looks
-wear one of its civilian "looks" (on one of its "bodies") instead, or keep
-the disc's if there's none. With none for the rank at all, he keeps the disc
-look.
+then his branch, then his uniform. With none for the rank at all, he keeps
+the disc look. Contractors' "looks" has every worker and civilian on the disc,
+so they all keep theirs (the user's choice, 2026-12-30).
 
 On a stage in "helmets" (the front line: D-Day) a field uniform with a helmet
 fits every rank but contractor, and is the only new look handed out: NCOs and
 officers keep their helmets, and only those the disc dresses in a cap that
 fits their rank wear one.
 
+On a stage in "readable" (played in disguise) headgear shows the rank: only a
+helmet fits a grunt or guard, a side cap an NCO and a peaked cap an officer.
+
 Borrowing ("borrow" block, written by `borrow --write`; the game imports
 exactly what it lists): a soldier needing a new look whose stage has none of
 the rank's "borrow" dress:headgear (its whole "looks" list without one) in his
-branch, or a civvies soldier whose stage has no civilian look, is a need.
+branch is a need.
 Donor stages are picked greedily, up to assign.donorBudget, by soldiers
 helped, then needs met, then the same mission, then disc order; each need
 gets up to assign.borrowPerNeed (and no more than its soldiers) of the best
@@ -122,6 +123,7 @@ GUN_WORDS = (0x98, 0x9C, 0xA0)
 TEAM_WORD = 0x35
 NO_WEAPON = 0xFB9630C9
 HELMET_LOOK = ("field", "helmet")
+READABLE_HEAD = {"grunt": "helmet", "guard": "helmet", "nco": "sidecap", "officer": "officercap"}
 AT_TOLERANCE = 0.01
 FORMAT = "frontline-ranks"
 
@@ -149,6 +151,7 @@ class Rules:
         r = self.root
         self.stages = r.get("stages", {})
         self.helmets = r.get("helmets", [])  # stages where a new look always has a helmet
+        self.readable = r.get("readable", [])  # stages where headgear shows the rank
         self.dress_table = r.get("dress", {})
         self.headgear_rules = r.get("headgear", [])
         self.branch_rules = r.get("branches", [])
@@ -212,15 +215,6 @@ class Rules:
         whole "looks" list."""
         tiers = self.ranks.get(rank, {}).get("borrow")
         return [tuple(t.split(":")) for t in tiers] if tiers else self.looks_of(rank)
-
-    def civvies(self, rank):
-        """(share in percent, [dress:headgear], {body stems, lower case}, [dress:headgear
-        worn before]) of the rank's "civvies", or None."""
-        c = self.ranks.get(rank, {}).get("civvies")
-        if not c:
-            return None
-        return (float(c.get("share", 0)), [tuple(t.split(":")) for t in c.get("looks", [])],
-                {b.lower() for b in c.get("bodies", [])}, [tuple(t.split(":")) for t in c.get("from", [])])
 
     def keep_script(self, beh):
         return any(k.lower() in (beh or "").lower() for k in self.keep_scripts)
@@ -464,6 +458,7 @@ class Stage:
         everyone, overlay_branches = stage_soldiers(name, self.problems)
         self.branches = overlay_branches or rules.stages.get(name) or []
         self.helmets = name in rules.helmets
+        self.readable = name in rules.readable
         self.skipped = collections.Counter()
         self.soldiers = []
         for s in everyone:
@@ -485,7 +480,6 @@ class Stage:
         self.areas = []
         self.groups = {}
         self.assign_ranks()
-        self.mark_civvies()
         self.borrowed = self.read_borrowed(rules.borrow.get(name, []))
         for s in self.soldiers:
             self.choose_look(s)
@@ -523,43 +517,26 @@ class Stage:
         """The looks a rank may be given: the stage's own, then those borrowed for it."""
         return list(self.looks.values()) + [lk for lk, ranks, _ in self.borrowed.values() if rank in ranks]
 
-    def mark_civvies(self):
-        """Soldiers of a rank with "civvies" whose disc look fits it and is one of its
-        "from" looks wear civilian clothes instead share percent of the time."""
-        for s in self.soldiers:
-            s.civvies = False
-            c = self.rules.civvies(s.rank)
-            if (c is None or s.keep or s.keep_look or not self.soldier_skeleton(s.look)
-                    or (s.look.dress, s.look.hg) not in c[3] or not self.fits(s.rank, s.look)):
-                continue
-            s.civvies = seed(self.name, s.key, "civvies") % 100 < c[0]
-
-    def look_matches(self, lk, tier, branch=None, bodies=None):
+    def look_matches(self, lk, tier, branch=None):
         """Whether `lk` is dress:headgear `tier`, may be worn here, and, when given, is of
-        `branch` and one of `bodies`."""
+        `branch`."""
         return ((lk.dress, lk.hg) == tier and self.branch_ok(lk) and self.soldier_skeleton(lk)
                 and self.rules.handed_out(lk)
-                and (branch is None or lk.branch == branch)
-                and (bodies is None or Path(lk.body or "").stem.lower() in bodies))
+                and (branch is None or lk.branch == branch))
 
     def needs(self):
-        """{(rank, branch, tiers, bodies): soldiers}: what soldiers needing a new look want
+        """{(rank, branch, tiers): soldiers}: what soldiers needing a new look want
         and the stage itself lacks (branch None: any of the stage's)."""
         out = collections.Counter()
         for s in self.soldiers:
             if s.keep or s.keep_look or not self.soldier_skeleton(s.look):
                 continue
-            if s.civvies:
-                _, tiers, bodies, _ = self.rules.civvies(s.rank)
-                branch = None
-            elif self.fits(s.rank, s.look):
+            if self.fits(s.rank, s.look):
                 continue
-            else:
-                tiers, bodies = self.tiers(s.rank, self.rules.borrow_tiers(s.rank)), None
-                branch = s.look.branch if s.look.branch in self.branches else None
-            fz = frozenset(bodies) if bodies else None
-            if not any(self.look_matches(lk, t, branch, bodies) for lk in self.looks.values() for t in tiers):
-                out[(s.rank, branch, tuple(tiers), fz)] += 1
+            tiers = self.tiers(s.rank, self.rules.borrow_tiers(s.rank))
+            branch = s.look.branch if s.look.branch in self.branches else None
+            if not any(self.look_matches(lk, t, branch) for lk in self.looks.values() for t in tiers):
+                out[(s.rank, branch, tuple(tiers))] += 1
         return out
 
     def plan_borrow(self):
@@ -581,22 +558,22 @@ class Stage:
             donor_looks[d] = list(seen.values())
 
         def covers(d, need):
-            rank, branch, tiers, bodies = need
-            return any(self.look_matches(lk, t, branch, bodies) for lk in donor_looks[d] for t in tiers)
+            rank, branch, tiers = need
+            return any(self.look_matches(lk, t, branch) for lk in donor_looks[d] for t in tiers)
 
         # A need no donor meets falls back to the rank's whole list, then to any branch;
         # it goes once the stage itself meets the fallback.
         wanted = {}
         for need, n in needs.items():
-            rank, branch, tiers, bodies = need
-            full = tuple(self.tiers(rank, self.rules.looks_of(rank))) if bodies is None else tiers
+            rank, branch, tiers = need
+            full = tuple(self.tiers(rank, self.rules.looks_of(rank)))
             for b, t in ((branch, tiers), (branch, full), (None, tiers), (None, full)):
-                if (b, t) != (branch, tiers) and any(self.look_matches(lk, x, b, bodies)
+                if (b, t) != (branch, tiers) and any(self.look_matches(lk, x, b)
                                                      for lk in self.looks.values() for x in t):
                     need = None  # the stage has a lesser look: keep to it
                     break
-                if any(covers(d, (rank, b, t, bodies)) for d in names):
-                    need = (rank, b, t, bodies)
+                if any(covers(d, (rank, b, t)) for d in names):
+                    need = (rank, b, t)
                     break
             if need is not None:
                 wanted[need] = wanted.get(need, 0) + n
@@ -611,13 +588,13 @@ class Stage:
             chosen.append(best)
             left -= cover[best]
         entries = {}
-        for need in sorted(wanted, key=lambda x: (RANKS.index(x[0]), x[1] or "", x[2], sorted(x[3] or ()))):
-            rank, branch, tiers, bodies = need
+        for need in sorted(wanted, key=lambda x: (RANKS.index(x[0]), x[1] or "", x[2])):
+            rank, branch, tiers = need
             for t in tiers:
                 looks = {}
                 for i, d in enumerate(chosen):
                     for lk in donor_looks[d]:
-                        if self.look_matches(lk, t, branch, bodies) and lk.crc not in looks:
+                        if self.look_matches(lk, t, branch) and lk.crc not in looks:
                             looks[lk.crc] = (i, lk.crc, d)
                 if looks:
                     for _, crc, d in sorted(looks.values())[:min(self.rules.borrow_per_need, wanted[need])]:
@@ -645,11 +622,15 @@ class Stage:
 
     def tiers(self, rank, tiers):
         """The dress:headgear a new look for the rank may be: `tiers`, or a helmet only on
-        a stage in "helmets"."""
+        a stage in "helmets", or those with the rank's headgear in "readable"."""
+        if self.readable and rank in READABLE_HEAD:
+            tiers = [t for t in tiers if t[1] == READABLE_HEAD[rank]]
         return [HELMET_LOOK] if self.helmets and rank != "contractor" else tiers
 
     def fits(self, rank, look):
         if self.rules.avoids(rank, look):
+            return False
+        if self.readable and rank in READABLE_HEAD and look.hg != READABLE_HEAD[rank]:
             return False
         if self.helmets and rank != "contractor" and (look.dress, look.hg) == HELMET_LOOK:
             return self.branch_ok(look)
@@ -685,6 +666,8 @@ class Stage:
             if s.hand_rank:
                 s.rank = s.hand_rank
                 s.why = "set in the overlay"
+                if s.key.startswith("c") and s in free:
+                    free.remove(s)  # an added man leaves the others' ranks as they were
         # Groups: the designers' category-1 groups (a soldier without one is his own).
         # A group's number: its category-1 id, or 65536 + the soldier's place in the list.
         groups = collections.defaultdict(list)
@@ -773,16 +756,12 @@ class Stage:
         if not self.soldier_skeleton(s.look):
             s.look_why = "kept (another skeleton)"
             return
-        if self.fits(s.rank, s.look) and not s.civvies:
+        if self.fits(s.rank, s.look):
             s.look_why = "fits"
             return
-        tiers = [(t, None) for t in self.tiers(s.rank, self.rules.looks_of(s.rank))]
-        if s.civvies:  # civilian clothes, else the disc's (which fit)
-            _, civ, bodies, _ = self.rules.civvies(s.rank)
-            tiers = [(t, bodies) for t in civ]
         pool = self.pool(s.rank)
-        for tier, bodies in tiers:
-            cands = [lk for lk in pool if self.look_matches(lk, tier, None, bodies)]
+        for tier in self.tiers(s.rank, self.rules.looks_of(s.rank)):
+            cands = [lk for lk in pool if self.look_matches(lk, tier)]
             if not cands:
                 continue
             # His own uniform in his own branch, then his branch, then his uniform.
@@ -800,9 +779,6 @@ class Stage:
             s.new_look = cands[seed(self.name, s.key, "look") % len(cands)]
             donor = getattr(s.new_look, "donor", None)
             s.look_why = f"{tier[0]}:{tier[1]}{why}" + (f" from {donor}" if donor else "")
-            return
-        if s.civvies:
-            s.look_why = "fits (no civvies here)"
             return
         s.look_why = "MISSING: no look for the rank here"
 
@@ -1109,6 +1085,11 @@ def cmd_check(args):
     for name in rules.helmets:
         if name not in rules.stages:
             problems.append(f"helmets: {name} isn't in \"stages\"")
+    for name in rules.readable:
+        if name not in rules.stages:
+            problems.append(f"readable: {name} isn't in \"stages\"")
+        if name in rules.helmets:
+            problems.append(f"readable: {name} is in \"helmets\" too")
     for key, dress in rules.dress_table.items():
         if dress not in DRESSES:
             problems.append(f"dress {key}: no dress \"{dress}\" ({', '.join(DRESSES)})")
@@ -1156,9 +1137,6 @@ def cmd_check(args):
                 ok = False
             if not ok:
                 problems.append(f"ranks {rank}: ai \"{key}\" isn't one of the flags or numbers (see \"aiNote\")")
-        c = rules.civvies(rank)
-        if c is not None and not 0 <= c[0] <= 100:
-            problems.append(f"ranks {rank}: civvies share must be 0-100")
     for name in rules.borrow:
         if name not in names:
             problems.append(f"borrow: no single-player stage {name}")

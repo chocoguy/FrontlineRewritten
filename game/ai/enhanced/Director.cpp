@@ -17,6 +17,7 @@
 #include "ai/AIDoodad.h"
 #include "world/SceneNode.h"
 #include "player/PlayerObject.h"
+#include "ai/enhanced/Disguise.h"
 #include "weapons/ProjectileBullet.h"
 #include "math/Vector.h"
 #include "weapons/Weapon.h"
@@ -86,6 +87,7 @@ void Callouts(float now, CAIObject* player, State** seeing, int numSeeing) {
         s->calloutAt = 0.0f;
         s->quietUntil = now + kQuiet;
         if (s->ai->m_pTarget == NULL && Alive(s->ai)) {
+            disguise::Told(s);
             TellWhereThePlayerIs(s->ai, player, 1);
         }
     }

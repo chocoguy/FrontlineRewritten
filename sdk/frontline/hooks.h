@@ -30,6 +30,10 @@ int NativeWarpStage(int* mission, int* stage, int* difficulty);
 int NativeWarped(void);
 void NativeWarpOver(void);
 
+// Seconds of the level played, told each frame: FRONTLINE_INPUT_CLOCK=level times the
+// scripted input by it (platform/src/pad.cpp), as FRONTLINE_PLACE's places are.
+void NativeLevelClock(float seconds);
+
 // A saved level loads as it was made: with its mods (1 << NATIVE_MOD_*) and at
 // its time of day, instead of the app's, until the next reboot.
 void NativeHoldLevel(unsigned int mods, int night);

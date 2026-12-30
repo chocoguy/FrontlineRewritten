@@ -3,6 +3,7 @@
 // and its property BSP tree (.pbsp), byte-swaps and patches their offsets
 // into pointers, creates the placed objects' scripts, finds the mounted
 // machine guns, and picks player start points.
+#include "ai/enhanced/Disguise.h"
 #include "world/PropertyData.h"
 #include "frontline/scene.h"
 #include "ai/AIFilter.h"
@@ -822,6 +823,7 @@ void LoadPropertyData(char* file, bool reset) {
         NativeApplyLevelOverlay();
         // Rewritten's enemy ranks: each enemy's look and guns (frontline/ranks.h).
         NativeApplyRanks();
+        disguise::SetPatrols();
         g_aigAIFilterGlobalObject.CreateSplinePathManager(g_pBPDHeader, g_pBPDHeader->m_polyPaths,
                                                           g_pBPDHeader->m_numPolyPaths);
         g_aigAIFilterGlobalObject.CreateAStarPathNodeList(g_pBPDHeader, g_pBPDHeader->m_pathNodes,

@@ -25,10 +25,13 @@ new catalog, or lines added to lines.json).
   point at another sample.
 - **ScrBnk lines** play as AEMS event 7 with a category and a variant; most
   Load bank lines as event 0xE. **Voice-set lines** (`"pool": true`) come from
-  a Load bank's event-15 categories, which draw one of their lines at random:
-  the director never picks one, even for a soldier it's given to. The death
-  taunts can say one by name (`addresses.json` has its `"pool"`: stage, bank,
-  category, patch).
+  a Load bank's event-15 categories, which draw one of their lines at random.
+  `addresses.json` has its `"pool"` (stage, bank, category, patch), by which the
+  death taunts and the director say one by name. The director loads no bank for
+  one, unless it's given to a soldier, so the rest come from the stage's own banks.
+- **A character's own shouts** (event 15, variants 11 on) are in one Load bank of
+  the stage, `addresses.json`'s `"characterSets"`: the four cooks' and
+  Sturmgeist's (5_4). Their scripts' shouts always go there.
 
 ## Format
 
@@ -43,7 +46,7 @@ new catalog, or lines added to lines.json).
      "ranks": ["grunt", "guard", "nco"], "fit": [], "speaker": "enemy", "voice": ""}
   ],
   "conversations": [{"id": "3_1-fog", "turns": [["A", "3_1:0:8"], ["B", "3_1:0:9"]]}],
-  "patterns": [{"first": "opener", "then": "reply"}],
+  "patterns": [],
   "voiceSets": [{"source": "2_2:1", "shouts": {"pain": 12, ...}, "voice": ""}]
 }
 ```
@@ -68,9 +71,11 @@ new catalog, or lines added to lines.json).
   rank and stage allow it say one. Voices matter for the voice-set shouts.
 - **pool**: a voice-set line (see above).
 - **conversations**: the disc's written exchanges, in order; speakers A, B, C
-  come from the subtitle colors. **patterns** compose new exchanges from
-  categories (an opener, then a reply by someone else; an address, then an
-  ack; work, then work).
+  come from the subtitle colors, or from what's said where those give one man both
+  sides. The `new-` ones put lines of different exchanges together. A work line
+  that answers someone isn't said alone. **patterns** can compose exchanges from
+  two categories (`{"first": "opener", "then": "reply"}`: any opener, then any reply
+  by someone else). It's empty: random pairs seldom made sense.
 - **sceneScripts**: parts of script names (any case) whose soldiers act in a
   scene of their own (the pub, the card players, interrogations, ...): the
   director never picks them for idle chat.

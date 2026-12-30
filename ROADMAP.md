@@ -23,9 +23,9 @@
 - GP14: Allies added to more missions
 - ✅ GP15: Checkpoint system (Done: one at each completed objective, and dying returns there; kept in memory until the level ends; see docs/port/quicksave-plan.md)
 - GP25: Checkpoints that survive quitting (On disk: every soldier, script and door saved by name; what it takes is listed in docs/port/save-plan.md)
-- GP17: Disguise system underused, should complete entire levels with diguise
+- ✅ GP17: Disguise system underused, should complete entire levels with diguise (Done for On Track and Operation Repunzel, always on in single player: only those who see through you know, enlisted men ask for your papers, NCOs and officers recognise you; harder by difficulty. The Golden Lion isn't included. See docs/architecture/0021-disguise-director.md)
 - GP18: "Random" mod, THe whole game but everything is random (Random voice lines, random uniforms, etc..)
-- ⚠️ GP20: Enhanced Enemy speech system, enemies can hold conversations and the unused dialogue is implemented (Built, always on in single player; on the back burner with open items: giving lines to specific soldiers, tuning by ear; see docs/port/speech-plan.md)
+- ✅ GP20: Enhanced Enemy speech system, enemies can hold conversations and the unused dialogue is implemented (Built, always on in single player. Second pass 2026-12-30: 147 soldiers on 16 stages have lines of their own, chosen for who and where they are, the cooks have their threats back, and conversations make sense together. Still open: tuning by ear; see docs/port/speech-plan.md)
 - GP21: Inaccuracies: Refer to Inaccuracies.md (Started: D-Day's easy ones are done and marked there; what's left needs models, textures or animations of our own. See docs/port/dday-plan.md)
 - GP22: In game trainer
 - ✅ GP23: Add ability to walk while aiming instead of strafing (Done, always on in single player: half pace while aiming; see "Walking while aiming" in docs/port/iron-sights-plan.md)

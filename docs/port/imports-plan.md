@@ -127,6 +127,8 @@ An event's begin finds its bank by the event link's resolution and makes a modul
 
 Not merged. Every stage already has the player-gun clips (fact 6). Merging a donor's `.emt` would mean renumbering its file number in transitions' "from animation" keys and `ANIMTRAN_PLAY`, and room for a second stage's frames in the 8 MB animation pool. That waits until behaviour scripts are imported.
 
+(Since 2026-12-26 single states can be borrowed: `game/anim/AnimBorrow.cpp` adds the states a stage lacks from another's file, with only their frames. Without their transitions, so it suits gestures, not whole behaviours. See [disguise-plan.md](disguise-plan.md).)
+
 ## The editor (F1, developer builds)
 
 `docs/port/editor-status.md` ("Imports window") has the details:

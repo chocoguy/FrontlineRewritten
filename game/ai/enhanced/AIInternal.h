@@ -160,6 +160,10 @@ struct State {
     bool balcony;        // SoldierA_Balcony's, which has a hit reaction of its own
     bool unflinching;    // its script's flinch word is cleared (Aim.cpp)
     int logicWas;        // its logic state at the last update (for the trace)
+    bool knows;          // the player's disguise doesn't fool it any more (Disguise.cpp)
+    int papers;          // whether it asks for the player's (Questions.cpp's PAPERS_*)
+    float wondersAt;     // an NCO or officer who lost sight of the player leaves him alone until then
+    bool uneasy;         // something has put it on its guard (Questions.cpp)
 };
 
 // Its rank's "ai" rule (ranks.json), or NULL unranked; and the flags with

@@ -441,15 +441,19 @@ static void PlaceTick(float seconds) {
     s_next = s_next != NULL ? s_next + 1 : NULL;
 }
 
+static float s_played;  // frames; a level change reboots, which clears it
+
+float Seconds() { return s_played / 60.0f; }
+
 void Tick(float dt) {
     static const char* const s_after = getenv("FRONTLINE_LEVEL_SAVE");
     static const bool s_check = Asked("FRONTLINE_LEVEL_LOAD");
-    static float s_played;  // frames; a level change reboots, which clears it
     static bool s_saved, s_checked;
     static const char* s_reason;
     static State now;
     s_played += dt;
-    PlaceTick(s_played / 60.0f);
+    NativeLevelClock(Seconds());
+    PlaceTick(Seconds());
     // What the level's scripts have changed since, starting over.
     if (s_check && !s_checked && s_state.mission != 0 && s_played >= 5.0f * 60.0f) {
         s_checked = true;

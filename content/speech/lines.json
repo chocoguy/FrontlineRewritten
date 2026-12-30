@@ -15,7 +15,7 @@
     "melee" : "close-quarters threats (cooks' cleavers)",
     "opener" : "starts a calm exchange",
     "pa" : "loudspeaker or radio: never reused",
-    "reply" : "answers an opener",
+    "reply" : "answers someone: only in an exchange",
     "search" : "order: find him",
     "story" : "a scene's own line: never reused",
     "suspicious" : "heard or saw something",
@@ -160,11 +160,11 @@
           "2_1:0:4"
         ],
         [
-          "A",
+          "B",
           "2_1:0:5"
         ],
         [
-          "B",
+          "A",
           "2_1:0:6"
         ]
       ]
@@ -226,19 +226,6 @@
       ]
     },
     {
-      "id" : "2_2-cards",
-      "turns" : [
-        [
-          "A",
-          "2_2:0:41"
-        ],
-        [
-          "A",
-          "2_2:0:42"
-        ]
-      ]
-    },
-    {
       "id" : "2_2-stranger",
       "turns" : [
         [
@@ -246,7 +233,7 @@
           "2_2:9:18"
         ],
         [
-          "A",
+          "B",
           "2_2:9:19"
         ]
       ]
@@ -385,23 +372,6 @@
       ]
     },
     {
-      "id" : "3_1-propaganda",
-      "turns" : [
-        [
-          "A",
-          "3_1:0:24"
-        ],
-        [
-          "B",
-          "3_1:0:25"
-        ],
-        [
-          "A",
-          "3_1:0:26"
-        ]
-      ]
-    },
-    {
       "id" : "3_2-assigned",
       "turns" : [
         [
@@ -430,7 +400,7 @@
           "3_2:0:42"
         ],
         [
-          "A",
+          "B",
           "3_2:0:43"
         ]
       ]
@@ -541,6 +511,547 @@
         [
           "C",
           "5_3:0:9"
+        ]
+      ]
+    },
+    {
+      "id" : "new-over",
+      "turns" : [
+        [
+          "A",
+          "1_3:0:22"
+        ],
+        [
+          "B",
+          "3_2:0:6"
+        ]
+      ]
+    },
+    {
+      "id" : "new-over-hours",
+      "turns" : [
+        [
+          "A",
+          "1_3:0:22"
+        ],
+        [
+          "B",
+          "3_1:0:32"
+        ]
+      ]
+    },
+    {
+      "id" : "new-europe",
+      "turns" : [
+        [
+          "A",
+          "3_1:0:27"
+        ],
+        [
+          "B",
+          "3_1:0:25"
+        ],
+        [
+          "A",
+          "5_1:0:10"
+        ],
+        [
+          "B",
+          "3_1:0:26"
+        ]
+      ]
+    },
+    {
+      "id" : "new-cold",
+      "turns" : [
+        [
+          "A",
+          "3_1:0:37"
+        ],
+        [
+          "B",
+          "1_3:0:24"
+        ]
+      ]
+    },
+    {
+      "id" : "new-feet",
+      "turns" : [
+        [
+          "A",
+          "3_1:0:30"
+        ],
+        [
+          "B",
+          "1_3:0:24"
+        ]
+      ]
+    },
+    {
+      "id" : "new-tired",
+      "turns" : [
+        [
+          "A",
+          "3_1:0:29"
+        ],
+        [
+          "B",
+          "3_1:0:32"
+        ]
+      ]
+    },
+    {
+      "id" : "new-starving",
+      "turns" : [
+        [
+          "A",
+          "3_1:0:31"
+        ],
+        [
+          "B",
+          "1_3:0:21"
+        ]
+      ]
+    },
+    {
+      "id" : "new-chow",
+      "turns" : [
+        [
+          "A",
+          "3_1:0:23"
+        ],
+        [
+          "B",
+          "2_3:0:16"
+        ]
+      ]
+    },
+    {
+      "id" : "new-hungry",
+      "turns" : [
+        [
+          "A",
+          "3_1:0:36"
+        ],
+        [
+          "B",
+          "2_3:0:16"
+        ]
+      ]
+    },
+    {
+      "id" : "new-cigarette",
+      "turns" : [
+        [
+          "A",
+          "3_1:0:28"
+        ],
+        [
+          "B",
+          "3_1:0:35"
+        ]
+      ]
+    },
+    {
+      "id" : "new-tobacco",
+      "turns" : [
+        [
+          "A",
+          "3_3:0:15"
+        ],
+        [
+          "B",
+          "3_1:0:28"
+        ]
+      ]
+    },
+    {
+      "id" : "new-time",
+      "turns" : [
+        [
+          "A",
+          "3_1:0:24"
+        ],
+        [
+          "B",
+          "3_1:0:32"
+        ]
+      ]
+    },
+    {
+      "id" : "new-time-chow",
+      "turns" : [
+        [
+          "A",
+          "3_1:0:24"
+        ],
+        [
+          "B",
+          "1_3:0:21"
+        ]
+      ]
+    },
+    {
+      "id" : "new-back",
+      "turns" : [
+        [
+          "A",
+          "2_1:0:7"
+        ],
+        [
+          "B",
+          "3_2:0:5"
+        ]
+      ]
+    },
+    {
+      "id" : "new-overdue",
+      "turns" : [
+        [
+          "A",
+          "2_1:0:7"
+        ],
+        [
+          "B",
+          "1_2:0:8"
+        ]
+      ]
+    },
+    {
+      "id" : "new-question",
+      "turns" : [
+        [
+          "A",
+          "1_3:0:23"
+        ],
+        [
+          "B",
+          "2_2:9:9"
+        ],
+        [
+          "A",
+          "1_3:0:22"
+        ],
+        [
+          "B",
+          "3_2:0:6"
+        ]
+      ]
+    },
+    {
+      "id" : "new-mines",
+      "turns" : [
+        [
+          "A",
+          "1_3:0:20"
+        ],
+        [
+          "B",
+          "2_2:0:5"
+        ],
+        [
+          "A",
+          "4_2:0:5"
+        ]
+      ]
+    },
+    {
+      "id" : "new-marble",
+      "turns" : [
+        [
+          "A",
+          "2_2:0:37"
+        ],
+        [
+          "B",
+          "2_2:0:5"
+        ],
+        [
+          "A",
+          "4_2:0:5"
+        ]
+      ]
+    },
+    {
+      "id" : "new-scare",
+      "turns" : [
+        [
+          "A",
+          "1_3:0:25"
+        ],
+        [
+          "B",
+          "3_2:0:29"
+        ]
+      ]
+    },
+    {
+      "id" : "new-commotion",
+      "turns" : [
+        [
+          "A",
+          "1_3:0:12"
+        ],
+        [
+          "B",
+          "3_2:0:30"
+        ]
+      ]
+    },
+    {
+      "id" : "new-officers",
+      "turns" : [
+        [
+          "A",
+          "1_3:0:12"
+        ],
+        [
+          "B",
+          "2_2:9:20"
+        ]
+      ]
+    },
+    {
+      "id" : "new-gotha",
+      "turns" : [
+        [
+          "A",
+          "1_3:0:28"
+        ],
+        [
+          "B",
+          "4_1:0:9"
+        ]
+      ]
+    },
+    {
+      "id" : "new-cards",
+      "turns" : [
+        [
+          "A",
+          "2_2:0:41"
+        ],
+        [
+          "B",
+          "2_3:0:9"
+        ]
+      ]
+    },
+    {
+      "id" : "new-stuff-it",
+      "turns" : [
+        [
+          "A",
+          "2_2:0:41"
+        ],
+        [
+          "B",
+          "3_2:0:7"
+        ]
+      ]
+    },
+    {
+      "id" : "new-grenades",
+      "turns" : [
+        [
+          "A",
+          "5_1:0:30"
+        ],
+        [
+          "B",
+          "1_3:0:10"
+        ],
+        [
+          "A",
+          "1_3:0:11"
+        ]
+      ]
+    },
+    {
+      "id" : "new-ammo",
+      "turns" : [
+        [
+          "A",
+          "1_3:0:9"
+        ],
+        [
+          "B",
+          "5_1:0:11"
+        ]
+      ]
+    },
+    {
+      "id" : "new-believe",
+      "turns" : [
+        [
+          "A",
+          "4_2:0:4"
+        ],
+        [
+          "B",
+          "3_1:0:25"
+        ]
+      ]
+    },
+    {
+      "id" : "new-liar",
+      "turns" : [
+        [
+          "A",
+          "4_2:0:4"
+        ],
+        [
+          "B",
+          "4_2:0:5"
+        ],
+        [
+          "A",
+          "2_2:0:5"
+        ],
+        [
+          "B",
+          "4_2:0:7"
+        ],
+        [
+          "A",
+          "4_2:0:8"
+        ]
+      ]
+    },
+    {
+      "id" : "new-air",
+      "turns" : [
+        [
+          "A",
+          "1_2:0:9"
+        ],
+        [
+          "B",
+          "3_3:0:14"
+        ]
+      ]
+    },
+    {
+      "id" : "new-dinner",
+      "turns" : [
+        [
+          "A",
+          "2_3:0:17"
+        ],
+        [
+          "B",
+          "2_3:0:16"
+        ]
+      ]
+    },
+    {
+      "id" : "new-alert",
+      "turns" : [
+        [
+          "A",
+          "1_3:0:26"
+        ],
+        [
+          "B",
+          "4_2:0:12"
+        ]
+      ]
+    },
+    {
+      "id" : "new-orders",
+      "turns" : [
+        [
+          "A",
+          "3_2:0:42"
+        ],
+        [
+          "B",
+          "4_2:0:12"
+        ]
+      ]
+    },
+    {
+      "id" : "new-listen",
+      "turns" : [
+        [
+          "A",
+          "1_3:0:27"
+        ],
+        [
+          "B",
+          "2_2:9:9"
+        ],
+        [
+          "A",
+          "1_3:0:26"
+        ]
+      ]
+    },
+    {
+      "id" : "new-tighter",
+      "turns" : [
+        [
+          "A",
+          "3_1:0:5"
+        ],
+        [
+          "B",
+          "3_1:0:6"
+        ]
+      ]
+    },
+    {
+      "id" : "new-make-do",
+      "turns" : [
+        [
+          "A",
+          "3_1:0:6"
+        ],
+        [
+          "B",
+          "2_3:0:5"
+        ]
+      ]
+    },
+    {
+      "id" : "new-easy-fix",
+      "turns" : [
+        [
+          "A",
+          "3_1:0:4"
+        ],
+        [
+          "B",
+          "2_1:0:4"
+        ],
+        [
+          "A",
+          "2_1:0:5"
+        ],
+        [
+          "B",
+          "2_1:0:6"
+        ]
+      ]
+    },
+    {
+      "id" : "new-seal-fix",
+      "turns" : [
+        [
+          "A",
+          "1_2:0:5"
+        ],
+        [
+          "B",
+          "2_1:0:4"
+        ],
+        [
+          "A",
+          "2_1:0:5"
+        ],
+        [
+          "B",
+          "2_1:0:6"
         ]
       ]
     }
@@ -4671,7 +5182,7 @@
     {
       "category" : "chatter",
       "fit" : [
-        "place:gotha"
+        "1"
       ],
       "hash" : "c41b8307badc6171",
       "id" : "4_1:0:9",
@@ -6133,18 +6644,7 @@
   ],
   "note" : "The speech director's lines (game/ai/enhanced/Speech.cpp). Lines are the disc's own, by id <stage>:<bank>:<patch> (bank 0 the ScrBnk, n Load<n>.abk) and audio hash, as tools/speech.py catalog lists them in build/speech/catalog.json (with their subtitles); this file only tags them. Format: content/speech/README.md. Check with tools/speech.py check.",
   "patterns" : [
-    {
-      "first" : "opener",
-      "then" : "reply"
-    },
-    {
-      "first" : "address",
-      "then" : "ack"
-    },
-    {
-      "first" : "work",
-      "then" : "work"
-    }
+
   ],
   "sceneScripts" : [
     "Pub_",

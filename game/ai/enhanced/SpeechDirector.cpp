@@ -9,9 +9,11 @@
 //   way, which the soldier scripts' own event-15 shouts rely on.
 // - Lines: the lines.json lines that fit the stage (frontline/speech.h says
 //   which), each said from its first source whose bank is loaded: the stage's
-//   own ScrBnk costs nothing; other banks (other stages' ScrBnks, any Load
-//   bank) are loaded as donors, up to kLineBanks, picked greedily by how many
-//   lines (weighted by how scarce their category is) each one adds.
+//   own banks are loaded anyway; other stages' are loaded as donors, up to
+//   kLineBanks, picked greedily by how many lines (weighted by how scarce their
+//   category is) each one adds. A line only voice sets have (event 15) is said
+//   from a bank that's there for another reason: none is loaded for it, unless
+//   the overlay gives it to a soldier.
 //
 // While the level runs:
 // - Every hostile soldier gets a voice, the one fewest living soldiers near
@@ -19,6 +21,10 @@
 //   script's own (BIFunc_AEMSEvent routes his event 15 there). Subtitled lines
 //   are anyone's whose rank may say them (the user's rule: lines with
 //   subtitles are interchangeable between voices); "chef" lines only cooks'.
+// - A character's own shouts (the cooks', Sturmgeist's: event 15's variants from 11
+//   on) are only in the one Load bank of the stage recorded for him, so they go
+//   there whatever voice he has. A cook's script threatens the player all through a
+//   fight; the director adds nothing to it.
 // - Arbitration: nothing new while a script's own dialogue plays (kSceneHold
 //   after it starts), at most kMaxTalking soldiers talking at once, a soldier
 //   rests kRest after his line, and a line waits kLineRest before it's said
@@ -41,20 +47,21 @@
 //     squadmate within 25 m of the leader, 0.3 s after the order ends.
 //   - The player just hid: the member who lost sight of him last calls out
 //     where (at most every 15 s a squad).
-//   - Taunts, grunts only, at most every 20 s: 25% of near misses, and half
-//     the times the player starts reloading or is badly hurt in his sight.
+//   - Taunts, grunts only, at most every 20 s: half the times the player starts
+//     reloading or is badly hurt in his sight.
+//   - A shot passing a soldier who has no target yet (25%): something suspicious.
 //   Lines come only from lines.json (ranks decide: orders are mostly NCOs'
 //   and officers'); without one an intent with no shout says nothing.
 //   Queued lines (alarms, acknowledgments) wait up to 4 s for a busy speaker.
-//   A cook's contact is a cleaver threat (a "melee" line) when he has one.
 // - Idle chat (S5, ChatThink): every 2 s, among calm soldiers (no target,
 //   squad unaware, not a lines.json "sceneScripts" actor) within 30 m of the
 //   player, seen or not: one with calm partners within 6 m starts an
 //   exchange, at most one at a time. 60% of the time a written one whose
 //   lines their ranks may say (lines.json "conversations"; the first two may
-//   swap slots), else a composed one from "patterns" (opener then reply,
-//   address then ack, work then work). A lone one (or a group nothing fits)
-//   mutters a chatter line (a contractor may say work talk) every 40-90 s.
+//   swap slots; one with lines of their own first), else a composed one from
+//   "patterns" (a category's line, then another's), if there are any. A lone one
+//   (or a group nothing fits) mutters a chatter line (a contractor may say work
+//   talk, unless it answers someone) every 40-90 s.
 //   Each turn starts 0.3-0.8 s after the last ends; the speakers' rest
 //   doesn't apply between turns, the scene hold and the two voices do.
 //   Afterwards they keep quiet 60-120 s. Anyone in it alerted or killed cuts
@@ -91,8 +98,9 @@ using frontline::speech::Line;
 
 const int kVoices = 4;            // voice banks a stage loads
 const int kMaxVoices = 8;         // with the ones soldiers' assignments pin
-const int kAssignedBanks = 6;     // banks loaded for assigned lines beyond kLineBanks
-const int kLineBanks = 6;         // donor banks for lines
+const int kAssignedBanks = 8;     // donor banks for soldiers' own lines
+const int kLineBanks = 6;         // and for the rest
+const int kMaxLineBanks = 12;     // both together
 const int kMaxTalking = 2;        // soldiers talking at once
 const float kSceneHold = 5.0f;    // s after a script's own line before the director talks
 const float kRest = 3.0f;         // s a soldier keeps quiet after his line
@@ -110,8 +118,10 @@ struct SpeechLine {
     char category[NATIVE_SPEECH_NAME];
     int ranks;
     bool chef;
+    bool answer;  // answers another in a written exchange
     float seconds;
-    Line line;
+    Line line;    // (shout: category and variant are the voice set's and the patch)
+    bool shout;   // only a voice set has it
     float lastSaid;  // -1: not yet
     bool reserved;   // a soldier's own (the overlay's "speech"): no one else says it
 };
@@ -137,6 +147,8 @@ SpeechLine s_lines[NATIVE_SPEECH_MAX_LINES];
 int s_numLines;
 Voice s_voices[kMaxVoices];
 int s_numVoices;
+int s_numShared;      // the first of them, which anyone may get (the rest are pinned)
+int s_characterBank;  // Load<n>.abk with a character's own shouts, 0 none
 float s_sceneUntil;
 float s_nextAssign;
 
@@ -182,9 +194,10 @@ bool SameBank(const Bank& a, int mission, int stage, int bank) {
     return a.mission == mission && a.stage == stage && a.bank == bank;
 }
 
-bool Free(const NativeSpeechSource& src) {
-    return src.mission == s_mission && src.stage == s_stage && src.bank == 0;
-}
+// The stage's own banks are all loaded (world/imports/Sounds.cpp).
+bool Free(const NativeSpeechSource& src) { return src.mission == s_mission && src.stage == s_stage; }
+
+const int kVoiceSetEvent = 15;
 
 // How much a line of `category` is worth when picking banks: the combat
 // categories have few lines on the disc.
@@ -219,10 +232,10 @@ bool InConversation(const NativeSpeechTable* t, const char* id) {
 }
 
 void PickLines(const NativeSpeechTable* t) {
-    Bank picked[kLineBanks + kAssignedBanks];
+    Bank picked[kMaxLineBanks];
     int numPicked = 0;
     // Lines given to soldiers first: each from a source already loaded, else
-    // its first source's bank (beyond the greedy pick's kLineBanks).
+    // its first source's bank.
     for (int i = 0; i < t->numLines; i++) {
         const NativeSpeechLine& l = t->lines[i];
         if (!l.assigned || l.numSources == 0) {
@@ -263,7 +276,7 @@ void PickLines(const NativeSpeechTable* t) {
             }
         }
     }
-    while (numPicked < assignedBanks + kLineBanks) {
+    while (numPicked < assignedBanks + kLineBanks && numPicked < kMaxLineBanks) {
         // Every bank an uncovered line could come from, scored.
         Bank best = {0, 0, 0};
         int bestGain = 0;
@@ -273,6 +286,9 @@ void PickLines(const NativeSpeechTable* t) {
             }
             for (int k = 0; k < t->lines[i].numSources; k++) {
                 const NativeSpeechSource& c = t->lines[i].sources[k];
+                if (c.event == kVoiceSetEvent) {
+                    continue;
+                }
                 int gain = 0;
                 for (int j = 0; j < t->numLines; j++) {
                     if (covered[j]) {
@@ -330,6 +346,8 @@ void PickLines(const NativeSpeechTable* t) {
             memcpy(d.category, l.category, sizeof(d.category));
             d.ranks = l.ranks;
             d.chef = l.chef != 0;
+            d.answer = l.answer != 0;
+            d.shout = c.event == kVoiceSetEvent;
             d.seconds = l.seconds;
             d.line.mission = c.mission;
             d.line.stage = c.stage;
@@ -397,7 +415,12 @@ void PickVoices(const NativeSpeechTable* t) {
         s_numVoices++;
         frontline::speech::NeedBank(s_mission, s_stage, bank);
     }
+    s_numShared = s_numVoices;
+    s_characterBank = t->characterBank;
     Say("voices: %d of the stage's %d voice-set banks", s_numVoices, n);
+    if (s_characterBank > 0) {
+        Say("voices: a character's own shouts are in Load%d", s_characterBank);
+    }
 }
 
 // A voice for Load<bank>.abk (a soldier's pinned one): its index + 1, loading
@@ -463,6 +486,15 @@ const Assignment* AssignmentOf(State* s) {
     return s->assigned > 0 ? &s_assign[s->assigned - 1] : NULL;
 }
 
+// Says it, moving `speaker`'s face; its handle, or -1.
+int Start(ISceneNode* speaker, const SpeechLine& l) {
+    if (!l.shout) {
+        return frontline::speech::Speak(speaker, l.line);
+    }
+    const int route = frontline::imports::SpeechRoute(l.line.mission, l.line.stage, l.line.bank);
+    return frontline::speech::ShoutLine(speaker, route, l.line.category, l.line.variant);
+}
+
 bool Mine(const Assignment* a, int line) {
     for (int k = 0; a != NULL && k < a->numLines; k++) {
         if (a->lines[k] == line) {
@@ -495,7 +527,7 @@ bool Speaker(const State* s) { return s->soldier && s->hostile && Alive(s->ai) &
 
 // The voice fewest soldiers near him have, then fewest in the level.
 void GiveVoice(State* s) {
-    if (s_numVoices == 0) {
+    if (s_numShared == 0) {
         return;
     }
     if (const Assignment* a = AssignmentOf(s)) {
@@ -519,7 +551,7 @@ void GiveVoice(State* s) {
         }
     }
     int best = 0;
-    for (int v = 1; v < s_numVoices; v++) {
+    for (int v = 1; v < s_numShared; v++) {
         if (near[v] < near[best] || (near[v] == near[best] && users[v] < users[best])) {
             best = v;
         }
@@ -593,15 +625,17 @@ bool InCategory(const SpeechLine& l, const char* category, const char* alt) {
 }
 
 // A line of `category` (or of `alt`) he may say now, at random, his own
-// lines first; NULL if none.
-SpeechLine* PickLine(State* s, const char* category, const char* alt, float now) {
+// lines first; NULL if none. alone: nobody spoke before him, so no answers
+// (but for chatter, which goes with nothing in particular).
+SpeechLine* PickLine(State* s, const char* category, const char* alt, float now, bool alone = false) {
     const Assignment* a = AssignmentOf(s);
     for (int pass = a != NULL ? 0 : 1; pass < 2; pass++) {
         SpeechLine* pick = NULL;
         int seen = 0;
         for (int i = 0; i < s_numLines; i++) {
             SpeechLine& l = s_lines[i];
-            if (!InCategory(l, category, alt) || (pass == 0 && !Mine(a, i)) || !MaySay(s, i, now)) {
+            if (!InCategory(l, category, alt) || (pass == 0 && !Mine(a, i)) || !MaySay(s, i, now) ||
+                (alone && l.answer && strcmp(l.category, "chatter") != 0)) {
                 continue;
             }
             if (Random() * (float)++seen < 1.0f) {
@@ -682,9 +716,10 @@ const float kAckChance = 0.3f;   // orders acknowledged
 const float kAckAfter = 0.3f;    // s after the order ends
 const float kAckReach = 25.0f;   // m from the leader
 const float kTauntRest = 20.0f;  // s between taunts in the level
-const float kMissTaunt = 0.25f;  // near misses taunted
+const float kMissNoticed = 0.25f;  // near misses remarked on
 const float kPressedTaunt = 0.5f;  // the player reloading or hurt: taunted
 const float kPendingWait = 4.0f;   // s a waiting line waits for its speaker to be free
+const float kTurnWait = kSceneHold + 2.0f;  // s an exchange's turn waits: a scene may come between
 
 // Lines waiting to be said: an acknowledgment after an order, an alarm after
 // contact. By AI object (state entries move).
@@ -776,18 +811,18 @@ int SayIt(State* s, int intent, const char* why, float* length) {
         }
         return 0;
     }
+    if (IsCook(s)) {
+        return 0;  // his script says it
+    }
     ISceneNode* node = NodeOf(s->ai);
     SpeechLine* line = NULL;
-    if (intent == SAY_CONTACT && IsCook(s)) {
-        line = PickLine(s, "melee", NULL, now);  // a cook's cleaver threat
-    }
-    if (line == NULL && in.category != NULL && Random() < in.chance) {
+    if (in.category != NULL && Random() < in.chance) {
         line = PickLine(s, in.category, in.alt, now);
     }
     int said;
     *length = kShoutLength;
     if (line != NULL) {
-        if (frontline::speech::Speak(node, line->line) == -1) {
+        if (Start(node, *line) == -1) {
             Say("%p (%s): line %s didn't start", s->ai, RankName(s), line->id);
             return 0;
         }
@@ -861,8 +896,8 @@ void RunPending(float now) {
     }
 }
 
-// A grunt's taunt (unranked soldiers count): at a near miss, or when the
-// player starts reloading or is badly hurt and he sees him.
+// A grunt's taunt (unranked soldiers count), when the player starts reloading or is
+// badly hurt and he sees him; and anyone's remark at a near miss.
 bool Taunter(const State* s) { return s->rank < 0 || s->rank == NATIVE_RANK_GRUNT; }
 
 void Taunts(float now, CAIObject* player) {
@@ -873,13 +908,19 @@ void Taunts(float now, CAIObject* player) {
         State* s = StateAt(i);
         bool miss = s->nearMissUntil != s->lastNearMiss;
         s->lastNearMiss = s->nearMissUntil;
-        if (now < s_nextTaunt || !Taunter(s) || !SpeechCanSay(s)) {
+        if (now < s_nextTaunt || !SpeechCanSay(s)) {
+            continue;
+        }
+        // Only a soldier without a target notices one: he's startled, he doesn't gloat.
+        if (miss && s->nearMissUntil > now && Random() < kMissNoticed) {
+            if (SpeechSay(s, SAY_SUSPICIOUS, "a near miss")) {
+                s_nextTaunt = now + kTauntRest;
+            }
             continue;
         }
         bool sees = player != NULL && s->ai->m_pTarget == player && s->ai->m_targetVisible;
-        if ((miss && s->nearMissUntil > now && Random() < kMissTaunt) ||
-            (pressedNow && sees && Random() < kPressedTaunt)) {
-            if (SpeechSay(s, SAY_TAUNT, miss ? "a near miss" : "the player reloading or hurt")) {
+        if (pressedNow && sees && Taunter(s) && Random() < kPressedTaunt) {
+            if (SpeechSay(s, SAY_TAUNT, "the player reloading or hurt")) {
                 s_nextTaunt = now + kTauntRest;
             }
             pressedNow = false;
@@ -953,8 +994,21 @@ bool HasMoment(const char* category) {
     return strcmp(category, "chatter") == 0 || strcmp(category, "work") == 0 || strcmp(category, "melee") == 0;
 }
 
+// Whether a line is in one of the written exchanges the stage can hold.
+bool Exchanged(int line) {
+    for (int c = 0; c < s_numConvs; c++) {
+        for (int k = 0; k < s_convs[c].numTurns; k++) {
+            if (s_convs[c].lines[k] == line) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 // A mutter: one of his own calm lines (chatter, work, or one with no moment)
-// first, else a chatter line (a contractor's may be work talk).
+// first, else a chatter line (a contractor's may be work talk). What opens or
+// answers an exchange waits for it.
 SpeechLine* PickMutter(State* s, float now) {
     const Assignment* a = AssignmentOf(s);
     SpeechLine* pick = NULL;
@@ -963,11 +1017,14 @@ SpeechLine* PickMutter(State* s, float now) {
         const int i = a->lines[k];
         const SpeechLine& l = s_lines[i];
         bool calm = strcmp(l.category, "chatter") == 0 || strcmp(l.category, "work") == 0 || !HasMoment(l.category);
+        if (strcmp(l.category, "chatter") != 0 && (l.answer || strcmp(l.category, "work") != 0) && Exchanged(i)) {
+            continue;
+        }
         if (calm && MaySay(s, i, now) && Random() * (float)++seen < 1.0f) {
             pick = &s_lines[i];
         }
     }
-    return pick != NULL ? pick : PickLine(s, "chatter", s->rank == NATIVE_RANK_CONTRACTOR ? "work" : NULL, now);
+    return pick != NULL ? pick : PickLine(s, "chatter", s->rank == NATIVE_RANK_CONTRACTOR ? "work" : NULL, now, true);
 }
 
 // Says one turn: the scene and the two-voice limit apply, not his rest (the
@@ -976,7 +1033,7 @@ float SayTurn(State* s, SpeechLine* line, float now) {
     if (now < s_sceneUntil || Talking(now) >= kMaxTalking || !Speaker(s) || VoiceDonor(s->voice) < 0) {
         return -1.0f;
     }
-    int handle = frontline::speech::Speak(NodeOf(s->ai), line->line);
+    int handle = Start(NodeOf(s->ai), *line);
     if (handle == -1) {
         return -1.0f;
     }
@@ -1023,8 +1080,9 @@ void StartExchange(State** who, int numWho, const char* what, const int* slots, 
     Say("%s starts: %d soldiers, %d lines", what, numWho, numTurns);
 }
 
-// A written exchange that fits these soldiers (in this order of slots).
-bool TryWritten(State** who, int numWho, float now) {
+// A written exchange that fits these soldiers (in this order of slots), with lines
+// of their own before any other. own: only such a one.
+bool TryWritten(State** who, int numWho, float now, bool own = false) {
     int fits[NATIVE_SPEECH_MAX_CONVERSATIONS];
     int numFits = 0;
     for (int c = 0; c < s_numConvs; c++) {
@@ -1032,6 +1090,9 @@ bool TryWritten(State** who, int numWho, float now) {
         bool ok = conv.numSlots <= numWho;
         for (int k = 0; k < conv.numTurns && ok; k++) {
             ok = MaySay(who[conv.slots[k]], conv.lines[k], now);
+        }
+        for (int k = 0; k < conv.numTurns && ok && own; k++) {
+            ok = Mine(AssignmentOf(who[conv.slots[k]]), conv.lines[k]);
         }
         if (ok) {
             fits[numFits++] = c;
@@ -1113,13 +1174,38 @@ void RunExchange(float now) {
     State* s = Find(s_ex.who[s_ex.slots[s_ex.next]]);
     float length = s != NULL ? SayTurn(s, s_ex.lines[s_ex.next], now) : -1.0f;
     if (length < 0.0f) {
-        if (now - s_ex.nextAt > kPendingWait) {
+        if (now - s_ex.nextAt > kTurnWait) {
             EndExchange(now, "is dropped (a turn couldn't be said)");
         }
         return;  // tried again next frame (a scene, or two others talking)
     }
     s_ex.next++;
     s_ex.nextAt = now + length + RandomRange(kChatGapMin, kChatGapMax);
+}
+
+// Whether he may start or join an exchange now.
+bool Chats(const State* s, float now) { return now >= s->chatRest && SpeechCanSay(s); }
+
+bool ChatsWith(const State* a, const State* b, float now) {
+    return a != b && Chats(b, now) && DistanceXY(ToVec(a->ai->m_position), ToVec(b->ai->m_position)) < kChatNear;
+}
+
+// The exchanges the overlay wrote for two of these soldiers come before any other,
+// whoever else is near.
+bool TryOwn(State** calm, int numCalm, int start, float now) {
+    for (int n = 0; n < numCalm; n++) {
+        State* a = calm[(start + n) % numCalm];
+        if (AssignmentOf(a) == NULL || !Chats(a, now)) {
+            continue;
+        }
+        for (int k = 0; k < numCalm; k++) {
+            State* pair[2] = {a, calm[k]};
+            if (AssignmentOf(calm[k]) != NULL && ChatsWith(a, calm[k], now) && TryWritten(pair, 2, now, true)) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 void ChatThink(float now, CAIObject* player) {
@@ -1150,36 +1236,28 @@ void ChatThink(float now, CAIObject* player) {
         return;
     }
     int start = (int)(Random() * numCalm) % numCalm;
+    if (TryOwn(calm, numCalm, start, now)) {
+        return;
+    }
     for (int n = 0; n < numCalm; n++) {
         State* a = calm[(start + n) % numCalm];
-        if (now < a->chatRest || !SpeechCanSay(a)) {
+        if (!Chats(a, now)) {
             continue;
         }
         State* who[3] = {a, NULL, NULL};
         int numWho = 1;
         for (int k = 0; k < numCalm && numWho < 3; k++) {
-            State* b = calm[k];
-            if (b != a && now >= b->chatRest && SpeechCanSay(b) &&
-                DistanceXY(ToVec(a->ai->m_position), ToVec(b->ai->m_position)) < kChatNear) {
-                who[numWho++] = b;
+            if (ChatsWith(a, calm[k], now)) {
+                who[numWho++] = calm[k];
             }
         }
         if (numWho >= 2) {
-            // Written first (both orders for the first two), else composed.
-            if (Random() < kWrittenChance) {
-                if (TryWritten(who, numWho, now)) {
-                    return;
-                }
-                State* swapped[3] = {who[1], who[0], who[2]};
-                if (TryWritten(swapped, numWho, now)) {
-                    return;
-                }
-            }
-            if (TryComposed(who, now)) {
+            // A written one, else composed; both orders for the first two.
+            State* swapped[3] = {who[1], who[0], who[2]};
+            if (Random() < kWrittenChance && (TryWritten(who, numWho, now) || TryWritten(swapped, numWho, now))) {
                 return;
             }
-            State* swapped[3] = {who[1], who[0], who[2]};
-            if (TryComposed(swapped, now)) {
+            if (TryComposed(who, now) || TryComposed(swapped, now)) {
                 return;
             }
         }
@@ -1275,6 +1353,8 @@ void NativeSpeechDirectorLevelStart(int mission, int stage, bool multiplayer) {
     s_on = false;
     s_numLines = 0;
     s_numVoices = 0;
+    s_numShared = 0;
+    s_characterBank = 0;
     s_sceneUntil = 0.0f;
     s_nextAssign = 0.0f;
     s_heardWhat = NULL;
@@ -1305,10 +1385,18 @@ void NativeSpeechDirectorLevelStart(int mission, int stage, bool multiplayer) {
     ReadAssignments();
 }
 
-int NativeSpeechShoutRoute(BSObject* script) {
+int NativeSpeechShoutRoute(BSObject* script, int variant) {
     using namespace nai;
     if (!s_on || script == NULL) {
         return -1;
+    }
+    if (variant >= NATIVE_SPEECH_CHARACTER_VARIANT && s_characterBank > 0) {
+        const int donor = frontline::imports::SpeechRoute(s_mission, s_stage, s_characterBank);
+        if (++s_scriptShouts <= 20 || s_scriptShouts % 50 == 0) {
+            Say("%s's own shout #%d (variant %d) goes to Load%d (route %d)", script->m_class->m_name, s_scriptShouts,
+                variant, s_characterBank, donor);
+        }
+        return donor >= 0 ? donor : -1;
     }
     for (int i = 0; i < NumStates(); i++) {
         State* s = StateAt(i);
@@ -1320,7 +1408,8 @@ int NativeSpeechShoutRoute(BSObject* script) {
         }
         int donor = VoiceDonor(s->voice);
         if (++s_scriptShouts <= 20 || s_scriptShouts % 50 == 0) {
-            Say("%p's own shout #%d goes to voice %d (route %d)", s->ai, s_scriptShouts, s->voice, donor);
+            Say("%p's own shout #%d (variant %d) goes to voice %d (route %d)", s->ai, s_scriptShouts, variant,
+                s->voice, donor);
         }
         return donor;
     }

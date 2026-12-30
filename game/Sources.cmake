@@ -82,6 +82,7 @@ set(FRONTLINE_GAME_SOURCES
     collision/VolSphere.cpp
     collision/VolumeQueryTest.cpp
     # anim/
+    anim/AnimBorrow.cpp
     anim/Animated.cpp
     anim/AnimCallbacks.cpp
     anim/AnimChannel.cpp
@@ -159,6 +160,9 @@ set(FRONTLINE_GAME_SOURCES
     ai/enhanced/Cover.cpp
     ai/enhanced/DeathTaunt.cpp
     ai/enhanced/Director.cpp
+    ai/enhanced/Disguise.cpp
+    ai/enhanced/Gestures.cpp
+    ai/enhanced/Questions.cpp
     ai/enhanced/Drops.cpp
     ai/enhanced/Grenades.cpp
     ai/enhanced/NavGraph.cpp

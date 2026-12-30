@@ -3,6 +3,7 @@
 // (fog, clear color, default lights) from the level contents.
 #include "core/GameLoop.h"
 #include "core/LevelState.h"
+#include "ai/enhanced/Disguise.h"
 #include "ai/enhanced/EnhancedAI.h"
 #include "world/Beach.h"
 #include "world/Gear.h"
@@ -240,6 +241,7 @@ void Gameloop_Init(GameloopProgressFn progress, CSprite*, CSprite* sprite) {
     stickers::LevelStart(mission, stage);
     NativeCorpsesLevelStart(g_bInMultiplayerMode);
     beach::LevelStart(mission, stage, g_bInMultiplayerMode);
+    disguise::LevelStart(mission, stage, g_bInMultiplayerMode);
     NativeHealthLevelStart(g_Shell.Get_currentDifficulty(), g_bInMultiplayerMode);
     NativeGrenadesLevelStart(g_Shell.Get_currentDifficulty(), g_bInMultiplayerMode);
     if (g_bInMultiplayerMode) {
@@ -265,6 +267,7 @@ void Gameloop_Init(GameloopProgressFn progress, CSprite*, CSprite* sprite) {
     AnimFileRelocate(g_pLevelEMT, 0);
     g_AnimDB.AddFile((AnimFileFormat_t*)g_pLevelEMT, NULL);
     TLT_CloseFile(g_pLevelEMT);
+    disguise::BorrowGestures();
     progress(NULL, sprite, 0.2f);
     progress(NULL, sprite, 0.2f);
     TLT_Init(mission, stage);
@@ -422,6 +425,7 @@ void Gameloop_Shutdown() {
     BSUtilShutdownScriptingSystem();
     NativeCorpsesReset();
     beach::Reset();
+    disguise::Reset();
     gear::Reset();
     scorch::Reset();
     g_AnimObjFactory.Shutdown();
@@ -494,6 +498,7 @@ void Gameloop_Restart() {
 
     NativeCorpsesReset();
     beach::Reset();
+    disguise::Reset();
     gear::Reset();
     scorch::Reset();
     g_AnimObjFactory.Reset();

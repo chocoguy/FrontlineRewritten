@@ -82,6 +82,8 @@ const CWorldObject::SCompartmentSet& Compartments(const CWorldObject::SCompartme
 void Restore();
 // Each played frame of a level, after its update: the developer switches.
 void Tick(float dt);
+// Seconds of the level played, by which the test switches run.
+float Seconds();
 
 }  // namespace levelstate
 

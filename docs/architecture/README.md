@@ -24,6 +24,7 @@ Phase 0 made these calls before any porting started. Each one records the proble
 | [0018](0018-ray-tracing.md) | Ray tracing | On top of the painted light: gunfire and blasts cast shadows, and water, glass and metal mirror what's there. Rays are traced ahead of the picture, never in its shaders. |
 | [0019](0019-hdr.md) | HDR | Fire, the sun and the moon are drawn brighter than white, and fitted to the screen as it's shown. Everything else is as without it. |
 | [0020](0020-beach-director.md) | D-Day's beach | A director runs the disc's own men across the sand, who falls, the gunners and the landing craft, by one data file. The scripts and the objectives are as they were. |
+| [0021](0021-disguise-director.md) | Playing in disguise | Each soldier of On Track and Repunzel is fooled or knows, on his own. A director answers his script for him, stops him to ask for papers, and has leaders recognise the player. |
 
 ## Repo shape
 
@@ -35,7 +36,7 @@ FrontlineRewritten/
 │                  frontline/ (the hooks between them)
 ├── platform/      the GameCube system libraries' replacements (OS, audio, pads), the saves, and the renderer, on Metal
 ├── apps/          the Mac, iPhone/iPad and Apple TV apps, the headless runner, the installer
-├── content/       Rewritten's own data (level overlays, the color grade, the skies, how loud each stage is, the guns and ammo crates, D-Day's beach, the uniforms' patches and ranks, models of our own, the font, the HUD's pictures, the changed text and the briefings)
+├── content/       Rewritten's own data (level overlays, the color grade, the skies, how loud each stage is, the guns and ammo crates, D-Day's beach, the disguise, the uniforms' patches and ranks, models of our own, the font, the HUD's pictures, the changed text and the briefings)
 ├── tests/         native tests and the disc data check
 ├── tools/         extract_dol.py, smoke.py, codecheck.py, bsdis.py, bpd.py, extract_textures.py, ...
 ├── orig/          your disc (gitignored)

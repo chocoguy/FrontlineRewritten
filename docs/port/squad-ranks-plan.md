@@ -28,7 +28,7 @@ Exceptions:
 - Five ranks; the specialists fold into them.
 - Grenades by rank. GP13's grenade spam stays parked.
 - Losing a leader costs coordination only: nobody retreats or flees because of it.
-- Contractors wear the disc's work clothes; 30% of those in bare-headed work clothes wear civilian clothes instead.
+- Contractors keep the clothes the disc gave them (2026-12-30). Until then 30% of those in bare-headed work clothes wore civilian clothes instead (23 men), and two had lost their officer's caps: 25 on 1_2, 1_3, 1_4, 2_3, 3_1 and 5_1.
 - Service crews in overalls are lower enlisted with their original armament.
 
 ## Handing out ranks
@@ -40,8 +40,9 @@ At level start, in this order (`tools/ranks.py --help` has the full rules):
 3. An area with 3 or more other fighters gets about one NCO per 4.5 of them, spread over its groups.
 4. Other Roamers are grunts; everyone else is a guard.
 
-- **Looks:** a soldier keeps the disc's look if it fits his rank and the stage's branches. Otherwise he gets one from the stage, or one of the whole soldier records the stage borrows from at most 2 others (the `"borrow"` block, 10 stages).
+- **Looks:** every worker's and civilian's look fits a contractor. A soldier keeps the disc's look if it fits his rank and the stage's branches. Otherwise he gets one from the stage, or one of the whole soldier records the stage borrows from at most 2 others (the `"borrow"` block, 9 stages).
 - **At the front** (`"helmets"`: D-Day's two stages, 2026-12-26) every look handed out has a helmet, and NCOs and officers who wear one keep it.
+- **Played in disguise** (`"readable"`: `2_3` and `4_1`, 2026-12-27) headgear shows the rank: helmets for grunts and guards, side caps for NCOs, peaked caps for officers.
 - **Repeatable:** every choice is seeded by stage, soldier and purpose, so restarts give the same soldiers. The tool and the game make the same choices.
 - **By hand:** a stage overlay's `"ranks"` block sets a soldier's rank or the stage's branches.
 

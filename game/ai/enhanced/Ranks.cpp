@@ -379,7 +379,6 @@ struct Soldier {
     const Look* look;
     const Look* newLook;
     bool roamer, keep, keepLook, keepGuns, fixed;
-    bool civvies;  // wears civilian clothes (the rank's "civvies")
     int handRank;
     int rank;
     const char* why;
@@ -409,6 +408,25 @@ bool Animated(int type) {
 }
 int g_numBranches;
 bool g_helmets;  // the stage is in "helmets": only looks with a helmet are handed out
+
+bool g_readable;  // the stage is in "readable": headgear shows the rank
+
+// Whether a man of `rank` may have that on his head there.
+bool HeadFits(int rank, int head) {
+    if (!g_readable) {
+        return true;
+    }
+    switch (rank) {
+    case NATIVE_RANK_GRUNT:
+    case NATIVE_RANK_GUARD:
+        return head == NATIVE_HEAD_HELMET;
+    case NATIVE_RANK_NCO:
+        return head == NATIVE_HEAD_SIDECAP;
+    case NATIVE_RANK_OFFICER:
+        return head == NATIVE_HEAD_OFFICERCAP;
+    }
+    return true;
+}
 
 // A field uniform with a helmet, which any rank but contractor wears there.
 bool HelmetLook(int rank, const Look* look) {
@@ -445,6 +463,9 @@ bool BodyIn(const Look* look, const char (*list)[NATIVE_RANK_NAME], int count) {
 bool Fits(int rank, const Look* look) {
     if (BodyIn(look, g_rules->ranks[rank].avoid, g_rules->ranks[rank].numAvoid)) {
         return false;  // the rank's "avoid" (a leader in an apron)
+    }
+    if (!HeadFits(rank, look->head)) {
+        return false;
     }
     if (HelmetLook(rank, look)) {
         return BranchOk(look);
@@ -663,6 +684,9 @@ void AssignRanks() {
         if (s.handRank != NATIVE_RANK_NONE) {
             s.rank = s.handRank;
             s.why = "set in the overlay";
+            if (s.key[0] == 'c' && numFree > 0 && free[numFree - 1] == i) {
+                numFree--;  // an added man leaves the others' ranks as they were
+            }
         }
     }
     // Groups: category-1 ids, or kSingleGroup + the soldier's place.
@@ -864,22 +888,10 @@ void AssignRanks() {
 
 // --- looks and guns ------------------------------------------------------------------------
 
-// Whether `look` is dress `dress` with headgear `head`, may be handed out here
-// and, with civvies, is on one of the rank's civvies bodies.
-bool LookMatches(const Look* look, int dress, int head, const NativeRankRule* civvies) {
-    if (look->dress != dress || look->head != head || !BranchOk(look) || !look->soldierSkeleton ||
-        BodyIn(look, g_rules->neverHandOut, g_rules->numNeverHandOut)) {
-        return false;
-    }
-    if (civvies == NULL) {
-        return true;
-    }
-    for (int i = 0; i < civvies->numCivviesBodies; i++) {
-        if (strcasecmp(look->body, civvies->civviesBodies[i]) == 0) {
-            return true;
-        }
-    }
-    return false;
+// Whether `look` is dress `dress` with headgear `head` and may be handed out here.
+bool LookMatches(const Look* look, int dress, int head) {
+    return look->dress == dress && look->head == head && BranchOk(look) && look->soldierSkeleton &&
+           !BodyIn(look, g_rules->neverHandOut, g_rules->numNeverHandOut);
 }
 
 bool InBranches(int branch) {
@@ -891,47 +903,30 @@ bool InBranches(int branch) {
     return false;
 }
 
-// A rank with "civvies": a soldier whose disc look fits and is one of its
-// "from" looks wears civilian clothes the rule's share of the time.
-void MarkCivvies(Soldier& s) {
-    s.civvies = false;
-    if (s.rank < 0 || s.rank >= NATIVE_RANK_COUNT || s.keep || s.keepLook || !s.look->soldierSkeleton) {
-        return;
-    }
-    const NativeRankRule& rule = g_rules->ranks[s.rank];
-    bool from = false;
-    for (int i = 0; i < rule.numCivviesFrom && !from; i++) {
-        from = rule.civviesFromDress[i] == s.look->dress && rule.civviesFromHead[i] == s.look->head;
-    }
-    if (rule.numCivviesLooks == 0 || !from || !Fits(s.rank, s.look)) {
-        return;
-    }
-    s.civvies = (float)(Seed(s.key, "civvies") % 100) < rule.civviesShare;
-}
-
 void ChooseLook(Soldier& s) {
     s.newLook = s.look;
-    if (s.keep || s.keepLook || !s.look->soldierSkeleton || (Fits(s.rank, s.look) && !s.civvies)) {
+    if (s.keep || s.keepLook || !s.look->soldierSkeleton || Fits(s.rank, s.look)) {
         return;
     }
     const NativeRankRule& rule = g_rules->ranks[s.rank];
     const unsigned bit = 1u << s.rank;
-    // Civvies try only the civilian looks (else keep the disc's, which fits).
-    const bool helmet = g_helmets && s.rank != NATIVE_RANK_CONTRACTOR && !s.civvies;
-    const int numTiers = s.civvies ? rule.numCivviesLooks : helmet ? 1 : rule.numLooks;
-    const NativeRankRule* civvies = s.civvies ? &rule : NULL;
+    const bool helmet = g_helmets && s.rank != NATIVE_RANK_CONTRACTOR;
+    const int numTiers = helmet ? 1 : rule.numLooks;
     const bool mine = InBranches(s.look->branch);
     const Look* cands[kMaxLooks];
     for (int l = 0; l < numTiers; l++) {
-        const int dress = s.civvies ? rule.civviesDress[l] : helmet ? (int)NATIVE_DRESS_FIELD : rule.lookDress[l];
-        const int head = s.civvies ? rule.civviesHead[l] : helmet ? (int)NATIVE_HEAD_HELMET : rule.lookHead[l];
+        const int dress = helmet ? (int)NATIVE_DRESS_FIELD : rule.lookDress[l];
+        const int head = helmet ? (int)NATIVE_HEAD_HELMET : rule.lookHead[l];
+        if (!HeadFits(s.rank, head)) {
+            continue;
+        }
         // Preferences, as the tool's: his uniform in his branch, his branch,
         // his uniform, any.
         for (int pref = 0; pref < 4; pref++) {
             int count = 0;
             for (int i = 0; i < g_numLooks; i++) {
                 const Look* look = &g_looks[i];
-                if (!(look->ranks & bit) || !LookMatches(look, dress, head, civvies)) {
+                if (!(look->ranks & bit) || !LookMatches(look, dress, head)) {
                     continue;
                 }
                 const bool branch = mine && look->branch == s.look->branch;
@@ -1176,11 +1171,12 @@ extern "C" void NativeApplyRanks(void) {
     }
     // The stage's branches (the overlay may replace them: GatherSoldiers).
     g_numBranches = 0;
-    g_helmets = false;
+    g_helmets = g_readable = false;
     for (int i = 0; i < g_rules->numStages; i++) {
         if (g_rules->stages[i].mission == g_mission && g_rules->stages[i].stage == g_stage) {
             g_numBranches = g_rules->stages[i].numBranches;
             g_helmets = g_rules->stages[i].helmets != 0;
+            g_readable = g_rules->stages[i].readable != 0;
             memcpy(g_branches, g_rules->stages[i].branches, sizeof(g_branches));
         }
     }
@@ -1197,9 +1193,6 @@ extern "C" void NativeApplyRanks(void) {
     ReadLooks(*g_rules);
     GatherSoldiers();
     AssignRanks();
-    for (int i = 0; i < g_numSoldiers; i++) {
-        MarkCivvies(g_soldiers[i]);
-    }
     int counts[NATIVE_RANK_COUNT] = {0, 0, 0, 0, 0};
     int looks = 0, guns = 0;
     for (int i = 0; i < g_numSoldiers; i++) {

@@ -64,8 +64,8 @@ soldiers, `tools/ranks.py check` validates it, and `tools/ranks.py compare` chec
 with `FRONTLINE_RANK_TRACE=1` against it; the rules are in that tool's help. The game reads it each
 time a stage loads (`game/ai/enhanced/Ranks.cpp`). A stage's overlay can set ranks by hand in a
 `"ranks"` block (format in `platform/src/overlay.h`). Its `"borrow"` block lists, per stage, the
-soldier records of other stages it borrows for ranks it has no fitting look for (and civilian
-clothes for contractors); `tools/ranks.py borrow --write` writes it from the rules, and `check`
+soldier records of other stages it borrows for ranks it has no fitting look for;
+`tools/ranks.py borrow --write` writes it from the rules, and `check`
 fails when it's out of date (after a rule or overlay change).
 
 `stickers.json` puts unit patches and rank insignia on uniforms: the pictures (`content/stickers`, drawn
@@ -79,6 +79,11 @@ as 1_1's sergeants and 2_1's Cpl. Barnes have. `tools/stickers.py survey` shows 
 `beach.json` is the men who come from the boats on D-Day (`docs/port/dday-plan.md`): how many, what
 share makes it, how they rush, where they take cover and stay, the bunkers' gunners, and the landing craft. It explains each number itself.
 `tools/beach_survey.py check` looks at the places, and `tools/beach_survey.py` plays the landing.
+
+`disguise.json` is the stages that can be played through in disguise (`docs/port/disguise-plan.md`):
+when those who know the player have lost him, who is left alone while he's fooled, the men who come
+when he's blown, who asks for his papers, who recognizes him and what they say, the men on patrol, and what ends it. It explains each entry itself. `tools/disguise_survey.py check`
+looks at it, and `tools/disguise_survey.py` plays the rules.
 
 `guns.json` is the player's guns (ROADMAP GPM9, ME6), by weapon type: which one each enemy gun gives
 (`enemyGuns`, null for none), the rounds in a dropped one (`rounds`), the most a gun has in reserve (`most`,

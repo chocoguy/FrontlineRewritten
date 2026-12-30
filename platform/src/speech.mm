@@ -117,6 +117,17 @@ bool Build(NSDictionary* lines, NSDictionary* addresses, int mission, int stage,
             [assigned addObject:@(a.lines[k])];
         }
     }
+    // Lines that answer another in any exchange, whether or not it fits here.
+    NSMutableSet* answers = [NSMutableSet set];
+    for (id item in Arr(lines[@"conversations"])) {
+        NSArray* turns = Arr(Obj(item)[@"turns"]);
+        for (NSUInteger k = 1; k < turns.count; k++) {
+            NSArray* a = Arr(turns[k]);
+            if (NSString* said = a.count == 2 ? Str(a[1]) : nil) {
+                [answers addObject:said];
+            }
+        }
+    }
     for (id item in entries) {
         NSDictionary* e = Obj(item);
         NSString* lid = Str(e[@"id"]);
@@ -159,6 +170,7 @@ bool Build(NSDictionary* lines, NSDictionary* addresses, int mission, int stage,
         std::snprintf(line.category, sizeof(line.category), "%s", category.UTF8String);
         line.chef = chef;
         line.assigned = mine ? 1 : 0;
+        line.answer = [answers containsObject:lid] ? 1 : 0;
         line.seconds = [how[@"seconds"] floatValue];
         for (id r in Arr(e[@"ranks"])) {
             for (int k = 0; k < NATIVE_RANK_COUNT; k++) {
@@ -184,6 +196,19 @@ bool Build(NSDictionary* lines, NSDictionary* addresses, int mission, int stage,
                 scriptedHere = true;
             }
             (home ? own : rest).push_back(s);
+        }
+        // Only in voice sets: [stage, bank, category, patch].
+        for (id src in Arr(how[@"pool"])) {
+            NSArray* a = Arr(src);
+            NativeSpeechSource s;
+            if (a.count < 4 || !ParseStage(Str(a[0]), &s.mission, &s.stage)) {
+                continue;
+            }
+            s.bank = [a[1] intValue];
+            s.event = 15;
+            s.category = [a[2] intValue];
+            s.variant = [a[3] intValue];
+            (s.mission == mission && s.stage == stage ? own : rest).push_back(s);
         }
         if ((scriptedHere || line.ranks == 0) && !mine) {
             continue;  // its own script says it here; or nobody may
@@ -256,6 +281,7 @@ bool Build(NSDictionary* lines, NSDictionary* addresses, int mission, int stage,
             t.voiceSets[t.numVoiceSets++] = [b intValue];
         }
     }
+    t.characterBank = [Obj(addresses[@"characterSets"])[@(here)] intValue];
     return true;
 }
 
@@ -289,6 +315,25 @@ extern "C" int NativeLevelSpeech(int mission, int stage, const NativeSpeechAssig
     s_assignments = Assignments(mission, stage);
     *out = s_assignments.empty() ? nullptr : s_assignments.data();
     return (int)s_assignments.size();
+}
+
+extern "C" int NativeSpeechFind(const char* id, NativeSpeechSource* out, float* seconds) {
+    std::memset(out, 0, sizeof(*out));
+    std::string error;
+    @autoreleasepool {
+        static NSDictionary* s_said = Obj(ReadObject(SpeechPath("addresses.json"), error)[@"lines"]);
+        NSDictionary* how = Obj(s_said[@(id)]);
+        NSArray* source = Arr(Arr(how[@"sources"]).firstObject);  // [stage, bank, event, category, variant, ...]
+        if (source.count < 5 || !ParseStage(Str(source[0]), &out->mission, &out->stage)) {
+            return 0;
+        }
+        out->bank = [source[1] intValue];
+        out->event = [source[2] intValue];
+        out->category = [source[3] intValue];
+        out->variant = [source[4] intValue];
+        *seconds = [how[@"seconds"] floatValue];
+    }
+    return 1;
 }
 
 extern "C" const NativeDeathTaunt* NativeSpeechDeathTaunts(int* count) {

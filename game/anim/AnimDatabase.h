@@ -29,7 +29,8 @@ public:
     CAnimDatabase();  // 0x800621D0
     ~CAnimDatabase();  // 0x80062194
     void Init();  // 0x800620CC
-    void AddFile(AnimFileFormat_t* file, CAnimDebugFile* debug);  // 0x80061FC0
+    // (end: where its frames' data ends, if not at their table: AnimBorrow.cpp)
+    void AddFile(AnimFileFormat_t* file, CAnimDebugFile* debug, u8* end = NULL);  // 0x80061FC0
     s32 GetStateCallbackID(unsigned long state, unsigned short objectType);  // 0x80061F04
     void* GetStateInfo(unsigned long state, unsigned short objectType);  // 0x80061E48
     void GetStateAnimList(unsigned long objectType, unsigned long state,

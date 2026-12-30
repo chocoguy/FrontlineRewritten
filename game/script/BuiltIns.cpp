@@ -7,6 +7,7 @@
 #include "script/BuiltIns.h"
 #include "world/Beach.h"
 #include "world/imports/Imports.h"
+#include "ai/enhanced/Disguise.h"
 #include "ai/enhanced/EnhancedAI.h"
 #include "ui/HitMarkers.h"
 #include "weapons/GroundGuns.h"
@@ -1176,25 +1177,7 @@ void BIFunc_IsPlayerDisguised(int** sp, void*) {
     // The original pops twice.
     BIFPop(sp);
     BIFPop(sp);
-    u32* data = (u32*)g_scene.GetPlayer(0)->GetScriptObject()->m_gameObject->GetScriptData();
-    bool disguised = false;
-    if (data[4] != 0 && data[5] != 0) {
-        CWeapon* weapon = g_scene.GetPlayer(0)->GetCurrentWeapon();
-        int type = -1;
-        if (weapon != NULL) {
-            type = weapon->m_weaponType;
-        }
-        bool armed;
-        if (type == 0x25 || type == -1) {
-            armed = false;
-        } else {
-            armed = true;
-        }
-        if (!armed) {
-            disguised = true;
-        }
-    }
-    BIFReturn(sp, disguised);
+    BIFReturn(sp, disguise::Fools(g_pBSObject));
 }
 
 void BIFunc_IsPlayerCrouching(int** sp, void*) {
@@ -1226,7 +1209,8 @@ static inline void PlayAnim(int** sp, CAnimObject* anim, bool locomotion, bool t
     int id = BIFArg(sp, 0);
     void* data = ADDR_TO_PTR(void, BIFArg(sp, 2));
     // Rewritten's mods: a soldier a mod is animating.
-    if (NativeModBlockAnimation(anim, id)) {
+    // Or one who's asking for the player's papers.
+    if (NativeModBlockAnimation(anim, id) || disguise::HoldsBack(anim, id, mode, data, locomotion, translate)) {
         BIFPop(sp);
         return;
     }
@@ -2458,8 +2442,7 @@ void BIFunc_SetObjInfo(int** sp, void* self) {
 
 // Footstep-like noises (0x33) are silent while the player is disguised.
 static inline bool PlayerDisguised() {
-    u32* data = (u32*)g_scene.GetPlayer(0)->GetScriptObject()->m_gameObject->GetScriptData();
-    return data[4] != 0 && data[5] != 0;
+    return disguise::Quiet();
 }
 
 static inline float ClampVolume(float volume) {
@@ -2961,7 +2944,8 @@ void BIFunc_PlaySound(int** sp, void* self) {
     int sound = BIFArg(sp, 0);
     CVector3 offset(0.0f, 0.0f, 0.0f);
     // (Rewritten's D-Day: the many men on the beach don't all shout.)
-    if (sound != -1 && beach::MayPlay(sound)) {
+    // (And On Track's alarm waits till the disguise is blown.)
+    if (sound != -1 && beach::MayPlay(sound) && disguise::MayPlay(sound)) {
         handle = PlaySoundFromTriggerOrObject(g_pBSObject->m_trigger, g_pBSObject, self, sound, BIFArg(sp, 1), offset);
     }
     BIFPop(sp);
@@ -3036,7 +3020,7 @@ void BIFunc_AEMSEvent(int** sp, void* self) {
     // the director quiet for a while.
     if (mode == 0 || mode == 1) {
         if (soldier != NULL && data[0] == 15) {
-            int donor = NativeSpeechShoutRoute(g_pBSObject);
+            int donor = NativeSpeechShoutRoute(g_pBSObject, data[2]);
             if (donor >= 0) {
                 frontline::imports::RouteNextSound(donor);
             }
@@ -5622,7 +5606,8 @@ bool DoTargetSearch(BSObject* obj, int mode, int, int, int* data, int* delay) {
         break;
     }
     }
-    if (found == NULL) {
+    // Rewritten: a soldier the player's disguise fools hasn't found him.
+    if (found == NULL || disguise::Fools(obj, found)) {
         return false;
     }
     *delay = (int)MathFunRandomI64(1, 9) * obj->m_trigger->m_data->field_0x79;

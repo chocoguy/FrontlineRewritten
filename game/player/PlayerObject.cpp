@@ -56,6 +56,7 @@
 #include "core/GameConfig.h"
 #include "player/RegenHealth.h"
 #include "ai/ShotTrace.h"
+#include "ai/enhanced/Disguise.h"
 #include "ai/enhanced/EnhancedAI.h"
 #include "ui/HitMarkers.h"
 #include "weapons/IronSights.h"
@@ -532,6 +533,7 @@ void CPlayerObject::StartGrenadeCook() {
 // Fires the weapon in hand with `power` (grenades: thrown harder the longer
 // the button was held) and kicks the view.
 void CPlayerObject::FireMyWeapon(float power) {
+    disguise::Fired();
     CPlayerWeaponObject* current;
     if (m_onMG) {
         current = NULL;

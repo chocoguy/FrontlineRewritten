@@ -85,18 +85,6 @@ typedef struct {
     int guns;     // NATIVE_GUNS_*
     int primary;  // a weapon type (-1 none)
     int grenade;  // carries one
-    // "civvies": this share (percent) of the rank's soldiers whose disc look
-    // fits and is one of the "from" looks wear one of these civilian looks
-    // instead (on one of the bodies), if the stage has one.
-    float civviesShare;
-    int numCivviesFrom;
-    int civviesFromDress[4];
-    int civviesFromHead[4];
-    int numCivviesLooks;
-    int civviesDress[4];
-    int civviesHead[4];
-    int numCivviesBodies;
-    char civviesBodies[8][NATIVE_RANK_NAME];  // body stems, lower case
     int numAvoid;
     char avoid[4][NATIVE_RANK_NAME];  // bodies (stems, lower case) whose looks never fit the rank
     // "ai": how the squad brain treats the rank (ranks.json "aiNote").
@@ -122,6 +110,7 @@ typedef struct {
     int numBranches;
     int branches[4];  // NATIVE_BRANCH_*, the first is the stage's main one
     int helmets;      // "helmets": a new look here always has a helmet, and one fits any rank but contractor
+    int readable;     // "readable": headgear shows the rank (helmet, side cap, peaked cap)
 } NativeRankStage;
 
 typedef struct {

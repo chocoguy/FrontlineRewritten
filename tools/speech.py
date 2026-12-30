@@ -7,7 +7,10 @@
                                           build/speech/raw/<stage>.jsonl exists
         [--list]                          prints every subtitled line
     tools/speech.py check                 validates content/speech/lines.json against the
-                                          catalog (sources exist, subtitles match, tags known);
+                                          catalog (sources exist, subtitles match, tags known),
+                                          and the soldiers' own lines in the stages' overlays
+                                          ("speech" in content/levels/<stage>.json: the soldier
+                                          and the lines exist, an answer has its partner near);
                                           exit 1 on a problem
         [--lines FILE]
     tools/speech.py addresses             writes content/speech/addresses.json from the catalog:
@@ -44,6 +47,7 @@ import argparse
 import collections
 import hashlib
 import json
+import math
 import os
 import struct
 import subprocess
@@ -401,7 +405,8 @@ def addresses_doc(doc, catalog):
     source with how it is said (stage, bank, event, category, variant, and 1 if a script
     of that stage already says it there), and for a line only voice sets have, where it is
     drawn from ("pool": stage, bank, event 15's category, patch); and per stage the
-    Load banks with a full voice set (event 15, variant 1 draws each category's main range)."""
+    Load banks with a full voice set (event 15, variant 1 draws each category's main range)
+    and the one with a character's own shouts (variants 11 on: a cook's, Sturmgeist's)."""
     out = {}
     for e in doc.get("lines", []):
         c = catalog.get(e.get("id"))
@@ -424,7 +429,25 @@ def addresses_doc(doc, catalog):
             sets[stage].add(int(bank))
     return {"format": "frontline-speech-addresses", "version": 1,
             "note": "written by tools/speech.py addresses from build/speech/catalog.json; don't edit",
-            "lines": out, "voiceSets": {st: sorted(b) for st, b in sorted(sets.items())}}
+            "lines": out, "voiceSets": {st: sorted(b) for st, b in sorted(sets.items())},
+            "characterSets": character_sets()}
+
+
+CHARACTER_VARIANT = 11  # sdk/frontline/speech.h's NATIVE_SPEECH_CHARACTER_VARIANT
+
+
+def character_sets():
+    """{stage: Load bank} of the stages with a character's own shouts: event 15's variants
+    from CHARACTER_VARIANT on, which only his bank has samples for (at most one a stage)."""
+    out = {}
+    for path in sorted(RAW.glob("*.jsonl")):
+        banks = {p["bank"] for p in read_raw(path.stem)
+                 if p["event"] == 15 and p["variant"] >= CHARACTER_VARIANT and p["result"] >= 0}
+        if len(banks) > 1:
+            raise SystemExit(f"{path.stem}: Load banks {sorted(banks)} all have a character's shouts")
+        if banks:
+            out[path.stem] = banks.pop()
+    return out
 
 
 def read_catalog():
@@ -439,6 +462,64 @@ def cmd_addresses(args):
     text = json.dumps(addresses_doc(doc, read_catalog()), indent=1, sort_keys=True) + "\n"
     ADDRESSES.write_text(text)
     print(f"wrote {ADDRESSES.relative_to(ROOT)} ({len(text) // 1024} KB)")
+
+
+# game/ai/enhanced/SpeechDirector.cpp's kAssignedBanks and kChatNear, sdk/frontline/speech.h's
+# NATIVE_SPEECH_MAX_ASSIGNED.
+OWN_BANKS, CHAT_NEAR, MAX_OWN = 8, 6.0, 16
+
+
+def check_own_lines(doc, lines, catalog):
+    """(problems, notes, soldiers) of the overlays' "speech" blocks."""
+    problems, notes, soldiers = [], [], 0
+    for path in sorted((ROOT / "content/levels").glob("[1-6]_[1-4].json")):
+        entries = json.loads(path.read_text()).get("speech", {}).get("records", [])
+        if not entries:
+            continue
+        stage = path.stem
+        records = {r["index"]: r for r in B.load(DISC, stage).records}
+        banks, men = set(), []
+        for e in entries:
+            soldiers += 1
+            clone = "clone" in e
+            who = f"{stage}: {'clone' if clone else 'record'} {e.get('clone' if clone else 'record')}"
+            said = e.get("lines", [])
+            if len(said) > MAX_OWN:
+                problems.append(f"{who}: {len(said)} lines, and the game reads {MAX_OWN}")
+            if not clone:
+                r = records.get(e.get("record"))
+                if r is None or f"{r['classCRC']:08X}" != e.get("class") or math.dist(r["position"], e["at"]) > 0.1:
+                    problems.append(f"{who}: no such soldier there")
+            men.append((who, e["at"], said))
+            for lid in said:
+                c = catalog.get(lid)
+                if lid not in lines or c is None:
+                    problems.append(f"{who}: {lid} isn't a tagged line")
+                    continue
+                if any(s["stage"] == stage and s["scripted"] for s in c["sources"]):
+                    notes.append(f"{who}: {lid} is said by the stage's own scripts too")
+                if not any(s["stage"] == stage for s in c["sources"]):
+                    s = next((s for s in c["sources"] if s["says"]), c["sources"][0])
+                    banks.add((s["stage"], s["bank"]))
+        if len(banks) > OWN_BANKS:
+            problems.append(f"{stage}: its soldiers' own lines are in {len(banks)} other banks, and the game loads "
+                            f"{OWN_BANKS}")
+        for who, at, said in men:
+            for lid in said:
+                if lines.get(lid, {}).get("category") != "reply":
+                    continue
+                for conv in doc.get("conversations", []):
+                    parts = collections.defaultdict(set)
+                    for slot, turn in conv["turns"]:
+                        parts[slot].add(turn)
+                    mine = [k for k in parts if lid in parts[k] and parts[k] <= set(said)]
+                    if mine and all(any(o != who and parts[k] <= set(theirs) and math.dist(at, there) < CHAT_NEAR
+                                        for o, there, theirs in men) for k in parts if k != mine[0]):
+                        break
+                else:
+                    notes.append(f"{who}: {lid} answers someone, and nobody within {CHAT_NEAR:.0f} m has the rest of "
+                                 "an exchange with it")
+    return problems, notes, soldiers
 
 
 def cmd_check(args):
@@ -544,6 +625,9 @@ def cmd_check(args):
                 bad(f"deathTaunts: {lid} is longer than the 3 s the player takes to die")
             elif own and lid in catalog and not catalog[lid]["text"]:
                 bad(f"deathTaunts: {lid} has no subtitle on the disc for phrase {n}'s text to replace")
+    own_problems, own_notes, own_soldiers = check_own_lines(doc, lines, catalog)
+    problems += own_problems
+    notes += own_notes
     pools = {f"{s['stage']}:{s['bank']}" for c in catalog.values() for s in c["sources"] if s["pool"]}
     for v in doc.get("voiceSets", []):
         if v.get("source") not in pools:
@@ -557,7 +641,8 @@ def cmd_check(args):
     tagged = sum(1 for e in lines.values() if e.get("voice"))
     print(f"{args.lines.relative_to(ROOT) if args.lines.is_relative_to(ROOT) else args.lines}: {len(lines)} lines "
           f"({usable} usable), {len(doc.get('conversations', []))} conversations, "
-          f"{len(doc.get('voiceSets', []))} voice sets, {len(voices)} voices ({tagged} lines voice-tagged)")
+          f"{len(doc.get('voiceSets', []))} voice sets, {len(voices)} voices ({tagged} lines voice-tagged), "
+          f"{own_soldiers} soldiers with lines of their own")
     try:
         stale = json.loads(ADDRESSES.read_text()) != addresses_doc(doc, catalog)
     except (OSError, ValueError):

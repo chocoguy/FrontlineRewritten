@@ -5,6 +5,7 @@
 // global AI services: game time, line-of-sight and collision lines against
 // the world and mechanics, cover points and waypoints in the level's BSP
 // leaves, the A* path nodes, the spline paths and sound propagation.
+#include "ai/enhanced/Disguise.h"
 #include "ai/AIFilter.h"
 #include "ai/enhanced/EnhancedAI.h"
 #include "frontline/mods.h"
@@ -250,8 +251,10 @@ static inline void SwapWord(void* p) {
 // Builds the spline paths from the level's poly paths (`base` is the file
 // the point offsets are relative to).
 void CAIFilterGlobal::CreateSplinePathManager(void* base, BPDPolyPath* paths, int count) {
-    if (count != 0) {
-        m_splinePaths = new CAISplinePathManager(count);
+    // Rewritten: and the patrols the disguise's stages add.
+    const int patrols = disguise::NumPatrols();
+    if (count + patrols != 0) {
+        m_splinePaths = new CAISplinePathManager(count + patrols);
         m_splinePaths->AllocateGenerateBuffers();
         for (int i = 0; i < count; i++, paths++) {
             paths->m_points = (_aifilter_simple_v3*)((u8*)paths->m_points + (u32)PTR_TO_ADDR(base));
@@ -263,6 +266,12 @@ void CAIFilterGlobal::CreateSplinePathManager(void* base, BPDPolyPath* paths, in
                 SwapWord(&pt->z);
             }
             m_splinePaths->GenerateSplinePath(i, paths->m_id, paths->m_numPoints, paths->m_points);
+        }
+        for (int i = 0; i < patrols; i++) {
+            const float (*points)[3];
+            int numPoints;
+            const int id = disguise::PatrolPath(i, &points, &numPoints);
+            m_splinePaths->GenerateSplinePath(count + i, id, numPoints, (const _aifilter_simple_v3*)points);
         }
         m_splinePaths->FreeGenerateBuffers();
     }

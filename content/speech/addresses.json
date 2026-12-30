@@ -1,4 +1,11 @@
 {
+ "characterSets": {
+  "1_2": 2,
+  "2_3": 3,
+  "4_1": 5,
+  "5_1": 3,
+  "5_4": 3
+ },
  "format": "frontline-speech-addresses",
  "lines": {
   "1_1:0:18": {

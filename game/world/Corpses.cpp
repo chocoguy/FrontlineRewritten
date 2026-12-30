@@ -13,6 +13,7 @@
 #include <string.h>
 
 #include "anim/AnimObjectFactory.h"
+#include "core/LevelState.h"
 #include "ai/AIFilter.h"
 #include "ai/AIObject.h"
 #include "ai/SoldierObject.h"
@@ -184,7 +185,6 @@ void NativeCorpsesUpdate(float dt) {
     static bool s_read;
     static float s_at[32];
     static int s_count, s_next;
-    static float s_time;
     if (!s_read) {
         s_read = true;
         for (const char* text = getenv("FRONTLINE_KILL_ENEMIES"); text != NULL && s_count < 32;) {
@@ -193,8 +193,7 @@ void NativeCorpsesUpdate(float dt) {
             text = text != NULL ? text + 1 : NULL;
         }
     }
-    s_time += dt / 60.0f;
-    if (s_next < s_count && s_time >= s_at[s_next]) {
+    if (s_next < s_count && levelstate::Seconds() >= s_at[s_next]) {
         s_next++;
         KillEnemies();
     }

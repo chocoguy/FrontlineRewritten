@@ -2,6 +2,7 @@
 // effects positioned around the listener, the ambient track, speech
 // banks), the PATH music track, sound streams, volumes, and the subtitles
 // and face animations carried in sound user data.
+#include "ai/enhanced/Disguise.h"
 #include "audio/Sound.h"
 
 #include "ai/enhanced/EnhancedAI.h"
@@ -509,6 +510,9 @@ void PlayReloadSound(long sound, CAnimObject* obj) {
 }
 
 void PlayAnimTriggeredSound(long sound, CAnimObject* obj) {
+    if (disguise::Silent(obj)) {
+        return;
+    }
     CVector3 pos;
     obj->GetPosition(pos);
     CSoundTable::SSoundParms parms;

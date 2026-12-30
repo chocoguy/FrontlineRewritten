@@ -18,6 +18,8 @@
     "0x1EC": {"text": "0317 hrs September 24, 1944", "note": "the stamp of 5_1"},
     "0x1ED": {"text": "0347 hrs September 24, 1944", "note": "the stamp of 5_2"},
     "0x1EE": {"text": "0459 hrs September 24, 1944", "note": "the stamp of 5_3"},
-    "0x1EF": {"text": "0630 hrs September 24, 1944", "note": "the stamp of 5_4"}
+    "0x1EF": {"text": "0630 hrs September 24, 1944", "note": "the stamp of 5_4"},
+    "0x289": {"text": "HQ: Show your ID papers to the guard outside the station's double doors and your way will be cleared.", "note": "4_1's hint: an enlisted guard checks them now, not an officer (GP17)"},
+    "900": {"text": "Your Disguise Works Again", "note": "new: those who knew have lost him or are dead, and the papers are out (GP17)"}
   }
 }

@@ -1,6 +1,7 @@
 // CSoldierObject: the soldier characters (see Soldier_object.h).
 #include "ai/SoldierObject.h"
 #include "ai/ShotTrace.h"
+#include "ai/enhanced/Disguise.h"
 #include "ai/enhanced/EnhancedAI.h"
 #include "world/Beach.h"
 #include "world/Corpses.h"
@@ -595,6 +596,7 @@ void CSoldierObject::HandleBulletCollision(CBullet* bullet, const CCollision& cl
             event->m_damage = 0.5f * event->m_damage;
         }
     }
+    disguise::Hit(this, bullet->GetFiredBy());
     // Rewritten's Unfair AI: enemy soldiers take a third.
     if (NativeAIOn()) {
         event->m_damage = NativeAIDamageTaken(this, event->m_damage);

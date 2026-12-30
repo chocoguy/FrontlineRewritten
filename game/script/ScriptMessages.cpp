@@ -4,6 +4,7 @@
 #include "script/ScriptMachine.h"
 #include "script/ScriptTypes.h"
 #include "script/ScriptUtil.h"
+#include "ai/enhanced/Disguise.h"
 
 #define BSMSG_QUEUE_SIZE 0x400
 #define BSMSG_NUM_MESSAGES 0x2D9
@@ -129,6 +130,11 @@ int BSSendMessage(unsigned short message, BSObject* sender, TriggerObject_struct
         trigger = sender->m_trigger;
     }
 
+    // Rewritten: in disguise, being blown is only the sender's to know.
+    if (disguise::Intercepts(message, sender)) {
+        return 0;
+    }
+    bool heard = false;
     for (BSMessageRegistration_struct* r = g_MessageRegistrationArray[message]; r != NULL;
          r = r->m_next) {
         if (r->m_flags & BSMSGREG_REPLACED) {
@@ -206,7 +212,8 @@ int BSSendMessage(unsigned short message, BSObject* sender, TriggerObject_struct
             break;
         }
 
-        if (match) {
+        if (match && !disguise::Withholds(message, obj, trigger)) {
+            heard = true;
             int next = NextQueueIndex(g_MessageQueueTail);
             if (g_MessageQueueHead != next) {
                 BSQueuedMessage_struct* q = &g_MessageQueue[g_MessageQueueTail];
@@ -222,6 +229,9 @@ int BSSendMessage(unsigned short message, BSObject* sender, TriggerObject_struct
                 g_MessageQueueTail = next;
             }
         }
+    }
+    if (!heard) {
+        disguise::NobodyHeard(message, sender);
     }
     return 0;
 }

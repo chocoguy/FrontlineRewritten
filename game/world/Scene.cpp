@@ -2,6 +2,7 @@
 // drawing.
 #include "world/Scene.h"
 #include "ai/enhanced/EnhancedAI.h"
+#include "ai/enhanced/Disguise.h"
 #include "world/Beach.h"
 #include "world/Corpses.h"
 #include "world/Gear.h"
@@ -657,6 +658,7 @@ void CScene::Advance(float dt) {
         NativeCorpsesUpdate(dt);
     }
     beach::Update(dt);
+    disguise::Update(dt);
     gear::Update(dt);
     for (node = m_pFirst; node != NULL; node = View(node)->m_next) {
         node->CommitAI();

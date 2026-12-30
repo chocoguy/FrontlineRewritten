@@ -1,0 +1,64 @@
+{
+  "format": "frontline-disguise",
+  "version": 1,
+  "about": [
+    "The stages that can be played through in disguise (ROADMAP GP17, docs/port/disguise-plan.md). Each soldier is fooled or knows; the code is game/ai/enhanced/Disguise.cpp.",
+    "A number can be a list of four: for easy, medium, hard and unfair.",
+    "forget: seconds without a sight of the player before those who know him have lost him. The papers work again then, on everyone else.",
+    "sight: how far off, in meters, characters who never look out for him themselves (cooks, the man at the microphone) see what he's up to.",
+    "near: and how near a fight wakes one who isn't looking.",
+    "shot: how near a man must be to notice a shot he doesn't see, silenced or not.",
+    "sleepers: scripts (how the name starts) that attack when a trigger says the player is near, disguise or not. They're left alone until they know.",
+    "alarm: a sound that scripts (how the name starts) play from the start, and now only while the disguise is blown.",
+    "reinforcements: men called once the disguise is blown while the player is in area (x and y, from and to). trigger is a record in their spawn group, which calls them.",
+    "endsAt: the message that ends the disguise for good.",
+    "patrols: soldiers the stage's overlay adds (clone, by their order there), who walk up and down points; group is the spawn group that makes them.",
+    "gestures: animations a stage lacks and another has (from its disc file), for the men who ask for the papers.",
+    "questions: enlisted men ask for the papers (Questions.cpp). reach: how close, in meters, the player must pass in a man's sight. side: how far to either side of him, in degrees, he notices that (more than the soldiers see an enemy). share: how many of them ask at all, 0 to 1, by rank. wait: seconds he gives him to show them; again: and once more, after he insists. gone: past this many meters he insists at once. rest: seconds between two men's questions. lines: what they say, by the speech catalog's ids (tools/speech.py catalog --list); one is picked.",
+    "leaders: an NCO or officer needs no papers: he makes a remark, studies the player and knows him. reach and side: as for the questions. study: for how many seconds he must have him in sight. gone: further off than that, in meters, he doesn't. A second out of his sight and he gives up. rest: seconds before he starts again. lines: remark, and recognize when he knows."
+  ],
+  "forget": [15, 20, 25, 30],
+  "sight": 20,
+  "near": 8,
+  "shot": 3,
+  "questions": {
+    "reach": [4, 4.5, 5, 5.5], "side": 75, "gone": 8,
+    "wait": [10, 8, 6, 5], "again": [8, 6, 4, 3], "rest": [20, 15, 12, 8],
+    "share": {"grunt": [0.5, 0.6, 0.75, 0.9], "guard": [0.8, 0.9, 1, 1]},
+    "lines": {
+      "ask": ["4_1:0:17", "4_1:0:19"],
+      "insist": ["4_1:0:18", "4_1:0:10"],
+      "accept": ["4_1:0:13", "4_1:0:12"],
+      "refuse": ["4_1:0:26", "2_3:0:41"]
+    }
+  },
+  "leaders": {
+    "reach": [5, 6, 6, 6], "side": 60, "gone": 15, "rest": [8, 5, 4, 3],
+    "study": [6, 4, 3, 2],
+    "lines": {
+      "remark": ["4_1:0:14", "2_3:0:62"],
+      "recognize": ["4_1:0:26", "2_3:0:40", "2_3:0:41"]
+    }
+  },
+  "sleepers": ["Cook2", "DeskWorker", "LeaningTableNazi", "Soldier_BunkBed", "MicroPhoneGuy"],
+  "stages": {
+    "4_1": {
+      "patrols": [
+        {"clone": 0, "group": 36, "points": [[14.2, 2.2, -6.6], [17, 2.2, -6.6], [20.6, 2.2, -6.6]], "note": "the station hall: an NCO paces across it; go behind him"},
+        {"clone": 1, "group": 36, "points": [[14, -22.8, -8.6], [16.6, -22.6, -8.6], [19, -22, -8.6], [21.6, -21.8, -8.6]], "note": "below the stairs to the controls: a man who asks"}
+      ],
+      "alarm": {"scripts": "Control_Panel_", "sound": 57, "note": "the station's two control panels rang from the start"},
+      "reinforcements": {"trigger": 651, "men": [196, 197, 243, 244], "area": [[-30, 24], [62, 75]],
+                         "note": "the square: the four the officer in his underwear used to bring"}
+    },
+    "2_3": {
+      "patrols": [
+        {"clone": 0, "group": 8, "points": [[102, 36.5, 3.0], [105, 36.5, 3.0], [108, 36.5, 3.0], [111.7, 35.2, 3.0]], "note": "the hall before the dining room: an NCO paces across it; go behind him"},
+        {"clone": 1, "group": 8, "points": [[91.5, 23.5, 3.0], [90.9, 18.6, 3.0], [88.5, 15.7, 3.0]], "note": "the kitchen's far room: a man who asks"}
+      ],
+      "gestures": {"from": "4_1", "states": [6291, 6292, 6293, 6294, 6295, 6296, 6297, 6298, 6299, 6300, 6301, 6302, 6303, 6304, 6305, 6306, 6307, 6308, 6309, 6310, 6311, 6312, 6313, 6314, 6315, 6316, 6317, 6318, 6319, 6320, 6321, 6322, 6323, 6324]},
+      "endsAt": 9,
+      "note": "Gerritt is found: from there it's the fight it was"
+    }
+  }
+}
