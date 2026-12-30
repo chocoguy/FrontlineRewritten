@@ -52,4 +52,4 @@ The game's sound ran on GameCube code. EA's event system (AEMS) picked the sound
 
 - **5.1 on real speakers** hasn't been heard: checked by recording only.
 - **Multiplayer** hasn't been tested with any of it.
-- **iOS and tvOS** share this code but haven't been built since.
+- **iPhone, iPad and Apple TV** share this code and play since 2026-12-30 ([0026](0026-iphone-and-apple-tv.md)). Surround on an Apple TV hasn't been reported on.

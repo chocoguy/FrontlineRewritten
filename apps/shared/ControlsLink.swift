@@ -2,13 +2,19 @@ import Foundation
 import GameController
 
 /// The controls screen in the game (game/ui/ControlsScreen.cpp): hands it the
-/// keyboard's and the controller's bindings, and does what it asks. They're the
-/// Settings window's (`Bindings`, `PadBindings`), so a change in one shows in the
-/// other.
+/// controller's bindings (`PadBindings`) and, on the Mac, the keyboard's (`Bindings`),
+/// and does what it asks. They're those of the Mac's Settings window and of the
+/// setup screen's Controller Buttons, so a change in one shows in the other.
+///
+/// On iPhone, iPad and Apple TV the screen always has the controller's rows: with
+/// none connected, a controller's as they come, which can't be changed. (Without any
+/// rows the disc's own controller screens would come up, and their layouts.)
 @MainActor
 final class ControlsLink {
     private let controllers: Controllers
+    #if os(macOS)
     private let editor = BindingsEditor()
+    #endif
     private struct Row: Equatable {
         let name: String
         var bound: [String]
@@ -21,8 +27,10 @@ final class ControlsLink {
         self.controllers = controllers
     }
 
+    #if os(macOS)
     /// Whether the keyboard and mouse are setting a control, and no input.
     var takesKeys: Bool { waiting && editor.capturing != nil }
+    #endif
 
     /// Call once a refresh.
     func update() {
@@ -30,8 +38,7 @@ final class ControlsLink {
         guard sent.isEmpty || !FrontlineIsPlaying() else {
             return
         }
-        send(FrontlineDeviceKeyboard, keyboardRows())
-        send(FrontlineDeviceController, controllerRows())
+        sendRows()
         FrontlineSetMouseInverted(UserDefaults.standard.bool(forKey: Settings.invertMouse))
         while true {
             let request = FrontlineTakeControlRequest()
@@ -40,10 +47,19 @@ final class ControlsLink {
             }
             handle(request)
         }
+        #if os(macOS)
         // A key was taken, or Esc pressed.
         if waiting && editor.capturing == nil && controllers.capture == nil {
             done(editor.note)
         }
+        #endif
+    }
+
+    private func sendRows() {
+        #if os(macOS)
+        send(FrontlineDeviceKeyboard, keyboardRows())
+        #endif
+        send(FrontlineDeviceController, controllerRows())
     }
 
     private func send(_ device: Int, _ rows: [Row]) {
@@ -58,10 +74,12 @@ final class ControlsLink {
         FrontlineEndControls(Int32(device))
     }
 
+    #if os(macOS)
     private func keyboardRows() -> [Row] {
         let bindings = Bindings.load()
         return Bindings.actions.map { Row(name: $0.name, bound: (bindings[$0.id] ?? []).map(\.name)) }
     }
+    #endif
 
     /// The controller used last.
     private var gamepad: (kind: String, pad: GCExtendedGamepad)? {
@@ -75,7 +93,13 @@ final class ControlsLink {
 
     private func controllerRows() -> [Row] {
         guard let (kind, pad) = gamepad else {
+            #if os(macOS)
             return []
+            #else
+            return PadBindings.controls.map { control in
+                Row(name: control.name, bound: PadBindings.Profile().inputs(for: control).map(\.name))
+            }
+            #endif
         }
         let profile = PadBindings.profile(for: kind)
         return PadBindings.controls.map { control in
@@ -92,14 +116,17 @@ final class ControlsLink {
 
     private func handle(_ request: FrontlineControlRequest) {
         let row = Int(request.row), slot = Int(request.slot)
-        let keyboard = request.device == Int32(FrontlineDeviceKeyboard)
+        #if os(macOS)
+        if request.device == Int32(FrontlineDeviceKeyboard) && handleKeyboard(request) {
+            return
+        }
+        #endif
         switch Int(request.kind) {
         case FrontlineControlAsk:
             stop()
-            if keyboard, Bindings.actions.indices.contains(row) {
-                waiting = true
-                editor.begin(Bindings.actions[row].id, slot)
-            } else if !keyboard, PadBindings.controls.indices.contains(row) {
+            if gamepad == nil {
+                FrontlineControlDone(Self.noGamepad)
+            } else if PadBindings.controls.indices.contains(row) {
                 waiting = true
                 controllers.capture = { [weak self] controller, input in
                     self?.bind(controller, input, to: PadBindings.controls[row], slot)
@@ -111,25 +138,55 @@ final class ControlsLink {
             stop()
             done(nil)
         case FrontlineControlClear:
-            if keyboard, Bindings.actions.indices.contains(row) {
-                editor.clear(Bindings.actions[row].id, slot)
-            } else if !keyboard, PadBindings.controls.indices.contains(row), let kind = gamepad?.kind {
+            guard let kind = gamepad?.kind else {
+                FrontlineControlDone(Self.noGamepad)
+                break
+            }
+            if PadBindings.controls.indices.contains(row) {
                 var profile = PadBindings.profile(for: kind)
                 profile.clear(PadBindings.controls[row], slot: slot)
                 PadBindings.save(profile, for: kind)
             }
         case FrontlineControlReset:
-            if keyboard {
-                editor.reset()
-            } else if let kind = gamepad?.kind {
-                PadBindings.save(PadBindings.Profile(), for: kind)
+            guard let kind = gamepad?.kind else {
+                FrontlineControlDone(Self.noGamepad)
+                break
             }
+            PadBindings.save(PadBindings.Profile(), for: kind)
         case FrontlineControlInvertMouse:
             UserDefaults.standard.set(request.on, forKey: Settings.invertMouse)
         default:
             break
         }
     }
+
+    private static let noGamepad = "Connect a controller to change its buttons."
+
+    #if os(macOS)
+    /// What's asked of the keyboard's rows; false for what isn't about a row.
+    private func handleKeyboard(_ request: FrontlineControlRequest) -> Bool {
+        let row = Int(request.row), slot = Int(request.slot)
+        switch Int(request.kind) {
+        case FrontlineControlAsk:
+            stop()
+            if Bindings.actions.indices.contains(row) {
+                waiting = true
+                editor.begin(Bindings.actions[row].id, slot)
+            } else {
+                FrontlineControlDone("")
+            }
+        case FrontlineControlClear:
+            if Bindings.actions.indices.contains(row) {
+                editor.clear(Bindings.actions[row].id, slot)
+            }
+        case FrontlineControlReset:
+            editor.reset()
+        default:
+            return false
+        }
+        return true
+    }
+    #endif
 
     private func bind(_ controller: GCController, _ input: PadBindings.Input, to control: PadBindings.Control,
                       _ slot: Int) {
@@ -143,7 +200,9 @@ final class ControlsLink {
     }
 
     private func stop() {
+        #if os(macOS)
         editor.cancel()
+        #endif
         controllers.capture = nil
         waiting = false
     }
@@ -151,8 +210,7 @@ final class ControlsLink {
     private func done(_ note: String?) {
         waiting = false
         // (What changed first, so the screen shows it with the note.)
-        send(FrontlineDeviceKeyboard, keyboardRows())
-        send(FrontlineDeviceController, controllerRows())
+        sendRows()
         FrontlineControlDone(note ?? "")
     }
 }

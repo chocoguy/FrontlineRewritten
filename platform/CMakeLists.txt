@@ -47,6 +47,7 @@ add_library(frontline_platform STATIC
     src/ranks.mm
     src/render/ahead.mm
     src/render/color_grade.cpp
+    src/render/commit.mm
     src/render/content_key.cpp
     src/render/display.mm
     src/render/effect_looks.cpp
@@ -156,6 +157,7 @@ set_source_files_properties(
     src/photo.mm
     src/ranks.mm
     src/render/ahead.mm
+    src/render/commit.mm
     src/render/display.mm
     src/render/effects.mm
     src/render/effect_sheets.mm
@@ -223,7 +225,12 @@ target_link_libraries(frontline_platform PUBLIC
     "-framework AudioToolbox" "-framework CoreAudio" "-framework Metal" "-framework QuartzCore" "-framework Foundation"
     "-framework CoreGraphics" "-framework CoreText" "-framework ImageIO"
     # (the HD textures' upscaler: the model, and Apple's texture encoder)
-    "-framework MetalPerformanceShaders" "-framework MetalPerformanceShadersGraph" "-late")
+    "-framework MetalPerformanceShaders" "-late")
+# (which the tvOS simulator doesn't have: upscale/span.mm)
+string(TOLOWER "${CMAKE_OSX_SYSROOT}" _sdk)
+if(NOT _sdk MATCHES "appletvsimulator")
+    target_link_libraries(frontline_platform PUBLIC "-framework MetalPerformanceShadersGraph")
+endif()
 
 # iOS and tvOS play through the shared audio session.
 if(FRONTLINE_UIKIT)

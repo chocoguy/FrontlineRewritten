@@ -1,6 +1,7 @@
 // The sound's clock on the game's side: 100 times a second an interrupt gives
 // EA's sound library its tick (AEMS, volumes, streams), whatever the output
-// does. Late ones arrive together, so its time keeps up with the world's.
+// does. Late ones arrive together, so its time keeps up with the world's, but for
+// when the program was suspended.
 
 #include <mach/mach_time.h>
 #include <pthread.h>
@@ -25,9 +26,11 @@ void* ClockThread(void*) {
     pthread_setname_np("frontline sound clock");
     mach_timebase_info_data_t tb;
     mach_timebase_info(&tb);
-    const uint64_t start = mach_absolute_time();
+    uint64_t start = mach_absolute_time();
     for (uint64_t n = 1;; n++) {
-        mach_wait_until(start + n * (1000000000ull / frontline::sound::kTicksPerSecond) * tb.denom / tb.numer);
+        const uint64_t due = start + n * (1000000000ull / frontline::sound::kTicksPerSecond) * tb.denom / tb.numer;
+        mach_wait_until(due);
+        start += frontline::os::SuspendedFor(due);
         frontline::os::RaiseInterrupt(TickInterrupt, nullptr);
     }
     return nullptr;

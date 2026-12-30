@@ -88,7 +88,7 @@ The goal was to drop the old gamecube based menu. Decided 2026-12-24: the old 4:
 - FRM1: New logo ✅
 - FRM2: New box art for promo
 - FRM3: Hype video for promo
-- ✅ FRM4: HD Asset upscaling will be done at the user level, otherwise normal assets apply. (Done on the Mac: the launcher upscales the levels' textures from the player's disc, in about 20 seconds on an M5; the "Fun" pack isn't made; see docs/architecture/0025-hd-textures.md) A "Fun" pack download will be provided that will override some assets with original ones I created.
+- ✅ FRM4: HD Asset upscaling will be done at the user level, otherwise normal assets apply. (Done: the Mac's launcher upscales the levels' textures from the player's disc, in about 20 seconds on an M5, and the iPhone, iPad and Apple TV apps come with them; the "Fun" pack isn't made; see docs/architecture/0025-hd-textures.md) A "Fun" pack download will be provided that will override some assets with original ones I created.
 In addition, leave room if possible for asset overrides, ex: The Unit patches look messed up when upscaled, Adding the Rangers unit patch to soldiers in the D-Day mission, Adding rank patches, etc... I wonder if we can dynamical stich those in with provided SVG files... ✅ (Done: unit patches, chevrons and German rank insignia are drawn from SVGs onto single soldiers; the "Fun" pack isn't. See docs/port/stickers-plan.md)
 
 
@@ -96,7 +96,7 @@ In addition, leave room if possible for asset overrides, ex: The Unit patches lo
 ## Possible Features
 
 - P1: Ragdoll physics
-- ✅ P2: 1999 mode, makes the game look and sound like the original PS1 MOH (Done: a switch in the Mac launcher, off by default; low resolution and bending textures, the compass at the top left, health packs instead of regenerating health, crunchy sound; see docs/architecture/0024-1999-mode.md)
+- ✅ P2: 1999 mode, makes the game look and sound like the original PS1 MOH (Done: a switch in the launcher, off by default; low resolution and bending textures, the compass at the top left, health packs instead of regenerating health, crunchy sound; see docs/architecture/0024-1999-mode.md)
 - P3: New weapons
 - P4: New levels, Unofficial expansion pack
 - P5: New sounds effects for weapons

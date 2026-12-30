@@ -17,7 +17,7 @@ Until the restructure, the game code lived in the decomp submodule and every edi
 - Change the code directly. A hook in `sdk/frontline/` is only for something the platform provides or calls; game-only code is ordinary code in its area.
 - **Changes meant to leave the program alone** (moves, renames, dead-code removal) are checked with `tools/codecheck.py`: snapshot before, snapshot after, compare. Every function should come out the same.
 - **Everything else** is checked with `tools/smoke.py` (the boot and every stage of missions 1–6, headless) and, for behavior, by playing.
-- Builds are macOS only for now; see [docs/development.md](../development.md).
+- The Mac is where changes are tried; the iPhone, iPad and Apple TV apps are compiled when what they share changes. See [docs/development.md](../development.md).
 
 ## Integer types
 

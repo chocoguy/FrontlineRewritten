@@ -54,6 +54,6 @@ The disc's water is flat sheets with a still texture that repeats every 10 to 18
 ## Not covered
 
 - **Multiplayer (7_x)** keeps the disc's: those stages can't be warped into to check.
-- **iPhone and Apple TV** share this code and would get it, but it hasn't been built or timed there, and their setup screens can't turn it off yet.
+- **iPhone, iPad and Apple TV** have it too, with the Water setting ([0026](0026-iphone-and-apple-tv.md)). Its cost there hasn't been timed by itself.
 - **Split screen** hasn't been tested.
 - **2_2's mirrored lamps** don't ripple.

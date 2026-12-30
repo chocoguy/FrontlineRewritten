@@ -57,6 +57,6 @@ The disc draws every muzzle flash, blast, fire and puff of smoke with a handful 
 ## Not covered
 
 - **The disc's on purpose:** glass, wooden splinters, leaves, feathers, bullet-hit puffs and sparks, steam, drinks, the cheat's explosions. Also trains' and exhausts' smoke, dust off ceilings, the landing craft's spray, D-Day's red smoke, and 5_1's jets.
-- **iPhone and Apple TV** share this code and would get it, but it hasn't been built or timed there.
+- **iPhone, iPad and Apple TV** have it too, with the Effects setting ([0026](0026-iphone-and-apple-tv.md)). A 4th-generation Apple TV makes the sheets in 3.2 s as the app starts, in the background. Their cost in play hasn't been timed by itself.
 - **Split screen and multiplayer (7_x)** haven't been tested.
 - **Lighting from flashes** is a setting of its own, as before.

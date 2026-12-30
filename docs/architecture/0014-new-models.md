@@ -57,5 +57,5 @@ A gun that behaves differently needs its own numbers in `newguns::AddProperties`
 ## Not covered
 
 - **Models in the level or in soldiers' hands,** pickups, and new animations or sounds.
-- **iPhone and Apple TV** share the code and bundle the models, but it hasn't been built there, and they have no toggle.
+- **iPhone, iPad and Apple TV** have them too, with the Carrot Rifle's toggle ([0026](0026-iphone-and-apple-tv.md)). The Carrot Rifle hasn't been tried there.
 - **Multiplayer** never has them.

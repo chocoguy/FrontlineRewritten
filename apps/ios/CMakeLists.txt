@@ -186,6 +186,17 @@ if(FRONTLINE_DISC_IN_BUNDLE)
         VERBATIM)
 endif()
 
+# The HD textures, made on the Mac from the same disc (tools/tvos/port): tvOS would keep none
+# made on the TV. Without them the app plays with the disc's own.
+set(FRONTLINE_HD_TEXTURES_DIR "" CACHE PATH "The HD textures (textures.pack and textures.idx) bundled into the app, or none")
+if(FRONTLINE_HD_TEXTURES_DIR AND NOT EXISTS "${FRONTLINE_HD_TEXTURES_DIR}/textures.idx")
+    message(FATAL_ERROR "${FRONTLINE_HD_TEXTURES_DIR} has no HD textures (textures.idx). "
+                        "Make them with frontline_upscale (apps/upscale), or leave FRONTLINE_HD_TEXTURES_DIR empty.")
+endif()
+add_custom_command(TARGET ${FRONTLINE_APP} POST_BUILD
+    COMMAND /bin/sh "${CMAKE_CURRENT_SOURCE_DIR}/embed_hd_textures.sh" "${FRONTLINE_HD_TEXTURES_DIR}"
+    VERBATIM)
+
 target_link_libraries(${FRONTLINE_APP} PRIVATE
     "-framework AVKit"
     "-framework CoreHaptics"

@@ -15,6 +15,7 @@
 
 // The game's headers define BOOL as int; Objective-C's is bool.
 #define BOOL FRONTLINE_GAME_BOOL
+#include "commit.h"
 #include "flat.h"
 #include "frontline/address.h"
 #include "frontline/platform.h"
@@ -140,7 +141,7 @@ void Dump(const Job& job, id<MTLComputePipelineState> kernel, const char* what) 
     }
     DispatchTiles(e, MTLSizeMake(width, height, 1));
     [e endEncoding];
-    [commands commit];
+    CommitWork(commands);
     [commands waitUntilCompleted];
     std::vector<uint8_t> pixels((size_t)width * height * 4);
     [picture getBytes:pixels.data()
@@ -213,7 +214,7 @@ bool DrawTiles(Job& job) {
                 counts->gpuFailed = true;
             }
         }];
-        [commands commit];
+        CommitWork(commands);
         [before waitUntilCompleted];
         before = last;
         last = commands;

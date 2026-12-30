@@ -80,6 +80,8 @@ bool FrontlineStart(const char* folder) {
     return true;
 }
 
+void FrontlineSetInBackground(bool away) { frontline::SetInBackground(away); }
+
 bool FrontlineTextEntryActive(void) { return frontline::TextEntryActive(); }
 
 void FrontlineTypeText(const char* utf8) { frontline::TypeText(utf8); }
@@ -234,6 +236,7 @@ void FrontlinePressAction(int port, uint32_t actions) { frontline::PressAction(p
 void FrontlineSetPadActions(int port, uint32_t actions) { frontline::SetPadActions(port, actions); }
 
 bool FrontlineIsPlaying(void) { return frontline::IsPlaying(); }
+bool FrontlineIsScopeUp(void) { return frontline::IsScopeUp(); }
 bool FrontlineIsFlyingCamera(void) { return frontline::IsFlyingCamera(); }
 bool FrontlineIsLiveCamera(void) { return frontline::IsLiveCamera(); }
 void FrontlineToggleLiveCamera(void) { frontline::ToggleLiveCamera(); }

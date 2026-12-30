@@ -73,4 +73,14 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             FrontlinePressAction(0, UInt32(FrontlineActionPause))
         }
     }
+
+    // The system refuses the GPU's work from the background, and suspends the
+    // app soon after: the game waits until the app is active again.
+    func sceneDidEnterBackground(_ scene: UIScene) {
+        FrontlineSetInBackground(true)
+    }
+
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        FrontlineSetInBackground(false)
+    }
 }

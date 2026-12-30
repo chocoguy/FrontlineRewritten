@@ -50,5 +50,5 @@ The levels' textures are mostly 128 texels across, in the console's compressed f
 ## Limits
 
 - **Timed on an M5 only:** 19 seconds, 812 MB, at most 560 MB of memory.
-- **macOS only for now.** The code has nothing of the Mac's in it, but the other apps have no launcher section and don't bundle `content/upscale`. The Apple TV can only keep files in Caches, which the system may empty.
+- **iPhone, iPad and Apple TV don't make them themselves.** An Apple TV app can only keep files in Caches, which the system may empty. So `tools/tvos/port` makes them on the Mac as it builds, with the same code (`apps/upscale`), and they're in the app ([0026](0026-iphone-and-apple-tv.md)).
 - **Another app version may make them again,** when the recipe changes.

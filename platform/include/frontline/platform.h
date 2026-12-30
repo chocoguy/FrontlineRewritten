@@ -67,6 +67,11 @@ bool ReadDisplayedFrame(uint8_t* rgba, uint32_t* width, uint32_t* height);
 // FRONTLINE_PERF and FRONTLINE_DISPLAY_DUMP report on it as on a window's.
 void StartOffscreenDisplay(double rate);
 
+// The app went to the background, or came back (iOS and tvOS, which refuse the GPU's
+// work from there): the game waits before it gives any (render/commit.h). Returns once the GPU has
+// what it was given before, so the app may be suspended then. Any thread.
+void SetInBackground(bool away);
+
 // Saves (frontline/save.h): the folder they're kept in (made if missing); null
 // or empty keeps none. Set before the game starts. FRONTLINE_SAVES overrides it.
 void SetSaveFolder(const char* folder);
@@ -287,6 +292,8 @@ void SetKeyLabel(int label, const char* text);
 // the intro screens), when the mouse looks around rather than the menus
 // being up.
 bool IsPlaying();
+// Whether they look through a scope, which the D-pad's up and down zoom in and out.
+bool IsScopeUp();
 // Whether they're flying a camera of their own (photo mode, or the live one): the mouse
 // looks around then too, and a controller's buttons are the menus'.
 bool IsFlyingCamera();

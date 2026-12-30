@@ -28,6 +28,7 @@
 #include "frontline/platform.h"
 #include "frontline/scene.h"
 #include "ahead.h"
+#include "commit.h"
 #include "hdr.h"
 #include "letters.h"
 #include "mode.h"
@@ -229,7 +230,7 @@ void Commit() {
     }];
     EndShine();
     RayMemorySettled();
-    [g_picture.commands commit];
+    CommitWork(g_picture.commands);
     g_lastCommitted = g_picture.commands;
     g_picture.commands = nil;
     g_frameBuffers = nil;
@@ -816,7 +817,7 @@ static bool ReadDisplayedFrameInPool(uint8_t* rgba, uint32_t* width, uint32_t* h
               destinationBytesPerRow:w * 4
             destinationBytesPerImage:w * h * 4];
         [blit endEncoding];
-        [commands commit];
+        CommitWork(commands);
         [commands waitUntilCompleted];
         std::memcpy(rgba, pixels.contents, w * h * 4);
     }

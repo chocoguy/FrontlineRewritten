@@ -12,9 +12,11 @@ set(FRONTLINE_BRIDGING_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/Bridge/FrontlineBridg
 set(FRONTLINE_SHARED_SWIFT
     "${CMAKE_CURRENT_SOURCE_DIR}/ChoiceRow.swift"
     "${CMAKE_CURRENT_SOURCE_DIR}/Controllers.swift"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ControlsLink.swift"
     "${CMAKE_CURRENT_SOURCE_DIR}/ModsSection.swift"
     "${CMAKE_CURRENT_SOURCE_DIR}/PadBindings.swift"
     "${CMAKE_CURRENT_SOURCE_DIR}/PadBindingsView.swift"
+    "${CMAKE_CURRENT_SOURCE_DIR}/PictureLayer.swift"
     "${CMAKE_CURRENT_SOURCE_DIR}/Presenter.swift"
     "${CMAKE_CURRENT_SOURCE_DIR}/SettingsKeys.swift"
     PARENT_SCOPE)

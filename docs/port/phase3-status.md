@@ -2,7 +2,7 @@
 
 Hand-maintained. Phase 3 is the Apple TV port ([ROADMAP](../../ROADMAP.md#phase-3--iphone-ipad-and-apple-tv-m)).
 
-**Complete (2026-11-02), by the user's decision.** iPhone and iPad followed on 2026-11-21: [ios-status.md](ios-status.md).
+**Complete (2026-11-02), by the user's decision.** iPhone and iPad followed on 2026-11-21: [ios-status.md](ios-status.md). Both apps since 2026-12-30: [devices-plan.md](devices-plan.md).
 
 **iCloud removed (2026-11-21, the user's decision).** Saves stay on the device in every app. On tvOS the card stays in Caches, with a copy in the user defaults that's put back if Caches is emptied (`apps/ios/Sources/CardBackup.swift`). `SaveSync.swift`, the bindings' key-value mirror, the iCloud entitlements (the tvOS app now has none) and the `FrontlineICloudContainer` key are gone. T6 below is kept as the record of what was there. The App ID's iCloud capability is now unused; it can be turned off on developer.apple.com, or left on.
 

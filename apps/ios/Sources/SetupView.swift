@@ -1,8 +1,8 @@
 import GameController
 import SwiftUI
 
-/// The setup screen before the game starts: the picture and game options, the
-/// controls, and (tvOS) the picture size. The choices hold for the whole run,
+/// The setup screen before the game starts: 1999 mode, the picture and game options,
+/// the controls, and (tvOS) the picture size. The choices hold for the whole run,
 /// since the game can't change them once it's running.
 ///
 /// On the TV it's two lists side by side for the focus engine; on iPhone and
@@ -20,11 +20,20 @@ struct SetupView: View {
     @AppStorage(Settings.blobShadows) private var shadows = false
     @AppStorage(Settings.fastSmoke) private var fastSmoke = Settings.defaultFastSmoke
     @AppStorage(Settings.bicubicTextures) private var bicubic = Settings.defaultBicubicTextures
+    @AppStorage(Settings.hdTextures) private var hdTextures = Settings.defaultHdTextures
     @AppStorage(Settings.ambientOcclusion) private var occlusion = false
     @AppStorage(Settings.flashLights) private var flashLights = false
+    @AppStorage(Settings.rayTracing) private var rayTracing = false
+    @AppStorage(Settings.hdr) private var hdr = Settings.defaultHdr
+    @AppStorage(Settings.realisticSky) private var realisticSky = Settings.defaultRealisticSky
+    @AppStorage(Settings.realisticWater) private var realisticWater = Settings.defaultRealisticWater
+    @AppStorage(Settings.realisticEffects) private var realisticEffects = Settings.defaultRealisticEffects
+    @AppStorage(Settings.mode1999) private var mode1999 = false
     @AppStorage(Settings.unfairAI) private var unfairAI = false
     @AppStorage(Settings.fieldOfView) private var fieldOfView = 70.0
     @AppStorage(Settings.fullAutoSpringfield) private var fullAutoSpringfield = false
+    @AppStorage(Settings.slamFire) private var slamFire = false
+    @AppStorage(Settings.carrotRifle) private var carrotRifle = false
     @AppStorage(Settings.pictureSize) private var pictureSize = 1.0
     @AppStorage(Settings.touchControls) private var touchControls = Settings.touchAuto
     @AppStorage(Settings.touchOpacity) private var touchOpacity = 0.6
@@ -34,6 +43,9 @@ struct SetupView: View {
 
     @State private var problem: String?
     @State private var gamepad = Self.hasGamepad
+    /// (Looked at again as the app comes up: before that it may have no screen yet, and a
+    /// TV's mode can change meanwhile.)
+    @State private var showsHdr = Settings.screenShowsHdr
 
     /// The field of views offered, degrees across at 4:3.
     private static let fieldOfViews = Array(stride(from: 70.0, through: 110, by: 5))
@@ -48,6 +60,12 @@ struct SetupView: View {
             #else
             list
             #endif
+        }
+        .onAppear {
+            showsHdr = Settings.screenShowsHdr
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            showsHdr = Settings.screenShowsHdr
         }
         .onReceive(NotificationCenter.default.publisher(for: .GCControllerDidConnect)) { _ in
             gamepad = Self.hasGamepad
@@ -74,8 +92,10 @@ struct SetupView: View {
     private var list: some View {
         Form {
             playSection
+            modeSection
             pictureSection
             gameSection
+            weaponsSection
             ModsSection()
             controlsSection
             touchSection
@@ -94,11 +114,13 @@ struct SetupView: View {
         HStack(alignment: .top, spacing: 40) {
             Form {
                 playSection
+                modeSection
                 pictureSection
             }
             .frame(maxWidth: .infinity)
             Form {
                 gameSection
+                weaponsSection
                 ModsSection()
                 controlsSection
                 screenSection
@@ -124,32 +146,94 @@ struct SetupView: View {
         }
     }
 
+    private var modeSection: some View {
+        Section {
+            Toggle(isOn: $mode1999) {
+                Text("1999 mode")
+                Text("The game as on a console of 1999: 320 × 224 pixels at 4:3, few colors, small textures that bend and shimmer, and crunchy sound. Health doesn't come back by itself: look for health packs. The picture settings below don't count while it's on.")
+            }
+        }
+    }
+
     private var pictureSection: some View {
         Section("Picture") {
             ChoiceRow("Resolution", selection: $lines, options: Settings.resolutions.map { ($0.lines, $0.name) })
             Toggle("Widescreen", isOn: $widescreen)
             ChoiceRow("Anti-aliasing", selection: $msaa, options: [(1, "Off (original)"), (4, "4× MSAA")])
+            if HdTextures.folder != nil {
+                ChoiceRow("Textures", selection: $hdTextures, options: [(false, "Original"), (true, "HD")])
+            }
             ChoiceRow("Texture filtering", selection: $bicubic,
                       options: [(false, "Bilinear (original)"), (true, "Bicubic")])
             ChoiceRow("Draw distance", selection: $drawDistance,
                       options: Settings.drawDistances.map { ($0.times, $0.name) })
-            ChoiceRow("Lighting", selection: $corrected, options: [(false, "Original"), (true, "Corrected")])
+            ChoiceRow("Sky", selection: $realisticSky, options: Self.originalOrRealistic)
+            ChoiceRow("Water", selection: $realisticWater, options: Self.originalOrRealistic)
+            ChoiceRow("Effects", selection: $realisticEffects, options: Self.originalOrRealistic)
+            if Self.raysSupported {
+                ChoiceRow("Ray tracing", selection: $rayTracing, options: [(false, "Off (original)"), (true, "On")])
+                if rays {
+                    Text("Ray tracing uses Corrected lighting and Flash lighting, so both are on with it.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if showsHdr {
+                ChoiceRow("HDR", selection: $hdr, options: [(false, "Off (original)"), (true, "On")])
+                #if os(tvOS)
+                if hdr {
+                    Text("Gunfire, fire, the sun and the moon are brighter than white. The TV switches to HDR as the game starts, with Match Dynamic Range on in the Apple TV's Settings, under Video and Audio, Match Content.")
+                        .foregroundStyle(.secondary)
+                }
+                #endif
+            }
+            ChoiceRow("Lighting", selection: withRays($corrected), options: [(false, "Original"), (true, "Corrected")])
+                .disabled(rays)
             ChoiceRow("Ambient occlusion", selection: $occlusion, options: [(false, "Off (original)"), (true, "On")])
-            ChoiceRow("Flash lighting", selection: $flashLights, options: [(false, "Off (original)"), (true, "On")])
+            ChoiceRow("Flash lighting", selection: withRays($flashLights), options: [(false, "Off (original)"), (true, "On")])
+                .disabled(rays)
             ChoiceRow("Shadows", selection: $shadows, options: [(false, "Off (original)"), (true, "Blob")])
             ChoiceRow("Smoke", selection: $fastSmoke, options: [(true, "Fast"), (false, "Full resolution")])
         }
+        .disabled(mode1999)
     }
+
+    /// Chips that trace in hardware.
+    private static let raysSupported = FrontlineRayTracingSupported()
+    private var rays: Bool { rayTracing && Self.raysSupported }
+
+    /// A setting that ray tracing has on, whatever was chosen for it.
+    private func withRays(_ choice: Binding<Bool>) -> Binding<Bool> {
+        rays ? .constant(true) : choice
+    }
+
+    private static let originalOrRealistic = [(value: false, name: "Original"), (value: true, name: "Realistic")]
 
     private var gameSection: some View {
         Section("Game") {
             ChoiceRow("Field of view", selection: $fieldOfView, options: Self.fieldOfViews.map { degrees in
                 (degrees, degrees == 70 ? "70° (original)" : "\(Int(degrees))°")
             })
-            Toggle("Full Auto Springfield", isOn: $fullAutoSpringfield)
             Toggle(isOn: $unfairAI) {
                 Text("Unfair AI")
-                Text("On Hard: enemies aim perfectly, know where you are, hit twice as hard, don't flinch, punch rapidly up close and have three times the health. Yours comes back more slowly.")
+                Text("On Hard: enemies aim perfectly, know where you are, hit twice as hard, don't flinch, punch rapidly up close and have three times the health."
+                    + (mode1999 ? "" : " Yours comes back more slowly."))
+            }
+        }
+    }
+
+    private var weaponsSection: some View {
+        Section("Weapons") {
+            Toggle(isOn: $fullAutoSpringfield) {
+                Text("Full Auto Springfield")
+                Text("The Springfield fires for as long as the trigger is held.")
+            }
+            Toggle(isOn: $slamFire) {
+                Text("Winchester slam fire")
+                Text("Held, the Winchester 1897 fires each time its pump closes, about twice as fast.")
+            }
+            Toggle(isOn: $carrotRifle) {
+                Text("Carrot Rifle")
+                Text("A sniper rifle made of a carrot, beside your other guns in every single-player stage.")
             }
         }
     }

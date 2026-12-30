@@ -19,6 +19,12 @@ using InterruptFn = void (*)(void* arg);
 // Queues an interrupt. Any host thread may call it; the lock must not be held.
 void RaiseInterrupt(InterruptFn fn, void* arg);
 
+// How long the program was suspended (iOS and tvOS do that to an app in the background), for a
+// clock thread that woke for `due`, or 0: the time it's late by, both in mach_absolute_time's
+// ticks. Its clock leaves that out. The ticks missed would come all at once, 160 for each second
+// away, and past some 16 seconds could fill the interrupts' queue.
+uint64_t SuspendedFor(uint64_t due);
+
 // Delivers pending interrupts if the running context allows it. Every
 // platform entry point calls it (as hardware would interrupt anywhere).
 void SafePoint();

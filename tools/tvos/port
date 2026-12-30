@@ -4,7 +4,8 @@
     tools/tvos/port check   [options]    what this Mac is missing, and whether the disc is the right one
     tools/tvos/port prepare [options]    reads the disc: extracts it, checks the game's version, and pulls
                                          out the pieces of the executable the build compiles in
-    tools/tvos/port build   [options]    prepares if it's needed, then builds and signs FrontlineTV.app
+    tools/tvos/port build   [options]    prepares if it's needed, makes the HD textures the first time (not
+                                         for macos, whose app makes its own), then builds and signs FrontlineTV.app
                                          (Frontline.app with --platform ios, Frontline Rewritten.app with macos)
     tools/tvos/port install --device D   installs the built app (--launch starts it too); on macos it goes
                                          in Applications, with no --device
@@ -109,9 +110,9 @@ def run(argv: list, **kwargs) -> subprocess.CompletedProcess:
     return subprocess.run([str(a) for a in argv], capture_output=True, text=True, **kwargs)
 
 
-def stream(argv: list, cwd: Optional[Path] = None, on_line=None) -> int:
+def stream(argv: list, cwd: Optional[Path] = None, on_line=None, env: Optional[dict] = None) -> int:
     """Runs a tool with its output passed to stderr (stdout is the events' in --json mode)."""
-    process = subprocess.Popen([str(a) for a in argv], cwd=cwd, stdout=subprocess.PIPE,
+    process = subprocess.Popen([str(a) for a in argv], cwd=cwd, env=env, stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT, text=True, errors='replace')
     for line in process.stdout:
         sys.stderr.write(line)
@@ -314,6 +315,92 @@ def prepare(ctx: Context) -> dict:
     return record
 
 
+# The HD textures -------------------------------------------------------------------------------------
+
+# What decides how they come out. When any of it changes, they're looked at again (the upscaler keeps
+# those that are still right).
+TEXTURE_SOURCES = ('apps/upscale', 'platform/src/upscale', 'platform/src/archive', 'content/upscale',
+                   'platform/src/render/content_key.cpp', 'platform/src/render/texture_decode.cpp')
+# Why frontline_upscale failed (platform/src/upscale/job.h, Problem).
+TEXTURE_PROBLEMS = {
+    1: ("No level textures were found on the disc.", 'Make the image again from your own disc.'),
+    2: ("This Mac's GPU couldn't run the texture upscaler.", 'Copy Diagnostics to report it.'),
+    3: ("There isn't enough space on the disk for the HD textures.", 'Free about 2 GB and try again.'),
+    4: ("The HD textures couldn't be saved.", "Check that no other build is running, and that the disk has space."),
+}
+
+
+def texture_sources_hash() -> str:
+    digest = hashlib.sha256()
+    for name in TEXTURE_SOURCES:
+        path = ROOT / name
+        for file in sorted(p for p in path.rglob('*') if p.is_file()) if path.is_dir() else [path]:
+            if not file.name.startswith('.'):
+                digest.update(str(file.relative_to(ROOT)).encode() + b'\0' + file.read_bytes())
+    return digest.hexdigest()
+
+
+def make_textures(ctx: Context, prepared: dict) -> Path:
+    """The disc's level textures, upscaled on this Mac for the iPhone, iPad and Apple TV apps: a folder both share.
+    Does nothing when they're all made. Stopped halfway, it goes on from there the next time."""
+    folder = ctx.work / 'textures'
+    record_path = ctx.work / 'textures.json'
+    want = {'stamp': prepared['stamp'], 'sources': texture_sources_hash()}
+
+    def sizes() -> dict:
+        return {name: (folder / name).stat().st_size for name in ('textures.pack', 'textures.idx', 'textures.total')}
+
+    try:
+        record = json.loads(record_path.read_text())
+        if {key: record.get(key) for key in want} == want and record.get('sizes') == sizes():
+            emit('note', message=f"The HD textures are already made ({record['textures']}).")
+            return folder
+    except (OSError, ValueError):
+        pass
+    record_path.unlink(missing_ok=True)
+
+    stage('textures', 'Sharpening the textures')
+    # The upscaler, for this Mac, in a project of its own that goes when the textures are made.
+    project = ctx.work / 'xcode-textures'
+    started = datetime.datetime.now().timestamp()
+    try:
+        configured = stream(['cmake', '--preset', 'xcode', '-B', project, '-DCMAKE_OSX_SYSROOT=macosx',
+                             '-DFRONTLINE_BUILD_APP=OFF', f"-DFRONTLINE_EXTRACTED_DIR={prepared['include']}"], cwd=ROOT)
+    finally:
+        remove_try_compiles(since=started)
+    xcodeproj = next(project.glob('*.xcodeproj'), None)
+    if configured != 0 or xcodeproj is None or stream(
+            ['xcodebuild', '-project', xcodeproj, '-scheme', 'frontline_upscale', '-configuration', CONFIGURATION,
+             '-destination', 'generic/platform=macOS', '-derivedDataPath', project / 'DerivedData',
+             'CODE_SIGN_IDENTITY=-', '-quiet'], cwd=ROOT) != 0:
+        raise Failure('textures-tool', "The texture upscaler didn't build.", 'Copy Diagnostics to report it.')
+    tool = project / 'apps' / 'upscale' / CONFIGURATION / 'frontline_upscale'
+
+    last = {'done': 0, 'total': 0, 'problem': 0}
+
+    def on_line(line: str) -> None:
+        found = re.match(r'\s*(?:\w+: )?(\d+) of (\d+)\b', line)
+        if found:
+            last['done'], last['total'] = int(found.group(1)), int(found.group(2))
+            if last['total']:
+                emit('progress', fraction=round(min(last['done'] / last['total'], 0.99), 3))
+        found = re.search(r'; problem (\d+);', line)
+        if found:
+            last['problem'] = int(found.group(1))
+
+    # (FRONTLINE_OVERLAYS: where the model is, beside the levels.)
+    code = stream([tool, prepared['disc'], folder], on_line=on_line,
+                  env=dict(os.environ, FRONTLINE_OVERLAYS=str(ROOT / 'content' / 'levels')))
+    if code != 0 or last['total'] == 0 or last['done'] != last['total']:
+        message, fix = TEXTURE_PROBLEMS.get(last['problem'],
+                                            (f"Only {last['done']} of {last['total']} HD textures were made.",
+                                             'Build again: it goes on from there.'))
+        raise Failure('textures-failed', message, fix)
+    record_path.write_text(json.dumps({**want, 'textures': last['done'], 'sizes': sizes()}, indent=2) + '\n')
+    shutil.rmtree(project, ignore_errors=True)
+    return folder
+
+
 # The version -----------------------------------------------------------------------------------------
 
 def source_version() -> dict:
@@ -476,6 +563,7 @@ def cmd_build(ctx: Context) -> int:
     if not mac:
         ctx.signing()
     prepared = prepare(ctx)
+    textures = None if mac else make_textures(ctx, prepared)
 
     stage('configure', 'Setting up the Xcode project')
     project = ctx.work / ctx.p['project']
@@ -491,7 +579,8 @@ def cmd_build(ctx: Context) -> int:
         configure += [f'-DFRONTLINE_DEVELOPMENT_TEAM={ctx.team}',
                       f'-DFRONTLINE_TV_BUNDLE_ID={ctx.bundle_id}',
                       '-DFRONTLINE_DISC_IN_BUNDLE=ON',
-                      f"-DFRONTLINE_DISC_DIR={prepared['disc']}"]
+                      f"-DFRONTLINE_DISC_DIR={prepared['disc']}",
+                      f'-DFRONTLINE_HD_TEXTURES_DIR={textures}']
     lines: List[str] = []
     started = datetime.datetime.now().timestamp()
     try:
@@ -517,11 +606,11 @@ def cmd_build(ctx: Context) -> int:
             state['steps'] += 1
             if expected and state['steps'] % 10 == 0:
                 emit('progress', fraction=round(min(state['steps'] / expected, 0.99), 3))
-        # embed_disc.sh runs in the app's CMake PostBuild phase, which Xcode names but doesn't echo.
+        # embed_disc.sh and embed_hd_textures.sh run in the app's CMake PostBuild phase, which Xcode names but doesn't echo.
         if (not mac and line.startswith('PhaseScriptExecution CMake\\ PostBuild\\ Rules')
                 and f"target '{target}'" in line and state['stage'] == 'compile'):
             state['stage'] = 'embed'
-            stage('embed', 'Copying your disc into the app')
+            stage('embed', 'Copying your disc and the textures into the app')
         # Xcode's line: CodeSign <path>.app (in target '<target>' from project '...')
         if line.startswith('CodeSign ') and state['stage'] != 'sign' and f"target '{target}'" in line:
             state['stage'] = 'sign'
@@ -620,7 +709,7 @@ def cmd_install(ctx: Context, launch: bool) -> int:
         result = json.loads((ctx.work / ctx.p['result']).read_text())
     except (OSError, ValueError):
         raise Failure('not-built', 'The app has not been built yet.', 'Run: tools/tvos/port build')
-    stage('install', f"Installing on the {ctx.p['device']} (about 1.4 GB, a few minutes)")
+    stage('install', f"Installing on the {ctx.p['device']} (about 2.2 GB, a few minutes)")
     if stream(['xcrun', 'devicectl', 'device', 'install', 'app', '--device', ctx.device, result['app']]) != 0:
         raise Failure('install-failed', f"The {ctx.p['device']} didn't take the app.",
                       "Wake it up, check it's paired in Xcode's Devices window, and try again.")
@@ -677,9 +766,9 @@ def cmd_installed(ctx: Context) -> int:
 def cmd_clean(ctx: Context) -> int:
     # Only what this script makes: --work-dir may be a folder that holds other things. The downloaded
     # dtk stays, so a clean build needs no network.
-    for name in ('xcode', 'xcode-ios', 'xcode-mac', 'disc', 'disc.partial', 'split', 'include'):
+    for name in ('xcode', 'xcode-ios', 'xcode-mac', 'xcode-textures', 'textures', 'disc', 'disc.partial', 'split', 'include'):
         shutil.rmtree(ctx.work / name, ignore_errors=True)
-    for name in ('prepared.json', 'result.json', 'result-ios.json', 'result-mac.json', 'build-stats.json',
+    for name in ('prepared.json', 'textures.json', 'result.json', 'result-ios.json', 'result-mac.json', 'build-stats.json',
                  'build-stats-ios.json', 'build-stats-macos.json'):
         (ctx.work / name).unlink(missing_ok=True)
     emit('note', message=f'Removed the build and the prepared disc from {ctx.work}.')

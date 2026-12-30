@@ -64,4 +64,5 @@ The levels' light is painted into their vertices, so nothing that happens change
 
 - **The player isn't mirrored:** single player has no body for them.
 - **Fire, smoke and tracers aren't,** only the light they throw.
-- **Split screen, iPhone, iPad and Apple TV** have no rays.
+- **Split screen** has no rays.
+- **iPhone, iPad and Apple TV** have the setting since 2026-12-30, on chips that trace in hardware. It's compiled there, but neither its look nor its speed has been reported ([0026](0026-iphone-and-apple-tv.md)).

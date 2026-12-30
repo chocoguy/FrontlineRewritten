@@ -3137,6 +3137,7 @@ int CPlayerObject::BeginUpdate(float dt) {
         m_scopeView = 0;
     }
     g_inputMgr.m_dpadLocked[m_controllerPort] = m_scopeView;
+    NativeScopeUp(m_controllerPort, m_scopeView);
     if (m_scopeView) {
         float zoom = InputValue(this, INPUT_ZOOM_IN);
         zoom = zoom - InputValue(this, INPUT_ZOOM_OUT);

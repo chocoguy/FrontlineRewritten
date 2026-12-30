@@ -29,9 +29,11 @@ final class GameViewController: GameViewControllerBase {
     var exited: (() -> Void)?
 
     private let controllers = Controllers()
+    private lazy var controls = ControlsLink(controllers)
     private var inputLink: CADisplayLink?
     private var presenter: Presenter?
     private var askingToExit = false
+    private var lastHeadroom: CGFloat = 0
     #if os(iOS)
     private lazy var touchControls = TouchControls(controllers: controllers)
     #endif
@@ -64,7 +66,7 @@ final class GameViewController: GameViewControllerBase {
         super.viewDidAppear(animated)
         UIApplication.shared.isIdleTimerDisabled = true
         #if os(tvOS)
-        matchFrameRate()
+        matchDisplay()
         #else
         setRate(Self.frameRange)
         #endif
@@ -85,15 +87,28 @@ final class GameViewController: GameViewControllerBase {
     }
 
     #if os(tvOS)
-    /// Asks a TV with Match Frame Rate on to run at the game's 59.94 Hz, in
-    /// SDR, so its frames don't judder against a 60 Hz screen.
-    private func matchFrameRate() {
+    /// Asks a TV with Match Frame Rate on to run at the game's 59.94 Hz, so its
+    /// frames don't judder against a 60 Hz screen; and one with Match Dynamic Range
+    /// on to be in HDR10 with HDR on, else in SDR. A mode is asked for by describing
+    /// a video that would want it.
+    private func matchDisplay() {
         guard let window = view.window else {
             return
         }
+        let hdr = FrontlineHdr()
+        let colors: [CFString: CFString] = [
+            kCMFormatDescriptionExtension_ColorPrimaries: kCMFormatDescriptionColorPrimaries_ITU_R_2020,
+            kCMFormatDescriptionExtension_TransferFunction: kCMFormatDescriptionTransferFunction_SMPTE_ST_2084_PQ,
+            kCMFormatDescriptionExtension_YCbCrMatrix: kCMFormatDescriptionYCbCrMatrix_ITU_R_2020,
+        ]
         var format: CMVideoFormatDescription?
-        CMVideoFormatDescriptionCreate(allocator: nil, codecType: kCMVideoCodecType_H264, width: 1920, height: 1080,
-                                       extensions: nil, formatDescriptionOut: &format)
+        CMVideoFormatDescriptionCreate(allocator: nil, codecType: hdr ? kCMVideoCodecType_HEVC : kCMVideoCodecType_H264,
+                                       width: hdr ? 3840 : 1920, height: hdr ? 2160 : 1080,
+                                       extensions: hdr ? colors as CFDictionary : nil, formatDescriptionOut: &format)
+        if hdr {
+            log("[hdr] asked the TV for HDR10; Match Content is "
+                + (window.avDisplayManager.isDisplayCriteriaMatchingEnabled ? "on" : "off, so it stays as it is"))
+        }
         if let format {
             window.avDisplayManager.preferredDisplayCriteria = AVDisplayCriteria(refreshRate: 59.94,
                                                                                  formatDescription: format)
@@ -108,6 +123,24 @@ final class GameViewController: GameViewControllerBase {
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .landscape }
     #endif
 
+    /// Tells the game how bright the screen can get, which changes with its
+    /// brightness, and as a TV goes into HDR.
+    private func updateHeadroom() {
+        guard FrontlineHdr(), let screen = view.window?.windowScene?.screen else {
+            return
+        }
+        let headroom = screen.currentEDRHeadroom
+        FrontlineSetHeadroom(Float(headroom))
+        if abs(headroom - lastHeadroom) > 0.05 {
+            lastHeadroom = headroom
+            log(String(format: "[hdr] %.2f times white now, %.2f at most", headroom, screen.potentialEDRHeadroom))
+        }
+    }
+
+    private func log(_ line: String) {
+        FileHandle.standardError.write(Data((line + "\n").utf8))
+    }
+
     @objc private func step(_ link: CADisplayLink) {
         if !askingToExit && FrontlineTakeExitGameRequest() {
             askToExit()
@@ -115,6 +148,8 @@ final class GameViewController: GameViewControllerBase {
         #if os(iOS)
         touchControls.update()
         #endif
+        updateHeadroom()
+        controls.update()
         controllers.update()
         Settings.applyLive(.standard)
     }
@@ -170,7 +205,7 @@ final class GameSurfaceView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         metalLayer.device = FrontlineDevice()
-        metalLayer.pixelFormat = .bgra8Unorm
+        metalLayer.takePicture(hdr: FrontlineHdr())
         backgroundColor = .black
     }
 
@@ -193,16 +228,17 @@ final class GameSurfaceView: UIView {
 #if os(iOS)
 /// The phone's or tablet's screen, for the shared settings (SettingsKeys.swift).
 extension Settings {
-    @MainActor private static var screen: UIScreen? {
-        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen }.first
-    }
-
     /// The screen's width / height in landscape, which widescreen follows.
     @MainActor static var screenAspect: CGFloat {
         guard let size = screen?.bounds.size, min(size.width, size.height) > 0 else {
             return 16.0 / 9.0
         }
         return max(size.width, size.height) / min(size.width, size.height)
+    }
+
+    /// Whether the screen can be brighter than white.
+    @MainActor static var screenShowsHdr: Bool {
+        (screen?.potentialEDRHeadroom ?? 1) > 1
     }
 }
 #endif

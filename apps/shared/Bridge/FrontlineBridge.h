@@ -94,6 +94,11 @@ void FrontlineSetModOn(int mod, bool on);
 // a cold boot, with the settings set since (`folder` stays).
 bool FrontlineStart(const char* folder);
 
+// The app went to the background, or is active again (iOS and tvOS, which refuse the
+// GPU's work from there): the game waits meanwhile. Call before the system suspends the app;
+// it returns once the GPU has what it was given.
+void FrontlineSetInBackground(bool away);
+
 // Typing a name: while the game wants text, send what the keyboard types here
 // (UTF-8; "\r" Return, "\b" Backspace, "\x1b" Esc) and none of the keys' actions.
 bool FrontlineTextEntryActive(void);
@@ -289,6 +294,8 @@ void FrontlineSetPadActions(int port, uint32_t actions);
 // Whether controller 1's player is playing (in a level, not paused, no menu
 // up): the mouse looks around then.
 bool FrontlineIsPlaying(void);
+// Whether they look through a scope, which the D-pad's up and down zoom in and out.
+bool FrontlineIsScopeUp(void);
 // Whether they're flying a camera of their own (photo mode, or the live one): the mouse
 // looks around then too, and a controller's buttons are the menus'.
 bool FrontlineIsFlyingCamera(void);

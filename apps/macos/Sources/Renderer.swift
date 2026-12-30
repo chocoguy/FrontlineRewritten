@@ -64,7 +64,7 @@ final class Renderer: NSObject {
             let swap = Int(time / swapEvery) % 2 == 1, title = swap ? "Without HDR" : "HDR"
             if swap != swapped || view.window?.title != title {
                 swapped = swap
-                view.show(hdr: !swap)
+                view.metalLayer.takePicture(hdr: !swap)
                 view.window?.title = title
             }
         }

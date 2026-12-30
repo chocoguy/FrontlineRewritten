@@ -58,5 +58,5 @@ The player carried every gun a stage handed out. What enemies dropped was ammo t
 ## Not covered
 
 - **Multiplayer** has its own guns, and is as it was.
-- **iPhone and Apple TV** share the code but haven't been built with it. The touch controls have a grenade button nobody has tried.
+- **iPhone, iPad and Apple TV** have it too ([0026](0026-iphone-and-apple-tv.md)). The touch controls have a grenade button, and X for the loadout screen; nobody has reported on either.
 - **4_1's sleeve:** a borrowed gun shows an American one there.

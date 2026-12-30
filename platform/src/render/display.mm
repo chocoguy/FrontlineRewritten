@@ -24,6 +24,7 @@
 #include "editor/editor.h"
 #include "frontline/display.h"
 #include "frontline/platform.h"
+#include "render/commit.h"
 #include "render/frame.h"
 #include "render/hdr.h"
 #undef BOOL
@@ -199,7 +200,7 @@ std::vector<float> PictureOf(const frontline::DisplayedFrame& frame, MTLPixelFor
     id<MTLCommandBuffer> commands = [frontline::render::Queue() commandBuffer];
     Encode(commands, target, frame, headroom);
     frontline::editor::EncodeAgain(commands, target);
-    [commands commit];
+    frontline::render::CommitWork(commands);
     [commands waitUntilCompleted];
     const bool halves = format == MTLPixelFormatRGBA16Float;
     const size_t each = halves ? 8 : 4, pixels = (size_t)width * height;
@@ -335,7 +336,9 @@ void Show(id<MTLTexture> target, id<CAMetalDrawable> drawable, double time) {
             g_displayPerf.gpu.fetch_add((uint64_t)((done.GPUEndTime - done.GPUStartTime) * 1e9));
         }];
     }
-    [commands commit];
+    if (!frontline::render::TryCommitWork(commands)) {
+        return;  // in the background: nobody sees it
+    }
     PerfPresent(frame, time);
     DumpCheck(frame, target, time);
     if (drawable == nil) {

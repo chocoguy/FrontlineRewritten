@@ -9,8 +9,10 @@ import UIKit
 ///   at once, like a mouse), at `Settings.touchLookSensitivity`.
 /// - Playing, the buttons are game actions (fire, aim, reload, crouch, jump,
 ///   use, grenade, next weapon, melee, pause), held as the controller's bound buttons
-///   are, so the prompts stay the controller's. In the menus they're A, B and
+///   are, so the prompts stay the controller's. In the menus they're A, B, X and
 ///   START.
+/// - Looking through a scope, + and − on the left zoom it, for the thumb the stick
+///   doesn't need: the other holds AIM.
 ///
 /// They go into controller 1's input (`Controllers.touch`) each refresh
 /// (`update`). Set to Auto, they hide while a gamepad is played and come back
@@ -19,36 +21,44 @@ import UIKit
 final class TouchControls: UIView {
     private let controllers: Controllers
 
-    /// A button: its place from the screen's bottom right corner (or top
-    /// right, `top`), in points, and what it holds.
+    /// A button: its place from the screen's bottom right corner (or the top's,
+    /// `top`, or the left's, `left`), in points, and what it holds.
     private struct Spec {
         let title: String
-        let right: CGFloat
+        let side: CGFloat
         let bottom: CGFloat
         let size: CGFloat
         var top = false
+        var left = false
         var action: UInt32 = 0
         var button: UInt16 = 0
         var press: UInt32 = 0
     }
 
     private static let playing: [Spec] = [
-        Spec(title: "FIRE", right: 110, bottom: 110, size: 96, action: UInt32(FrontlineActionFire)),
-        Spec(title: "AIM", right: 215, bottom: 110, size: 60, action: UInt32(FrontlineActionAim)),
-        Spec(title: "RELOAD", right: 184, bottom: 184, size: 60, action: UInt32(FrontlineActionReload)),
-        Spec(title: "JUMP", right: 110, bottom: 215, size: 60, action: UInt32(FrontlineActionJump)),
-        Spec(title: "CROUCH", right: 36, bottom: 184, size: 60, action: UInt32(FrontlineActionCrouch)),
-        Spec(title: "USE", right: 300, bottom: 64, size: 60, action: UInt32(FrontlineActionUse)),
-        Spec(title: "MELEE", right: 292, bottom: 150, size: 60, action: UInt32(FrontlineActionMelee)),
-        Spec(title: "GRENADE", right: 130, bottom: 290, size: 60, action: UInt32(FrontlineActionGrenade)),
-        Spec(title: "NEXT", right: 60, bottom: 290, size: 60, action: UInt32(FrontlineActionNextWeapon)),
-        Spec(title: "II", right: 40, bottom: 36, size: 48, top: true, press: UInt32(FrontlineActionPause)),
+        Spec(title: "FIRE", side: 110, bottom: 110, size: 96, action: UInt32(FrontlineActionFire)),
+        Spec(title: "AIM", side: 215, bottom: 110, size: 60, action: UInt32(FrontlineActionAim)),
+        Spec(title: "RELOAD", side: 184, bottom: 184, size: 60, action: UInt32(FrontlineActionReload)),
+        Spec(title: "JUMP", side: 110, bottom: 215, size: 60, action: UInt32(FrontlineActionJump)),
+        Spec(title: "CROUCH", side: 36, bottom: 184, size: 60, action: UInt32(FrontlineActionCrouch)),
+        Spec(title: "USE", side: 300, bottom: 64, size: 60, action: UInt32(FrontlineActionUse)),
+        Spec(title: "MELEE", side: 292, bottom: 150, size: 60, action: UInt32(FrontlineActionMelee)),
+        Spec(title: "GRENADE", side: 130, bottom: 278, size: 60, action: UInt32(FrontlineActionGrenade)),
+        Spec(title: "NEXT", side: 60, bottom: 278, size: 60, action: UInt32(FrontlineActionNextWeapon)),
+        Spec(title: "II", side: 40, bottom: 36, size: 48, top: true, press: UInt32(FrontlineActionPause)),
+    ]
+
+    /// The D-pad's up and down, which zoom a scope.
+    private static let scope: [Spec] = [
+        Spec(title: "+", side: 50, bottom: 270, size: 56, left: true, button: UInt16(FrontlineButtonUp)),
+        Spec(title: "−", side: 50, bottom: 200, size: 56, left: true, button: UInt16(FrontlineButtonDown)),
     ]
 
     private static let menus: [Spec] = [
-        Spec(title: "A", right: 110, bottom: 110, size: 88, button: UInt16(FrontlineButtonA)),
-        Spec(title: "B", right: 220, bottom: 70, size: 68, button: UInt16(FrontlineButtonB)),
-        Spec(title: "START", right: 40, bottom: 36, size: 56, top: true, button: UInt16(FrontlineButtonStart)),
+        Spec(title: "A", side: 110, bottom: 110, size: 88, button: UInt16(FrontlineButtonA)),
+        Spec(title: "B", side: 220, bottom: 70, size: 68, button: UInt16(FrontlineButtonB)),
+        Spec(title: "X", side: 215, bottom: 155, size: 56, button: UInt16(FrontlineButtonX)),
+        Spec(title: "START", side: 40, bottom: 36, size: 56, top: true, button: UInt16(FrontlineButtonStart)),
     ]
 
     private final class ButtonView: UIView {
@@ -70,7 +80,7 @@ final class TouchControls: UIView {
             label.text = spec.title
             label.textColor = .white
             label.textAlignment = .center
-            label.font = .systemFont(ofSize: spec.size >= 80 ? 17 : 11, weight: .bold)
+            label.font = .systemFont(ofSize: spec.size >= 80 ? 17 : spec.title.count == 1 ? 20 : 11, weight: .bold)
             label.adjustsFontSizeToFitWidth = true
             label.minimumScaleFactor = 0.6
             addSubview(label)
@@ -95,8 +105,11 @@ final class TouchControls: UIView {
     }
 
     private var playingButtons: [ButtonView] = []
+    private var scopeButtons: [ButtonView] = []
     private var menuButtons: [ButtonView] = []
+    private var allButtons: [ButtonView] { playingButtons + scopeButtons + menuButtons }
     private var shownPlaying = true
+    private var shownScope = false
 
     /// What's drawn. The view itself always takes touches, so one can bring
     /// the controls back while they're hidden.
@@ -130,11 +143,12 @@ final class TouchControls: UIView {
         stickBase.backgroundColor = UIColor(white: 1, alpha: 0.1)
         stickKnob.backgroundColor = UIColor(white: 1, alpha: 0.35)
         playingButtons = Self.playing.map(ButtonView.init)
+        scopeButtons = Self.scope.map(ButtonView.init)
         menuButtons = Self.menus.map(ButtonView.init)
-        for button in playingButtons + menuButtons {
+        for button in allButtons {
             content.addSubview(button)
         }
-        showSet(playing: true)
+        showSet(playing: true, scope: false)
     }
 
     @available(*, unavailable)
@@ -146,9 +160,9 @@ final class TouchControls: UIView {
         super.layoutSubviews()
         content.frame = bounds
         let area = bounds.inset(by: safeAreaInsets)
-        for button in playingButtons + menuButtons {
+        for button in allButtons {
             let spec = button.spec
-            let x = area.maxX - spec.right
+            let x = spec.left ? area.minX + spec.side : area.maxX - spec.side
             let y = spec.top ? area.minY + spec.bottom : area.maxY - spec.bottom
             button.frame = CGRect(x: x - spec.size / 2, y: y - spec.size / 2, width: spec.size, height: spec.size)
         }
@@ -171,8 +185,9 @@ final class TouchControls: UIView {
         content.isHidden = !shown
         content.alpha = CGFloat(Settings.touchOpacity(.standard))
         let playing = FrontlineIsPlaying()
-        if playing != shownPlaying {
-            showSet(playing: playing)
+        let scope = FrontlineIsScopeUp()
+        if playing != shownPlaying || scope != shownScope {
+            showSet(playing: playing, scope: scope)
         }
         var touch = Controllers.Touch()
         if playing {
@@ -191,17 +206,21 @@ final class TouchControls: UIView {
         controllers.touch = isUserInteractionEnabled ? touch : Controllers.Touch()
     }
 
-    private func showSet(playing: Bool) {
+    private func showSet(playing: Bool, scope: Bool) {
         shownPlaying = playing
+        shownScope = scope
         for button in playingButtons {
             button.isHidden = !playing
+        }
+        for button in scopeButtons {
+            button.isHidden = !scope
         }
         for button in menuButtons {
             button.isHidden = playing
         }
         // A button of the set going away lets go.
         buttonTouches = buttonTouches.filter { !$0.value.isHidden }
-        for button in playingButtons + menuButtons where !buttonTouches.values.contains(where: { $0 === button }) {
+        for button in allButtons where !buttonTouches.values.contains(where: { $0 === button }) {
             button.pressed = false
         }
     }
@@ -213,7 +232,7 @@ final class TouchControls: UIView {
         controllers.gamepadUsed = false
         for touch in touches {
             let point = touch.location(in: self)
-            if let button = (shownPlaying ? playingButtons : menuButtons).first(where: { $0.contains(point) }) {
+            if let button = allButtons.first(where: { !$0.isHidden && $0.contains(point) }) {
                 buttonTouches[ObjectIdentifier(touch)] = button
                 button.pressed = true
                 feedback.impactOccurred()

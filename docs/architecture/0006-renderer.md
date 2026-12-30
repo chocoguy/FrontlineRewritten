@@ -42,6 +42,10 @@ Metal takes about 25 ms to make a pipeline the first time a Mac sees it, and mac
 - **Something new that's drawn** goes in `PlanScene` with the key its pass makes. If it's forgotten it still works, but holds up its first frame: `FRONTLINE_PIPELINE_TRACE=1` names it (`[pipelines] late: ...`).
 - **A description given to a worker is a copy.** One that was changed for the next pipeline while the last was being made turned gun smoke black.
 
+## Giving the GPU its work
+
+Everything is committed through `CommitWork` (`commit.h`), never `[commands commit]`. iOS and tvOS refuse work from an app in the background, and what it was to make is then missing: a sky, a sheet of smoke. So it waits there until the app is back, with the game's interrupts going on. The display uses `TryCommitWork` and does without. `FRONTLINE_BACKGROUND=<from>:<seconds>` tries it in a headless run ([0026](0026-iphone-and-apple-tv.md)).
+
 ## Outputs
 
 What HDR, MetalFX and shadow maps need besides the picture is made on request (`outputs.h`): the motion of each pixel, the HUD in its own layer, and the scene's depth from the key light. (HDR's float picture is a setting now: [0019](0019-hdr.md).) Whoever wants one says so in `Wants()`; nothing else in the renderer needs to know.

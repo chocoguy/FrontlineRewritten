@@ -2,9 +2,18 @@
 
 How to build, change and check Frontline: Rewritten day to day. The code's layout and conventions are in [architecture/0004](architecture/0004-compiler-rules.md).
 
-## For now: macOS builds only
+## iPhone, iPad and Apple TV builds
 
-**No tvOS or iOS builds until the project is in a good state.** Build and check on the Mac only (the `ninja` and `release` presets, the tests, headless runs). The Apple TV, iPhone and iPad apps and their presets stay in the repo, but nobody builds them for now, so they're expected to need fixes when they come back. Since the restructure (2026-12-19) their Xcode projects in particular need regenerating, since file lists and paths changed.
+They're back since 2026-12-30 ([port/devices-plan.md](port/devices-plan.md)). Work mostly on the Mac (the `ninja` and `release` presets, the tests, headless runs), and compile the others when you change what they share, without signing or the disc:
+
+```sh
+cmake --preset ios -DFRONTLINE_DISC_IN_BUNDLE=OFF && cmake --build --preset ios-release -- -quiet CODE_SIGNING_ALLOWED=NO
+```
+
+`tvos`, `ios-sim` and `tvos-sim` go the same way. After adding or removing a file, configure again.
+
+- **Work for the GPU** is committed with `CommitWork` (`platform/src/render/commit.h`), never `[commands commit]`: iOS and tvOS refuse it from the background. `FRONTLINE_BACKGROUND=<from>:<seconds>` tries that in a headless run.
+- **A clock thread with deadlines of its own** asks `os::SuspendedFor`, since the system suspends the app there.
 
 ## Setting up
 

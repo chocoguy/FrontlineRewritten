@@ -9,6 +9,7 @@
 
 // The game's headers define BOOL as int; Objective-C's is bool.
 #define BOOL FRONTLINE_GAME_BOOL
+#include "commit.h"
 #include "frame.h"
 #include "os/os_internal.h"
 #include "perf.h"
@@ -39,7 +40,7 @@ void Commit(id<MTLCommandBuffer> commands) {
             PerfGpu(done.GPUStartTime, done.GPUEndTime);
         }];
     }
-    [commands commit];
+    CommitWork(commands);
 }
 
 id<MTLTexture> Square() {

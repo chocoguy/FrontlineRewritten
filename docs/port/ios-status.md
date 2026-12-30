@@ -1,6 +1,6 @@
 # iPhone and iPad status
 
-> **Saves changed on 2026-12-22 (E3).** There's no memory card any more: what this file says about `Memory Card A`, `.gci` files and the card's change hook now goes for the `Saves` folder, its `.json` files, `FrontlineSetSaveChangeCallback` and `SaveBackup.swift` (user default `saves`). Neither app has been built since; see [save-plan.md](save-plan.md).
+> **Saves changed on 2026-12-22 (E3).** There's no memory card any more: what this file says about `Memory Card A`, `.gci` files and the card's change hook now goes for the `Saves` folder, its `.json` files, `FrontlineSetSaveChangeCallback` and `SaveBackup.swift` (user default `saves`). See [save-plan.md](save-plan.md), and [devices-plan.md](devices-plan.md) for both apps since 2026-12-30.
 
 Hand-maintained. The iPhone and iPad port of the Apple TV app ([ROADMAP](../../ROADMAP.md#phase-3--iphone-ipad-and-apple-tv-m)), and the removal of iCloud from every app.
 
@@ -104,7 +104,7 @@ The user asked for installs without the Terminal: a small GUI helper, and a sing
 
 ## Open items
 - **Everything below is untested.** The button layout (`TouchControls.playing`) is a first guess: positions are points from the safe area's bottom right.
-- `UIRequiresFullScreen` is deprecated from iOS 26. On iPad, the app could be put in a resizable window, and the picture would then be stretched to the window, with the screen's aspect.
+- `UIRequiresFullScreen` is deprecated from iOS 26. On iPad, the app could be put in a resizable window, and the picture then keeps the screen's shape, with black around it (`display.mm`).
 - No rumble on the phone itself (only on a controller's haptics).
 - The installer's binary is compiled on the user's Mac; a copy of the repository downloaded as a zip is quarantined, and macOS then asks before opening the app (Control-click → Open).
 

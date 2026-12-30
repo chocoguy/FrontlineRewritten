@@ -1,6 +1,27 @@
 // The upscaling model (span.h).
 #include "span.h"
 
+#include <TargetConditionals.h>
+
+// The tvOS simulator has no MPSGraph: there it's a model that never loads.
+#if TARGET_OS_TV && TARGET_OS_SIMULATOR
+
+namespace frontline::upscale {
+
+struct Span::Impl {};
+Span::Span() = default;
+Span::~Span() = default;
+id<MTLDevice> Span::Device() const { return nil; }
+bool Span::Load(const std::string&, std::string* error) {
+    *error = "the tvOS simulator can't run the model";
+    return false;
+}
+bool Span::Run(uint32_t, uint32_t, uint32_t, id<MTLBuffer>, id<MTLBuffer>) { return false; }
+
+}  // namespace frontline::upscale
+
+#else
+
 #import <Foundation/Foundation.h>
 #import <MetalPerformanceShadersGraph/MetalPerformanceShadersGraph.h>
 
@@ -200,3 +221,5 @@ bool Span::Run(uint32_t count, uint32_t width, uint32_t height, id<MTLBuffer> in
 }
 
 }  // namespace frontline::upscale
+
+#endif

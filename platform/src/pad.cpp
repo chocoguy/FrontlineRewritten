@@ -58,6 +58,7 @@ NativeInput g_keyboardMouse[4];
 uint32_t g_padActions[4];
 std::atomic<bool> g_liveCameraAsked;
 int g_inputFor;  // NATIVE_INPUT_*, as the game last said
+std::atomic<bool> g_scopeUp;  // controller 1's player's
 
 // Exit Game (SetExitGameOffered): a press of B, on any controller, while
 // the main menu offers it asks the app (TakeExitGameRequest). The app
@@ -504,6 +505,14 @@ extern "C" const char* NativeKeyLabel(int label) {
 
 bool frontline::IsPlaying() { return __atomic_load_n(&g_inputFor, __ATOMIC_RELAXED) == NATIVE_INPUT_PLAYING; }
 
+bool frontline::IsScopeUp() { return IsPlaying() && g_scopeUp.load(std::memory_order_relaxed); }
+
+extern "C" void NativeScopeUp(int port, int up) {
+    if (port == 0) {
+        g_scopeUp.store(up != 0, std::memory_order_relaxed);
+    }
+}
+
 bool frontline::IsFlyingCamera() { return __atomic_load_n(&g_inputFor, __ATOMIC_RELAXED) >= NATIVE_INPUT_CAMERA; }
 
 bool frontline::IsLiveCamera() { return __atomic_load_n(&g_inputFor, __ATOMIC_RELAXED) == NATIVE_INPUT_LIVE_CAMERA; }
@@ -658,6 +667,7 @@ void frontline::os::ResetPad() {
         motor = PAD_MOTOR_STOP;
     }
     __atomic_store_n(&g_inputFor, NATIVE_INPUT_MENUS, __ATOMIC_RELAXED);
+    g_scopeUp.store(false);
     g_liveCameraAsked.store(false);
     g_atExitMenu.store(false);
     NativeTextEntry(0);

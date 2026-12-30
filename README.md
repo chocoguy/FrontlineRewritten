@@ -30,7 +30,10 @@ This game is not outdated! I want to improve it's playability while maintaining 
 - Longer distance render
 - Per Pixel Lighting
 - Shadows and dynamic lighting
-- Ray tracing on M3 and later: gunfire and explosions cast shadows, and water, glass and metal reflect the level
+- Ray tracing on chips that do it in hardware (M3, A17 Pro and later): gunfire and explosions cast shadows, and water, glass and metal reflect the level
+- HDR on screens that can show it: gunfire, fire, the sun and the moon are brighter than white
+- HD textures, made from your own disc
+- 1999 mode: the game as on a console of 1999
 - Mods
 - Two weapon slots, with a loadout to pick before each level
 - Replay finished levels by day or by night
@@ -46,8 +49,9 @@ This game is not outdated! I want to improve it's playability while maintaining 
 - An **Apple silicon** Mac
 - macOS 27
 - XCode 27
-- tvOS: Apple TV 4k (3rd gen or newer) with tvOS 27
+- tvOS: Apple TV 4k (3rd gen or newer) with tvOS 27. It's made with the 4th gen in mind: the game as it is now hasn't been tried on the 3rd, so start with a lower resolution there
 - iOS: An iPad or iPhone with iOS/iPadOS 27
+- About 7 GB free on the Mac to build for an iPhone or iPad and an Apple TV, and 2.3 GB on each of them
 - CMake 3.31 or later and Ninja and Python 3: `brew install cmake ninja`
 
 ## Install
@@ -71,9 +75,13 @@ Let's try the **Frontline Installer!** It's a simple app that takes your legally
 
 Everything the installer downloads and builds (the source, the Xcode builds, CMake, logs) stays in one folder, `~/Library/Application Support/Frontline Rewritten Installer`, never in the app: **Setup → Storage** shows its size, frees the builds (several GB) or removes it all. It runs `tools/tvos/port`, which also works from the Terminal (below).
 
-The game saves by itself after each stage, and you can keep as many named saves as you like (Mission Log, or the menu after a stage). They're in `~/Library/Application Support/Frontline Rewritten/Saves`, one readable `.json` file per save. Saves from a GameCube memory card can't be used.
+The game saves by itself after each stage, and you can keep as many named saves as you like (Mission Log, or the menu after a stage). On the Mac they're in `~/Library/Application Support/Frontline Rewritten/Saves`, one readable `.json` file per save. On iPhone, iPad and Apple TV they stay on the device, and deleting the app deletes them. Saves from a GameCube memory card can't be used, nor saves made with version 2.0 or earlier.
 
 **HD textures (Mac):** press **Upscale Textures** on the launcher's screen, and your Mac makes sharper textures for every level from your own disc. It takes about 20 seconds on an M5, longer on older Macs, and 812 MB. You can play meanwhile: it pauses, and goes on the next time you open the app. They're in `~/Library/Application Support/Frontline Rewritten/Textures`, and **Delete…** on the same screen removes them.
+
+**HD textures (iPhone, iPad and Apple TV):** they're made on the Mac as the app is built, and come with it. That takes about a minute the first time. **Textures** on the setup screen goes back to the originals.
+
+**The picture on iPhone, iPad and Apple TV:** the setup screen starts at the original's resolution. Set **Resolution** to 1080p or so before the first game. HDR is on by itself on an iPhone or iPad whose screen can show it. On Apple TV it's off: turn it on there, and Match Dynamic Range in the Apple TV's Settings (Video and Audio → Match Content), and the TV changes to HDR as the game starts.
 
 
 
@@ -110,12 +118,19 @@ The game saves by itself after each stage, and you can keep as many named saves 
 
 ### Gamepad
 
-It's just the standard FPS controls. It should automatically bind to whatever controller you are using, You can change the bindings in the launch settings screen, or on the Mac in the game itself: Options > Controller. The same goes for the keyboard and mouse
+It's just the standard FPS controls. It should automatically bind to whatever controller you are using, You can change the bindings in the launch settings screen, or in the game itself: Options > Controller. On the Mac the same goes for the keyboard and mouse
 
 
 ### Onscreen controls
 
-Self explanatory, only shows up in iOS or iPadOS, Can also connect a gamepad and use that instead.
+Only on iPhone and iPad. You can also connect a gamepad and use that instead: the touch controls hide while you play with it, and come back when you touch the screen.
+
+- **Left side:** the stick, wherever your thumb lands. In the menus it's the D-pad.
+- **Right side:** drag to look, and buttons for everything else. The pause button is at the top right.
+- **Scopes:** while you hold AIM, **+** and **−** on the left zoom.
+- **Menus:** A, B, X and START.
+
+How opaque they are, the look speed and inverted look are on the setup screen.
 
 
 
@@ -140,7 +155,7 @@ Self explanatory, only shows up in iOS or iPadOS, Can also connect a gamepad and
 ## Developer Setup 
 If you just want to play the game, you can ignore all that follows.
 
-**For now, development is macOS only:** no tvOS or iOS builds until the project is in a good state (see [docs/development.md](docs/development.md)).
+**Work mostly on the Mac:** its builds, tests and headless runs are the quickest way to try a change. When it touches what the apps share, compile the iOS and tvOS ones too (see [docs/development.md](docs/development.md)).
 
 1. **Clone the repository.** The game code is all in it (`game/`, `sdk/`); there's no submodule any more.
 
@@ -263,7 +278,7 @@ tools/tvos/port build --disc "<your disc image>" --device <Apple TV identifier>
 tools/tvos/port install --device <Apple TV identifier> --launch
 ```
 
-`build` reads your disc once, in a few seconds: it checks that it's the right version of the game and extracts the pieces the app needs into `build/port`. Your image is never changed. It then builds the app and signs it with the paid team signed in to Xcode (`--team` picks another). Xcode registers the Apple TV and makes the signing profiles itself. The app is about 1.4 GB, so installing takes a few minutes over the network. `tools/tvos/port clean` removes the build and the extracted disc.
+`build` reads your disc once, in a few seconds: it checks that it's the right version of the game and extracts the pieces the app needs into `build/port`. Your image is never changed. The first time, it also makes the HD textures from it (about a minute, 812 MB, used for the iPhone too). It then builds the app and signs it with the paid team signed in to Xcode (`--team` picks another). Xcode registers the Apple TV and makes the signing profiles itself. The app is about 2.3 GB, so installing takes a few minutes over the network. `tools/tvos/port clean` removes the build, the extracted disc and the textures.
 
 The tool and the script agree on [port.json](port.json), which describes what the port needs, and on the events `--json` prints.
 
@@ -287,7 +302,7 @@ The tool and the script agree on [port.json](port.json), which describes what th
 
 ```sh
 cmake --preset tvos-sim
-cmake --build --preset tvos-sim -- -sdk appletvsimulator
+cmake --build --preset tvos-sim
 xcrun simctl install booted build/tvos-sim/apps/ios/Debug-appletvsimulator/FrontlineTV.app
 SIMCTL_CHILD_FRONTLINE_DISC="$PWD/orig/GMFE69/disc" xcrun simctl launch --console-pty booted <bundle ID>
 ```
@@ -338,7 +353,7 @@ SIMCTL_CHILD_FRONTLINE_DISC="$PWD/orig/GMFE69/disc" xcrun simctl launch --consol
 | `platform/` | The GameCube system libraries, natively: OS, DVD, VI, PAD and audio; the saves; and the renderer, on Metal |
 | `apps/macos/` | SwiftUI + Metal app shell |
 | `apps/ios/` | The iOS and tvOS app: UIKit scene, SwiftUI setup screen, game controllers, touch controls (iOS), the save backup (tvOS) |
-| `apps/shared/` | What the apps share: the bridge to the game, settings, the display thread, controllers |
+| `apps/shared/` | What the apps share: the bridge to the game, settings, the picture's layer, the display thread, controllers and their screen in the game |
 | `apps/headless/` | The game without a window, for smoke tests |
 | `apps/installer/` | Frontline Installer |
 | `content/` | Rewritten's own data: the HD textures' model, level overlays, the color grade, the skies, how loud each stage is, the uniforms' patches and ranks, and models of our own |

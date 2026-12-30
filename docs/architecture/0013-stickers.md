@@ -52,5 +52,5 @@ The disc paints patches and shoulder straps into the uniforms' textures. Upscale
 
 - **Collars, helmets, and soldiers whose hat and tunic are from different branches.**
 - **A player's setting.** The switch above is for testing.
-- **iPhone and Apple TV** share the code and bundle the pictures, but it hasn't been built or timed there.
+- **iPhone, iPad and Apple TV** have them too ([0026](0026-iphone-and-apple-tv.md)); nobody has looked at them closely there.
 - **Multiplayer (7_x)** uses the American uniforms, so should get their patches. It hasn't been tested.

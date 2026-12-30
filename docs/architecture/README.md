@@ -29,6 +29,7 @@ Phase 0 made these calls before any porting started. Each one records the proble
 | [0023](0023-day-and-night.md) | Day and night | A finished stage can be replayed at the other time of day. One small file of light beside its overlay, a sky, and a screen before the loadout. |
 | [0024](0024-1999-mode.md) | 1999 mode | The game as on a console of 1999: its picture, HUD, health packs and sound. One switch in the launcher, which the settings answer for, so most code never asks. |
 | [0025](0025-hd-textures.md) | HD textures | The launcher upscales the player's own disc on their Mac, with a small model that's part of the app. The game finds each texture by what's in it and draws it as it's kept on the disk. |
+| [0026](0026-iphone-and-apple-tv.md) | iPhone, iPad and Apple TV | One UIKit app for all three around the same game, renderer and settings as the Mac's. What they can't do for themselves, the Mac does as it builds them. |
 
 ## Repo shape
 

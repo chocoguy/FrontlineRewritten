@@ -165,6 +165,17 @@ RewindPart TimeRewind() {
 
 void WakeAlarmClock() { WakeClock(); }
 
+uint64_t SuspendedFor(uint64_t due) {
+    // (A thread that only waited for its turn is late by far less.)
+    static const uint64_t second = [] {
+        mach_timebase_info_data_t t;
+        mach_timebase_info(&t);
+        return 1000000000ull * t.denom / t.numer;
+    }();
+    const uint64_t now = mach_absolute_time();
+    return now > due + second ? now - due : 0;
+}
+
 void StartAlarms() {
     static bool started;
     if (started) {

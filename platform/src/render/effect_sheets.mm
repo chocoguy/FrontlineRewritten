@@ -10,6 +10,7 @@
 #include <cstring>
 #include <ctime>
 
+#include "commit.h"
 #include "flashes.h"
 
 namespace frontline::render {
@@ -68,7 +69,7 @@ bool Draw(id<MTLDevice> device) {
                 counts->failed = true;
             }
         }];
-        [commands commit];
+        CommitWork(commands);
         [before waitUntilCompleted];
         before = last;
         last = commands;

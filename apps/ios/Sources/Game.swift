@@ -1,4 +1,7 @@
-import Foundation
+#if os(tvOS)
+import AVFoundation
+#endif
+import UIKit
 
 /// Starting the game with the setup screen's settings (`Settings`).
 @MainActor
@@ -21,7 +24,11 @@ enum Game {
         FrontlineSetSaveChangeCallback(saveChanged)
         #endif
         FrontlineSetSaveFolder(Saves.folder.path)
-        Settings.apply(.standard, aspect: Settings.screenAspect)
+        Settings.apply(.standard, aspect: Settings.screenAspect, showsHdr: Settings.screenShowsHdr)
+        if let textures = HdTextures.folder {
+            FrontlineSetHdTexturesFolder(textures)
+            FrontlineSetTextureReplacementsOn(Settings.hdTextures(.standard))
+        }
         FrontlineSetExitGameOffered(true)
         guard FrontlineStart(disc) else {
             return "The game image (FrontlineGame.so) is missing or didn't load. Rebuild the app."
@@ -41,11 +48,24 @@ enum Game {
     }
 }
 
+extension Settings {
+    /// The screen the app is on.
+    @MainActor static var screen: UIScreen? {
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen }.first
+    }
+}
+
 #if os(tvOS)
 /// The TV's screen, for the shared settings (SettingsKeys.swift).
 extension Settings {
     /// A TV is 16:9.
     static let screenAspect: CGFloat = 16.0 / 9.0
+
+    /// Whether the TV can show more than white: it's in an HDR mode, or can be put
+    /// in one (GameViewController asks for it).
+    @MainActor static var screenShowsHdr: Bool {
+        (screen?.potentialEDRHeadroom ?? 1) > 1 || AVPlayer.eligibleForHDRPlayback
+    }
 }
 
 /// The saves' change hook (FrontlineSetSaveChangeCallback): backs them up
@@ -83,6 +103,19 @@ enum Saves {
         let root = base.first ?? URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
         return root.appendingPathComponent("Saves", isDirectory: true)
     }
+}
+
+/// The HD textures built into the app (tools/tvos/port makes them on the Mac, from the same
+/// disc), read where they are.
+enum HdTextures {
+    /// Their folder, or nil if the app was built without them.
+    static let folder: String? = {
+        guard let folder = Bundle.main.url(forResource: "HdTextures", withExtension: nil)?.path,
+              FrontlineHdGetInfo(folder).textures > 0 else {
+            return nil
+        }
+        return folder
+    }()
 }
 
 /// Finds the extracted disc (the folder holding sys/ and files/): the

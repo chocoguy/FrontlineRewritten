@@ -58,8 +58,10 @@ void WriteShown(Write write) {
     g_shown.sequence.fetch_add(1, std::memory_order_release);
 }
 
-uint64_t g_startTicks;  // when retrace 0 was due (mach_absolute_time)
-uint64_t g_startNanos;  // the same in nanoseconds
+// When retrace 0 was due (mach_absolute_time), and the same in nanoseconds. Moved on by
+// the time the program was suspended.
+uint64_t g_startTicks;
+std::atomic<uint64_t> g_startNanos;
 
 uint64_t HostNanos(uint64_t ticks) {
     static mach_timebase_info_data_t tb = [] {
@@ -80,7 +82,7 @@ uint64_t NanosFor(uint64_t n) {
     }();
     return n * 1001000000ull / rate;
 }
-uint64_t RetraceNanos(uint64_t n) { return g_startNanos + NanosFor(n); }
+uint64_t RetraceNanos(uint64_t n) { return g_startNanos.load(std::memory_order_relaxed) + NanosFor(n); }
 
 void Retrace(void*) {
     g_retraceCount++;
@@ -109,8 +111,12 @@ void* RetraceThread(void*) {
     mach_timebase_info_data_t tb;
     mach_timebase_info(&tb);
     for (uint64_t n = 1;; n++) {
-        uint64_t ns = NanosFor(n);
-        mach_wait_until(g_startTicks + ns * tb.denom / tb.numer);
+        const uint64_t due = g_startTicks + NanosFor(n) * tb.denom / tb.numer;
+        mach_wait_until(due);
+        if (const uint64_t away = frontline::os::SuspendedFor(due); away != 0) {
+            g_startTicks += away;
+            g_startNanos.store(HostNanos(g_startTicks), std::memory_order_relaxed);
+        }
         frontline::os::RaiseInterrupt(Retrace, nullptr);
     }
     return nullptr;

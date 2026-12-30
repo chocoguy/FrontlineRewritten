@@ -13,6 +13,7 @@
 
 // The game's headers define BOOL as int; Objective-C's is bool.
 #define BOOL FRONTLINE_GAME_BOOL
+#include "commit.h"
 #include "frontline/platform.h"
 #include "frontline/scene.h"
 #include "geometry.h"
@@ -552,7 +553,7 @@ bool MakeScene() {
         Took(done, g_counts.gpu);
     }];
     RayMemorySettled();
-    [commands commit];
+    CommitWork(commands);
     return true;
 }
 
@@ -828,7 +829,7 @@ void TraceLights(const float camera[3][4], const NativePointLight* lights, int c
         }
     }];
     RayMemorySettled();
-    [commands commit];
+    CommitWork(commands);
     g_placesFrame = FrameNumber();
 }
 
@@ -919,7 +920,7 @@ static void EndMirror(Mirror& m, NSString* kernel, std::atomic<uint64_t>* took) 
         Took(done, *took);
     }];
     RayMemorySettled();
-    [m.commands commit];
+    CommitWork(m.commands);
     m.commands = nil;
 }
 
@@ -1078,7 +1079,7 @@ static void TraceAround() {
         Took(done, g_counts.shine);
     }];
     RayMemorySettled();
-    [commands commit];
+    CommitWork(commands);
 }
 
 // What the camera sees at places in the picture (shine.h): for each, the material's texture.
@@ -1113,7 +1114,7 @@ static id<MTLCommandBuffer> LookAt(const std::vector<float>& places, id<MTLBuffe
     [e updateFence:g_used];
     [e endEncoding];
     RayMemorySettled();
-    [commands commit];
+    CommitWork(commands);
     return commands;
 }
 

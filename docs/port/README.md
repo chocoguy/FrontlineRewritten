@@ -9,4 +9,4 @@ What changed since, which these logs still describe the old way:
 - **The high frame rate is gone** (`FRONTLINE_HFR*`, `gx_record`, `frame_motion`). Headless's `FRONTLINE_HFR_RATE` is now `FRONTLINE_DISPLAY_RATE`.
 - **Enemy grenades (GP13) are parked:** built, then switched off in `NativeEnemyGrenades()`.
 - **There's no GameCube build.** "`regress.py`: 0 dropped", `FRONTLINE_NATIVE` blocks and "shared-source edits" describe the old workflow; checks now use `tools/codecheck.py` and `tools/smoke.py` ([development.md](../development.md)).
-- **Builds are macOS only for now**; the "tvOS simulator" builds these logs mention are paused ([development.md](../development.md)).
+- **Builds were macOS only** from 2026-12-19 to 2026-12-30. The iPhone, iPad and Apple TV apps are back: [devices-plan.md](devices-plan.md).

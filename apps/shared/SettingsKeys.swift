@@ -135,7 +135,8 @@ enum Settings {
     /// corrected lighting and flash lighting on.
     static let rayTracing = "rayTracing"
     /// Gunfire, fire, the sun and the moon brighter than white, on a screen
-    /// that can show it (on if unset).
+    /// that can show it (on if unset; off on Apple TV, where the TV has to change
+    /// its mode for it).
     static let hdr = "hdr"
     /// The sky the GPU draws for each stage as it loads, not the disc's
     /// painted one (on if unset).
@@ -172,7 +173,11 @@ enum Settings {
     static let defaultMsaa = 4
     static let defaultFastSmoke = true
     static let defaultBicubicTextures = true
+    #if os(tvOS)
+    static let defaultHdr = false
+    #else
     static let defaultHdr = true
+    #endif
     static let defaultRealisticSky = true
     static let defaultRealisticWater = true
     static let defaultRealisticEffects = true

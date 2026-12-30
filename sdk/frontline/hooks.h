@@ -176,6 +176,10 @@ typedef struct {
 enum { NATIVE_INPUT_MENUS, NATIVE_INPUT_PLAYING, NATIVE_INPUT_CAMERA, NATIVE_INPUT_LIVE_CAMERA };
 void NativeTakeInput(int port, int now, NativeInput* input);
 
+// Whether the player on controller `port` looks through a scope that zooms with the
+// D-pad (once a frame while they play): the touch controls show its buttons then.
+void NativeScopeUp(int port, int up);
+
 // Whether the player can have such a camera: on the Mac only, for now.
 int NativeFreeCameraOffered(void);
 // Whether the app asked for the live one, on or off, since the last time (F5).

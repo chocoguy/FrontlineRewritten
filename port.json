@@ -15,9 +15,9 @@
     "xcode": "27.0",
     "platforms": ["tvOS", "iOS", "macOS"],
     "brew": ["cmake"],
-    "submodules": true,
+    "submodules": false,
     "network": "prepare downloads decomp-toolkit (dtk) from GitHub once",
-    "diskGB": 4,
+    "diskGB": 7,
     "firstBuildMinutes": 15
   },
 
@@ -64,15 +64,16 @@
     { "id": "disc", "label": "Reading your disc", "command": "prepare" },
     { "id": "executable", "label": "Checking the game's version", "command": "prepare" },
     { "id": "extract", "label": "Extracting the font", "command": "prepare" },
+    { "id": "textures", "label": "Sharpening the textures", "command": "build" },
     { "id": "configure", "label": "Setting up the Xcode project", "command": "build" },
     { "id": "compile", "label": "Compiling the game", "command": "build" },
-    { "id": "embed", "label": "Copying your disc into the app", "command": "build" },
+    { "id": "embed", "label": "Copying your disc and the textures into the app", "command": "build" },
     { "id": "sign", "label": "Signing the app", "command": "build" }
   ],
 
   "artifact": {
     "app": "FrontlineTV.app",
-    "sizeGB": 1.4
+    "sizeGB": 2.2
   },
 
   "saves": {
