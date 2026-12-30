@@ -33,9 +33,19 @@ const float kLastLine = 352.0f;    // the bank note is below, on the left
 const float kRoom = 490.0f;
 const float kButtons = 415.0f, kNext = 233.0f, kBack = 397.0f;
 const float kSmallest = 0.6f;  // the text's size, times the mockup's
+// In 1999 mode the text has one size: a page that's too long goes on on another sheet.
+// And its buttons are wider.
+const float kPitchOld = 23.0f, kNextOld = 160.0f, kBackOld = 366.0f;
+float Pitch() { return NativeMode1999() ? kPitchOld : kPitch; }
 
 int s_mission, s_stage;  // 0: closed
-int s_page, s_pages;
+// What's shown at a time: a page of the briefing, or in 1999 mode a part of one.
+struct Sheet {
+    int page, from;  // where in its text
+};
+const int kMostSheets = 16;
+Sheet s_sheets[kMostSheets];
+int s_sheet, s_numSheets;
 const char* s_next;  // what the last page goes on to
 float s_size;
 TextScreen s_screen;
@@ -74,15 +84,23 @@ float RoomFor(TextPainter& painter, const char* text) {
 }
 
 // Lays a page's text out from `y` on, on `screen` if there's one. Returns the last
-// line's baseline.
-float LayText(const char* text, float y, float size, TextScreen* screen) {
+// line's baseline. With `more`, it stops at the last line there's room for, and that's
+// where it goes on, or 0.
+float LayText(const char* text, float y, float size, TextScreen* screen, int start = 0, int* more = NULL) {
     TextPainter& painter = ShellPainter();
     painter.SetPageSize(PAGE_TEXT * size);
     const float room = RoomFor(painter, text);
     float last = y;
-    for (int from = 0; text[from] != 0;) {
+    if (more != NULL) {
+        *more = 0;
+    }
+    for (int from = start; text[from] != 0;) {
+        if (more != NULL && y > kLastLine) {
+            *more = from;
+            break;
+        }
         if (text[from] == '\n') {
-            y += 0.5f * kPitch * size;  // a paragraph
+            y += 0.5f * Pitch() * size;  // a paragraph
             from++;
             continue;
         }
@@ -95,7 +113,7 @@ float LayText(const char* text, float y, float size, TextScreen* screen) {
             screen->Text(STYLE_PAGE, TINT_NORMAL, ALIGN_CENTER, PAPER_MIDDLE, y, line);
         }
         last = y;
-        y += kPitch * size;
+        y += Pitch() * size;
         from = end;
         while (text[from] == ' ') {
             from++;
@@ -122,9 +140,9 @@ float LayTitles(int page, TextScreen* screen) {
 }
 
 // The largest size every page fits at, so it's the same on all of them.
-float FitPages() {
+float FitPages(int pages) {
     float size = 1.0f;
-    for (int page = 0; page < s_pages; page++) {
+    for (int page = 0; page < pages; page++) {
         const float top = LayTitles(page, NULL);
         while (size > kSmallest && LayText(Part(page, NATIVE_BRIEFING_TEXT), top, size, NULL) > kLastLine) {
             size -= 0.01f;
@@ -134,6 +152,26 @@ float FitPages() {
 }
 
 void Close() { s_mission = 0; }
+
+// The sheets for `pages` pages, with the size it's all shown at.
+void MakeSheets(int pages) {
+    const bool old = NativeMode1999() != 0;
+    s_size = old ? 1.0f : FitPages(pages);
+    s_sheet = s_numSheets = 0;
+    for (int page = 0; page < pages; page++) {
+        int from = 0;
+        do {
+            if (s_numSheets == kMostSheets) {
+                return;
+            }
+            s_sheets[s_numSheets++] = {page, from};
+            if (old) {
+                const float top = from == 0 ? LayTitles(page, NULL) : kUntitled;
+                LayText(Part(page, NATIVE_BRIEFING_TEXT), top, s_size, NULL, from, &from);
+            }
+        } while (from != 0);
+    }
+}
 
 // As the disc's script does it: the mission, and which controller plays it.
 void Begin(int event) {
@@ -160,19 +198,18 @@ bool TakeScreen(unsigned screen, int) {
         }
         s_mission = journal.mission;
         s_stage = journal.stage;
-        s_pages = 0;
-        while (Part(s_pages, NATIVE_BRIEFING_TEXT) != NULL) {
-            s_pages++;
+        int pages = 0;
+        while (Part(pages, NATIVE_BRIEFING_TEXT) != NULL) {
+            pages++;
         }
-        if (s_pages == 0) {
+        if (pages == 0) {
             Close();
             return false;
         }
-        s_page = 0;
         s_next = timescreen::Has(s_mission, s_stage)      ? "Time of Day"
                  : loadoutscreen::Has(s_mission, s_stage) ? "Loadout"
                                                           : "Begin Level";
-        s_size = FitPages();
+        MakeSheets(pages);
         s_screen.Clear();
         return true;
     }
@@ -183,7 +220,7 @@ bool IsJournalOpen() { return s_mission != 0; }
 
 void UpdateJournal(float) {
     // Start begins the mission from any page.
-    const bool last = s_page == s_pages - 1;
+    const bool last = s_sheet == s_numSheets - 1;
     if (Pressed(START) || (Pressed(A) && last)) {
         Sound(SOUND_SELECT);
         Begin(Pressed(START) ? START : A);
@@ -191,21 +228,25 @@ void UpdateJournal(float) {
     }
     if ((Pressed(A) || Pressed(RIGHT)) && !last) {
         Sound(SOUND_MOVE);
-        s_page++;
-    } else if (Pressed(B) && s_page == 0) {
+        s_sheet++;
+    } else if (Pressed(B) && s_sheet == 0) {
         Sound(SOUND_BACK);
         Close();
         GoTo(SCREEN_MAIN_MENU);
         return;
-    } else if ((Pressed(B) || Pressed(LEFT)) && s_page > 0) {
+    } else if ((Pressed(B) || Pressed(LEFT)) && s_sheet > 0) {
         Sound(SOUND_MOVE);
-        s_page--;
+        s_sheet--;
     }
     s_screen.Clear();
     s_screen.SetPageSize(PAGE_TEXT * s_size);
-    LayText(Part(s_page, NATIVE_BRIEFING_TEXT), LayTitles(s_page, &s_screen), s_size, &s_screen);
-    s_screen.Button(GLYPH_A, kNext, kButtons, s_page < s_pages - 1 ? "Next Page" : s_next);
-    s_screen.Button(GLYPH_B, kBack, kButtons, s_page == 0 ? "Exit Journal" : "Previous Page");
+    const Sheet& sheet = s_sheets[s_sheet];
+    const bool old = NativeMode1999() != 0;
+    int more;
+    LayText(Part(sheet.page, NATIVE_BRIEFING_TEXT), sheet.from == 0 ? LayTitles(sheet.page, &s_screen) : kUntitled, s_size,
+            &s_screen, sheet.from, old ? &more : NULL);
+    s_screen.Button(GLYPH_A, old ? kNextOld : kNext, kButtons, s_sheet < s_numSheets - 1 ? "Next Page" : s_next);
+    s_screen.Button(GLYPH_B, old ? kBackOld : kBack, kButtons, s_sheet == 0 ? "Exit Journal" : "Previous Page");
 }
 
 void DrawJournal() { s_screen.Draw(ShellPainter()); }

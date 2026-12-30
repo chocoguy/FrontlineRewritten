@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The setup screen before the game starts: the picture (render resolution,
+/// The setup screen before the game starts: 1999 mode, the picture (render resolution,
 /// widescreen, anti-aliasing, draw distance, sky, water, effects, HDR, lighting) and Unfair AI.
 /// The choices hold for the whole run, since the game can't change them once it's
 /// running.
@@ -23,6 +23,7 @@ struct SetupView: View {
     @AppStorage(Settings.realisticWater) private var realisticWater = Settings.defaultRealisticWater
     @AppStorage(Settings.realisticEffects) private var realisticEffects = Settings.defaultRealisticEffects
     @AppStorage(Settings.unfairAI) private var unfairAI = false
+    @AppStorage(Settings.mode1999) private var mode1999 = false
     @AppStorage(Disc.key) private var discFolder = ""
     @State private var showsHdr = Settings.screenShowsHdr
 
@@ -39,6 +40,12 @@ struct SetupView: View {
             }
 
             Form {
+                Section {
+                    Toggle("1999 mode", isOn: $mode1999)
+                    Text("The game as on a console of 1999: 320 × 224 pixels at 4:3, few colors, small textures that bend and shimmer, and crunchy sound. Health doesn't come back by itself: look for health packs. The picture settings below don't count while it's on.")
+                        .foregroundStyle(.secondary)
+                }
+
                 Section("Picture") {
                     Picker("Resolution", selection: $lines) {
                         ForEach(Settings.resolutions, id: \.lines) { resolution in
@@ -128,10 +135,12 @@ struct SetupView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                .disabled(mode1999)
 
                 Section("Enemies") {
                     Toggle("Unfair AI", isOn: $unfairAI)
-                    Text("On Hard: enemies aim perfectly, know where you are, hit twice as hard, don't flinch, punch rapidly up close and have three times the health. Yours comes back more slowly.")
+                    Text("On Hard: enemies aim perfectly, know where you are, hit twice as hard, don't flinch, punch rapidly up close and have three times the health."
+                        + (mode1999 ? "" : " Yours comes back more slowly."))
                         .foregroundStyle(.secondary)
                 }
 
@@ -149,7 +158,7 @@ struct SetupView: View {
             .formStyle(.grouped)
             // Scrolls only when the window is too short for all of it.
             .frame(width: 480)
-            .frame(minHeight: 300, idealHeight: 738, maxHeight: 738)
+            .frame(minHeight: 300, idealHeight: 862, maxHeight: 862)
 
             Button(action: play) {
                 Text("Play").frame(width: 120)

@@ -85,6 +85,9 @@ void LoadFonts() {
 }
 
 bool Ready() {
+    if (Mode1999()) {
+        return false;
+    }
     static bool loaded;  // (the game thread's)
     if (!loaded) {
         loaded = true;

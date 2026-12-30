@@ -132,6 +132,12 @@ void SetSaveChangeCallback(SaveChangeCallback callback);
 //     the menus (game/ui/TimeScreen.h); this one is for stages started without
 //     them, and the level editor changes it while the game runs.
 //     FRONTLINE_TIME_OF_DAY=original|day|night sets it.
+//   1999 mode: the game as a console of 1999 would have shown it
+//     (docs/architecture/0024-1999-mode.md): 320 x 224 at 4:3 in 15-bit color,
+//     corners on whole pixels, textures that are small, unfiltered and bend. The
+//     picture's other settings, replacement textures and the grade are off with it. The
+//     sound is that console's too (src/sound/crunch.h), and always stereo.
+//     FRONTLINE_1999=0|1 sets it.
 // The picture is always color graded (content/levels/grade.json; D-Day keeps
 // the original's gray; FRONTLINE_GRADE=split grades only the right half,
 // =alternate only every other second of FRONTLINE_PERF's).
@@ -151,6 +157,7 @@ void SetRealisticSky(bool on);
 void SetRealisticWater(bool on);
 void SetRealisticEffects(bool on);
 void SetUnfairAI(bool on);
+void SetMode1999(bool on);
 enum { kTimeOfDayOriginal = 0, kTimeOfDayNight = 1, kTimeOfDayDay = 2 };  // as NATIVE_TIME_*
 void SetTimeOfDay(int time);
 int TimeOfDay();
@@ -185,6 +192,10 @@ const char* ModKey(int mod);
 const char* ModTitle(int mod);
 const char* ModSummary(int mod);
 void SetModOn(int mod, bool on);
+
+// Whether this run is in 1999 mode. What it goes without is off by the functions
+// below, whatever was chosen.
+bool Mode1999();
 
 // Whether heavy smoke goes to the particle buffer.
 bool FastSmoke();

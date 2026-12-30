@@ -477,7 +477,7 @@ void GradePicture() {
         return;
     }
     g_gradePending = false;
-    if (g_gradeDone || g_gradeOff || (g_gradeAlternate && g_otherSecond) || !CurrentGrade(&grade)) {
+    if (g_gradeDone || g_gradeOff || Mode1999() || (g_gradeAlternate && g_otherSecond) || !CurrentGrade(&grade)) {
         return;
     }
     g_gradeDone = true;

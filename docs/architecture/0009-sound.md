@@ -21,6 +21,7 @@ The game's sound ran on GameCube code. EA's event system (AEMS) picked the sound
 - **The seam is `sdk/frontline/sound.h`.** The mixer knows voices, volumes, speakers and a room, nothing of the game, so it's tested without it (`tests/mixertest`, `tests/limitertest`).
 - **It runs on the output device's thread.** The game's calls are commands in a queue without locks; how far each voice has played comes back the same way. Mixing never waits or allocates ([0002](0002-threads-interrupts-and-time.md)). Without a device the game's clock runs it, since the game waits for sounds to end.
 - **5.1 where the output has the speakers,** stereo otherwise. That can change while it plays.
+- **1999 mode** puts each voice through an old console's low rate and 4-bit compression first (`platform/src/sound/crunch.h`), always in stereo ([0024](0024-1999-mode.md)).
 - **Places are world positions,** kept by event. An event without one is in the player's ear: menus, music, his own gun.
 - **Walls, distance and echoes are always on in single player.** With several players, each sound has another listener, so there's only the mixer and the loudness.
 - **Every speech bank loads with the stage.** Nothing is read for sound effects during play.

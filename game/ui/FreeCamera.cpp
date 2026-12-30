@@ -189,7 +189,9 @@ struct Control {
 };
 const int kRows = 2, kMostInRow = 6;
 const float kText = 12.0f, kLowest = 437.0f, kPitch = 16.0f;
-const float kGap = 14.0f, kSpace = 4.0f;  // between two, and between a key and what it does
+// Between two, and between a key and what it does (1999 mode's letters are wider).
+float Gap() { return NativeMode1999() ? 22.0f : 14.0f; }
+float Space() { return NativeMode1999() ? 10.0f : 4.0f; }
 const float kRoom = 620.0f;
 
 float WidthOf(const char* text) {
@@ -199,9 +201,9 @@ float WidthOf(const char* text) {
 }
 
 void DrawRow(const Control* row, int count, float baseline) {
-    float width = kGap * (count - 1);
+    float width = Gap() * (count - 1);
     for (int i = 0; i < count; i++) {
-        width += WidthOf(row[i].key) + kSpace + WidthOf(row[i].does);
+        width += WidthOf(row[i].key) + Space() + WidthOf(row[i].does);
     }
     // (Long key names: all of it smaller.)
     const float scale = width > kRoom ? kRoom / width : 1.0f;
@@ -210,12 +212,33 @@ void DrawRow(const Control* row, int count, float baseline) {
     for (int i = 0; i < count; i++) {
         s_font->SetColor(CColor(0x40, 0x40, 0x40, 0x80));
         s_font->DrawOn(x, baseline, row[i].key);
-        x += WidthOf(row[i].key) + kSpace * scale;
+        x += WidthOf(row[i].key) + Space() * scale;
         s_font->SetColor(CColor(0x2C, 0x2C, 0x2C, 0x80));  // (0x40 is white)
         s_font->DrawOn(x, baseline, row[i].does);
-        x += WidthOf(row[i].does) + kGap * scale;
+        x += WidthOf(row[i].does) + Gap() * scale;
     }
     s_font->SetScale(1.0f, 1.0f);
+}
+
+// 1999 mode's font has one size, and small it can't be read: all of them one after the
+// other, over as many rows as they take.
+void FlowRows(const Control* all, int count) {
+    const float kPitchOld = 18.0f;
+    int starts[kRows * kMostInRow + 1], rows = 0;
+    float width = 0.0f;
+    for (int i = 0; i < count; i++) {
+        const float own = WidthOf(all[i].key) + Space() + WidthOf(all[i].does);
+        if (i == 0 || width + Gap() + own > kRoom) {
+            starts[rows++] = i;
+            width = own;
+        } else {
+            width += Gap() + own;
+        }
+    }
+    starts[rows] = count;
+    for (int row = 0; row < rows; row++) {
+        DrawRow(all + starts[row], starts[row + 1] - starts[row], kLowest - kPitchOld * (rows - 1 - row));
+    }
 }
 
 // A frame that's drawn reaches the screen a few later.
@@ -471,10 +494,11 @@ void DrawControls() {
     if (s_mode == OFF || s_taking > 0 || s_font == NULL) {
         return;
     }
+    const float message = NativeMode1999() ? kLowest - 96.0f : kLowest - kPitch * kRows - 6.0f;
     if (s_messageLeft > 0.0f) {
         const float alpha = s_messageLeft < kMessageFade ? s_messageLeft / kMessageFade : 1.0f;
         s_font->SetColor(CColor(0x40, 0x40, 0x40, (int)(128.0f * alpha)));
-        s_font->DrawOn(320.0f - 0.5f * WidthOf(s_message), kLowest - kPitch * kRows - 6.0f, s_message);
+        s_font->DrawOn(320.0f - 0.5f * WidthOf(s_message), message, s_message);
     }
     if (s_hidden) {
         return;
@@ -514,6 +538,17 @@ void DrawControls() {
         Add(1, "Start Over", "X");
         Add(1, "Hide This", "Y");
         Add(1, "Back", "B");
+    }
+    if (NativeMode1999()) {
+        Control all[kRows * kMostInRow];
+        int count = 0;
+        for (int row = 0; row < kRows; row++) {
+            for (int i = 0; i < counts[row]; i++) {
+                all[count++] = rows[row][i];
+            }
+        }
+        FlowRows(all, count);
+        return;
     }
     for (int row = 0; row < kRows; row++) {
         DrawRow(rows[row], counts[row], kLowest - kPitch * (kRows - 1 - row));

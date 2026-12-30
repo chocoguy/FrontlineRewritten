@@ -34,6 +34,7 @@ bool g_flashLights;
 bool g_rayTracing;
 bool g_hdr;
 bool g_unfairAI;
+bool g_mode1999;
 // Degrees across at 4:3; the app's Settings change it while the game runs.
 std::atomic<float> g_fieldOfView{70.0f};
 // The app's Settings change it while the game runs too.
@@ -89,8 +90,8 @@ int CarrotRifleOverride() {
 // FRONTLINE_FLASH_LIGHTS=0|1, FRONTLINE_RAYS=0|1, FRONTLINE_HDR=0|1 (or split or show,
 // render/hdr.h), FRONTLINE_SKY=original|realistic,
 // FRONTLINE_WATER=original|realistic, FRONTLINE_EFFECTS=original|realistic,
-// FRONTLINE_UNFAIR_AI=0|1, FRONTLINE_TIME_OF_DAY=original|day|night, once,
-// over whatever the app set.
+// FRONTLINE_UNFAIR_AI=0|1, FRONTLINE_TIME_OF_DAY=original|day|night, FRONTLINE_1999=0|1,
+// once, over whatever the app set.
 void ApplyOverrides() {
     if (g_overridden) {
         return;
@@ -145,6 +146,9 @@ void ApplyOverrides() {
     if (const char* unfair = std::getenv("FRONTLINE_UNFAIR_AI")) {
         g_unfairAI = std::atoi(unfair) != 0;
     }
+    if (const char* old = std::getenv("FRONTLINE_1999")) {
+        g_mode1999 = std::strcmp(old, "0") != 0;
+    }
     if (const char* time = std::getenv("FRONTLINE_TIME_OF_DAY")) {
         g_timeOfDay = std::strcmp(time, "night") == 0 ? frontline::kTimeOfDayNight
                       : std::strcmp(time, "day") == 0 ? frontline::kTimeOfDayDay
@@ -157,6 +161,9 @@ bool Settled() {
     ApplyOverrides();
     return true;
 }
+
+// The same for what 1999 mode goes without, whatever was chosen for it.
+bool Modern() { return Settled() && !g_mode1999; }
 
 }  // namespace
 
@@ -188,34 +195,40 @@ void frontline::SetFlashLights(bool on) { g_flashLights = on; }
 void frontline::SetRayTracing(bool on) { g_rayTracing = on; }
 void frontline::SetHdr(bool on) { g_hdr = on; }
 void frontline::SetUnfairAI(bool on) { g_unfairAI = on; }
+void frontline::SetMode1999(bool on) { g_mode1999 = on; }
 
 void frontline::SetFieldOfView(float degrees) { g_fieldOfView.store(degrees, std::memory_order_relaxed); }
 void frontline::SetFullAutoSpringfield(bool on) { g_fullAutoSpringfield.store(on, std::memory_order_relaxed); }
 void frontline::SetSlamFire(bool on) { g_slamFire.store(on, std::memory_order_relaxed); }
 void frontline::SetCarrotRifle(bool on) { g_carrotRifle.store(on, std::memory_order_relaxed); }
 
+bool frontline::Mode1999() { return Settled() && g_mode1999; }
+
 bool frontline::FastSmoke() { return Settled() && g_fastSmoke; }
 
-bool frontline::BicubicTextures() { return Settled() && g_bicubicTextures; }
+bool frontline::BicubicTextures() { return Modern() && g_bicubicTextures; }
 
-bool frontline::AmbientOcclusion() { return Settled() && g_ambientOcclusion; }
+bool frontline::AmbientOcclusion() { return Modern() && g_ambientOcclusion; }
 
-bool frontline::RayTracing() { return Settled() && g_rayTracing && RayTracingSupported(); }
+bool frontline::RayTracing() { return Modern() && g_rayTracing && RayTracingSupported(); }
 
-bool frontline::Hdr() { return Settled() && g_hdr; }
+bool frontline::Hdr() { return Modern() && g_hdr; }
 
-bool frontline::RealisticSky() { return Settled() && g_realisticSky; }
+bool frontline::RealisticSky() { return Modern() && g_realisticSky; }
 
-bool frontline::RealisticWater() { return Settled() && g_realisticWater; }
+bool frontline::RealisticWater() { return Modern() && g_realisticWater; }
 
-bool frontline::RealisticEffects() { return Settled() && g_realisticEffects; }
+bool frontline::RealisticEffects() { return Modern() && g_realisticEffects; }
 
-int frontline::MsaaSamples() { return Settled() && g_msaa >= 4 ? 4 : 1; }
+int frontline::MsaaSamples() { return Modern() && g_msaa >= 4 ? 4 : 1; }
 
 // The lines on the 480-line screen at 4:3. In widescreen a level's 448 drawn
 // lines fill the screen's height (NativeRenderWidth), so they are what the
-// resolution's lines count.
+// resolution's lines count. 1999 mode has half the console's: 320 x 224.
 float frontline::RenderScale() {
+    if (Mode1999()) {
+        return 0.5f;
+    }
     int screen = g_aspect > 4.0f / 3.0f ? 448 : 480;
     if (!Settled() || g_lines <= screen) {
         return 1.0f;
@@ -228,7 +241,7 @@ float frontline::RenderScale() {
 // those lines over the whole height, past the 16-line overscan bands the
 // console leaves at the top and bottom of its 480.
 extern "C" int NativeRenderWidth(void) {
-    if (!Settled() || g_aspect <= 4.0f / 3.0f) {
+    if (!Modern() || g_aspect <= 4.0f / 3.0f) {
         return 640;
     }
     int width = (int)std::lround(448 * g_aspect / 16) * 16;
@@ -243,14 +256,16 @@ extern "C" float NativeBaseFov(void) {
 // (Ray tracing needs every light by itself at each pixel, and the flashes' lights
 // to trace to: it has both on.)
 extern "C" int NativeCorrectedLighting(void) {
-    return Settled() && (g_correctedLighting || frontline::RayTracing()) ? 1 : 0;
+    return Modern() && (g_correctedLighting || frontline::RayTracing()) ? 1 : 0;
 }
 
-extern "C" int NativeBlobShadows(void) { return Settled() && g_blobShadows ? 1 : 0; }
+extern "C" int NativeBlobShadows(void) { return Modern() && g_blobShadows ? 1 : 0; }
 
-extern "C" int NativeFlashLights(void) { return Settled() && (g_flashLights || frontline::RayTracing()) ? 1 : 0; }
+extern "C" int NativeFlashLights(void) { return Modern() && (g_flashLights || frontline::RayTracing()) ? 1 : 0; }
 
 extern "C" int NativeRayTracing(void) { return frontline::RayTracing() ? 1 : 0; }
+
+extern "C" int NativeMode1999(void) { return frontline::Mode1999() ? 1 : 0; }
 
 extern "C" int NativeUnfairAI(void) { return Settled() && g_unfairAI ? 1 : 0; }
 
@@ -294,7 +309,7 @@ extern "C" const char* NativeCacheFolder(void) {
 }
 
 extern "C" float NativeDrawDistance(void) {
-    if (!Settled() || !(g_drawDistance > 1.0f)) {
+    if (!Modern() || !(g_drawDistance > 1.0f)) {
         return 1.0f;
     }
     return g_drawDistance < 4.0f ? g_drawDistance : 4.0f;

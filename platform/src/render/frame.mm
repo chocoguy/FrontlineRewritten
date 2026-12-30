@@ -718,6 +718,10 @@ extern "C" void NativeRestoreProjection(const float terms[7]) {
 // draws made with the projection the near and far planes describe; 2D drawn
 // near the front stays clear, or nearly, although the game leaves fog on.
 extern "C" void NativeSetFog(int type, float start, float end, float nearZ, float farZ, const unsigned char color[3]) {
+    if (frontline::Mode1999()) {  // it's a little nearer
+        start *= 0.9f;
+        end *= 0.9f;
+    }
     float a = 0.0f, b = 0.5f, c = 0.0f;
     if (farZ != nearZ && end != start) {
         a = (farZ * nearZ) / ((farZ - nearZ) * (end - start));

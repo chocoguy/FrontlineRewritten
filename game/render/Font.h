@@ -1,7 +1,8 @@
 // CFont: text queued on the render list. It's drawn with EB Garamond
 // (frontline/letters.h) at the size of the disc's font it was made with, which
 // says how high the letters are, where a line stands and how much room it has.
-// Without EB Garamond the disc's font itself is drawn, by EA's FONT library.
+// Without EB Garamond, and in 1999 mode, the disc's font itself is drawn, by EA's
+// FONT library.
 // Hand-maintained.
 #ifndef _GAME_FONT_H_
 #define _GAME_FONT_H_
@@ -55,7 +56,8 @@ public:
     // '\n') to be no wider than `room`. One word always goes on it.
     int Break(const char* text, int from, float room);
     // Ours, for text over the scene: letters this large (their em), whatever the
-    // disc's font has, and as much room as they take.
+    // disc's font has, and as much room as they take. (The disc's font itself has only
+    // the one size: lay out by Measure.)
     void SetSize(float em);
     // One line that stands on `baseline`. DrawEndingAt: it ends at `right`.
     void DrawOn(float x, float baseline, const char* text);

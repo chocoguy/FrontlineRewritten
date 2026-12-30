@@ -28,7 +28,8 @@
 // FRONTLINE_REGEN_HURT=<s>:<amount>,... (takes `amount` off the health `s`
 // seconds after the player appears, as a hit would; never below 1) and
 // FRONTLINE_REGEN_DROP=<s> (drops a 10-health pack at the player `s` seconds
-// after it appears, as an enemy would).
+// after it appears, as an enemy would) and FRONTLINE_HEALTH_PACKS=<s> (at that time makes
+// every placed pack appear, which otherwise come group by group as the player gets on).
 
 #include <math.h>
 #include <stdarg.h>
@@ -38,6 +39,7 @@
 #include <strings.h>
 
 #include "script/ScriptGameObject.h"
+#include "script/ScriptMessages.h"
 #include "script/ScriptObject.h"
 #include "script/ObjectCreation.h"
 #include "math/Quaternion.h"
@@ -168,7 +170,7 @@ Regen Current() {
     return r;
 }
 
-bool RegenOn() { return !g_bInMultiplayerMode; }
+bool RegenOn() { return !g_bInMultiplayerMode && !NativeMode1999(); }
 
 void ParseHurts() {
     static bool parsed;
@@ -221,6 +223,23 @@ void ApplyDrop(CPlayerObject* player) {
     Trace("test drop at %.1f s: a 10-health pack %s", s_alive, made != NULL ? "made" : "not made");
 }
 
+// FRONTLINE_HEALTH_PACKS, once due. A pack's parent waits for message 4 from its group.
+void ShowPacks() {
+    static const float at = EnvSeconds("FRONTLINE_HEALTH_PACKS", 0.0f);
+    static bool done;
+    if (at <= 0.0f || done || s_alive < at) {
+        return;
+    }
+    done = true;
+    static BSObject* waiting[512];
+    const int count = BSMessageListeners(4, waiting, 512);
+    for (int i = 0; i < count; i++) {
+        if (NativeIsHealthPack(waiting[i])) {
+            BSSendMessage(4, waiting[i], waiting[i]->m_trigger, waiting[i], NULL);
+        }
+    }
+}
+
 void Forget() {
     s_flash = 0.0f;
     s_alive = 0.0f;
@@ -239,13 +258,14 @@ void NativeHealthLevelStart(int difficulty, bool multiplayer) {
     s_difficulty = difficulty >= 1 && difficulty <= 3 ? difficulty : 1;
     // Unfair AI replaces Hard, as the AI's profile does.
     s_row = s_difficulty == 3 && NativeUnfairAI() ? 3 : s_difficulty - 1;
-    g_nativeNoHealthPickups = !multiplayer;
+    const bool regen = !multiplayer && !NativeMode1999();
+    g_nativeNoHealthPickups = regen;
     s_packsSkipped = 0;
     s_dropsSkipped = 0;
     Forget();
     Regen r = Current();
     Trace("stage start: difficulty %d, %s, regen %s (%.1f s, %.1f/s), health pickups %s", s_difficulty,
-          multiplayer ? "multiplayer" : "single player", multiplayer ? "off" : "on", r.delay, r.rate,
+          multiplayer ? "multiplayer" : "single player", regen ? "on" : "off", r.delay, r.rate,
           g_nativeNoHealthPickups ? "removed" : "kept");
 }
 
@@ -275,6 +295,7 @@ void NativeHealthUpdate(CPlayerObject* player, float dt) {
     }
     ApplyHurts(health);
     ApplyDrop(player);
+    ShowPacks();
     int now = *health;
     if (!paused) {
         s_flash = s_flash > seconds / kFlashSeconds ? s_flash - seconds / kFlashSeconds : 0.0f;
@@ -333,33 +354,52 @@ int NativeStartHealth(int health, int maxHealth) {
     return maxHealth;
 }
 
-bool NativeSkipHealthChild(BSObject* parent) {
-    if (parent == NULL || parent->m_trigger == NULL || parent->m_trigger->m_data == NULL) {
+int NativeFinishHealth(int health, int maxHealth) { return RegenOn() && health < maxHealth ? maxHealth : health; }
+
+void NativeHealthAtCheckpoint(CPlayerObject* player) {
+    BSObject* script = player != NULL ? player->m_pScriptObject : NULL;
+    if (g_bInMultiplayerMode || RegenOn() || script == NULL || script->m_gameObject == NULL || script->m_trigger == NULL ||
+        script->m_trigger->m_data == NULL) {
+        return;
+    }
+    int* health = (int*)script->m_gameObject->GetScriptData();
+    const int max = script->m_trigger->m_data->field_0x70;
+    const int least = s_difficulty == 1 ? max : s_difficulty == 2 ? max / 2 : 0;
+    if (health == NULL || *health >= least) {
+        return;
+    }
+    Trace("back at a checkpoint: %d, not the %d it was reached with", least, *health);
+    *health = s_last = least;
+}
+
+bool NativeIsHealthPack(const BSObject* parent) {
+    if (parent == NULL || parent->m_trigger == NULL || parent->m_trigger->m_data == NULL ||
+        parent->m_trigger->m_data->m_type != 4) {  // powerups only
         return false;
     }
-    TriggerObjectData_struct* data = parent->m_trigger->m_data;
-    if (data->m_type != 4) {  // powerups only
-        return false;
-    }
-    const char* child = ChildScript(data);
-    if (child == NULL) {
-        return false;
-    }
-    bool pack = false;
-    for (size_t i = 0; i < sizeof(kPackScripts) / sizeof(kPackScripts[0]); i++) {
+    const char* child = ChildScript(parent->m_trigger->m_data);
+    for (size_t i = 0; child != NULL && i < sizeof(kPackScripts) / sizeof(kPackScripts[0]); i++) {
         if (strcasecmp(child, kPackScripts[i]) == 0) {
-            pack = true;
-            break;
+            return true;
         }
     }
+    return false;
+}
+
+bool NativeSkipHealthChild(BSObject* parent) {
+    const bool pack = NativeIsHealthPack(parent);
     if (!pack || !g_nativeNoHealthPickups) {
-        Trace("powerup made: %s (by %s)", child, parent->m_class != NULL ? parent->m_class->m_name : "?");
+        if (TraceOn() && parent != NULL && parent->m_trigger != NULL && parent->m_trigger->m_data != NULL &&
+            parent->m_trigger->m_data->m_type == 4 && ChildScript(parent->m_trigger->m_data) != NULL) {
+            Trace("powerup made: %s (by %s)", ChildScript(parent->m_trigger->m_data),
+                  parent->m_class != NULL ? parent->m_class->m_name : "?");
+        }
         return false;
     }
     // As the pack does when taken (SendEventParent 0x73): the parent goes idle.
     BSObjectTriggerEvent(parent, 0x73, NULL, NULL, false);
     s_packsSkipped++;
-    Trace("placed pack %d skipped: %s (by %s)", s_packsSkipped, child,
+    Trace("placed pack %d skipped: %s (by %s)", s_packsSkipped, ChildScript(parent->m_trigger->m_data),
           parent->m_class != NULL ? parent->m_class->m_name : "?");
     return true;
 }

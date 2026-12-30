@@ -6,6 +6,7 @@
 #include <pthread.h>
 
 #include "engine.h"
+#include "frontline/platform.h"
 #include "os/os_internal.h"
 #include "output.h"
 
@@ -37,12 +38,16 @@ void* ClockThread(void*) {
 extern "C" void NativeSoundClock(void (*tick)(void)) {
     static bool started;
     g_tick = tick;
-    if (started || tick == nullptr) {
+    if (tick == nullptr) {
+        return;
+    }
+    const bool output = frontline::sound::OutputWanted();
+    frontline::sound::StartEngine(output);  // (once)
+    frontline::sound::SetCrunch(frontline::Mode1999());  // (after a reboot, maybe not as before)
+    if (started) {
         return;
     }
     started = true;
-    const bool output = frontline::sound::OutputWanted();
-    frontline::sound::StartEngine(output);
     if (output) {
         frontline::sound::OpenOutput();
     } else {

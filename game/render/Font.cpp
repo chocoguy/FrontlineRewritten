@@ -2,6 +2,7 @@
 // line at a time, as text. The disc's goes through EA's FONT library:
 // FONT_drawtexta calls the driver, which collects the glyphs into stringPacket
 // and queues it; Link then draws the glyphs as textured quads.
+#include "frontline/hooks.h"
 #include "render/Font.h"
 #include "render/Screen.h"
 #include "math/MathFun.h"
@@ -120,6 +121,13 @@ static GlyphBox BoxOf(const CFontGlyph& glyph, const CFontPacket& packet, const 
     box.y0 = (s16)(sy * glyph.y);
     box.x1 = (s16)(sx * (glyph.x + glyph.width));
     box.y1 = (s16)(sy * (glyph.y + glyph.height));
+    if (NativeMode1999()) {  // its pixels are two by two of the screen's: one half-way on two is a blur
+        const int left = (box.x0 + 1) & ~1, top = (box.y0 + 1) & ~1;
+        box.x1 += left - box.x0;
+        box.y1 += top - box.y0;
+        box.x0 = left;
+        box.y0 = top;
+    }
     box.u0 = (float)glyph.texX / (float)texWidth;
     box.u1 = (float)(glyph.texX + glyph.width) / (float)texWidth;
     box.v0 = (float)glyph.texY / (float)texHeight;

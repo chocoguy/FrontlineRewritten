@@ -124,6 +124,16 @@ BSMessageRegistration_struct* BSRegisterMessage(BSCode_MessageHandlerEntry_struc
     return reg;
 }
 
+int BSMessageListeners(unsigned short message, BSObject** objects, int most) {
+    int count = 0;
+    for (BSMessageRegistration_struct* r = g_MessageRegistrationArray[message]; r != NULL && count < most; r = r->m_next) {
+        if (!(r->m_flags & BSMSGREG_REPLACED) && r->m_object->m_uniqueID != -1) {
+            objects[count++] = r->m_object;
+        }
+    }
+    return count;
+}
+
 int BSSendMessage(unsigned short message, BSObject* sender, TriggerObject_struct* trigger,
                   BSObject* target, void* data) {
     if (sender != NULL) {

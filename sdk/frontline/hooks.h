@@ -77,6 +77,10 @@ int NativeFlashLights(void);
 // Ray tracing: those lights cast shadows, so it matters what they're inside of.
 int NativeRayTracing(void);
 
+// 1999 mode, from the setup screen: the game as a console of 1999 would have
+// shown it (docs/architecture/0024-1999-mode.md). The same all run.
+int NativeMode1999(void);
+
 // Unfair AI, from the setup screen: Hard's enemies get the "unfair" profile
 // (native/ai.h).
 int NativeUnfairAI(void);

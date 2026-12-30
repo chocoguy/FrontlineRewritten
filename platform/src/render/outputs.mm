@@ -10,6 +10,7 @@
 
 // The game's headers define BOOL as int; Objective-C's is bool.
 #define BOOL FRONTLINE_GAME_BOOL
+#include "frontline/platform.h"
 #include "frontline/scene.h"
 #include "geometry.h"
 #include "objects.h"
@@ -321,12 +322,13 @@ void CheckMotion() {
 struct FinishUniforms {
     float toLight[3][4];
     float proj[4], depth[4], rect[4];
-    uint32_t layer, pad[3];
+    uint32_t layer, old, pad[2];
 };
 
 FinishUniforms UniformsForFinish() {
     FinishUniforms u = {};
     u.layer = g_layerDrawn ? 1 : 0;
+    u.old = Mode1999() ? 1 : 0;
     // (The frame's views are the last's by now: MakeOutputs.)
     if (!g_lastViews.empty()) {
         const SeenView& v = g_lastViews[0];
@@ -487,7 +489,7 @@ void MakeOutputs(bool cleared) {
 
 bool NeedsFinish() {
     const Wanted& w = Wants();
-    return w.layer || w.show != Show::kPicture;
+    return w.layer || w.show != Show::kPicture || Mode1999();
 }
 
 void FinishFrame(id<MTLTexture> target) {

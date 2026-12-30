@@ -482,7 +482,7 @@ void FindReplacements() {
 
 bool ReplacementsOn() {
     EnsureLoaded();
-    return !s_paths.empty() && s_on.load(std::memory_order_relaxed);
+    return !s_paths.empty() && !Mode1999() && s_on.load(std::memory_order_relaxed);
 }
 
 uint64_t ContentKey(uint32_t format, uint32_t width, uint32_t height, const uint8_t* texels, const uint8_t* palette,
@@ -532,6 +532,10 @@ uint64_t ReplacementFor(uint32_t format, uint32_t width, uint32_t height, const 
 uint64_t PictureFor(uint32_t format, uint32_t width, uint32_t height, const uint8_t* texels, const uint8_t* palette,
                     uint32_t tlutFormat) {
     EnsureLoaded();
+    // (1999 mode has the disc's. What's asked for by name stays: the disc may have none.)
+    if (Mode1999() && !(format == kTexRGBA8 && width == 4 && height == 4)) {
+        return 0;
+    }
     if (s_pictureShapes.count(ShapeKey(ShapeFormat(format), width, height)) == 0) {
         return 0;
     }

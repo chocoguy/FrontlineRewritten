@@ -404,8 +404,10 @@ void CPlayerObject::SetFinishedLevelData() {
         stage = g_Shell.Get_currentStage();
     }
     g_Shell.SetPlayersFinishedLevelSuccessfully(mission, stage);
+    // (With Rewritten's regenerating health, what comes back.)
     g_Shell.SetPlayersFinishedLevelHealth(mission, stage,
-                                          (float)*(int*)m_pScriptObject->m_gameObject->GetScriptData());
+                                          (float)NativeFinishHealth(*(int*)m_pScriptObject->m_gameObject->GetScriptData(),
+                                                                    m_pScriptObject->m_trigger->m_data->field_0x70));
     for (int i = 0; i < NUM_STAT_WEAPONS; i++) {  // (the shell has no room for ours)
         CPlayerWeaponObject* slot = m_weapons[i];
         if (slot == NULL) {

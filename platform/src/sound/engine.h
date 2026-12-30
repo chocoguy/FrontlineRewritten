@@ -24,6 +24,9 @@ constexpr int kTicksPerSecond = 100;
 // Sets the mixer up (once). `device`: an output is to run it.
 void StartEngine(bool device);
 
+// 1999 mode's sound (crunch.h), before anything plays.
+void SetCrunch(bool on);
+
 // The device's rate and speakers, before it starts and whenever they change.
 void SetOutput(const Output& output);
 

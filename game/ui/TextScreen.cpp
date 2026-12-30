@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "frontline/hooks.h"
 #include "render/Color.h"
 #include "render/Font.h"
 #include "render/MakeShapeFile.h"
@@ -130,7 +131,9 @@ public:
             "data\\MOHFL_exports\\Difficulty_.gfn",
         };
         for (int i = 0; i < NUM_STYLES; i++) {
-            m_files[i] = TLT_LoadFileFromShellBigFile(kFonts[i], NULL);
+            // (The disc's fonts have one size each: a page's worth needs the smaller one.)
+            const char* font = i == STYLE_PAGE && NativeMode1999() ? kFonts[STYLE_ROW] : kFonts[i];
+            m_files[i] = TLT_LoadFileFromShellBigFile(font, NULL);
             m_fonts[i] = new CFont((const char*)m_files[i], (ERenderPriority)0x6F);
             m_fonts[i]->SetScale(1.0f, 1.0f);
             m_fonts[i]->SetDepth(g_screen.GetDepthBufferMax());

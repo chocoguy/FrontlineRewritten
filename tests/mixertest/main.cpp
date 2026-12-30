@@ -12,6 +12,7 @@
 #include <thread>
 #include <vector>
 
+#include "crunch.h"
 #include "mixer.h"
 #include "speakers.h"
 #include "test.h"
@@ -19,7 +20,7 @@
 using namespace frontline::sound;
 
 int g_failures;
-void EngineChecks();  // engine.cpp
+void EngineChecks(bool crunched);  // engine.cpp
 
 namespace {
 
@@ -661,12 +662,309 @@ void Quality() {
     EXPECT(most < 30, "22 kHz folds back at %.0f of 10000", most);
 }
 
+// 1999 mode's compression, against the format written out.
+void Compression() {
+    std::printf("1999 mode's compression\n");
+    static const int kF[5][2] = {{0, 0}, {60, 0}, {115, -52}, {98, -55}, {122, -60}};
+    // A block taken apart with one filter and one step, the 4 bits by the way:
+    // what the console plays for them.
+    const auto play = [](int filter, int shift, int nibble, int h1, int h2) {
+        const int v = ((nibble * 4096) >> shift) + ((h1 * kF[filter][0] + h2 * kF[filter][1] + 32) >> 6);
+        return v < -32768 ? -32768 : v > 32767 ? 32767 : v;
+    };
+    BuildCrunch();
+    // The interpolation, against values of the console's own table (of 32768ths).
+    static const struct {
+        double at;
+        int shares[4];
+    } kTable[] = {{0.0, {0x12C7, 0x59B3, 0x1307, -1}}, {0.25, {-1, -1, 0x26AD, 0x27}}, {0.5, {0x19C, 0x3DEF, 0x3E4C, 0x1A8}},
+                  {0.75, {-1, -1, 0x520C, 0x6FD}}};
+    for (const auto& row : kTable) {
+        float shares[4];
+        CrunchShares(row.at, shares);
+        for (int t = 0; t < 4; t++) {
+            if (row.shares[t] >= 0) {
+                EXPECT(std::fabs(shares[t] - row.shares[t] / 32768.0) < 0.01, "at %.2f, sample %d: %.4f, not %.4f", row.at, t,
+                       shares[t], row.shares[t] / 32768.0);
+            }
+        }
+    }
+    uint32_t r = 3;
+    for (int kind = 0; kind < 5; kind++) {
+        int h1 = 0, h2 = 0, wrong = 0, used[5] = {};
+        double signal = 0, noise = 0, bestNoise = 0;
+        for (int b = 0; b < 400; b++) {
+            float in[kCrunchBlock], out[kCrunchBlock];
+            for (int i = 0; i < kCrunchBlock; i++) {
+                const int t = b * kCrunchBlock + i;
+                r = r * 1664525 + 1013904223;
+                const double hiss = (int32_t)r / 0x1p31;
+                in[i] = (float)(kind == 0   ? 12000 * std::sin(t * 0.1)
+                                : kind == 1 ? 40000 * std::sin(t * 1.9)  // past full scale
+                                : kind == 2 ? 9000 * hiss
+                                : kind == 3 ? 20 * std::sin(t * 0.3) + 3 * hiss
+                                            : 0);
+            }
+            const int before1 = h1, before2 = h2;
+            const SpuBlock block = CrunchSamples(in, out, h1, h2);
+            used[block.filter]++;
+            int a = before1, c = before2;
+            double error = 0;
+            for (int i = 0; i < kCrunchBlock; i++) {
+                const int v = play(block.filter, block.shift, block.bits[i], a, c);
+                wrong += out[i] != (float)v || block.bits[i] < -8 || block.bits[i] > 7 || block.shift < 0 || block.shift > 12;
+                c = a;
+                a = v;
+                const double x = std::fmin(std::fmax(in[i], -32768.0), 32767.0);
+                error += (v - x) * (v - x);
+                signal += x * x;
+            }
+            wrong += h1 != a || h2 != c;
+            // The best there is: every filter with every step.
+            double least = 1e30;
+            for (int f = 0; f < 5; f++) {
+                for (int s = 0; s <= 12; s++) {
+                    int p = before1, q = before2;
+                    double sum = 0;
+                    for (int i = 0; i < kCrunchBlock; i++) {
+                        const double x = std::fmin(std::fmax(in[i], -32768.0), 32767.0);
+                        int v = 0;
+                        double off = 1e30;
+                        for (int n = -8; n < 8; n++) {
+                            const int y = play(f, s, n, p, q);
+                            if (std::fabs(y - x) < off) {
+                                off = std::fabs(y - x);
+                                v = y;
+                            }
+                        }
+                        sum += off * off;
+                        q = p;
+                        p = v;
+                    }
+                    least = std::min(least, sum);
+                }
+            }
+            noise += error;
+            bestNoise += least;
+        }
+        EXPECT(wrong == 0, "kind %d: %d samples aren't what the console would play", kind, wrong);
+        if (kind == 4) {
+            EXPECT(noise == 0, "silence isn't");
+            continue;
+        }
+        const double ratio = 10 * std::log10(signal / noise), loss = 10 * std::log10(noise / bestNoise);
+        std::printf("  kind %d: %.1f dB of noise below the sound, %.1f dB more than the least; filters %d %d %d %d %d\n", kind, ratio,
+                    loss, used[0], used[1], used[2], used[3], used[4]);
+        // (Of the quietest, whose noise is rounding, more is lost by not trying every step.)
+        EXPECT(ratio > 14 && loss < (kind == 3 ? 5 : 2), "kind %d: %.1f dB, %.1f from the best", kind, ratio, loss);
+    }
+}
+
+// 1999 mode's voices: all of a voice's ways, through the compression.
+void Crunched() {
+    std::printf("1999 mode's voices\n");
+    const auto make = [](double rate = 48000, double low = 11025) {
+        auto m = Make(rate, Resampling::kSinc);
+        m->SetCrunch(low, low);
+        return m;
+    };
+    NativeSound stream = {};
+    stream.format = NATIVE_SOUND_STREAM;
+    stream.rate = 32000;
+
+    // Set back, it's as if it had never been.
+    const std::vector<uint8_t> noise = Plain(6000, 10);
+    {
+        auto a = Make(48000, Resampling::kSinc), b = make();
+        b->SetCrunch(0, 0);
+        Out outA, outB;
+        for (auto [m, out] : {std::pair{a.get(), &outA}, std::pair{b.get(), &outB}}) {
+            Play(*m, 0, Adpcm(noise, 6000, 32000));
+            out->Render(*m, 12000);
+        }
+        EXPECT(outA.Left() == outB.Left(), "off, it still changes the sound");
+    }
+
+    // A tone keeps its pitch and its loudness, and gains some dirt. The rate
+    // of each kind of voice is its own.
+    const auto tone = [&](double hz, double low, double rate, double* level) {
+        auto m = Make(rate, Resampling::kSinc);
+        m->SetCrunch(1000, low);
+        Play(*m, 1, stream);
+        Out out;
+        double t = 0;
+        for (int i = 0; i < 60; i++) {
+            std::vector<float> in(m->Space(1));
+            for (float& v : in) {
+                v = (float)(10000.0 * std::sin(2 * M_PI * hz * t++ / 32000));
+            }
+            m->Feed(1, in.data(), (int)in.size());
+            out.Render(*m, 400);
+        }
+        return Impurity(out.Left(), 800, hz, rate, level);
+    };
+    for (double rate : {8000.0, 16000.0, 44100.0, 48000.0, 96000.0, 192000.0}) {
+        double level;
+        const double dirt = tone(400, 11025, rate, &level);
+        EXPECT(std::fabs(level / 10000 - 1) < 0.05 && dirt < -20 && dirt > -60, "400 Hz at %.0f: %.1f dB, level %.0f", rate, dirt, level);
+    }
+    double level, high;
+    const double dirt = tone(3000, 11025, 48000, &level), less = tone(3000, 18900, 48000, &high);
+    std::printf("  3 kHz: level %.2f, dirt %.1f dB; as a stream: %.2f, %.1f dB\n", level / 10000, dirt, high / 10000, less);
+    EXPECT(level > 3000 && high > level && less < dirt - 3, "3 kHz: %.0f and %.0f, %.1f and %.1f dB", level, high, dirt, less);
+    tone(7000, 11025, 48000, &level);
+    EXPECT(level < 300, "7 kHz can't be, at 11 kHz: level %.0f", level);
+
+    // A loop goes round at its own length, for good.
+    {
+        NativeSound s = Adpcm(noise, 6000, 32000);
+        s.loopStart = 1000;
+        s.loopEnd = 4199;  // 3,200 samples: 4,800 frames
+        auto m = make();
+        Play(*m, 0, s);
+        Out out;
+        out.Render(*m, 48000, 77);
+        EXPECT(!m->Ended(0), "a loop ends");
+        const auto& x = out.Left();
+        double same = 0, other = 0, all = 0;
+        for (int i = 20000; i < 40000; i++) {
+            same += x[i] * x[i + 4800];
+            other += x[i] * x[i + 4500];
+            all += x[i] * x[i];
+        }
+        EXPECT(same / all > 0.9 && other / all < 0.5, "it repeats by %.2f, and by %.2f off its length", same / all, other / all);
+        // The position is what's been read: a block ahead of what's heard, at most.
+        const int heard = 1000 + (32000 - 1000) % 3200, ahead = (m->Position(0) - heard + 3200) % 3200;
+        EXPECT(ahead <= 28 * 32000 / 11025 + 1, "at %d, %d ahead", m->Position(0), ahead);
+    }
+
+    // A sound that breaks off at its loudest: it starts at once, is all heard,
+    // ends in silence, and hardly later.
+    for (double rate : {12000.0, 22050.0, 32000.0, 44100.0}) {
+        std::vector<uint8_t> loud(8 * 300);
+        for (size_t i = 0; i < loud.size(); i++) {
+            loud[i] = i % 8 == 0 ? 11 : 0x77;  // 14336 throughout
+        }
+        auto m = make();
+        Play(*m, 0, Adpcm(loud, 4200, rate));
+        Out out;
+        const int length = (int)(4200 / rate * 48000);
+        while (!m->Ended(0) && out.Left().size() < 48000) {
+            out.Render(*m, 64, 64);
+        }
+        const auto& x = out.Left();
+        const int late = (int)x.size() - length;
+        EXPECT(late >= 0 && late < 48 * 9, "%.0f Hz: over %d frames late", rate, late);
+        EXPECT(x[48] > 10000 && x[length - 48] > 10000, "%.0f Hz: a millisecond in %.0f, before the end %.0f", rate, x[48], x[length - 48]);
+        EXPECT(x.back() == 0.0f, "%.0f Hz: it's cut off at %.0f", rate, x.back());
+        Out after;
+        after.Render(*m, 480);
+        EXPECT(after.Left() == std::vector<float>(480, 0.0f), "something is left");
+    }
+    {
+        auto m = make();
+        Play(*m, 1, Adpcm(noise, 0, 32000));
+        Out out;
+        out.Render(*m, 480);
+        EXPECT(m->Ended(1), "an empty sound plays on");
+    }
+
+    // Paused, it fades out and goes on where it was.
+    {
+        auto m = make();
+        std::vector<float> sine(8000);
+        for (int i = 0; i < 8000; i++) {
+            sine[i] = 10000.0f * (float)std::cos(2 * M_PI * 100 * i / 32000);
+        }
+        Play(*m, 4, stream);
+        m->Feed(4, sine.data(), 8000);
+        Out out;
+        out.Render(*m, 960);
+        m->Rate(4, 0.0);
+        out.Render(*m, 4800);
+        const int at = m->Position(4);
+        out.Render(*m, 480);
+        EXPECT(m->Position(4) == at, "paused, it goes on");
+        m->Rate(4, 32000.0);
+        out.Render(*m, 2400);
+        const auto& x = out.Left();
+        float step = 0, off = 0;
+        for (size_t i = 100; i < x.size(); i++) {
+            step = std::max(step, std::fabs(x[i] - x[i - 1]));
+        }
+        EXPECT(step < 600, "it clicks: a step of %.0f", step);
+        EXPECT(x[960 + 300] == 0.0f && x[6200] == 0.0f, "paused, it's at %f", x[6200]);
+        for (size_t i = 6240 + 600; i < x.size(); i++) {  // (within a block of where it was)
+            float least = 1e9f;
+            for (int d = -130; d <= 130; d++) {
+                least = std::min(least, std::fabs(x[i] - 10000.0f * (float)std::cos(2 * M_PI * 100 * ((int)i - 5280 + d) / 48000)));
+            }
+            off = std::max(off, least);
+        }
+        EXPECT(off < 900, "afterwards it's off by %.0f", off);
+    }
+
+    // A stream that runs dry is all heard, waits without ending, and goes on at
+    // once with what comes next.
+    {
+        auto m = make(48000, 18900);
+        Play(*m, 9, stream);
+        const std::vector<float> ones(3200, 8000.0f);  // 100 ms
+        for (int turn = 0; turn < 3; turn++) {
+            m->Feed(9, ones.data(), 3200);
+            Out out;
+            out.Render(*m, 9600);
+            int heard = 0;
+            for (float v : out.Left()) {
+                heard += v > 4000;
+            }
+            EXPECT(std::abs(heard - 4800) < 60, "turn %d: %d frames of 4800", turn, heard);
+            EXPECT(out.Left()[60] > 4000 && out.Left().back() == 0.0f, "turn %d: %.0f, then %.0f", turn, out.Left()[60], out.Left().back());
+        }
+        EXPECT(!m->Ended(9) && m->Position(9) == 9600, "at %d", m->Position(9));
+    }
+
+    // Every voice at once, at the highest rates.
+    {
+        for (bool on : {false, true}) {
+            auto m = Make(48000, Resampling::kSinc);
+            m->SetCrunch(on ? 11025 : 0, on ? 18900 : 0);
+            NativeSound s = Adpcm(noise, 6000, 44100);
+            s.loopStart = 0;
+            s.loopEnd = 5999;
+            for (int v = 0; v < kVoices; v++) {
+                s.rate = 30000 + v * 200;
+                Play(*m, v, s);
+            }
+            float buffers[kSpeakers][512];
+            float* p[kSpeakers];
+            for (int i = 0; i < kSpeakers; i++) {
+                p[i] = buffers[i];
+            }
+            double most = 0;
+            const auto began = std::chrono::steady_clock::now();
+            for (int i = 0; i < 48000 * 5 / 512; i++) {
+                const auto from = std::chrono::steady_clock::now();
+                std::memset(buffers, 0, sizeof(buffers));
+                m->Render(p, 512);
+                most = std::max(most, std::chrono::duration<double>(std::chrono::steady_clock::now() - from).count());
+            }
+            const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
+            std::printf("  64 voices%s: 5 s took %.0f ms, a buffer of 10.7 ms %.2f at most\n", on ? ", crunched" : "", took * 1000, most * 1000);
+#if !__has_feature(thread_sanitizer)
+            EXPECT(took < 2.5, "too slow");
+#endif
+        }
+    }
+}
+
 // One thread plays, moves and stops sounds on every voice as fast as it can,
 // as the game would in seconds; the other mixes. What's freed after a stop has
 // gone through must not be read (the sanitizer's job); streams must arrive whole.
-void Threads() {
-    std::printf("two threads\n");
+void Threads(bool crunched) {
+    std::printf(crunched ? "two threads, crunched\n" : "two threads\n");
     static Mixer m(48000, Resampling::kSinc);
+    m.SetCrunch(crunched ? 11025 : 0, crunched ? 18900 : 0);
     std::atomic<bool> done{false};
     std::thread mixing([&] {
         float buffers[kSpeakers][256];
@@ -876,9 +1174,13 @@ int main() {
     Quality();
     Speakers();
     FullQueue();
-    Threads();
+    Compression();
+    Crunched();
+    Threads(false);
+    Threads(true);
     ThreadedStream();
-    EngineChecks();
+    EngineChecks(false);
+    EngineChecks(true);
     std::printf(g_failures == 0 ? "all passed\n" : "%d failed\n", g_failures);
     return g_failures != 0;
 }

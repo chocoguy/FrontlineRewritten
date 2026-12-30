@@ -279,6 +279,7 @@ enum : uint32_t {
     kConstantShine,
     kConstantAround,
     kConstantHdr,
+    kConstant1999,
 };
 
 }  // namespace frontline::render

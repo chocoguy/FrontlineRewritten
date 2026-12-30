@@ -4,6 +4,7 @@
 // - The picture is the game's frame at the resolution it renders at, without the
 //   window's black bars. With HDR on it's as a screen without shows it
 //   (ReadDisplayedFrame). Its colors are tagged as the window's are, sRGB.
+// - 1999 mode's is 320 x 224, so each of its pixels is four by four of the file's.
 // - Nothing is ever written over: a second one in the same second gets a number.
 //
 // FRONTLINE_PHOTOS=<folder> stands in for the app's. Without either there's none, so a
@@ -82,6 +83,17 @@ const char* Why(NSError* error) {
     }
 }
 
+// Each pixel as `times` x `times` of them.
+std::vector<uint8_t> Enlarged(const std::vector<uint8_t>& rgba, uint32_t width, uint32_t height, uint32_t times) {
+    std::vector<uint8_t> out(rgba.size() * times * times);
+    for (uint32_t y = 0; y < height * times; y++) {
+        for (uint32_t x = 0; x < width * times; x++) {
+            std::memcpy(&out[((size_t)y * width * times + x) * 4], &rgba[((size_t)(y / times) * width + x / times) * 4], 4);
+        }
+    }
+    return out;
+}
+
 void Save(const std::vector<uint8_t>& rgba, uint32_t width, uint32_t height, NSString* folder, NSString* name) {
     NSData* png = PngOf(rgba, width, height);
     if (png == nil) {
@@ -132,6 +144,12 @@ extern "C" void NativePhotoTake(const char* title) {
         if (!read) {
             Tell(-1, "there's nothing on the screen");
             return;
+        }
+        if (frontline::Mode1999()) {
+            constexpr uint32_t kTimes = 4;
+            rgba = Enlarged(rgba, width, height, kTimes);
+            width *= kTimes;
+            height *= kTimes;
         }
         NSDateFormatter* format = [[NSDateFormatter alloc] init];
         format.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];

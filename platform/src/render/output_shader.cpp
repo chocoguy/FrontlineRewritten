@@ -1,5 +1,6 @@
 // The outputs' shaders (outputs.mm): the frame put together from its picture and
-// the HUD's layer, an output shown instead, and the motion's check.
+// the HUD's layer (in 1999 mode's colors, if it's on), an output shown instead, and the
+// motion's check.
 
 namespace frontline::render {
 
@@ -28,8 +29,16 @@ struct FinishUniforms {
     float4 proj;        // that view's projection: x scale and offset, y scale and offset
     float4 depth;       // its z scale and offset
     float4 rect;        // its viewport
-    uint layer, pad0, pad1, pad2;
+    uint layer, old, pad0, pad1;
 };
+
+// 1999 mode: 15-bit color, with the pattern the consoles of then spread what's lost over,
+// four pixels wide.
+static float3 In15Bits(float3 color, uint2 at) {
+    constexpr int kSpread[16] = {-4, 0, -3, 1, 2, -2, 3, -1, -3, 1, -4, 0, 3, -1, 2, -2};
+    const float add = float(kSpread[(at.y & 3) * 4 + (at.x & 3)]);
+    return floor(clamp(round(saturate(color) * 255.0) + add, 0.0, 255.0) / 8.0) / 31.0;
+}
 
 fragment float4 finish_picture(CoverOut in [[stage_in]], texture2d<float> picture [[texture(0)]],
                                texture2d<float> layer [[texture(1)]], constant FinishUniforms& u [[buffer(0)]]) {
@@ -38,6 +47,9 @@ fragment float4 finish_picture(CoverOut in [[stage_in]], texture2d<float> pictur
     if (u.layer != 0) {
         const float4 over = layer.read(at);
         color = over.rgb + color * (1.0 - over.a);
+    }
+    if (u.old != 0) {
+        color = In15Bits(color, at);
     }
     return float4(color, 1.0);
 }

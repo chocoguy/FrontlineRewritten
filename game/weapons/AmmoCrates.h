@@ -14,6 +14,7 @@
 
 #include "types.h"
 
+class BSGO_Basic;
 class CPlayerObject;
 class CVector3;
 
@@ -29,6 +30,9 @@ void Update(CPlayerObject* player);
 // ... for the HUD: "Press ACTION to Refill Ammo", or that there's no need. NULL without
 // one in reach. `looking`: whether he's looking at it.
 const char* Prompt(bool* looking);
+// A health pack (1999 mode) that lies in a crate, or half: many crates stand where the
+// disc keeps one. It's laid on the floor beside, where there's room.
+void MakeRoomFor(BSGO_Basic* pack);
 // Action: whether it was for a crate.
 bool Use(CPlayerObject* player);
 

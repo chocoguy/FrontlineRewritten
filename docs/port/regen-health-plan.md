@@ -2,6 +2,8 @@
 
 Hand-maintained. **Done 2026-12-13 (approved and built the same day; milestones H0–H5).** This is the final design as built. The history of each milestone, with what was measured, is in [phase2-status.md](phase2-status.md) under "Regenerating health".
 
+**Not in 1999 mode,** which has the disc's health and packs ([0024](../architecture/0024-1999-mode.md)).
+
 In Rewritten, health comes back on its own: after a few seconds without damage it climbs back to full. There are no health pickups, and a red vignette at the screen's edges shows how hurt the player is. In the original, health only goes up through pickups.
 
 ## The user's decisions (2026-12-13)

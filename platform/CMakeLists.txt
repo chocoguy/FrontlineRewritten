@@ -85,6 +85,7 @@ add_library(frontline_platform STATIC
     src/render/world.mm
     src/save.mm
     src/sound/clock.cpp
+    src/sound/crunch.cpp
     src/sound/decode.cpp
     src/sound/engine.cpp
     src/sound/limiter.cpp

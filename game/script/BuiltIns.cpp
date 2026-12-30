@@ -14,6 +14,7 @@
 #include "weapons/Slots.h"
 #include "weapons/EnemyGrenades.h"
 #include "player/RegenHealth.h"
+#include "weapons/AmmoCrates.h"
 #include "frontline/mods.h"
 #include "weapons/RewrittenWeapons.h"
 #include "ai/AIDoodad.h"
@@ -1416,6 +1417,9 @@ void BIFunc_CreateChild(int** sp, void*) {
         void* obj = CreateObject(trigger, index, NULL);
         if (obj != NULL) {
             result = GO_SCRIPT_WORD(obj);
+            if (NativeIsHealthPack(g_pBSObject)) {
+                crates::MakeRoomFor((BSGO_Basic*)obj);
+            }
         }
         break;
     }

@@ -127,6 +127,8 @@ CColor teamColors[4] = {
     CColor(0x00, 0x60, 0x00, 0x80),
     CColor(0x20, 0x20, 0x80, 0x80),
 };
+// 1999 mode's small text: the gun's name, the grenades and what Action would take.
+static CFont* s_smallText;
 // Scratch vertices for whichever quad is being drawn.
 _spritepolyvert TempVerts[24];
 
@@ -472,13 +474,14 @@ bool UserInterface::ShowsGauges() const {
 }
 
 // Single player has no compass, with the health meter and hit markers around it:
-// hits show as arcs (ui/HitMarkers.h) and low health at the screen's edges. The
-// drawing is kept for "PS1" mode, which will have it at the top left
-// (s_compassMove).
+// hits show as arcs (ui/HitMarkers.h) and low health at the screen's edges. Only in
+// 1999 mode: at the top left, and larger than the disc has it.
 bool UserInterface::ShowsCompass() const {
-    return ShowsGauges() && g_bInMultiplayerMode;
+    return ShowsGauges() && (g_bInMultiplayerMode || NativeMode1999());
 }
-static const float s_compassMove[2] = {0.0f, 0.0f};  // in single player, from the disc's place
+static const float COMPASS_SIZE = 1.4f, COMPASS_LEFT = 92.0f, COMPASS_TOP = 75.0f;  // times the disc's; its middle
+static float CompassX(float x) { return COMPASS_SIZE * (x - 92.0f) + COMPASS_LEFT; }
+static float CompassY(float y) { return COMPASS_SIZE * (y - 384.0f) + COMPASS_TOP; }
 
 // The red markers around the compass for recent hits (smaller with three
 // or four players).
@@ -509,8 +512,8 @@ void UserInterface::DrawHitStatus() {
             _spritepolyvert* v = &TempVerts[k];
             v->color[3] = a;
             if (!g_bInMultiplayerMode) {
-                v->x = (v->x + s_compassMove[0]) * ws;
-                v->y = (v->y + s_compassMove[1]) * hs;
+                v->x = CompassX(v->x) * ws;
+                v->y = CompassY(v->y) * hs;
             } else {
                 v->x = centerX + (scale * (v->x - 92.0f) + x0);
                 v->y = (centerY + (scale * (v->y - 384.0f) + y0)) - 16.0f;
@@ -544,6 +547,7 @@ void UserInterface::DrawCompass() {
         scale = 0.75f;
     }
     if (!g_bInMultiplayerMode) {
+        scale = COMPASS_SIZE;
         memcpy(TempVerts, CompassVerts, sizeof(CompassVerts));
         _spritepolyvert* v = TempVerts;
         for (int i = 0; i < 24; i++, v++) {
@@ -552,8 +556,8 @@ void UserInterface::DrawCompass() {
             MathFunRotateAboutY(&v->x, &v->y, m_compassAngle);
             v->x = v->x + 92.0f;
             v->y = v->y + 384.0f;
-            v->x = (v->x + s_compassMove[0]) * g_screen.m_widthScale;
-            v->y = (v->y + s_compassMove[1]) * g_screen.m_heightScale;
+            v->x = CompassX(v->x) * g_screen.m_widthScale;
+            v->y = CompassY(v->y) * g_screen.m_heightScale;
             v->color[3] = HudAlpha(128.0f, m_healthAlpha, m_alpha);
         }
         compassSprite->DrawPoly(TempVerts, 24, (CSprite::EPolyPrimType)3);
@@ -576,8 +580,8 @@ void UserInterface::DrawCompass() {
         memcpy(TempVerts, CompassVerts, sizeof(CompassVerts));
         _spritepolyvert* v = TempVerts;
         for (int i = 0; i < 24; i++, v++) {
-            v->x = (v->x + s_compassMove[0]) * g_screen.m_widthScale;
-            v->y = (v->y + s_compassMove[1]) * g_screen.m_heightScale;
+            v->x = CompassX(v->x) * g_screen.m_widthScale;
+            v->y = CompassY(v->y) * g_screen.m_heightScale;
             v->color[3] = HudAlpha(128.0f, m_healthAlpha, m_alpha);
         }
         compassEdgeSprite->DrawPoly(TempVerts, 24, (CSprite::EPolyPrimType)3);
@@ -616,8 +620,8 @@ void UserInterface::DrawCompass() {
         _spritepolyvert* v = TempVerts;
         for (int i = 0; i < 24; i++, v++) {
             if (!g_bInMultiplayerMode) {
-                v->x = (v->x + s_compassMove[0]) * g_screen.m_widthScale;
-                v->y = (v->y + s_compassMove[1]) * g_screen.m_heightScale;
+                v->x = CompassX(v->x) * g_screen.m_widthScale;
+                v->y = CompassY(v->y) * g_screen.m_heightScale;
             } else {
                 v->x = 92.0f * vpWidth + (scale * (v->x - 92.0f) + x0);
                 v->y = (384.0f * vpHeight + (scale * (v->y - 384.0f) + y0)) - 16.0f;
@@ -789,6 +793,47 @@ void UserInterface::DrawAmmo(const char* name) {
     }
     bulletText->SetColor(CColor(0x80, 0x80, 0x80, HudAlpha(128.0f, m_nameAlpha, m_alpha)));
     bulletText->DrawEndingAt(right, NAME_BASELINE, name);
+}
+
+// 1999 mode's, at the top right: the magazine, the ammo's picture and the reserve.
+// Under them, small, the grenades, and then the weapon's name while it's new in hand.
+void UserInterface::DrawAmmoAtTop(const char* name) {
+    const float kRight = 612.0f, kBaseline = 40.0f, kTop = 8.0f, kHeight = 42.0f, kGap = 10.0f;
+    const float kGrenadeBaseline = 64.0f, kGrenadeTop = 46.0f, kGrenadeHeight = 22.0f, kNameBaseline = 86.0f;
+    CPlayerObject* player = g_scene.GetPlayer(m_playerIndex);
+    CWeapon* weapon = player->m_onMG ? NULL : player->GetCurrentWeapon();
+    const u8 alpha = HudAlpha(128.0f, m_ammoAlpha, m_alpha);
+    const int type = weapon != NULL ? weapon->m_weaponType : 0x25;
+    const bool thrown = type == 0x21 || type == 0x22;
+    float x, y, width, height;
+    char text[0x20];
+    if (weapon != NULL) {
+        float right = kRight;
+        bulletText->SetColor(CColor(0x80, 0x80, 0x80, alpha));
+        if (type != 0x25) {
+            const int clip = player->GetCurrentWeaponClipAmoCount(), reserve = player->GetCurrentWeaponReserveAmoCount();
+            sprintf(text, "%d", thrown ? clip + reserve : reserve);
+            bulletText->DrawEndingAt(right, kBaseline, text);
+            bulletText->Measure(text, &x, &y, &width, &height);
+            right -= width + kGap;
+            right -= DrawAmmoPicture(player->GetCurrentBulletSprite(), right, kTop, kHeight, alpha) + kGap;
+            if (!thrown) {
+                sprintf(text, "%d", clip);
+                bulletText->DrawEndingAt(right, kBaseline, text);
+            }
+        } else {
+            DrawAmmoPicture(player->GetCurrentBulletSprite(), right, kTop, kHeight, alpha);
+        }
+    }
+    const CWeapon* grenades = slots::Grenades(player);
+    if (weapon != NULL && grenades != NULL && !thrown) {
+        const float seen = DrawAmmoPicture(grenades->GetBulletSprite(), kRight, kGrenadeTop, kGrenadeHeight, alpha);
+        sprintf(text, "%d", grenades->m_clipAmmo + grenades->m_reserveAmmo);
+        s_smallText->SetColor(CColor(0x80, 0x80, 0x80, alpha));
+        s_smallText->DrawEndingAt(kRight - seen - 0.5f * kGap, kGrenadeBaseline, text);
+    }
+    s_smallText->SetColor(CColor(0x80, 0x80, 0x80, HudAlpha(128.0f, m_nameAlpha, m_alpha)));
+    s_smallText->DrawEndingAt(kRight, kNameBaseline, name);
 }
 
 // Multiplayer's clip and reserve counts and the ammo icon (grenades show a
@@ -1182,7 +1227,9 @@ void UserInterface::Draw() {
             // Rewritten's regenerating health: the red damage vignette.
             NativeDamageVignette(player);
             // Rewritten's hit markers, in place of the compass's.
-            NativeHitMarkers(player);
+            if (!ShowsCompass()) {
+                NativeHitMarkers(player);
+            }
             // Rewritten's enemy grenades: markers for live grenades nearby.
             NativeGrenadeIndicator(player);
             if (ShowsCompass()) {
@@ -1193,16 +1240,21 @@ void UserInterface::Draw() {
             g_nativeHudShift = HudReach();
             CPlayerWeaponObject* weapon = player->GetCurrentPlayerWeapon();
             // Rewritten's weapons rename two guns (weapons/RewrittenWeapons.h).
-            DrawAmmo(weapon != NULL ? NativeWeaponName(weapon) : "");
+            if (NativeMode1999()) {
+                DrawAmmoAtTop(weapon != NULL ? NativeWeaponName(weapon) : "");
+            } else {
+                DrawAmmo(weapon != NULL ? NativeWeaponName(weapon) : "");
+            }
             g_nativeHudShift = 0.0f;
             // A gun on the ground or a crate that Action would take (weapons/Slots.h).
             if (const char* prompt = g_Pause.bIsGamePaused() ? NULL : slots::Prompt()) {
-                bulletText->SetSize(PROMPT_TEXT);
+                CFont* font = s_smallText != NULL ? s_smallText : bulletText;
+                font->SetSize(PROMPT_TEXT);
                 float x, y, width, height;
-                bulletText->Measure(prompt, &x, &y, &width, &height);
-                bulletText->SetColor(CColor(0x80, 0x80, 0x80, HudAlpha(128.0f, 1.0f, m_alpha)));
-                bulletText->DrawOn(320.0f - 0.5f * width, PROMPT_BASELINE, prompt);
-                bulletText->SetSize(HUD_TEXT);
+                font->Measure(prompt, &x, &y, &width, &height);
+                font->SetColor(CColor(0x80, 0x80, 0x80, HudAlpha(128.0f, 1.0f, m_alpha)));
+                font->DrawOn(320.0f - 0.5f * width, PROMPT_BASELINE, prompt);
+                font->SetSize(HUD_TEXT);
             }
         }
     }
@@ -1269,6 +1321,12 @@ void UserInterface::Init() {
     if (screen != NULL) {
         bulletText->SetDepth(screen->GetDepthBufferMax());
     }
+    if (NativeMode1999() && !g_bInMultiplayerMode && s_smallText == NULL) {
+        s_smallText = new CFont((const char*)TLT_LoadFileFromLevelBigFile(ADDR_TO_PTR(char, level->fields[2].value), NULL),
+                                (ERenderPriority)0x6F);
+        s_smallText->SetScale(1.0f, 1.0f);
+        s_smallText->SetDepth(g_screen.GetDepthBufferMax());
+    }
     if (g_bInMultiplayerMode && smallMPFont == NULL) {
         void* mpFont = TLT_LoadFileFromLevelBigFile(ADDR_TO_PTR(char, level->fields[3].value), NULL);
         smallMPFont = new CFont((const char*)mpFont, (ERenderPriority)0x6F);
@@ -1316,6 +1374,8 @@ UserInterface::~UserInterface() {
         if (bulletText != NULL) {
             delete bulletText;
         }
+        delete s_smallText;
+        s_smallText = NULL;
     }
 }
 

@@ -30,6 +30,7 @@ const float kPlayText = 12.0f;
 const float kPlayRoom = 352.0f;  // about 76 characters
 const float kPlayLeft = 6.0f;    // the stamp's
 const float kPlayBottom = 439.0f, kPlayPitch = 15.5f;
+const float kPlayRoomOld = 560.0f, kPlayPitchOld = 20.0f;  // in 1999 mode, whose letters are larger
 const int kPlayLines = 4;
 const float kOverStamp = 89.0f;    // higher, while the stamp shows
 const float kRiseSpeed = 240.0f;   // a second
@@ -107,7 +108,7 @@ int SecondSentence(const char* text) {
 }
 
 void WrapMessage(Message& m) {
-    m.count[PLAY] = Wrap(s_fonts[PLAY], m.text, 0, kPlayRoom, m.lines[PLAY]);
+    m.count[PLAY] = Wrap(s_fonts[PLAY], m.text, 0, NativeMode1999() ? kPlayRoomOld : kPlayRoom, m.lines[PLAY]);
     m.count[SCENE] = Wrap(s_fonts[SCENE], m.text, 1, kSceneRoom, m.lines[SCENE]);
     // Two sentences have a line each, if they fit.
     const int second = SecondSentence(m.text);
@@ -158,10 +159,11 @@ void DrawLine(Place place, const Message& m, const Line& line, float x, float ba
 
 void DrawInPlay() {
     float y = kPlayBottom - s_rise;
+    const float pitch = NativeMode1999() ? kPlayPitchOld : kPlayPitch;
     g_nativeHudShift = -HudReach();
     for (int i = s_count - 1; i >= 0; i--) {
         const Message& m = s_messages[i];
-        for (int l = m.count[PLAY] - 1; l >= 0; l--, y -= kPlayPitch) {
+        for (int l = m.count[PLAY] - 1; l >= 0; l--, y -= pitch) {
             DrawLine(PLAY, m, m.lines[PLAY][l], kPlayLeft, y);
         }
     }

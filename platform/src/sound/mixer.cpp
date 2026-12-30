@@ -19,6 +19,7 @@ int64_t Nanoseconds() {
 
 Mixer::Mixer(double rate, Resampling resampling) : m_rate(rate), m_resampling(resampling) {
     BuildResampler();
+    BuildCrunch();
     m_reverb.SetRate(rate);
     Reset();
 }
@@ -211,8 +212,9 @@ void Mixer::ToneFilter::Process(float* x, int frames, double rate, bool moved) {
 
 int Mixer::Frames(int ramp) const { return (int)std::lround(ramp * m_rate / kRampRate); }
 
-uint64_t Mixer::Step(double rate) const {
-    return (uint64_t)(std::clamp(rate / m_rate, 0.0, (double)kMaxStep) * 0x1p32);
+uint64_t Mixer::Step(const Voice& v) const {
+    const double to = Low(v) > 0.0 ? Low(v) : m_rate;
+    return (uint64_t)(std::clamp(v.rate / to, 0.0, (double)kMaxStep) * 0x1p32);
 }
 
 void Mixer::Do(const Command& c) {
@@ -229,7 +231,8 @@ void Mixer::Do(const Command& c) {
         v.lead = -v.position;
         v.phase = 0;
         v.rate = s.rate;
-        v.step = Step(s.rate);
+        v.step = Step(v);
+        v.crunch.Reset();
         v.last = 0.0f;
         std::memset(v.buffer, 0, sizeof(float) * kBefore);
         v.have = kBefore;
@@ -285,7 +288,7 @@ void Mixer::Do(const Command& c) {
             v.moving.Set(c.rate > 0.0 ? 1.0f : 0.0f, Frames(kPauseRamp));
         }
         v.rate = c.rate;
-        v.step = Step(c.rate);
+        v.step = Step(v);
         break;
     case Command::kTone: {
         const float cutoff = std::clamp(c.cutoff, 20.0f, NATIVE_SOUND_OPEN);
@@ -306,8 +309,17 @@ void Mixer::SetRate(double rate) {
     m_rate = rate;
     m_reverb.SetRate(rate);
     for (Voice& v : m_voices) {
-        v.step = Step(v.rate);
+        v.step = Step(v);
         v.retune = true;
+    }
+}
+
+void Mixer::SetCrunch(double sounds, double streams) {
+    m_crunchSounds = sounds;
+    m_crunchStreams = streams;
+    for (Voice& v : m_voices) {
+        v.step = Step(v);
+        v.crunch.Reset();
     }
 }
 
@@ -373,6 +385,43 @@ void Mixer::Fill(Voice& v, int index, int need) {
     v.have = need;
 }
 
+// The sound's next `count` samples at its step, and its position with them.
+void Mixer::Read(Voice& v, int index, float* out, int count) {
+    const uint64_t end = v.phase + v.step * (uint64_t)count;
+    const int lastRead = (int)((v.phase + v.step * (uint64_t)(count - 1)) >> 32);
+    const int moved = (int)(end >> 32);
+    // (Linear reads no further than it must: with both mixers running, a packet
+    // comes only when the old one needs it.)
+    const int after = m_resampling == Resampling::kLinear ? 1 : kAfter;
+    Fill(v, index, kBefore + std::max(lastRead + after + 1, moved));
+    Resample(m_resampling, v.buffer + kBefore, v.phase, v.step, out, count);
+    v.phase = end & 0xFFFFFFFFu;
+    v.have -= moved;
+    std::memmove(v.buffer, v.buffer + moved, v.have * sizeof(float));
+    if (v.format != NATIVE_SOUND_STREAM) {
+        v.position += moved;
+        if (v.loopEnd >= 0 && v.position > v.loopEnd) {
+            v.position = v.loopStart + (v.position - v.loopStart) % (v.loopEnd + 1 - v.loopStart);
+        }
+    }
+}
+
+// The same by way of crunch.h. It reads the sound a block ahead, 2.5 ms at most.
+void Mixer::Crunched(Voice& v, int index, float* out, int frames) {
+    const uint64_t step = (uint64_t)(Low(v) / m_rate * 0x1p32);
+    for (int at = 0; at < frames;) {
+        const int n = v.crunch.Ready(step, frames - at);
+        if (n > 0) {
+            v.crunch.Take(step, out + at, n);
+            at += n;
+        } else {
+            float low[kCrunchBlock];
+            Read(v, index, low, kCrunchBlock);
+            v.crunch.Put(low);
+        }
+    }
+}
+
 void Mixer::Mix(Voice& v, int index, float* const* speakers, int offset, int frames) {
     if (v.step == 0 && v.moving.left == 0 && v.moving.now == 0.0f) {  // paused
         v.last = 0.0f;
@@ -384,13 +433,15 @@ void Mixer::Mix(Voice& v, int index, float* const* speakers, int offset, int fra
         }
         return;
     }
+    const bool crunched = Low(v) > 0.0;
     // A stream with nothing left to hear waits, and begins with its next sample
     // rather than after the silence read ahead.
-    if (v.format == NATIVE_SOUND_STREAM && v.silent >= v.have &&
+    if (v.format == NATIVE_SOUND_STREAM && v.silent >= v.have && (!crunched || v.crunch.Silent()) &&
         m_ringWritten[index].load(std::memory_order_acquire) == m_ringRead[index].load(std::memory_order_relaxed)) {
         v.have = v.silent = kBefore;
         std::memset(v.buffer, 0, sizeof(float) * kBefore);
         v.phase = 0;
+        v.crunch.Reset();
         v.last = 0.0f;
         v.tone.on = false;
         v.tone.down.Skip(frames);
@@ -401,16 +452,12 @@ void Mixer::Mix(Voice& v, int index, float* const* speakers, int offset, int fra
         }
         return;
     }
-    const uint64_t end = v.phase + v.step * (uint64_t)frames;
-    const int lastRead = (int)((v.phase + v.step * (uint64_t)(frames - 1)) >> 32);
-    const int moved = (int)(end >> 32);
-    // (Linear reads no further than it must: with both mixers running, a packet
-    // comes only when the old one needs it.)
-    const int after = m_resampling == Resampling::kLinear ? 1 : kAfter;
-    Fill(v, index, kBefore + std::max(lastRead + after + 1, moved));
-
     float mono[kBlock];
-    Resample(m_resampling, v.buffer + kBefore, v.phase, v.step, mono, frames);
+    if (crunched) {
+        Crunched(v, index, mono, frames);
+    } else {
+        Read(v, index, mono, frames);
+    }
     if (v.tone.on || v.tone.down.left > 0 || v.tone.down.now > 0.0f) {
         v.tone.Process(mono, frames, m_rate, v.retune);
         v.retune = false;
@@ -422,9 +469,6 @@ void Mixer::Mix(Voice& v, int index, float* const* speakers, int offset, int fra
         }
     }
     v.last = mono[frames - 1];
-    v.phase = end & 0xFFFFFFFFu;
-    v.have -= moved;
-    std::memmove(v.buffer, v.buffer + moved, v.have * sizeof(float));
 
     if (v.volume.left > 0) {
         for (int i = 0; i < frames; i++) {
@@ -457,15 +501,9 @@ void Mixer::Mix(Voice& v, int index, float* const* speakers, int offset, int fra
         }
     }
 
-    if (v.format != NATIVE_SOUND_STREAM) {
-        v.position += moved;
-        if (v.loopEnd >= 0) {
-            if (v.position > v.loopEnd) {
-                v.position = v.loopStart + (v.position - v.loopStart) % (v.loopEnd + 1 - v.loopStart);
-            }
-        } else if (v.position >= v.samples) {
-            v.on = false;
-        }
+    // (Crunched, a sound is over once what was read ahead has been heard too.)
+    if (v.format != NATIVE_SOUND_STREAM && v.loopEnd < 0 && v.position >= v.samples && (!crunched || v.crunch.Silent())) {
+        v.on = false;
     }
 }
 

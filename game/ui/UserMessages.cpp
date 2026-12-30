@@ -314,6 +314,9 @@ void PopUpMessageHandler::Draw() {
         break;
     }
 
+    // (1999 mode has the compass and the ammo at the top: the messages are under them.)
+    const float under = NativeMode1999() && !g_bInMultiplayerMode ? 132.0f * g_screen.m_heightScale : 0.0f;
+
     if (m_show) {
         // Behind the top messages, down to the last one.
         int n = CountShowing(m_messages[PUM_PLACE_TOP]);
@@ -325,7 +328,8 @@ void PopUpMessageHandler::Draw() {
                 PUM_BACK_VERT(1.0f, 1.0f),
                 PUM_BACK_VERT(0.0f, 1.0f),
             };
-            float bottom = 110.0f * g_screen.m_heightScale;
+            float bottom = under + 110.0f * g_screen.m_heightScale;
+            v[0].y = v[1].y = under;
             v[0].x = left;
             v[1].x = right;
             v[2].x = right;
@@ -396,7 +400,7 @@ void PopUpMessageHandler::Draw() {
                         y += 8.0f;
                         m_pFont->DrawText(x, y, m->GetString());
                     } else {
-                        m_pFont->DrawTextCentered((float)m->Get_screenLocY(), m->GetString());
+                        m_pFont->DrawTextCentered((float)m->Get_screenLocY() + (place == PUM_PLACE_TOP ? under : 0.0f), m->GetString());
                     }
                 }
                 break;

@@ -146,6 +146,9 @@ enum Settings {
     /// Muzzle flashes and explosions the GPU draws, not the disc's small
     /// pictures (on if unset).
     static let realisticEffects = "realisticEffects"
+    /// 1999 mode: the picture, HUD, health packs and sound of a console of 1999,
+    /// whatever the picture's other settings say.
+    static let mode1999 = "mode1999"
     /// Unfair AI: Hard's enemies aim perfectly, sense everything, press the
     /// attack, punch rapidly up close, hit twice as hard, don't flinch and have
     /// three times the health, and yours comes back more slowly.
@@ -240,6 +243,7 @@ enum Settings {
         FrontlineSetRealisticWater(realisticWater(defaults))
         FrontlineSetRealisticEffects(realisticEffects(defaults))
         FrontlineSetUnfairAI(defaults.bool(forKey: unfairAI))
+        FrontlineSetMode1999(defaults.bool(forKey: mode1999))
         FrontlineSetPictureSize(Float(pictureSize(defaults)))
     }
 

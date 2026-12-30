@@ -65,6 +65,9 @@ void FrontlineSetRealisticEffects(bool on);
 // aggression, rapid punches up close, twice the bullet damage, no flinching and
 // three times the health; the player's comes back more slowly.
 void FrontlineSetUnfairAI(bool on);
+// 1999 mode: the game as on a console of 1999: its picture (320 x 224 at 4:3),
+// HUD, health packs and sound. The picture's other settings don't count with it.
+void FrontlineSetMode1999(bool on);
 // The field of view, degrees across at 4:3 (70, the original, to 110). It
 // can change while the game runs.
 void FrontlineSetFieldOfView(float degrees);

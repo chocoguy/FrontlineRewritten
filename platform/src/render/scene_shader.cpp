@@ -21,6 +21,7 @@ constant bool kShine [[function_constant(9)]];  // it mirrors what's around it, 
 constant bool kAround [[function_constant(10)]];  // the same, by what is all around it
 constant bool kRays [[function_constant(8)]];  // (what's lit) the rays say which lights reach it
 constant bool kHdr [[function_constant(11)]];  // what's lit may be brighter than white (hdr.h)
+constant bool k1999 [[function_constant(12)]];  // 1999 mode: as a console of then would draw it
 constant bool kRigid = !kSkinned;
 constant bool kUnlit = !kLit;
 constant bool kLitOriginal = kLit && !kCorrected;
@@ -30,6 +31,14 @@ constant bool kLitOriginal = kLit && !kCorrected;
 // triangles that meet there, and light it past the edge of each. (In screen space, a
 // constant stays exact.)
 #define SAME_ALL_OVER center_no_perspective
+
+// 1999 mode. Its picture is 320 x 224, and in the scene
+// - corners are on whole pixels of it: they jump from one to the next as things move;
+// - textures go over a triangle as if it faced the player, half of the way, so they bend
+//   on what doesn't;
+// - a texture has at most so many texels a side, shown one by one, in 15-bit color.
+constant float2 kHalfOf1999 = float2(160.0, 112.0);
+constant float kBend = 0.5, kTexels = 64.0, kSkyTexels = 128.0;
 
 // Into eye space by a matrix, then onto the screen by a projection
 // (GXGetProjectionv's type and 6 terms).
@@ -46,6 +55,9 @@ static float4 Placed(float3 p, View view, Proj proj, thread float3& eye) {
         pos = float4(proj[1] * eye.x + proj[2], proj[3] * eye.y + proj[4], proj[5] * eye.z + proj[6], 1.0);
     }
     pos.z += pos.w;
+    if (k1999 && proj[0] == 0.0 && pos.w > 0.0) {
+        pos.xy = floor(pos.xy / pos.w * kHalfOf1999 + 0.5) / kHalfOf1999 * pos.w;
+    }
     return pos;
 }
 
@@ -109,6 +121,7 @@ struct Out {
     float4 pos [[position]];
     float4 color;
     float2 st;
+    float2 flat [[center_no_perspective, function_constant(k1999)]];  // the same, by the screen alone
     uint record [[flat]];
     float3 eye [[function_constant(kLit)]];
     float3 nrm [[function_constant(kLit)]];
@@ -125,6 +138,9 @@ vertex Out world_vertex(uint vid [[vertex_id]], const device packed_float3* posi
     o.pos = Placed(p, u.view, u.proj, eye);
     o.color = Tinted(float4(v.color) / 255.0, u.tint);
     o.st = float2(v.st);
+    if (k1999) {
+        o.flat = o.st;
+    }
     o.record = records[v.chunk];
     if (kLit) {
         const float3 n = float3(v.nrm) / 64.0;
@@ -173,6 +189,16 @@ static float4 Sample(const device Material& m, float2 st) {
     return color;
 }
 
+// The same in 1999 mode, of a texture of at most `most` texels a side (its mipmaps have it).
+static float4 SampleSmall(const device Material& m, float2 st, float most) {
+    const float2 size = float2(m.texture.get_width(), m.texture.get_height());
+    const float smaller = max(0.0, ceil(log2(max(size.x, size.y) / most) - 0.01));
+    const float2 texels = max(size / exp2(smaller), 1.0);
+    float4 color = m.texture.sample(m.s, (floor(st * texels) + 0.5) / texels, level(smaller));
+    color.rgb = floor(color.rgb * 31.0 + 0.5) / 31.0;
+    return color;
+}
+
 // Fog from the pixel's 24-bit screen depth, as the console's.
 static float3 Fogged(float3 color, float depth, float4 fog, float4 fogColor) {
     if (kFog < 2) {
@@ -202,7 +228,7 @@ static float4 LitOver(float4 color, float flash) {
 
 // The material's texture times the lit color, the alpha test, and the fog. `flash`: LitOver.
 static float4 Unfogged(const device Material& m, float2 st, float4 ras, float flash) {
-    float4 color = m.textured != 0 ? LitOver(Sample(m, st) * ras, flash) : float4(ras.rgb * 0.5, ras.a);
+    float4 color = m.textured != 0 ? LitOver((k1999 ? SampleSmall(m, st, kTexels) : Sample(m, st)) * ras, flash) : float4(ras.rgb * 0.5, ras.a);
     if (!kBlended) {
         const float a = color.a * 255.0;
         if (kCoverage) {
@@ -388,6 +414,7 @@ struct Transform {
 struct ObjectOut {
     float4 pos [[position]];
     float2 st;
+    float2 flat [[center_no_perspective, function_constant(k1999)]];
     float record [[SAME_ALL_OVER]];
     float4 color [[function_constant(kUnlit)]];
     float3 eye [[function_constant(kLit)]];
@@ -437,6 +464,9 @@ vertex ObjectOut object_vertex(uint vid [[vertex_id]], uint iid [[instance_id]],
     float3 eye;
     o.pos = Placed(p, m.rows, proj, eye);
     o.record = float(iid);
+    if (k1999) {
+        o.flat = o.st;
+    }
     if (kUnlit) {
         o.color = color;
     }
@@ -826,7 +856,14 @@ vertex FlatOut flat_vertex(uint vid [[vertex_id]], const device FlatVertex* vert
 fragment float4 flat_fragment(FlatOut in [[stage_in]], constant FlatUniforms& u [[buffer(1)]],
                               const device Material* materials [[buffer(2)]]) {
     const device Material& m = materials[uint(in.material + 0.5)];
-    float4 color = m.textured != 0 ? Sample(m, in.st) : float4(1.0);
+    // (Only the scene's textures are small. What's on the screen, letters above all, is
+    // shown at half its size: a level sharper, so four texels make a pixel wherever it is.)
+    float4 color = float4(1.0);
+    if (m.textured != 0) {
+        color = !k1999                ? Sample(m, in.st)
+                : u.proj[0] == 0.0 ? SampleSmall(m, in.st, kSkyTexels)
+                                   : m.texture.sample(m.s, in.st, bias(-1.0));
+    }
     const float4 bright = m.bright == 0 ? float4(1.0) : m.bright == 1 ? float4(2.0) : float4(2.0, 2.0, 2.0, 4.0);
     color = saturate(color * in.color * bright);
     color.rgb = Brighter(color.rgb, u.over, smoothstep(0.6, 1.0, max3(color.r, color.g, color.b)));
@@ -874,7 +911,13 @@ static float SkyShone(float3 sky, float3 dir, constant SkyShine& u) {
 fragment float4 sky_fragment(SkyOut in [[stage_in]], constant FlatUniforms& u [[buffer(1)]],
                              constant SkyShine& shine [[buffer(3)]],
                              texturecube<float> sky [[texture(0)]], sampler s [[sampler(0)]]) {
-    const float3 drawn = sky.sample(s, in.dir).rgb;
+    float3 dir = in.dir;
+    if (k1999) {  // the middle of a texel of a small one
+        const float3 size = abs(dir);
+        const float most = max3(size.x, size.y, size.z);
+        dir = select((floor(dir / most * (kSkyTexels * 0.5)) + 0.5) / (kSkyTexels * 0.5), sign(dir), size >= most);
+    }
+    const float3 drawn = sky.sample(s, dir).rgb;
     float4 color = Tinted(float4(drawn, 1.0), u.tint);
     if (kHdr && shine.over > 1.0 && shine.sun.w > 0.0) {
         const float most = max(max3(color.r, color.g, color.b), 1e-3);
@@ -1045,7 +1088,7 @@ fragment float4 world_fragment(Out in [[stage_in]], constant Uniforms& u [[buffe
         const float4 color = Shone(Unfogged(m, in.st, ras, flash), m, in.st, in.pos.xy, mirrored, mirrors);
         return float4(Fogged(color.rgb, in.pos.z, u.fog, u.fogColor), color.a);
     }
-    return Shaded(m, in.st, ras, flash, in.pos.z, u.fog, u.fogColor);
+    return Shaded(m, k1999 ? mix(in.st, in.flat, kBend) : in.st, ras, flash, in.pos.z, u.fog, u.fogColor);
 }
 
 // The game's lights: up to three from the level (or, under the original
@@ -1130,7 +1173,7 @@ fragment float4 object_fragment(ObjectOut in [[stage_in]], constant ObjectUnifor
                                      : Shone(plain, m, in.st, in.pos.xy, mirrored, mirrors);
         return float4(Fogged(color.rgb, in.pos.z, u.fog, u.fogColor), color.a);
     }
-    return Shaded(m, in.st, ras, flash, in.pos.z, u.fog, u.fogColor);
+    return Shaded(m, k1999 ? mix(in.st, in.flat, kBend) : in.st, ras, flash, in.pos.z, u.fog, u.fogColor);
 }
 
 )msl";

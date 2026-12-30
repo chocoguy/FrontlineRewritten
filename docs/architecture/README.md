@@ -27,6 +27,7 @@ Phase 0 made these calls before any porting started. Each one records the proble
 | [0021](0021-disguise-director.md) | Playing in disguise | Each soldier of On Track and Repunzel is fooled or knows, on his own. A director answers his script for him, stops him to ask for papers, and has leaders recognise the player. |
 | [0022](0022-free-camera.md) | Photo mode and the live camera | Only the picture is drawn from somewhere else, and the game never sees its camera moved. The player's controls go to the camera, and nothing hurts him while he's filmed. |
 | [0023](0023-day-and-night.md) | Day and night | A finished stage can be replayed at the other time of day. One small file of light beside its overlay, a sky, and a screen before the loadout. |
+| [0024](0024-1999-mode.md) | 1999 mode | The game as on a console of 1999: its picture, HUD, health packs and sound. One switch in the launcher, which the settings answer for, so most code never asks. |
 
 ## Repo shape
 

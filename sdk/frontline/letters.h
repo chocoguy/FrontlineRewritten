@@ -12,8 +12,8 @@
 extern "C" {
 #endif
 
-// Whether there's a font to draw with. (Not if its file is missing: then the disc's
-// fonts are drawn.) The same all run.
+// Whether there's a font to draw with. (Not if its file is missing, nor in 1999
+// mode: then the disc's fonts are drawn.) The same all run.
 int NativeLettersReady(void);
 typedef struct {
     float em;      // the font's size

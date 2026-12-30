@@ -86,13 +86,14 @@ int Ticks(int ms) {
 
 }  // namespace
 
-void EngineChecks() {
-    std::printf("the engine, with a pretend device\n");
+void EngineChecks(bool crunched) {
+    std::printf(crunched ? "the same in 1999 mode\n" : "the engine, with a pretend device\n");
     std::vector<uint8_t> quarter(8 * 572, 0x37);  // 8,008 samples: a quarter of a second at 32 kHz
     for (size_t i = 0; i < quarter.size(); i += 8) {
         quarter[i] = 10;
     }
     StartEngine(true);
+    SetCrunch(crunched);
 
     {  // Going back to a moment: it goes on just as it did from there, however
        // much else has played since. Mixed here, so both hear the same.

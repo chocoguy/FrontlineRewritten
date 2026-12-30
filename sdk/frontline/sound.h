@@ -86,7 +86,8 @@ void NativeLoudnessFor(int mission, int stage, NativeLoudness* out);
 // The mixer's part of it: the first and the fourth (1 and 1: as it comes).
 void NativeSoundMaster(float gain, float squeeze);
 
-// Asks for 5.1 when the output has the speakers for it, or for stereo. How many
+// Asks for 5.1 when the output has the speakers for it, or for stereo (1999 mode
+// is always in stereo). How many
 // speakers there are now: 2, or NATIVE_SPEAKERS. That changes on its own, with
 // the device; what plays keeps the pan it has, so set it again then. (A pan for
 // six is folded where there are two.)

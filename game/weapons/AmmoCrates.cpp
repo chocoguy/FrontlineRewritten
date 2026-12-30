@@ -18,8 +18,11 @@
 #include "frontline/hooks.h"
 #include "math/Line.h"
 #include "player/PlayerObject.h"
+#include "player/RegenHealth.h"
 #include "render/StaticMesh.h"
 #include "script/ObjectCreation.h"
+#include "script/ScriptGameObject.h"
+#include "script/ScriptObject.h"
 #include "ui/UserInterface.h"
 #include "weapons/PlayerWeaponObject.h"
 #include "weapons/RewrittenWeapons.h"
@@ -159,6 +162,11 @@ void Make() {
         away.SetPos(CVector3(0.0f, 0.0f, -5000.0f));
         NativeMoveProp(gone, away);
         gone->MarkForDestruction(0);
+    }
+    for (BSGO_Basic* go = g_pBoxList; go != NULL; go = go->m_pNext) {
+        if (NativeIsHealthPack(go->m_object)) {
+            MakeRoomFor(go);
+        }
     }
 }
 
@@ -410,6 +418,74 @@ void LevelStart() {
     im.weaponType = -1;
     im.crc = (u32)kModel;
     frontline::imports::AddImport(im);
+}
+
+// Whether a prop, but for the pack itself, is where `half` around `floor` would be.
+static bool TakenAt(const CVector3& floor, float half, const ISceneNode* pack) {
+    struct Others : dwi::IVisitor<ISceneNode> {
+        const ISceneNode* pack;
+        bool found = false;
+        virtual bool Visit(ISceneNode& node) {
+            found = found || (&node != pack && node.AsStaticObject() != NULL);
+            return found;
+        }
+    } others;
+    others.pack = pack;
+    CVolBox box;
+    box.m_halfSize[0] = box.m_halfSize[1] = 0.8f * half;
+    box.m_halfSize[2] = 0.15f;
+    box.SetBasis(CVector3(1.0f, 0.0f, 0.0f), CVector3(0.0f, 1.0f, 0.0f), CVector3(0.0f, 0.0f, 1.0f));
+    box.SetCenter(CVector3(floor.x, floor.y, floor.z + 0.25f));
+    g_scene.VisitAllNodesInVolume(others, box, (ISceneNode::EVolumeType)0, true);
+    return others.found;
+}
+
+void MakeRoomFor(BSGO_Basic* pack) {
+    CStaticObject* object = pack->GetSceneNode() != NULL ? pack->GetSceneNode()->AsStaticObject() : NULL;
+    if (object == NULL) {
+        return;
+    }
+    const CVolBox* box = (const CVolBox*)object->GetWorldBoundingVolume((ISceneNode::EVolumeType)3);
+    CVector3 low, high;
+    box->GetExtents(low, high);
+    const float half = 0.5f * hypotf(high.x - low.x, high.y - low.y);  // however it's turned
+    const CVector3 middle(0.5f * (low.x + high.x), 0.5f * (low.y + high.y), low.z);
+    for (int i = 0; i < g_count; i++) {
+        const Crate& crate = g_crates[i];
+        const float up = low.z - crate.pos.z;
+        if (Away(crate, middle) > half || up > 1.2f || up < -0.5f) {
+            continue;
+        }
+        // Straight out from where it lies, to the crate's front, its ends or its back: the first
+        // with a floor like its own, and nothing there or between. (Two may lie in one crate.)
+        const float c = cosf(crate.yaw), s = sinf(crate.yaw), beside = half + 0.15f;
+        const CVector3 off(middle.x - crate.pos.x, middle.y - crate.pos.y, 0.0f);
+        const float ways[4][3] = {{s, -c, kHalfDepth}, {c, s, kHalfLength}, {-c, -s, kHalfLength}, {-s, c, kHalfDepth}};
+        for (const auto& way : ways) {
+            const CVector3 out(way[0], way[1], 0.0f);
+            const float far = way[2] + beside;
+            const float along = off.y * out.x - off.x * out.y;
+            const CVector3 from(crate.pos.x - along * out.y, crate.pos.y + along * out.x, crate.pos.z);
+            const CVector3 top(from.x, from.y, from.z + kHeight + 0.1f);
+            const CVector3 at(from.x + far * out.x, from.y + far * out.y, from.z);
+            const float floor = FloorAt(at.x, at.y, crate.pos.z);
+            if (Ray(top, out, far + half + 0.3f).any || fabsf(floor - crate.pos.z) > 0.3f ||
+                TakenAt(CVector3(at.x, at.y, floor), half, pack->GetSceneNode())) {
+                continue;
+            }
+            CMatrix tm;
+            object->GetTMLocalToWorld(tm);
+            CVector3 pos;
+            object->GetPosition(pos);
+            tm.SetPos(CVector3(pos.x + at.x - middle.x, pos.y + at.y - middle.y, pos.z + floor - low.z));
+            NativeMoveProp(object, tm);
+            slots::Trace("a health pack at %.2f %.2f %.2f makes room for a crate: now %.2f %.2f %.2f", middle.x, middle.y,
+                         low.z, at.x, at.y, floor);
+            return;
+        }
+        slots::Trace("a health pack at %.2f %.2f %.2f is in a crate, with no room beside it", middle.x, middle.y, low.z);
+        return;
+    }
 }
 
 void Reset() {

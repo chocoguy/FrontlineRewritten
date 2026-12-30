@@ -272,8 +272,11 @@ void frontline::sound::OpenOutput() {
     dispatch_async_f(Queue(), nullptr, [](void*) { Open(); });
 }
 
-// (-1: as asked before, now that the engine runs.)
+// (-1: as asked before, now that the engine runs.) 1999 mode is always in stereo.
 extern "C" void NativeSoundSurround(int on) {
+    if (on > 0 && frontline::Mode1999()) {
+        on = 0;
+    }
     if (on >= 0 && g_surround.exchange(on != 0) == (on != 0)) {
         return;
     }

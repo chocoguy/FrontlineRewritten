@@ -12,6 +12,7 @@
 #include <atomic>
 #include <cstdint>
 
+#include "crunch.h"
 #include "decode.h"
 #include "frontline/sound.h"
 #include "resample.h"
@@ -51,6 +52,10 @@ public:
 
     // Another output rate; what plays goes on. On the mixing side.
     void SetRate(double rate);
+
+    // 1999 mode (crunch.h): every voice by way of these low rates, in Hz: sounds
+    // in memory and streams. 0: as they are. Not while the other side runs.
+    void SetCrunch(double sounds, double streams);
 
     // Only the room's echoes are heard, not the sounds themselves (to judge them by).
     void OnlyRoom(bool only) { m_onlyRoom = only; }
@@ -123,7 +128,7 @@ private:
         int position;  // the sample being heard; below 0 in the lead
         int samples, loopStart, loopEnd;
         double rate;
-        uint64_t phase, step;  // 32.32
+        uint64_t phase, step;  // 32.32; the step is to the output's rate, or to crunch's low one
         int silent;            // a stream's: how many of the buffer's last samples are no data
         int have;              // samples in the buffer; the one at the position is kBefore in
         float last;            // the last output, before its gains
@@ -131,6 +136,7 @@ private:
         Ramp moving;  // 0 while its rate is (the game pauses sounds so), or its last sample would hum on and click
         ToneFilter tone;
         bool retune;  // the output's rate has changed
+        Crunch crunch;  // (1999 mode)
         // What a stopped sound leaves: its last level, fading.
         float tail[kSpeakers], tailSend;
         int tailLeft, tailLength;
@@ -144,13 +150,17 @@ private:
     void Push(const Command& command);
     void Do(const Command& command);
     int Frames(int ramp) const;
-    uint64_t Step(double rate) const;
+    double Low(const Voice& v) const { return v.format == NATIVE_SOUND_STREAM ? m_crunchStreams : m_crunchSounds; }
+    uint64_t Step(const Voice& v) const;
     void Fill(Voice& v, int index, int need);
+    void Read(Voice& v, int index, float* out, int count);
+    void Crunched(Voice& v, int index, float* out, int frames);
     void Mix(Voice& v, int index, float* const* speakers, int offset, int frames);
     void MixTail(Voice& v, float* const* speakers, int offset, int frames);
     void Publish(Voice& v, int index, bool ended);
 
     double m_rate;
+    double m_crunchSounds = 0.0, m_crunchStreams = 0.0;
     Waits m_waits = {};
     const Resampling m_resampling;
 

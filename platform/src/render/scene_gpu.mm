@@ -11,6 +11,7 @@
 
 // The game's headers define BOOL as int; Objective-C's is bool.
 #define BOOL FRONTLINE_GAME_BOOL
+#include "frontline/platform.h"
 #include "os/os_internal.h"
 #include "effect_looks.h"
 #include "flashes.h"
@@ -98,7 +99,8 @@ id<MTLRenderPipelineState> ScenePipeline(const PipelineKey& key, NSString* verte
     const uint64_t packed = (uint64_t)key.blend | (uint64_t)Samples() << 8 | (uint64_t)key.fog << 16 |
                             (uint64_t)target << 29 | (uint64_t)FloatPicture() << 32 | (uint64_t)key.lit << 25 |
                             (uint64_t)key.bicubic << 26 | (uint64_t)key.corrected << 27 | (uint64_t)key.skinned << 28 |
-                            (uint64_t)key.rays << 33 | (uint64_t)key.shine << 34 | (uint64_t)key.around << 35;
+                            (uint64_t)key.rays << 33 | (uint64_t)key.shine << 34 | (uint64_t)key.around << 35 |
+                            (uint64_t)Mode1999() << 36;
     for (const Pipeline& p : g_pipelines) {
         if (p.key == packed && p.vertex == vertex && p.fragment == fragment) {
             return p.state;
@@ -120,6 +122,8 @@ id<MTLRenderPipelineState> ScenePipeline(const PipelineKey& key, NSString* verte
     [values setConstantValue:&key.around type:MTLDataTypeBool atIndex:kConstantAround];
     const bool hdr = FloatPicture();
     [values setConstantValue:&hdr type:MTLDataTypeBool atIndex:kConstantHdr];
+    const bool old = Mode1999();
+    [values setConstantValue:&old type:MTLDataTypeBool atIndex:kConstant1999];
     __block NSError* error = nil;
     __block id<MTLRenderPipelineState> state = nil;
     os::RunAside(^{

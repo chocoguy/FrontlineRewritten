@@ -4,6 +4,7 @@
 # frontline_mixertest_tsan is the same under the Thread Sanitizer, for the
 # queues between the game's thread and the one that mixes.
 set(_sources main.cpp engine.cpp
+    "${PROJECT_SOURCE_DIR}/platform/src/sound/crunch.cpp"
     "${PROJECT_SOURCE_DIR}/platform/src/sound/decode.cpp"
     "${PROJECT_SOURCE_DIR}/platform/src/sound/engine.cpp"
     "${PROJECT_SOURCE_DIR}/platform/src/sound/limiter.cpp"

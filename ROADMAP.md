@@ -64,7 +64,7 @@ The goal was to drop the old gamecube based menu. Decided 2026-12-24: the old 4:
 
 - ✅ ME0: CoreText for Native Text rendering (Done: all real text is EB Garamond, sharp at any resolution; see docs/port/menu-plan.md)
 - ✅ ME1: New Menu Screens (Done as decided above: Controls with rebinding, Save and Load on paper, a new logo; the other screens are the disc's; see docs/port/menu-plan.md)
-- ✅ ME2: New HUD (Done for single player: ammo, icons and the date stamp; the compass is gone until "PS1" mode, P2; see docs/port/menu-plan.md)
+- ✅ ME2: New HUD (Done for single player: ammo, icons and the date stamp; the compass is only in 1999 mode, P2; see docs/port/menu-plan.md)
 - ✅ ME3: New system for mission briefings (Done: text pages from content/text/briefings.json; see docs/port/menu-plan.md)
 - ✅ ME4: New system to display in-game hints and subtitles (Done: a four-line subtitle log at the bottom left; hints keep their place, in the new font; see docs/port/menu-plan.md)
 - ME5: In-Game Trainer
@@ -96,7 +96,7 @@ In addition, leave room if possible for asset overrides, ex: The Unit patches lo
 ## Possible Features
 
 - P1: Ragdoll physics
-- P2: "PS1" mode, Graphical mod that makes the game look like the original PS1 MOH (the compass comes back here, at the top left)
+- ✅ P2: 1999 mode, makes the game look and sound like the original PS1 MOH (Done: a switch in the Mac launcher, off by default; low resolution and bending textures, the compass at the top left, health packs instead of regenerating health, crunchy sound; see docs/architecture/0024-1999-mode.md)
 - P3: New weapons
 - P4: New levels, Unofficial expansion pack
 - P5: New sounds effects for weapons

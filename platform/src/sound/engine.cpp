@@ -12,6 +12,8 @@
 // - FRONTLINE_SPEAKERS=6 without a device (headless): the output has 5.1, so
 //   the Surround setting uses it.
 // - FRONTLINE_REVERB=only plays the room's echoes without the sounds themselves.
+// - FRONTLINE_1999_RATES=<Hz>,<Hz> are 1999 mode's low rates: of sounds and
+//   speech, and of streams (music, long dialogue, films). 11025,18900.
 // - FRONTLINE_LIMITER=off clips instead, for comparison.
 
 #include "engine.h"
@@ -288,6 +290,16 @@ void StartEngine(bool device) {
     g_mixer = new (g_storage) Mixer(g_output.rate, Resampling::kSinc);
     const char* reverb = std::getenv("FRONTLINE_REVERB");
     g_mixer->OnlyRoom(reverb != nullptr && std::strcmp(reverb, "only") == 0);
+}
+
+void SetCrunch(bool on) {
+    double sounds = 11025.0, streams = 18900.0;
+    if (const char* rates = std::getenv("FRONTLINE_1999_RATES")) {
+        std::sscanf(rates, "%lf,%lf", &sounds, &streams);
+    }
+    const auto rate = [on](double hz) { return on ? std::clamp(hz, 4000.0, 48000.0) : 0.0; };
+    Locked lock;
+    g_mixer->SetCrunch(rate(sounds), rate(streams));
 }
 
 void SetOutput(const Output& output) {

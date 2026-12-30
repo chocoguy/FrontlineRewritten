@@ -71,6 +71,7 @@ public:
     void DrawCompass();  // 0x800BBEA0
     void UpdateCompassRotation(CPlayerObject*, float);  // 0x800BCBCC
     void DrawAmmo(const char* name);  // single player's
+    void DrawAmmoAtTop(const char* name);
     void DrawBulletStats();  // 0x800BCE58
     void DrawWeaponName(const char*);  // 0x800BD590
     void DrawFragCount(bool);  // 0x800BD864

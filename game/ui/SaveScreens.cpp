@@ -552,6 +552,10 @@ void Reword(char* text) {
         {"dangerous and no healing occurs between levels.", "dangerous and wounds heal slowly."},
     };
     for (const auto& line : kReworded) {
+        // (In 1999 mode the disc's words about health are right.)
+        if (NativeMode1999() && &line != kReworded) {
+            return;
+        }
         if (strcmp(text, line.was) == 0) {
             strcpy(text, line.now);
             return;

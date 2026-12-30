@@ -9,7 +9,7 @@ Hand-maintained. Plan approved and complete 2026-12-24. How it works, and what t
 - **The user's pictures** for the ammo icons, and their logo. The first "Loading" screen is black.
 - **One controls screen** in place of the GameCube controller's, with rebinding in the game and the switches (Invert-Y, Grenade Cook, and by default Crosshair and Vibration).
 - **Briefings are text only,** on the plain canvas (`Difficulty_master`).
-- **No compass in single player.** It comes back in "PS1" mode (P2), at the top left. Multiplayer keeps it.
+- **No compass in single player.** It's only in 1999 mode (P2), at the top left ([0024](../architecture/0024-1999-mode.md)). Multiplayer keeps it.
 - **Subtitles** at the bottom left: ">" before each message, about 76 characters a line, four lines.
 
 The mockups are in `build/menu-mockups` (not in git: they show the disc's art).
@@ -84,7 +84,7 @@ Single player only, in `game/ui/UserInterface.cpp`. Places and sizes were measur
 - **The picture** is at the far right, 37.5 units high by what's seen of it (`NativePictureSeen`), and the text ends just left of it.
 - **The weapon's name** is on the line above, and fades as before.
 - **The stamp** (`UpdateXFilesText`, `DrawXFilesText`): place, "2LT Patterson", time. It types and fades at the old speed. In a scene it's just over the lower black bar. The 17 dates in their new form are in `content/text/strings.json`.
-- **No compass or health ring.** Its setting is gone from the Mac and iPhone apps, and so is `FRONTLINE_COMPASS`. The drawing stays, with `s_compassMove` to place it for PS1 mode. Hits always show as arcs, low health as the red edge, and a controller still rumbles at low health.
+- **No compass or health ring.** Its setting is gone from the Mac and iPhone apps, and so is `FRONTLINE_COMPASS`. The drawing stays, for 1999 mode. Hits always show as arcs, low health as the red edge, and a controller still rumbles at low health.
 - **Text with a place of its own:** `CFont::SetSize`, `DrawOn` and `DrawEndingAt`, for UI4 to use too.
 - **The console's pixels are square:** its 448 lines are the middle of 480. UI2's pictures and the hit arcs were made for narrower ones, and came out 7% too wide. Both are put right. `GrenadeIndicator.cpp`, which is parked, still has it.
 

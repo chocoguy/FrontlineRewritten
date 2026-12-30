@@ -52,6 +52,16 @@ fragment float4 display_rgb(Out in [[stage_in]], texture2d<float> frame [[textur
     return float4(frame.sample(s, in.uv).rgb, 1.0);
 }
 
+// 1999 mode's frame: its pixels as squares, all as large. Where one ends within one of the
+// screen's pixels, that has some of both.
+fragment float4 display_pixels(Out in [[stage_in]], texture2d<float> frame [[texture(0)]]) {
+    constexpr sampler s(filter::linear, address::clamp_to_edge);
+    const float2 size = float2(frame.get_width(), frame.get_height()), at = in.uv * size;
+    const float2 step = min(fwidth(at), 1.0), off = fract(at) - 0.5, inside = 0.5 - 0.5 * step;
+    const float2 across = (off - clamp(off, -inside, inside)) / step + 0.5;
+    return float4(frame.sample(s, (floor(at) + across) / size).rgb, 1.0);
+}
+
 // The same for a frame in float color, fitted to what the screen can show (hdr.h).
 fragment float4 display_hdr(Out in [[stage_in]], texture2d<float> frame [[texture(0)]],
                             constant HdrUniforms& u [[buffer(0)]]) {
@@ -65,19 +75,20 @@ std::atomic<float> g_pictureSize{1};
 std::atomic<float> g_headroom{1};
 
 // The pipeline that shows a frame in a target: plain, or in float color, into 8 bits
-// or HDR. (The game's threads show frames too: DrawWithoutHdr.)
+// or HDR, or 1999 mode's. (The game's threads show frames too: DrawWithoutHdr.)
 id<MTLRenderPipelineState> PipelineFor(MTLPixelFormat target, bool hdr) {
     struct Made {
         MTLPixelFormat target;
-        bool hdr;
+        bool hdr, pixels;
         id<MTLRenderPipelineState> state;
     };
     static os_unfair_lock lock = OS_UNFAIR_LOCK_INIT;
     static id<MTLLibrary> library;
     static std::vector<Made> made;
+    const bool pixels = frontline::Mode1999();
     os_unfair_lock_lock(&lock);
     for (const Made& m : made) {
-        if (m.target == target && m.hdr == hdr) {
+        if (m.target == target && m.hdr == hdr && m.pixels == pixels) {
             id<MTLRenderPipelineState> state = m.state;
             os_unfair_lock_unlock(&lock);
             return state;
@@ -98,13 +109,13 @@ id<MTLRenderPipelineState> PipelineFor(MTLPixelFormat target, bool hdr) {
     MTLRenderPipelineDescriptor* desc = [MTLRenderPipelineDescriptor new];
     desc.vertexFunction = [library newFunctionWithName:@"display_vertex"];
     desc.colorAttachments[0].pixelFormat = target;
-    desc.fragmentFunction = [library newFunctionWithName:hdr ? @"display_hdr" : @"display_rgb"];
+    desc.fragmentFunction = [library newFunctionWithName:hdr ? @"display_hdr" : pixels ? @"display_pixels" : @"display_rgb"];
     id<MTLRenderPipelineState> state = [device newRenderPipelineStateWithDescriptor:desc error:&error];
     if (state == nil) {
         std::fprintf(stderr, "frontline: display pipelines: %s\n", error.localizedDescription.UTF8String);
         std::abort();
     }
-    made.push_back({target, hdr, state});
+    made.push_back({target, hdr, pixels, state});
     os_unfair_lock_unlock(&lock);
     return state;
 }

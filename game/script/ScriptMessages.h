@@ -19,6 +19,8 @@ bool BSMessageIsGroupCategoryMember(TriggerObject_struct* a, TriggerObject_struc
 int BSProcessMessages(int max);  // 0x80039CA0
 void BSMessageRemoveHandler(BSMessageRegistration_struct*);  // 0x80039EB0
 // sender (or, without one, trigger) sends `message`, optionally to `target`.
+// The script objects waiting for `message` now, up to `most` of them (development).
+int BSMessageListeners(unsigned short message, BSObject** objects, int most);
 int BSSendMessage(unsigned short message, BSObject* sender, TriggerObject_struct* trigger,
                   BSObject* target, void* data);  // 0x80039F10
 // Registers a handler for `thread`; *replaced gets the registration it supersedes.

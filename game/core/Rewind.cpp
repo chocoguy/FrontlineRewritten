@@ -10,6 +10,7 @@
 #include "ui/ControllerConfig.h"
 #include "player/InputManager.h"
 #include "player/PlayerObject.h"
+#include "player/RegenHealth.h"
 #include "render/FadeIn.h"
 #include "render/Fader.h"
 #include "script/BuiltIns.h"
@@ -227,6 +228,7 @@ bool ToCheckpoint() {
         }
         VIWaitForRetrace();
     }
+    NativeHealthAtCheckpoint(g_scene.GetPlayer(0));
     CFader::SetControl(&g_FadeIn);
     return true;
 }
