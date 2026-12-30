@@ -3,7 +3,7 @@
   "id": "frontline-rewritten",
   "name": "Frontline Rewritten",
   "game": "Medal of Honor: Frontline (GameCube, USA)",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "minAppVersion": "2.0.0",
 
   "entry": "tools/tvos/port",
