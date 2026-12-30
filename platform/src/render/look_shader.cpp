@@ -179,7 +179,7 @@ static float4 LookColor(LookOut in, const device Emitter* emitters, constant Par
     float3 glow = float3(0.0);
     float hot = 0.0;  // with HDR, how much of it is brighter than white, and so hides what's behind it
     // The disc's own color was made for where it stands, in that light.
-    const float3 tint = mix(e.tint.rgb * u.light.rgb, in.color.rgb * 2.0, e.more.x);
+    const float3 tint = mix(e.tint.rgb * u.light.rgb, in.color.rgb * 2.0 * u.dim.rgb, e.more.x);
     if (e.kind == kLookFireball) {
         const float4 m = Moment(fires, kFireFrames, in.at, in.age, in.own);
         const float heat = m.x * (0.6 + 0.4 * e.look.y);
@@ -223,7 +223,7 @@ static float4 LookColor(LookOut in, const device Emitter* emitters, constant Par
         // (Where it stands for all of a shot's, it's as thick as they'd be by then: the last comes
         // out as this one is an eighth through.)
         const float many = 1.0 + (e.more.z - 1.0) * saturate(in.age * 8.0);
-        color = all.rgb, cover = 1.0 - pow(1.0 - all.a, many);
+        color = all.rgb * u.dim.rgb, cover = 1.0 - pow(1.0 - all.a, many);
     }
     cover = mix(cover, 1.0, hot);
     if (e.look.w > 0.0) {

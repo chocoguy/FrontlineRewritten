@@ -94,6 +94,10 @@ void NativeApplyLevelSettings(struct LevelFileContentsStruct_* settings);
 // and the default lights. Light volumes aren't touched.
 void NativeApplyLevelLightingNow(const NativeLevelLighting* lighting);
 
+// Game: a script sets the fog: for a stage at another time of day than the disc's, `rgb`
+// (0..255) and the distances as they'd be there, by what that did to the level's own fog.
+void NativeRelitFog(int rgb[3], float* start, float* end);
+
 // Game: the current stage's own lighting, as levelfile.lfc has it (before
 // any overlay's): 1 and *out with every flag set, or 0 before a level.
 int NativeLevelOwnLighting(NativeLevelLighting* out);

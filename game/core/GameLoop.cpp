@@ -170,7 +170,9 @@ void LoadLevelSettings() {
     } else {
         time = NULL;
     }
-    SetStamp(landmark, time);
+    // Rewritten: another hour for another time of day.
+    const char* relit = g_bInMultiplayerMode ? NULL : NativeTimeStamp(mission + 1, stage + 1);
+    SetStamp(landmark, relit != NULL ? relit : time);
 
     g_Shell.field_0x10 = SettingI(settings, LS_SHELL_FLAG);
     for (int i = 0; i < g_NumPlayers; i++) {

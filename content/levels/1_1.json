@@ -36,29 +36,6 @@
     },
     {
       "at" : [
-        116.90187835693359,
-        -68.258308410644531,
-        -3.5410988330841064
-      ],
-      "class" : "3A5E75AD",
-      "record" : 98,
-      "set" : [
-        {
-          "field" : "kind: BM01/BT01 face HT03, HelmetGermanWehr",
-          "offset" : "0x48",
-          "value" : 52092238,
-          "width" : 4
-        },
-        {
-          "field" : "gun 1: Panzerschreck (type 32)",
-          "offset" : "0x98",
-          "value" : 1333379419,
-          "width" : 4
-        }
-      ]
-    },
-    {
-      "at" : [
         114.54412841796875,
         -67.367141723632812,
         -3.5410988330841064
@@ -82,11 +59,6 @@
         "from" : "2_1",
         "name" : "ENEMYSTG44",
         "type" : 22
-      },
-      {
-        "from" : "2_2",
-        "name" : "EPANZERSCHRECK",
-        "type" : 32
       }
     ]
   },

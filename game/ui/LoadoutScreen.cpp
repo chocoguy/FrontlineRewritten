@@ -7,6 +7,7 @@
 #include "ui/GameMessage.h"
 #include "ui/JournalScreen.h"
 #include "ui/TextScreen.h"
+#include "ui/TimeScreen.h"
 #include "ui/studio/UISTypes.h"
 #include "weapons/Loadout.h"
 
@@ -154,7 +155,7 @@ void UpdateLoadout(float frames) {
         int types[NATIVE_GUN_SLOTS];
         PickedTypes(types);
         loadout::Remember(types);
-        if (!journal::g_screen.isOpen()) {
+        if (!timescreen::Back() && !journal::g_screen.isOpen()) {
             GoTo(SCREEN_MAIN_MENU);
         }
         return;

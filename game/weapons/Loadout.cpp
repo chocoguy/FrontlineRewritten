@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include "core/SaveGame.h"
 #include "frontline/hooks.h"
 #include "ui/ShellMenu.h"
 #include "weapons/NewGuns.h"
@@ -44,12 +45,6 @@ const struct {
 
 int s_mission, s_stage;  // whose the picked ones are; 0: none
 int s_picked[NATIVE_GUN_SLOTS];
-
-// Its stars count too: "BALLOWAX" gives them for every stage, and saves may lack the rest.
-bool Finished(int mission, int stage, const int* stars) {
-    const int at = (mission - 1) * 4 + stage - 1;
-    return g_Shell.m_finishedLevels[mission - 1][stage - 1].m_finished != 0 || stars[at] > 0;
-}
 
 const char* NameOf(int gun) {
     static char renamed[kNumGuns][32];
@@ -102,14 +97,12 @@ bool For(int mission, int stage, Choice* choice) {
         bool open;
         int mission, stage;
     } unlocked[kNumGuns] = {};
-    int stars[6 * 4] = {};
-    g_Shell.GetAllLevelsStarStatus(stars);
     for (const auto& part : kCampaign) {
         for (int s = 1; s <= part.stages; s++) {
             if (!NativeGunsIn(part.mission, s, &s_guns)) {
                 continue;
             }
-            const bool finished = Finished(part.mission, s, stars);
+            const bool finished = savegame::Finished(part.mission, s);
             for (int i = 0; i < kNumGuns; i++) {
                 for (int u = 0; u < s_guns.numUnlocks; u++) {
                     if (s_guns.unlocks[u] != kGuns[i].type) {

@@ -47,7 +47,6 @@ void FrontlineSetRealisticSky(bool on) { frontline::SetRealisticSky(on); }
 void FrontlineSetRealisticWater(bool on) { frontline::SetRealisticWater(on); }
 void FrontlineSetRealisticEffects(bool on) { frontline::SetRealisticEffects(on); }
 void FrontlineSetUnfairAI(bool on) { frontline::SetUnfairAI(on); }
-void FrontlineSetTimeOfDay(int time) { frontline::SetTimeOfDay(time); }
 void FrontlineSetFieldOfView(float degrees) { frontline::SetFieldOfView(degrees); }
 void FrontlineSetFullAutoSpringfield(bool on) { frontline::SetFullAutoSpringfield(on); }
 void FrontlineSetSlamFire(bool on) { frontline::SetSlamFire(on); }

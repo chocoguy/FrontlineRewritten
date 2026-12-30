@@ -293,19 +293,22 @@ void LoadPictures() {
             return;
         }
         for (NSDictionary* p in pictures) {
-            if (![p isKindOfClass:NSDictionary.class] || ![p[@"hash"] isKindOfClass:NSString.class] ||
-                ![p[@"png"] isKindOfClass:NSString.class] || ![p[@"width"] isKindOfClass:NSNumber.class] ||
-                ![p[@"height"] isKindOfClass:NSNumber.class]) {
+            // (One that's only asked for by name stands for no texture of the disc's.)
+            const bool named = [p isKindOfClass:NSDictionary.class] && p[@"hash"] == nil;
+            if (![p isKindOfClass:NSDictionary.class] || ![p[@"png"] isKindOfClass:NSString.class] ||
+                (named ? ![p[@"texture"] isKindOfClass:NSString.class]
+                       : ![p[@"hash"] isKindOfClass:NSString.class] || ![p[@"width"] isKindOfClass:NSNumber.class] ||
+                             ![p[@"height"] isKindOfClass:NSNumber.class])) {
                 std::fprintf(stderr, "frontline: textures: an entry of %s has something missing\n", path.c_str());
                 continue;
             }
-            const uint32_t format = FormatNamed(p[@"format"]);
+            const uint32_t format = named ? 0 : FormatNamed(p[@"format"]);
             const uint32_t width = [p[@"width"] unsignedIntValue], height = [p[@"height"] unsignedIntValue];
-            const uint64_t key = ParseKey(p[@"hash"]);
+            const uint64_t key = named ? 0 : ParseKey(p[@"hash"]);
             const std::string png =
                 std::filesystem::path(path).replace_filename([p[@"png"] UTF8String]).string();
             std::error_code error;
-            if (key == 0 || format == 0 || width == 0 || height == 0 ||
+            if ((!named && (key == 0 || format == 0 || width == 0 || height == 0)) ||
                 !std::filesystem::is_regular_file(png, error)) {
                 std::fprintf(stderr, "frontline: textures: no picture %s\n", png.c_str());
                 continue;
@@ -315,8 +318,10 @@ void LoadPictures() {
                 std::fprintf(stderr, "frontline: textures: can't read %s\n", png.c_str());
                 continue;
             }
-            s_pictures[key] = {png, width, height, shownWidth, shownHeight};
-            s_pictureShapes.insert(ShapeKey(format, width, height));
+            if (!named) {
+                s_pictures[key] = {png, width, height, shownWidth, shownHeight};
+                s_pictureShapes.insert(ShapeKey(format, width, height));
+            }
             // ... and for who asks for it by name (NamedPicture).
             if ([p[@"texture"] isKindOfClass:NSString.class]) {
                 uint8_t texels[kNamedTexels];

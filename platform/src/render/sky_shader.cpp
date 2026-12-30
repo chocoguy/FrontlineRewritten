@@ -21,6 +21,7 @@ struct Sky {
     float4 misc;   // scale, haze, exposure, glow
     float4 extra;  // high cloud, stars, seed, the disk's radius
     float4 blend;  // the sines of its two heights, the moon's brightness, wear
+    float4 land;   // times the disc's horizon
 };
 struct Tile {
     uint face, x, y, size, steps, samples, pad0, pad1;
@@ -387,7 +388,7 @@ kernel void sky_tile(texture2d_array<float, access::write> cube [[texture(0)]],
                              1.6 / float(tile.size)), sky.misc.z) * ours;
         }
         if (ours < 1.0) {
-            c += DiscAt(dir, faces, 0.06) * (1.0 - ours);
+            c += saturate(DiscAt(dir, faces, 0.06) * sky.land.rgb) * (1.0 - ours);
         }
         color += c;
     }

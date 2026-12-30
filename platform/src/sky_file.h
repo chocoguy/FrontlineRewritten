@@ -10,13 +10,14 @@
 //       "3_2": { "sun": [-0.49, 0.3, 0.82], "cover": 0.47, ... },
 //       "1_2": "1_1",           // the same sky as another stage's
 //       "6_1": "original",      // the disc's
-//       "3_1.night": { ... }    // used when Time of day is Night
+//       "3_2.night": { ... }    // used when the stage is played by night (.day: by day)
 //     }
 //   }
 //
-// A stage is named by its disc folder (6_1 is DATA/6/6_1). With Time of day
-// set to Night, "<stage>.night" is looked for first, then "<stage>". Fields left
-// out of an entry are the default's. A stage without an entry keeps the disc's.
+// A stage is named by its disc folder (6_1 is DATA/6/6_1). At another time of day than
+// the disc's, "<stage>.night" or ".day" is looked for first, then "<stage>". Fields left
+// out of an entry are the default's. A stage without an entry keeps the disc's. A
+// ".night" or ".day" is drawn with the Sky setting on Original too: the disc has none.
 #pragma once
 
 #include <map>
@@ -32,7 +33,7 @@ struct Field {
     int count;  // 1, 2, or 3 for a color or a direction
     float* (*at)(render::Sky&);
 };
-constexpr int kNumFields = 22;
+constexpr int kNumFields = 23;
 extern const Field kFields[kNumFields];
 
 struct Entry {

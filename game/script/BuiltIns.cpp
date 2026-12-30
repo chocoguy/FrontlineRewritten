@@ -5070,6 +5070,14 @@ void BIFunc_SetFogParams(int** sp, void*) {
         color.g = 255.5f * g;
         color.b = 255.5f * b;
     }
+    // Rewritten: day for night, and the other way round (a kept color is the level's already).
+    int rgb[3] = {color.r, color.g, color.b};
+    NativeRelitFog(rgb, &fogNear, &fogFar);
+    if (r >= 0.0f && g >= 0.0f && b >= 0.0f) {
+        color.r = rgb[0];
+        color.g = rgb[1];
+        color.b = rgb[2];
+    }
     SetFog(color, fogNear, fogFar);
     BIFPop(sp);
 }

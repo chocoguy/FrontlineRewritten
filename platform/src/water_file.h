@@ -20,7 +20,7 @@
 //       "6_2": { "materials": ["13: opaque 0"], ... },
 //       "1_2": "1_1",           // the same water as another stage's
 //       "1_4": "original",      // the disc's
-//       "3_1.night": { ... }    // used when Time of day is Night
+//       "6_1.night": { ... }    // used when the stage is played by night (.day: by day)
 //     }
 //   }
 //

@@ -139,7 +139,7 @@ Weapon type 46, beside the carrot rifle in `game/weapons/NewGuns.cpp` ([0014](..
 
 ## G4: ammo crates (2026-12-24)
 
-`game/weapons/AmmoCrates.*`, single player only: 54 crates, two to four in every stage but 6_1 (D-Day's beach).
+`game/weapons/AmmoCrates.*`, single player only: 55 crates (one more in 5_2 since 2026-12-30), two to four in every stage but 6_1 (D-Day's beach).
 
 - **Action opens one, once.** Both guns and the grenades go to their most, magazines too, and the paint wears off. With nothing to fill, "Ammo Is Full" shows and the crate stays as it was.
 - **It's reached from 1.3 m** of its sides. The one he looks at, a crate or a gun, comes first (`slots::Use`, `slots::Prompt`), and a door in reach comes before both unless he's looking at them.
@@ -149,7 +149,7 @@ Weapon type 46, beside the carrot rifle in `game/weapons/NewGuns.cpp` ([0014](..
 - **Stickers on props are new:** a place in `stickers.json` with `"joint": "prop"` is in a prop's own space, and `CStaticMesh::m_stickers` has what's on a mesh. They blend, but are drawn right after the props that don't: the level's own blended layers come later, and 2_1's dirt would lie under the paint.
 - **Quick saves and checkpoints** have it all, since it's in the game's memory. A quick load makes a used crate new again.
 
-**Where they stand:** the spots the survey tool first chose were where the disc kept its health packs, so some were on desks, bunks, rails and a bridge's girder. The game looked for better ones near them (`FRONTLINE_CRATE_SPOTS=1`): level floor, a flat wall behind, clear of props, room before it. Each one was then looked at in a picture. 5_2 is a cart ride, so its two are at the end, where one walks.
+**Where they stand:** the spots the survey tool first chose were where the disc kept its health packs, so some were on desks, bunks, rails and a bridge's girder. The game looked for better ones near them (`FRONTLINE_CRATE_SPOTS=1`): level floor, a flat wall behind, clear of props, room before it. Each one was then looked at in a picture. 5_2 is a cart ride, so two are at the end, where one walks, and one stands beside the start, to fill up at before the ride (the user, 2026-12-30).
 
 **The heights in `guns.json` are kept** if they're within 20 cm of the floor, and else the crate goes to the floor: in 2_1 the dirt one sees is 10 cm over the floor one walks on.
 

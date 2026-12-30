@@ -9,4 +9,7 @@ names (`fakeID` is the ID papers).
 - `overrides.json`: which of the disc's textures each stands for. The game fits a picture into its texture's
   place without stretching it. The loadout screen asks for them by their `texture` names.
 
-To change one, replace the file in `src/` and run the tool. How deep it peels each picture is at its top.
+- `sun.png` and `moon.png` are the time of day screen's, and stand in for nothing of the disc's:
+  `swift tools/hud/times.swift` draws them.
+
+To change one of the others, replace the file in `src/` and run the tool. How deep it peels each picture is at its top.

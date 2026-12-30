@@ -1,0 +1,16 @@
+{
+  "format": "frontline-level-overlay",
+  "version": 1,
+  "stage": "5_4",
+  "edits": [],
+  "level": {
+    "fog": {"color": [8, 14, 25], "start": 20, "end": 180},
+    "clearColor": [8, 14, 25],
+    "ambient": {"color": [72, 88, 130], "intensity": 0.32},
+    "lights": [{"dir": [0.17, -0.88, 0.45], "color": [112, 134, 184], "intensity": 0.34}, null, null],
+    "worldTint": [0.56, 0.58, 0.66],
+    "skyTint": [0.2, 0.25, 0.38],
+    "volumeTint": [0.6, 0.62, 0.7],
+    "stamp": "2030 hrs September 24, 1944"
+  }
+}

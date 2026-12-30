@@ -73,8 +73,9 @@ public:
     const std::vector<overlay::Import>& Imports() const { return m_state.imports; }
     std::vector<overlay::Import>& EditImports() { return m_state.imports; }
 
-    // The variant this document is ("" or "night"), as overlay::Variant() was
-    // when it was loaded.
+    // The variant this document is ("", "night" or "day"), as overlay::Variant() was
+    // when it was loaded. A variant's file has its lighting and nothing else: the
+    // rest is the plain file's, and saving a variant saves its changes there.
     const std::string& Variant() const { return m_variant; }
 
     // Undo: call before a change. Changes with the same nonzero `key` in a
@@ -91,7 +92,9 @@ public:
     // The game restarted the stage: what it applied is the file as it is now.
     void MarkApplied();
 
-    const std::string& Path() const { return m_path; }
+    const std::string& Path() const { return m_path; }  // the plain file
+    // The one the lighting is in.
+    const std::string& LightingPath() const { return m_variant.empty() ? m_path : m_variantPath; }
     std::string status;  // the last save's, load's or error's message
 
 private:
@@ -107,6 +110,7 @@ private:
         std::vector<overlay::InsigniaEntry> insignia;  // the "insignia" block (InsigniaFor, SetInsignia)
     };
     static bool Same(const State& a, const State& b);
+    bool SaveVariant();
 
     State m_state, m_saved, m_applied;
     // Each record's identity as the editor first saw it (class, disc position),
@@ -121,8 +125,10 @@ private:
     bool RankIdentity(const NativeEditorPlaced& p, overlay::RankEntry* out) const;
     std::vector<State> m_undo, m_redo;
     uint32_t m_lastKey = 0;
-    std::string m_path;
+    std::string m_path, m_variantPath;
     std::string m_variant;
+    overlay::Lighting m_plainLighting;  // the plain file's, while the state's is a variant's
+    std::string m_stamp, m_plainStamp;  // (kept as they were read)
 };
 
 // soldier-types.json, the composed soldier types every stage can import by

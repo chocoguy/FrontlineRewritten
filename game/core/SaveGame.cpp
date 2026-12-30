@@ -483,6 +483,16 @@ void Notify(const char* text) {
     s_notice.left = 6 * 60;
 }
 
+// (Its stars count too: "BALLOWAX" gives them for every stage, and saves may lack the rest.)
+bool Finished(int mission, int stage) {
+    if (mission < 1 || mission > kNumMissions || stage < 1 || stage > kStages[mission]) {
+        return false;
+    }
+    int stars[6 * 4] = {};
+    g_Shell.GetAllLevelsStarStatus(stars);
+    return g_Shell.m_finishedLevels[mission - 1][stage - 1].m_finished != 0 || stars[(mission - 1) * 4 + stage - 1] > 0;
+}
+
 const char* StageTitle(int mission, int stage) {
     static const char* const kTitles[kNumMissions + 1][4] = {
         {},

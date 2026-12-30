@@ -20,7 +20,8 @@
 //       "clearColor": [r, g, b],
 //       "ambient": { "color": [r, g, b], "intensity": 0.4 },
 //       "lights": [ { "dir": [x, y, z], "color": [r, g, b], "intensity": 0.5 }, null, null ],
-//       "worldTint": [0.3, 0.35, 0.5], "skyTint": [...], "volumeTint": [...]
+//       "worldTint": [0.3, 0.35, 0.5], "skyTint": [...], "volumeTint": [...],
+//       "worldLift": 0.5, "stamp": "2100 hrs August 17, 1944"
 //     },
 //     "imports": {
 //       "weapons": [ { "type": 22, "from": "4_2", "name": "ENEMYSTG44" },
@@ -42,8 +43,11 @@
 // screen's clear color, the ambient and up to three directional lights that
 // light characters and props outdoors ("lights": null keeps one), and tints
 // (times each color channel, 1 = unchanged): "worldTint" the level's baked
-// vertex colors, "skyTint" the sky box, "volumeTint" the light volumes'
-// lights (characters and props indoors).
+// vertex colors, "skyTint" the disc's sky box (the GPU's has a sky.json entry
+// of its own), "volumeTint" the light volumes' lights (characters and props
+// indoors). "worldLift" (0 to 1) evens the baked colors out before their tint:
+// the dark ones come up more than the bright, and lose their color, so the pools
+// under a night's lamps don't show by day. "stamp" is the date the stage opens with.
 //
 // "imports" lists what the stage borrows from other stages (frontline/overlay.h,
 // NativeLevelImports; tools/assets.py shows what each would pull in). A
@@ -87,9 +91,12 @@
 //                                "at": [...], "wear": ["us-sergeant"], "note": "..." } ] }
 // Soldiers are named as in "ranks".
 //
-// Variants: <mission>_<stage>.<variant>.json (e.g. 6_2.night.json) is a whole
-// overlay of its own, used instead of the plain file when the Time of day
-// setting asks for that variant and the stage has one.
+// Variants: <mission>_<stage>.night.json or .day.json is the stage at the other
+// time of day than the disc has it at, and only that: its "level" lighting and
+// stamp stand in for the plain file's when that time is asked for, and all else
+// is the plain file's still. That the file is there is also what has the menus
+// offer it (NativeOtherTime). Its sky, grade and water are "<stage>.night" or
+// "<stage>.day" in those files.
 //
 // soldier-types.json, kept with the overlays, defines composed soldier types
 // (NativeSoldierTypes) any stage can import by name:
@@ -151,20 +158,21 @@ struct Lighting {
     NativeLevelLighting game = {};  // flags: NATIVE_LEVEL_* and kLevel*
     float worldTint[3] = {1, 1, 1};
     float skyTint[3] = {1, 1, 1};
+    float worldLift = 0;
     Lighting() { game.volumeTint[0] = game.volumeTint[1] = game.volumeTint[2] = 1.0f; }
     bool operator==(const Lighting& o) const;
 };
 
-// The variant the Time of day setting asks for ("" for the plain files, or
-// "night").
+// The variant the time of day asks for: "" for the plain files, "night" or "day".
 std::string Variant();
 
-// The stage's file to read, or "" if there's none: the variant's if the
-// stage has one, else the plain file.
+// The stage's file to read, or "" if there's none.
 std::string ReadPath(int mission, int stage);
-// Where the editor saves the stage's file (the variant's, with one asked
-// for), or "" if this build can't.
+// Where the editor saves it, or "" if this build can't.
 std::string WritePath(int mission, int stage);
+// The same for its file for a variant.
+std::string VariantReadPath(int mission, int stage, const std::string& variant);
+std::string VariantWritePath(int mission, int stage, const std::string& variant);
 
 // Another content file kept with the overlays (e.g. "grade.json"): where to
 // read it from (the first folder that has it), or "", and where the editor
@@ -223,6 +231,7 @@ struct File {
     std::vector<Edit> edits;  // the edits to records, then the clones, in order
     int maxActiveSoldiers = 0;
     Lighting lighting;
+    std::string stamp;
     std::vector<Import> imports;  // weapons, soldiers, props, types: in the order read
     std::vector<RankEntry> ranks;           // "ranks" "records"
     std::vector<std::string> rankBranches;  // "ranks" "branches" (empty: the stage's own)

@@ -36,9 +36,23 @@ void NativeLevelClock(float seconds);
 
 // A saved level loads as it was made: with its mods (1 << NATIVE_MOD_*) and at
 // its time of day, instead of the app's, until the next reboot.
-void NativeHoldLevel(unsigned int mods, int night);
-// Whether the stage plays its night version, where it has one.
-int NativeNight(void);
+void NativeHoldLevel(unsigned int mods, int time);
+
+// Day and night (ROADMAP ME7). A stage is as the disc has it, or relit for the
+// other time of day where content/levels has that (platform/src/overlay.h).
+enum { NATIVE_TIME_ORIGINAL = 0, NATIVE_TIME_NIGHT = 1, NATIVE_TIME_DAY = 2 };
+// The time stages play at. One they're at anyway, or have no version for, is
+// the disc's own.
+int NativeTimeOfDay(void);
+// What the player picked for the stage about to load (NATIVE_TIME_*), until the
+// next reboot; -1 for nothing.
+void NativeChooseTime(int time);
+// The other time the stage can be played at: NATIVE_TIME_NIGHT for one that's by
+// day on the disc, NATIVE_TIME_DAY for one by night, or NATIVE_TIME_ORIGINAL if
+// it has no other version.
+int NativeOtherTime(int mission, int stage);
+// The stage's stamp at the time it plays at, or NULL for the disc's.
+const char* NativeTimeStamp(int mission, int stage);
 
 // The width of the picture the game renders in a level, in the console's
 // pixels: 640 (4:3), or wider for widescreen (a multiple of 16: 720 for

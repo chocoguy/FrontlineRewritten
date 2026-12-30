@@ -2007,7 +2007,7 @@ void SendLightingPreview(const NativeEditorFrame* f, const Document* doc) {
     frontline::editor::PreviewLighting(game);
     const int flags = l.game.flags;
     frontline::render::SetLevelTints((flags & frontline::overlay::kLevelWorldTint) ? l.worldTint : nullptr,
-                                 (flags & frontline::overlay::kLevelSkyTint) ? l.skyTint : nullptr);
+                                 (flags & frontline::overlay::kLevelSkyTint) ? l.skyTint : nullptr, l.worldLift);
 }
 
 // The night look tried on D-Day stage 2 (docs/port/editor-status.md, E4).
@@ -2126,6 +2126,13 @@ void LightingControls(const NativeEditorFrame* f, Document* doc) {
     }
     if (ImGui::IsItemHovered()) {
         ImGui::SetTooltip("Times the level's baked vertex colors (1 = unchanged, up to 2)");
+    }
+    float lift = l.worldLift;
+    if (ImGui::SliderFloat("World lift", &lift, 0.0f, 1.0f, "%.2f")) {
+        changed(9).worldLift = lift;
+    }
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("Evens the baked colors out before their tint: for a night's lamplight by day");
     }
     if (part("Ambient light", NATIVE_LEVEL_AMBIENT, [&](frontline::overlay::Lighting& e) {
             std::memcpy(e.game.ambientColor, own.ambientColor, sizeof(own.ambientColor));
@@ -2499,20 +2506,23 @@ void LevelWindow(const NativeEditorFrame* f, const PictureRect& pic) {
     int time = frontline::TimeOfDay();
     ImGui::TextUnformatted("Version");
     ImGui::SameLine();
-    bool changedTime = ImGui::RadioButton("Day (original)", &time, frontline::kTimeOfDayOriginal);
+    bool changedTime = ImGui::RadioButton("The disc's", &time, frontline::kTimeOfDayOriginal);
     ImGui::SameLine();
     changedTime |= ImGui::RadioButton("Night", &time, frontline::kTimeOfDayNight);
+    ImGui::SameLine();
+    changedTime |= ImGui::RadioButton("Day", &time, frontline::kTimeOfDayDay);
     if (changedTime && time != frontline::TimeOfDay()) {
         frontline::SetTimeOfDay(time);
         frontline::editor::RestartStage(f->mission, f->stage, f->difficulty);
     }
     if (ImGui::IsItemHovered()) {
-        ImGui::SetTooltip("Switches the Time of day setting and restarts the stage in that version");
+        ImGui::SetTooltip("Restarts the stage at that time of day. Night is for a stage that's by day on the disc,\n"
+                          "Day for one by night: the menus offer whichever there's a file for.");
     }
-    const bool exists = FileExists(doc->Path());
-    ImGui::TextDisabled("%s%s", doc->Path().c_str(), exists ? "" : " (Save makes it)");
-    if (!doc->Variant().empty() && !exists) {
-        ImGui::TextDisabled("No %s file yet: this starts as a copy of the day file.", doc->Variant().c_str());
+    const bool exists = FileExists(doc->LightingPath());
+    ImGui::TextDisabled("%s%s", doc->LightingPath().c_str(), exists ? "" : " (Save makes it)");
+    if (!doc->Variant().empty()) {
+        ImGui::TextDisabled("Only the lighting is this version's: other edits are for both.");
     }
     frontline::editor::CrateControls(f, [](const float from[3], const float at[3]) {
         g_cam.pos = {from[0], from[1], from[2]};

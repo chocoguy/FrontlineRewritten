@@ -186,6 +186,12 @@ bool ReadLighting(NSDictionary* level, frontline::overlay::Lighting& out, std::s
             g.flags |= t.flag;
         }
     }
+    if (id lift = level[@"worldLift"]) {
+        if (!Number(lift, &out.worldLift) || out.worldLift < 0.0f || out.worldLift > 1.0f) {
+            error = "\"worldLift\" needs a number from 0 to 1";
+            return false;
+        }
+    }
     return true;
 }
 
@@ -223,6 +229,9 @@ void WriteLighting(NSMutableDictionary* level, const frontline::overlay::Lightin
     }
     if (g.flags & NATIVE_LEVEL_VOLUME_TINT) {
         level[@"volumeTint"] = FloatArray(g.volumeTint, 3);
+    }
+    if (in.worldLift > 0.0f) {
+        level[@"worldLift"] = FloatArray(&in.worldLift, 1)[0];
     }
 }
 
@@ -586,30 +595,18 @@ bool frontline::overlay::CheckSoldierType(const SoldierTypeText& type, std::stri
 
 bool frontline::overlay::Lighting::operator==(const Lighting& o) const {
     return std::memcmp(&game, &o.game, sizeof(game)) == 0 && std::memcmp(worldTint, o.worldTint, sizeof(worldTint)) == 0 &&
-           std::memcmp(skyTint, o.skyTint, sizeof(skyTint)) == 0;
+           std::memcmp(skyTint, o.skyTint, sizeof(skyTint)) == 0 && worldLift == o.worldLift;
 }
 
 std::string frontline::overlay::Variant() {
-    return frontline::TimeOfDay() == frontline::kTimeOfDayNight ? "night" : "";
+    const int time = frontline::TimeOfDay();
+    return time == frontline::kTimeOfDayNight ? "night" : time == frontline::kTimeOfDayDay ? "day" : "";
 }
 
-std::string frontline::overlay::ReadPath(int mission, int stage) {
-    const std::string variant = Variant();
-    if (!variant.empty()) {
-        for (const std::string& folder : Folders()) {
-            std::string path = folder + "/" + FileName(mission, stage, variant);
-            if (Exists(path)) {
-                return path;
-            }
-        }
-    }
-    for (const std::string& folder : Folders()) {
-        std::string path = folder + "/" + FileName(mission, stage, "");
-        if (Exists(path)) {
-            return path;
-        }
-    }
-    return "";
+std::string frontline::overlay::ReadPath(int mission, int stage) { return VariantReadPath(mission, stage, ""); }
+
+std::string frontline::overlay::VariantReadPath(int mission, int stage, const std::string& variant) {
+    return ContentReadPath(FileName(mission, stage, variant));
 }
 
 std::string frontline::overlay::ContentReadPath(const std::string& name) {
@@ -633,16 +630,10 @@ std::string frontline::overlay::ContentWritePath(const std::string& name) {
 #endif
 }
 
-std::string frontline::overlay::WritePath(int mission, int stage) {
-    const std::string name = FileName(mission, stage, Variant());
-    if (const char* env = std::getenv("FRONTLINE_OVERLAYS"); env != nullptr && *env != 0) {
-        return std::string(env) + "/" + name;
-    }
-#if defined(FRONTLINE_EDITOR) && defined(FRONTLINE_SOURCE_LEVELS)
-    return std::string(FRONTLINE_SOURCE_LEVELS) + "/" + name;
-#else
-    return "";
-#endif
+std::string frontline::overlay::WritePath(int mission, int stage) { return VariantWritePath(mission, stage, ""); }
+
+std::string frontline::overlay::VariantWritePath(int mission, int stage, const std::string& variant) {
+    return ContentWritePath(FileName(mission, stage, variant));
 }
 
 // The "ranks" block (see overlay.h); false (with `error`) if an entry is malformed.
@@ -918,6 +909,9 @@ bool frontline::overlay::Read(const std::string& path, File& file, std::string& 
                 error = "\"level\": " + error;
                 return false;
             }
+            if ([level[@"stamp"] isKindOfClass:NSString.class]) {
+                file.stamp = [(NSString*)level[@"stamp"] UTF8String];
+            }
         }
         if (!ReadImports(root[@"imports"], file, error)) {
             return false;
@@ -984,6 +978,9 @@ bool frontline::overlay::Write(const std::string& path, int mission, int stage, 
             level[@"maxActiveSoldiers"] = @(file.maxActiveSoldiers);
         }
         WriteLighting(level, file.lighting);
+        if (!file.stamp.empty()) {
+            level[@"stamp"] = @(file.stamp.c_str());
+        }
         if (level.count > 0) {
             root[@"level"] = level;
         }
@@ -1257,23 +1254,51 @@ extern "C" int NativeMaxActiveSoldiers(int mission, int stage, int levelValue) {
     return max;
 }
 
-extern "C" void NativeLevelLightingFor(int mission, int stage, NativeLevelLighting* out) {
-    frontline::overlay::Lighting lighting;
-    {
-        const std::string path = frontline::overlay::ReadPath(mission, stage);
-        frontline::overlay::File file;
-        std::string error;
-        if (!path.empty() && frontline::overlay::Read(path, file, error)) {
-            lighting = file.lighting;
-        }
+// The file the stage's lighting and stamp come from now: its variant's, if it has the
+// one that's asked for, else the plain one.
+static bool ReadLit(int mission, int stage, frontline::overlay::File& file) {
+    using namespace frontline::overlay;
+    const std::string variant = Variant();
+    std::string path = variant.empty() ? "" : VariantReadPath(mission, stage, variant);
+    if (path.empty()) {
+        path = ReadPath(mission, stage);
     }
+    std::string error;
+    if (!path.empty() && !Read(path, file, error)) {
+        std::fprintf(stderr, "frontline: overlay %s: %s; its lighting isn't used\n", path.c_str(), error.c_str());
+        file = File();
+        return false;
+    }
+    return !path.empty();
+}
+
+extern "C" int NativeOtherTime(int mission, int stage) {
+    using frontline::overlay::VariantReadPath;
+    return !VariantReadPath(mission, stage, "night").empty() ? NATIVE_TIME_NIGHT
+           : !VariantReadPath(mission, stage, "day").empty() ? NATIVE_TIME_DAY
+                                                             : NATIVE_TIME_ORIGINAL;
+}
+
+extern "C" const char* NativeTimeStamp(int mission, int stage) {
+    static std::string s_stamp;
+    frontline::overlay::File file;
+    ReadLit(mission, stage, file);
+    s_stamp = file.stamp;
+    return s_stamp.empty() ? nullptr : s_stamp.c_str();
+}
+
+extern "C" void NativeLevelLightingFor(int mission, int stage, NativeLevelLighting* out) {
+    frontline::overlay::File file;
+    ReadLit(mission, stage, file);
+    const frontline::overlay::Lighting& lighting = file.lighting;
     frontline::grade::ApplyForStage(mission, stage);
     frontline::sky::ApplyForStage(mission, stage);
     frontline::water::ApplyForStage(mission, stage);
     frontline::effects::Apply();
     const int flags = lighting.game.flags;
     frontline::render::SetLevelTints((flags & frontline::overlay::kLevelWorldTint) ? lighting.worldTint : nullptr,
-                                 (flags & frontline::overlay::kLevelSkyTint) ? lighting.skyTint : nullptr);
+                                 (flags & frontline::overlay::kLevelSkyTint) ? lighting.skyTint : nullptr,
+                                 lighting.worldLift);
     *out = lighting.game;
     out->flags &= 0xFFFF;  // the game's flags only
 }

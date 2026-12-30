@@ -45,6 +45,8 @@ void ShotStats(frontline::save::Archive& ar, SLevelStats& stats);
 // A line at the top of the menus for a few seconds.
 void Notify(const char* text);
 
+// Whether the campaign has finished the stage.
+bool Finished(int mission, int stage);
 // A stage's title in the Mission Log ("Nijmegen Bridge").
 const char* StageTitle(int mission, int stage);
 

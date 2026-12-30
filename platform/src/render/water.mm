@@ -560,7 +560,7 @@ extern "C" void NativeWaterDraw(const float view[3][4]) {
     u.extra[0] = g_water.murk;
     u.extra[1] = g_water.around;
     u.tint = g_worldTint.load(std::memory_order_relaxed);
-    u.skyTint = g_skyTint.load(std::memory_order_relaxed);
+    u.skyTint = SkyTint();
     u.boats = (uint32_t)g_boats.size();
     for (size_t b = 0; b < g_boats.size(); b++) {
         const Boat& boat = g_boats[b];

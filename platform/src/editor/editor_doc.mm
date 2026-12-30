@@ -82,6 +82,10 @@ void Document::Load(int m, int s) {
     m_lastKey = 0;
     m_variant = overlay::Variant();
     m_path = overlay::WritePath(m, s);
+    m_variantPath = m_variant.empty() ? "" : overlay::VariantWritePath(m, s, m_variant);
+    m_plainLighting = overlay::Lighting();
+    m_stamp.clear();
+    m_plainStamp.clear();
     std::string read = overlay::ReadPath(m, s);
     if (!read.empty()) {
         overlay::File file;
@@ -97,6 +101,7 @@ void Document::Load(int m, int s) {
             }
             m_state.maxActiveSoldiers = file.maxActiveSoldiers;
             m_state.lighting = file.lighting;
+            m_stamp = file.stamp;
             m_state.imports = file.imports;
             m_state.ranks = file.ranks;
             m_state.rankBranches = file.rankBranches;
@@ -112,8 +117,35 @@ void Document::Load(int m, int s) {
     } else {
         status = "No overlay for this stage yet";
     }
+    if (!m_variant.empty()) {
+        // Its lighting; until it has a file, the plain one's, as the game has it.
+        m_plainLighting = m_state.lighting;
+        m_plainStamp = m_stamp;
+        const std::string path = overlay::VariantReadPath(m, s, m_variant);
+        overlay::File file;
+        std::string error;
+        if (!path.empty() && overlay::Read(path, file, error)) {
+            m_state.lighting = file.lighting;
+            m_stamp = file.stamp;
+        } else if (!path.empty()) {
+            status = "Couldn't read " + path + ": " + error;
+        }
+    }
     m_saved = m_state;
     m_applied = m_state;
+}
+
+// The variant's lighting, in its file.
+bool Document::SaveVariant() {
+    overlay::File file;
+    file.lighting = m_state.lighting;
+    file.stamp = m_stamp;
+    std::string error;
+    if (!overlay::Write(m_variantPath, mission, stage, file, error)) {
+        status = "Couldn't save " + m_variantPath + ": " + error;
+        return false;
+    }
+    return true;
 }
 
 bool Document::Save() {
@@ -121,6 +153,22 @@ bool Document::Save() {
         status = "This build can't save overlays (set FRONTLINE_OVERLAYS)";
         return false;
     }
+    if (!m_variant.empty()) {
+        if (!SaveVariant()) {
+            return false;
+        }
+        State others = m_state;
+        others.lighting = m_saved.lighting;
+        if (Same(others, m_saved)) {  // (the plain file is as it was)
+            m_saved = m_state;
+            status = "Saved the lighting to " + m_variantPath;
+            return true;
+        }
+    }
+    // Another version of the stage that's been open has the same edits: it's read again.
+    std::erase_if(Documents(), [this](const auto& d) {
+        return d.second.mission == mission && d.second.stage == stage && &d.second != this && !d.second.Dirty();
+    });
     overlay::File file;
     for (auto& [record, e] : m_state.edits) {
         file.edits.push_back(e);
@@ -129,7 +177,8 @@ bool Document::Save() {
         file.edits.push_back(c);
     }
     file.maxActiveSoldiers = m_state.maxActiveSoldiers;
-    file.lighting = m_state.lighting;
+    file.lighting = m_variant.empty() ? m_state.lighting : m_plainLighting;
+    file.stamp = m_variant.empty() ? m_stamp : m_plainStamp;
     file.imports = m_state.imports;
     file.ranks = m_state.ranks;
     file.rankBranches = m_state.rankBranches;

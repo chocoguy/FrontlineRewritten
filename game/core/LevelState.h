@@ -44,7 +44,7 @@ struct State {
     int mission, stage;
     int difficulty;
     u32 mods;  // 1 << NATIVE_MOD_*
-    bool night;
+    int time;  // of day: NATIVE_TIME_*
     CWorldObject::SCompartmentSet compartments;  // the last loader's: all are loaded, a few stages show by it
 
     int speechBank;  // the Load<n>.abk the enemies shout from, 0 none

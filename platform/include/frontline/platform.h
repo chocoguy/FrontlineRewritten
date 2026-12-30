@@ -127,10 +127,11 @@ void SetSaveChangeCallback(SaveChangeCallback callback);
 //   Unfair AI: Hard's enemies aim perfectly, sense everything, press the
 //     attack, hit twice as hard, don't flinch and take a third of the damage
 //     (game/ai/enhanced/), and health comes back more slowly
-//   time of day: which version of each stage plays, where a stage has one
-//     (a level overlay variant, content/levels/<m>_<s>.night.json); the
-//     level editor changes it while the game runs.
-//     FRONTLINE_TIME_OF_DAY=original|night overrides it.
+//   time of day: by day or by night, where a stage has that version (its
+//     content/levels/<m>_<s>.night.json or .day.json). The player picks it in
+//     the menus (game/ui/TimeScreen.h); this one is for stages started without
+//     them, and the level editor changes it while the game runs.
+//     FRONTLINE_TIME_OF_DAY=original|day|night sets it.
 // The picture is always color graded (content/levels/grade.json; D-Day keeps
 // the original's gray; FRONTLINE_GRADE=split grades only the right half,
 // =alternate only every other second of FRONTLINE_PERF's).
@@ -150,7 +151,7 @@ void SetRealisticSky(bool on);
 void SetRealisticWater(bool on);
 void SetRealisticEffects(bool on);
 void SetUnfairAI(bool on);
-enum { kTimeOfDayOriginal = 0, kTimeOfDayNight = 1 };
+enum { kTimeOfDayOriginal = 0, kTimeOfDayNight = 1, kTimeOfDayDay = 2 };  // as NATIVE_TIME_*
 void SetTimeOfDay(int time);
 int TimeOfDay();
 

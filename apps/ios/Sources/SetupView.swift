@@ -16,7 +16,6 @@ struct SetupView: View {
     @AppStorage(Settings.widescreen) private var widescreen = true
     @AppStorage(Settings.msaa) private var msaa = Settings.defaultMsaa
     @AppStorage(Settings.drawDistance) private var drawDistance = Settings.defaultDrawDistance
-    @AppStorage(Settings.timeOfDay) private var timeOfDay = "original"
     @AppStorage(Settings.correctedLighting) private var corrected = false
     @AppStorage(Settings.blobShadows) private var shadows = false
     @AppStorage(Settings.fastSmoke) private var fastSmoke = Settings.defaultFastSmoke
@@ -134,8 +133,6 @@ struct SetupView: View {
                       options: [(false, "Bilinear (original)"), (true, "Bicubic")])
             ChoiceRow("Draw distance", selection: $drawDistance,
                       options: Settings.drawDistances.map { ($0.times, $0.name) })
-            ChoiceRow("Time of day", selection: $timeOfDay,
-                      options: Settings.timesOfDay.map { ($0.value, $0.name) })
             ChoiceRow("Lighting", selection: $corrected, options: [(false, "Original"), (true, "Corrected")])
             ChoiceRow("Ambient occlusion", selection: $occlusion, options: [(false, "Off (original)"), (true, "On")])
             ChoiceRow("Flash lighting", selection: $flashLights, options: [(false, "Off (original)"), (true, "On")])

@@ -42,9 +42,9 @@ std::atomic<bool> g_fullAutoSpringfield{false};
 std::atomic<bool> g_slamFire{false};
 // The carrot rifle (GPM8): the app's Settings; read as a stage starts.
 std::atomic<bool> g_carrotRifle{false};
-// The setup screen's, or the level editor's while it runs.
+// FRONTLINE_TIME_OF_DAY's, or the level editor's while it runs.
 std::atomic<int> g_timeOfDay{frontline::kTimeOfDayOriginal};
-std::atomic<int> g_heldTimeOfDay{-1};  // a saved level's (NativeHoldLevel); -1 none
+std::atomic<int> g_heldTimeOfDay{-1};  // the menus' (NativeChooseTime) or a saved level's (NativeHoldLevel); -1 none
 
 // FRONTLINE_FOV=<degrees across>, or 0.
 float FieldOfViewOverride() {
@@ -89,7 +89,7 @@ int CarrotRifleOverride() {
 // FRONTLINE_FLASH_LIGHTS=0|1, FRONTLINE_RAYS=0|1, FRONTLINE_HDR=0|1 (or split or show,
 // render/hdr.h), FRONTLINE_SKY=original|realistic,
 // FRONTLINE_WATER=original|realistic, FRONTLINE_EFFECTS=original|realistic,
-// FRONTLINE_UNFAIR_AI=0|1, FRONTLINE_TIME_OF_DAY=original|night, once,
+// FRONTLINE_UNFAIR_AI=0|1, FRONTLINE_TIME_OF_DAY=original|day|night, once,
 // over whatever the app set.
 void ApplyOverrides() {
     if (g_overridden) {
@@ -146,7 +146,9 @@ void ApplyOverrides() {
         g_unfairAI = std::atoi(unfair) != 0;
     }
     if (const char* time = std::getenv("FRONTLINE_TIME_OF_DAY")) {
-        g_timeOfDay = std::strcmp(time, "night") == 0 ? frontline::kTimeOfDayNight : frontline::kTimeOfDayOriginal;
+        g_timeOfDay = std::strcmp(time, "night") == 0 ? frontline::kTimeOfDayNight
+                      : std::strcmp(time, "day") == 0 ? frontline::kTimeOfDayDay
+                                                      : frontline::kTimeOfDayOriginal;
     }
 }
 
@@ -298,11 +300,12 @@ extern "C" float NativeDrawDistance(void) {
     return g_drawDistance < 4.0f ? g_drawDistance : 4.0f;
 }
 
-extern "C" void NativeHoldLevel(unsigned int mods, int night) {
+extern "C" void NativeHoldLevel(unsigned int mods, int time) {
     frontline::os::HoldMods(mods);
-    g_heldTimeOfDay = night ? frontline::kTimeOfDayNight : frontline::kTimeOfDayOriginal;
+    g_heldTimeOfDay = time;
 }
-extern "C" int NativeNight(void) { return frontline::TimeOfDay() == frontline::kTimeOfDayNight; }
+extern "C" int NativeTimeOfDay(void) { return frontline::TimeOfDay(); }
+extern "C" void NativeChooseTime(int time) { g_heldTimeOfDay = time; }
 
 void frontline::os::ResetLevelHold() {
     HoldMods(-1);

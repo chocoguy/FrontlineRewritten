@@ -24,6 +24,7 @@
 #include "replace.h"
 #include "scene_gpu.h"
 #include "scene_shader.h"
+#include "tint.h"
 #include "types.h"
 #undef BOOL
 
@@ -339,6 +340,16 @@ extern "C" void NativeEmittersBegin(const float view[3][4]) {
     std::memcpy(g_uniforms.proj, g_view.projection, sizeof(g_view.projection));
     std::memcpy(g_uniforms.fog, g_view.fog, sizeof(g_view.fog));
     std::memcpy(g_uniforms.fogColor, g_view.fogColor, sizeof(g_view.fogColor));
+    // (By day, what was made for a night is left as it is.)
+    static uint32_t s_tint;
+    const uint32_t tint = g_worldTint.load(std::memory_order_relaxed);
+    for (int c = 0; c < 4; c++) {
+        g_uniforms.dim[c] = c < 3 && tint >> 24 == 0xFF ? (float)(tint >> c * 8 & 0xFF) / 128.0f : 1.0f;
+    }
+    if (tint != s_tint) {  // another stage: until the weapon in hand says how light it is there
+        s_tint = tint;
+        std::memcpy(g_light, g_uniforms.dim, sizeof(g_light));
+    }
     std::memcpy(g_uniforms.light, g_light, sizeof(g_light));
     g_fog = g_view.fogType;
     TakeEffectLooksPreview();

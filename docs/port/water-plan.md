@@ -121,7 +121,7 @@ Found by going through every stage's level geometry. The materials are the share
 - **Heights:** `also` lists the others a stage has. Each triangle goes to the nearest within `tolerance`; with a wide one, 3_1's slabs round the piers go down to the river.
 - **Lamps:** 2_2 hangs its lamps upside down under the canals, to look mirrored. With `mirrored` the water leaves no depth behind, so their glow, drawn later, still shows. (They don't ripple.)
 - **No surf in 1_1:** the disc has no ground between the lighthouse's green and the sea, which can only be seen from the water.
-- **Night:** no stage has a night lighting file yet, so night looks like day. Tried with the editor's Night preset in a file of its own, in 1_1, 2_1 and 6_1: the water darkens with the level and what's mirrored with the sky. D-Day's disc surf doesn't: it glows, as its meshes aren't tinted.
+- **Night:** (since 2026-12-30 stages have their other time of day, [0023](../architecture/0023-day-and-night.md)) no stage had a night lighting file yet. Tried with the editor's Night preset in a file of its own, in 1_1, 2_1 and 6_1: the water darkens with the level and what's mirrored with the sky. D-Day's disc surf doesn't: it glows, as its meshes aren't tinted.
 - **Checked:** `frontline_scenetest` has the heights, the quays and the file; every test program, and the smoke test with the draw check on all stages, passes. The debug build runs all seven at 1440 lines with Metal's checks. With the setting on Original, 3_1 is within 7 of 255 of the build before; 1_3's runs never stopped at the same moment. Looked at as stills only.
 - **Multiplayer (7_x)** keeps the disc's: those stages can't be warped into to check.
 

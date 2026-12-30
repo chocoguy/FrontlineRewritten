@@ -11,6 +11,8 @@
     {"texture": "bazookashell", "hash": "2dca66954fab153d", "format": "CMPR", "width": 64, "height": 64, "png": "bazookashell.png"},
     {"texture": "grenade",      "hash": "d781d2d487a33a7e", "format": "CMPR", "width": 64, "height": 64, "png": "grenade.png"},
     {"texture": "stickgrenade", "hash": "02fd80ffc2b00d48", "format": "CMPR", "width": 64, "height": 64, "png": "stickgrenade.png"},
-    {"texture": "fakeID",       "hash": "581f23ad88ae591f", "format": "CMPR", "width": 64, "height": 64, "png": "fakeID.png"}
+    {"texture": "fakeID",       "hash": "581f23ad88ae591f", "format": "CMPR", "width": 64, "height": 64, "png": "fakeID.png"},
+    {"texture": "sun",  "png": "sun.png"},
+    {"texture": "moon", "png": "moon.png"}
   ]
 }

@@ -114,7 +114,7 @@ The others, nights under lamps, have no one direction baked in, so their moons a
 
 ## S4: the setting (2026-12-23)
 
-- **Sky: Realistic or Original** on the Mac's setup screen, beside Time of day; Realistic unless changed (`realisticSky` in `apps/shared/SettingsKeys.swift`). It holds for the whole run, as the others there do.
+- **Sky: Realistic or Original** on the Mac's setup screen; Realistic unless changed (`realisticSky` in `apps/shared/SettingsKeys.swift`). It holds for the whole run, as the others there do.
 - **iPhone and Apple TV** get the realistic sky too, through the same shared code, with no picker yet.
 - **Checked** with the real setup screen drawn off screen by a small test program: the row shows what's stored, and the game gets it, for unset, Original and Realistic. Choosing from the menu by hand, and pressing Play after it, weren't tried.
 

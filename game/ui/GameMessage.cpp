@@ -6,6 +6,7 @@
 #include "core/Main.h"
 #include "core/SaveGame.h"
 #include "ui/LoadoutScreen.h"
+#include "ui/TimeScreen.h"
 #include "ui/Pause.h"
 #include "ui/ShellMenu.h"
 #include "player/InputManager.h"
@@ -55,8 +56,8 @@ void GameMessage(unsigned long message, unsigned short, unsigned short, unsigned
     }
     case 0:
         DebugMsg("GM_KILL_SHELL\n");
-        if (loadoutscreen::g_screen.isOpen()) {
-            break;  // (it starts the mission itself, once the guns are picked)
+        if (timescreen::g_screen.isOpen() || loadoutscreen::g_screen.isOpen()) {
+            break;  // (it starts the mission itself, once there's nothing left to pick)
         }
         if (g_Shell.bIsShellOn()) {
             g_Shell.TurnShellOff();
@@ -64,10 +65,12 @@ void GameMessage(unsigned long message, unsigned short, unsigned short, unsigned
         break;
     case 0x82:
         DebugMsg("GM_LOAD_MISSION\n");
-        if (loadoutscreen::Ask(GMParam(params, 0), GMParam(params, 1), GMParam(params, 2))) {
+        if (timescreen::Ask(GMParam(params, 0), GMParam(params, 1), GMParam(params, 2)) ||
+            loadoutscreen::Ask(GMParam(params, 0), GMParam(params, 1), GMParam(params, 2))) {
             result[0].value = 0;
             break;
         }
+        timescreen::Start();
         NativeWarpOver();
         g_Shell.ChangeNewGameSignStatus();
         g_Shell.m_mpEnabled = 0;

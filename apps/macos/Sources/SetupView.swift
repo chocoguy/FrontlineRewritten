@@ -11,7 +11,6 @@ struct SetupView: View {
     @AppStorage(Settings.widescreen) private var widescreen = false
     @AppStorage(Settings.msaa) private var msaa = Settings.defaultMsaa
     @AppStorage(Settings.drawDistance) private var drawDistance = Settings.defaultDrawDistance
-    @AppStorage(Settings.timeOfDay) private var timeOfDay = "original"
     @AppStorage(Settings.correctedLighting) private var corrected = false
     @AppStorage(Settings.blobShadows) private var shadows = false
     @AppStorage(Settings.fastSmoke) private var fastSmoke = Settings.defaultFastSmoke
@@ -58,11 +57,6 @@ struct SetupView: View {
                     Picker("Draw distance", selection: $drawDistance) {
                         ForEach(Settings.drawDistances, id: \.times) { distance in
                             Text(distance.name).tag(distance.times)
-                        }
-                    }
-                    Picker("Time of day", selection: $timeOfDay) {
-                        ForEach(Settings.timesOfDay, id: \.value) { time in
-                            Text(time.name).tag(time.value)
                         }
                     }
                     Picker("Sky", selection: $realisticSky) {

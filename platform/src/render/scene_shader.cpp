@@ -55,9 +55,16 @@ static float3 Brighter(float3 color, float over, float hot) {
     return over <= 0.0 ? color : over > 1.0 && hot > 0.0 ? saturate(color) * HdrCoded(1.0 + (over - 1.0) * hot) : saturate(color);
 }
 
-// A color times a level tint (tint.h): RGBA8, 128 = 1.0; 0: none.
+// A color times a level tint (tint.h): RGBA8, 128 = 1.0; 0: none. What's left of alpha
+// under 255 evens the color out first, for a night's baked light by day: towards gray,
+// and the darker it is, the more it comes up.
 static float4 Tinted(float4 color, uint tint) {
     if (tint != 0) {
+        const float lift = 1.0 - float(tint >> 24) / 255.0;
+        if (lift > 0.0) {
+            const float l = max(dot(color.rgb, float3(0.2126, 0.7152, 0.0722)), 0.015);
+            color.rgb = mix(color.rgb, float3(l), 0.8 * lift) * pow(l, -0.6 * lift);
+        }
         const float3 f = float3(float(tint & 0xFFu), float((tint >> 8) & 0xFFu), float((tint >> 16) & 0xFFu)) / 128.0;
         color.rgb = clamp(color.rgb * f, 0.0, 1.0);
     }
@@ -644,7 +651,7 @@ struct ParticleUniforms {
     float proj[8];
     float4 fog;
     float4 fogColor;
-    float4 light;
+    float4 light, dim;
     uint divisor, pad[3];
 };
 
@@ -747,17 +754,19 @@ vertex ParticleOut particle_vertex(uint vid [[vertex_id]], uint iid [[instance_i
 }
 
 // Twice as bright as the texture, and four times as solid.
-static float4 ParticleColor(ParticleOut in, constant ParticleUniforms& u, const device Material* materials) {
+static float4 ParticleColor(ParticleOut in, constant ParticleUniforms& u, const device Material* materials,
+                            float3 dim = 1.0) {
     const device Material& m = materials[uint(in.material + 0.5)];
     float4 color = m.textured != 0 ? Sample(m, in.st) : float4(1.0);
     color = saturate(color * in.color * float4(2.0, 2.0, 2.0, 4.0));
-    color.rgb = Fogged(color.rgb, in.pos.z, u.fog, u.fogColor);
+    color.rgb = Fogged(color.rgb * dim, in.pos.z, u.fog, u.fogColor);
     return color;
 }
 
+// (Dust, spray and steam are as dark as the night they're in; what adds its color shines.)
 fragment float4 particle_fragment(ParticleOut in [[stage_in]], constant ParticleUniforms& u [[buffer(2)]],
                                   const device Material* materials [[buffer(3)]]) {
-    return ParticleColor(in, u, materials);
+    return ParticleColor(in, u, materials, u.dim.rgb);
 }
 
 // One that takes its color away, into a float picture: down to nothing at the

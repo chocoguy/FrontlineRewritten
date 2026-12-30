@@ -1,0 +1,15 @@
+{
+  "format": "frontline-level-overlay",
+  "version": 1,
+  "stage": "6_1",
+  "edits": [],
+  "level": {
+    "fog": {"color": [22, 29, 41], "start": -40, "end": 120},
+    "clearColor": [22, 29, 41],
+    "ambient": {"color": [72, 88, 130], "intensity": 0.32},
+    "lights": [{"dir": [0.63, -0.31, 0.71], "color": [112, 134, 184], "intensity": 0.34}, null, null],
+    "worldTint": [0.68, 0.72, 0.84],
+    "skyTint": [0.2, 0.25, 0.38],
+    "volumeTint": [0.7, 0.74, 0.86]
+  }
+}

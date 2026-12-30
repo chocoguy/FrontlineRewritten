@@ -37,6 +37,7 @@
 #include "render/Light.h"
 #include "world/PropertyData.h"
 #include "world/LevelFile.h"
+#include "frontline/hooks.h"
 #include "frontline/limits.h"
 #include "frontline/overlay.h"
 
@@ -161,8 +162,12 @@ void TintLightVolumes(int mission, int stage, const NativeLevelLighting& lightin
         BPDLightVolume& volume = g_pBPDHeader->m_lightVolumes[v];
         for (int l = 0; l < volume.numLights; l++) {
             BPDLight& light = volume.lights[l];
+            // As bright as 8 bits hold it, once times its intensity: over that it would come
+            // round to dark again. (Props take the ambient twice.)
+            const float most = (light.type == BPD_LIGHT_AMBIENT ? 0.5f : 1.0f) / fmaxf(light.intensity, 0.01f);
             for (int c = 0; c < 3; c++) {
-                light.color[c] *= Clamp(lighting.volumeTint[c], 0.0f, 4.0f);
+                const float tinted = light.color[c] * Clamp(lighting.volumeTint[c], 0.0f, 4.0f);
+                light.color[c] = tinted < most ? tinted : fmaxf(light.color[c], most);
             }
         }
     }
@@ -315,6 +320,28 @@ extern "C" void NativeApplyLevelLightingNow(const NativeLevelLighting* lighting)
         CLight::SetDefaultLight((CLight::EDefaultLights)(i + 1), dir, FieldColor(settings, field + 3),
                                 FieldF(settings, field + 6));
     }
+}
+
+extern "C" void NativeRelitFog(int rgb[3], float* start, float* end) {
+    LevelFileContentsStruct_* settings = TLT_FindNextResourceByType((TLTResourceID)0xD, NULL);
+    if (settings == NULL || !g_pristine.valid || g_pristine.settings != settings ||
+        NativeTimeOfDay() == NATIVE_TIME_ORIGINAL) {
+        return;
+    }
+    const auto field = [](const TLTResourceField* f, int i) {
+        float v;
+        memcpy(&v, &f[i].value, 4);
+        return v;
+    };
+    const TLTResourceField *own = g_pristine.fields, *now = settings->fields;
+    for (int c = 0; c < 3; c++) {
+        const float was = own[kFogColor + c].value > 1 ? own[kFogColor + c].value : 1.0f;
+        rgb[c] = (int)Clamp(rgb[c] * now[kFogColor + c].value / was, 0.0f, 255.0f);
+    }
+    const float ownEnd = field(own, kFogEnd);
+    const float farther = ownEnd > 0.0f ? field(now, kFogEnd) / ownEnd : 1.0f;
+    *start *= farther;
+    *end *= farther;
 }
 
 extern "C" int NativeLevelOwnLighting(NativeLevelLighting* out) {

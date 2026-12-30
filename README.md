@@ -33,6 +33,7 @@ This game is not outdated! I want to improve it's playability while maintaining 
 - Ray tracing on M3 and later: gunfire and explosions cast shadows, and water, glass and metal reflect the level
 - Mods
 - Two weapon slots, with a loadout to pick before each level
+- Replay finished levels by day or by night
 - Take the guns enemies drop, and refill at ammo crates
 - Higher rate of fire for weapons
 - Enemies drop items faster

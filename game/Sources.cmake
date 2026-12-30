@@ -230,6 +230,7 @@ set(FRONTLINE_GAME_SOURCES
     ui/ShellMenu.cpp
     ui/TextOverrides.cpp
     ui/TextScreen.cpp
+    ui/TimeScreen.cpp
     ui/UserInterface.cpp
     ui/SubtitleLog.cpp
     ui/UserMessages.cpp

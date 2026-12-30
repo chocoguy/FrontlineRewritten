@@ -240,7 +240,7 @@ void Capture(State& state) {
     state.stage = g_Shell.Get_currentStage();
     state.difficulty = g_Shell.Get_currentDifficulty();
     state.mods = NativeMods();
-    state.night = NativeNight() != 0;
+    state.time = NativeTimeOfDay();
     state.compartments = Wanted();
     state.speechBank = SpeechBank();
 
@@ -281,7 +281,7 @@ bool Fields(save::Archive& ar, State& state) {
     ar.Int("mission", state.mission, 0, 1, 6);
     ar.Int("stage", state.stage, 0, 1, 4);
     ar.Int("difficulty", state.difficulty, 1, 1, 3);
-    ar.Flag("night", state.night, false);
+    ar.Int("timeOfDay", state.time, NATIVE_TIME_ORIGINAL, NATIVE_TIME_ORIGINAL, NATIVE_TIME_DAY);
     ar.Begin("mods");
     for (int i = 0; i < NATIVE_NUM_MODS; i++) {
         bool on = (state.mods >> i & 1) != 0;
@@ -374,7 +374,7 @@ bool Resume(int* mission, int* stage, int* difficulty) {
         return false;
     }
     s_resuming = true;
-    NativeHoldLevel(s_state.mods, s_state.night);
+    NativeHoldLevel(s_state.mods, s_state.time);
     *mission = s_state.mission;
     *stage = s_state.stage;
     *difficulty = s_state.difficulty;

@@ -8,14 +8,16 @@
 #include "ui/SaveScreens.h"
 #include "ui/ShellMenu.h"
 #include "ui/TextScreen.h"
+#include "ui/TimeScreen.h"
 #include "ui/studio/UIStudio.h"
 #include "ui/studio/UISTypes.h"
 
 namespace ownscreens {
 namespace {
 
-// (The loadout's opens over the journals', and gives way to them again.)
-const Screen* const kScreens[] = {&loadoutscreen::g_screen, &savescreens::g_screen, &journal::g_screen, &controls::g_screen};
+// (The loadout's opens over the journals', and gives way to them again; so does the time of day's.)
+const Screen* const kScreens[] = {&loadoutscreen::g_screen, &timescreen::g_screen, &savescreens::g_screen,
+                                  &journal::g_screen, &controls::g_screen};
 
 const Screen* Open() {
     for (const Screen* screen : kScreens) {

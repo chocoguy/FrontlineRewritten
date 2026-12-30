@@ -94,6 +94,7 @@ SkyUniforms UniformsFor(const Sky& s) {
         u.horizon[c] = s.horizon[c];
         u.ambientTop[c] = s.ambientTop[c];
         u.ambientBottom[c] = s.ambientBottom[c];
+        u.land[c] = std::max(s.land[c], 0.0f);
     }
     u.shape[0] = std::clamp(s.cover, 0.0f, 1.0f);
     u.shape[1] = std::max(s.density, 0.0f);
@@ -435,6 +436,8 @@ void PreviewSky(const Sky* sky, const char* stage, bool draft) {
 
 id<MTLTexture> SkyCube() { return g_sky != nullptr && !g_hidden && Finished(*g_sky) && !g_sky->failed ? g_sky->cube : nil; }
 
+uint32_t SkyTint() { return SkyCube() != nil ? 0 : g_skyTint.load(std::memory_order_relaxed); }
+
 uint32_t SkiesSet() { return g_skiesSet; }
 void SetSkyHidden(bool hidden) { g_hidden = hidden; }
 bool SkyHidden() { return g_hidden; }
@@ -487,7 +490,7 @@ extern "C" void NativeSkyDraw(const float view[3][4]) {
     PipelineKey key;
     key.blend = Blend::kAlpha;
     FlatUniforms uniforms = FlatUniformsFor(view, &key.fog);
-    uniforms.tint = g_skyTint.load(std::memory_order_relaxed);
+    uniforms.tint = 0;  // (its colors are its own)
     id<MTLRenderCommandEncoder> e = OpenPicture(For::kScene);
     [e setRenderPipelineState:ScenePipeline(key, @"sky_vertex", @"sky_fragment")];
     [e setDepthStencilState:DepthState(false, false)];

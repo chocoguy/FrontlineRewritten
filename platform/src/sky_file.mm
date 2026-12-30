@@ -41,6 +41,7 @@ const Field kFields[kNumFields] = {
     {"blend", 2, [](render::Sky& s) { return s.blend; }},
     {"seed", 1, [](render::Sky& s) { return &s.seed; }},
     {"over", 1, [](render::Sky& s) { return &s.over; }},
+    {"land", 3, [](render::Sky& s) { return s.land; }},
 };
 static_assert(kNumFields <= 32);
 
@@ -234,12 +235,13 @@ void ApplyForStage(int mission, int stage) {
     const std::string key = grade::StageKey(mission, stage);
     render::Sky sky;
     bool drawn = false;
-    if (RealisticSky()) {
+    // (At another time of day than the disc's the disc has no sky to go back to.)
+    if (RealisticSky() || !overlay::Variant().empty()) {
         File file;
         std::string error;
         if (!Read(file, error)) {
             std::fprintf(stderr, "frontline: sky: %s\n", error.c_str());
-        } else {
+        } else if (RealisticSky() || file.stages.count(key) != 0) {
             drawn = Resolve(file, mission, stage, &sky);
         }
     }

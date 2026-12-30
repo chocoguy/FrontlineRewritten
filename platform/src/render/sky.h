@@ -42,6 +42,7 @@ struct Sky {
     // From the disc's horizon to this sky, in degrees above the horizon.
     float blend[2] = {0.3f, 3.8f};
     float seed = 0.0f;  // other clouds of the same kind
+    float land[3] = {1, 1, 1};  // times the disc's horizon, for a sky at another time of day than its own
     // With HDR, how many times white the disk is (0: a sun's 4, a moon's 1.3). It isn't in
     // the cube: a frame makes it so (scene_shader.cpp SkyShone).
     float over = 0.0f;
@@ -71,6 +72,8 @@ void CompileSky(id<MTLDevice> device);
 // The stage's sky, or nil if the disc's is shown (or this one isn't drawn yet).
 id<MTLTexture> SkyCube();
 #endif
+// The tint of the sky that's shown (tint.h): none for one the GPU drew.
+uint32_t SkyTint();
 
 // The shaders, and what they read, laid out as they declare it.
 extern const char kSkyShaderSource[];
@@ -81,8 +84,9 @@ struct SkyUniforms {
     float misc[4];   // scale, haze, exposure, glow
     float extra[4];  // high cloud, stars, seed, the disk's radius
     float blend[4];  // the sines of its two heights, the moon's brightness, wear
+    float land[4];   // rgb
 };
-static_assert(sizeof(SkyUniforms) == 160);
+static_assert(sizeof(SkyUniforms) == 176);
 struct SkyTile {
     uint32_t face, x, y, size;  // size: the cube's
     uint32_t steps, samples, pad[2];

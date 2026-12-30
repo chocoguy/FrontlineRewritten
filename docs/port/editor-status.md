@@ -305,6 +305,8 @@ Then 93 soldiers were alive at once for 45 s: the trench full of GIs, and 156 li
 
 ## E4: day/night (GP8, 2026-12-12)
 
+**Changed 2026-12-30** ([0023](../architecture/0023-day-and-night.md)): a variant's file (now `.night.json` or `.day.json`) holds only its lighting and stamp, and other edits are the plain file's in both versions; the menus offer it once a stage is finished, and the setup screens' Time of day picker is gone. `worldLift` is new. What's below about whole-overlay variants and the setting is how it was.
+
 An overlay can now relight a stage, and a stage can have a night version of its own, chosen by a new Rewritten **Time of day** setting.
 
 **Where a level's lighting comes from** (found 2026-12-12):

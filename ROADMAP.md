@@ -69,7 +69,7 @@ The goal was to drop the old gamecube based menu. Decided 2026-12-24: the old 4:
 - ✅ ME4: New system to display in-game hints and subtitles (Done: a four-line subtitle log at the bottom left; hints keep their place, in the new font; see docs/port/menu-plan.md)
 - ME5: In-Game Trainer
 - ✅ ME6: Mission loadout selector, Like BO2 you get to pick your weapons before you start the level, unlock more as you progress through the game (Done: two guns before every stage but the three with a story start; finishing a stage unlocks its guns; see docs/port/weapon-slots-plan.md)
-- ME7: Play in Day/Night options for missions
+- ✅ ME7: Play in Day/Night options for missions (Done: a finished stage can be replayed at the other time of day, all but the two that never see the sky; see docs/architecture/0023-day-and-night.md)
 
 
 

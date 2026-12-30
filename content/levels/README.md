@@ -6,8 +6,11 @@ order). The level editor (developer builds, F1) writes them; Rewritten applies t
 loads, and Classic never does.
 
 A file can also relight its stage (fog, sky, lights, tints; the `"level"` block). A
-`<stage>.night.json` is the stage's night version, used instead of the plain file when Rewritten's
-Time of day setting is Night.
+`<stage>.night.json` or `<stage>.day.json` is the stage at the other time of day than the disc has it
+at: only its light and the date it opens with, everything else being the plain file's. The menus offer
+it once the stage is finished. Its sky is `"<stage>.night"` or `".day"` in `sky.json`.
+`tools/time_survey.py` puts the two side by side; how it works is in
+[0023](../../docs/architecture/0023-day-and-night.md).
 
 A file can also borrow from other stages (the `"imports"` block): soldier types, props, enemy guns
 (with their fire sounds) and the player's first-person guns. They load from their home stage with

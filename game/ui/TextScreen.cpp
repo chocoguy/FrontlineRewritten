@@ -268,7 +268,7 @@ private:
         return NULL;
     }
 
-    Named m_named[8] = {};
+    Named m_named[12] = {};
     void* m_files[NUM_STYLES];
     CFont* m_fonts[NUM_STYLES];
     float m_heights[NUM_STYLES];

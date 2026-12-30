@@ -10,13 +10,13 @@
 //     "stages": {
 //       "6_1": "original",              // D-Day keeps the original's picture
 //       "2_2": { "temperature": 0.08 }, // the default, with these changed
-//       "3_1.night": { ... }            // used when Time of day is Night
+//       "3_2.night": { ... }            // used when the stage is played by night (.day: by day)
 //     }
 //   }
 //
-// A stage is named by its disc folder (6_1 is DATA/6/6_1). With Time of day
-// set to Night, "<stage>.night" is looked for first, then "<stage>", then the
-// default. Fields left out of a stage's entry are the default's; fields left
+// A stage is named by its disc folder (6_1 is DATA/6/6_1). At another time of day
+// than the disc's, "<stage>.night" or ".day" is looked for first, then "<stage>",
+// then the default. Fields left out of a stage's entry are the default's; fields left
 // out of the default change nothing (color_grade.h Grade). No file, no grade.
 #pragma once
 
@@ -57,7 +57,7 @@ bool Read(File& file, std::string& error);
 // Saves it where the editor saves (false with `error` if it can't).
 bool Write(const File& file, std::string& error);
 
-// The stage's key for the Time of day setting now ("6_1" or "6_1.night").
+// The stage's key at the time of day now ("6_1" or "6_1.night").
 std::string StageKey(int mission, int stage);
 // The stage's grade from `file`; false for none ("original").
 bool Resolve(const File& file, int mission, int stage, render::Grade* out);

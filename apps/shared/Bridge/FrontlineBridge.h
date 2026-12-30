@@ -65,8 +65,6 @@ void FrontlineSetRealisticEffects(bool on);
 // aggression, rapid punches up close, twice the bullet damage, no flinching and
 // three times the health; the player's comes back more slowly.
 void FrontlineSetUnfairAI(bool on);
-// 0 original, 1 night (stages with a night version).
-void FrontlineSetTimeOfDay(int time);
 // The field of view, degrees across at 4:3 (70, the original, to 110). It
 // can change while the game runs.
 void FrontlineSetFieldOfView(float degrees);

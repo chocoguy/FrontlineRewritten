@@ -10,10 +10,13 @@
 namespace frontline::render {
 
 // From the game thread as a stage loads (overlay.mm NativeLevelLightingFor),
-// or the level editor's preview; null for no tint.
-void SetLevelTints(const float* world, const float* sky);
+// or the level editor's preview; null for no tint. `lift` (0 to 1): how far the
+// world's colors are evened out first (scene_shader.cpp Tinted).
+void SetLevelTints(const float* world, const float* sky, float lift);
 
-// The tints as RGBA8, 128 = 1.0 (so up to 2x); 0 when there's none.
+// The tints as RGBA8, 128 = 1.0 (so up to 2x), and 255 less the lift; 0 when
+// there's none. The sky's is for the disc's box: a sky the GPU drew has its own
+// colors (sky.h SkyTint).
 extern std::atomic<uint32_t> g_worldTint;
 extern std::atomic<uint32_t> g_skyTint;
 

@@ -906,7 +906,7 @@ static void EndMirror(Mirror& m, NSString* kernel, std::atomic<uint64_t>* took) 
     SetRayKernel(e, kernel);
     [e setBuffer:m.scene offset:m.sceneAt atIndex:0];
     [e setBytes:&m.uniforms length:sizeof(m.uniforms) atIndex:1];
-    const uint32_t tint = g_skyTint.load(std::memory_order_relaxed);
+    const uint32_t tint = SkyTint();
     [e setBytes:&tint length:sizeof(tint) atIndex:2];
     [e setTexture:m.face atIndex:0];
     [e setTexture:m.ahead atIndex:1];
@@ -1050,7 +1050,7 @@ static void TraceAround() {
     commands.label = @"rays around what shines";
     id<MTLComputeCommandEncoder> e = [commands computeCommandEncoder];
     [e waitForFence:g_made];
-    const uint32_t tint = g_skyTint.load(std::memory_order_relaxed);
+    const uint32_t tint = SkyTint();
     for (Around* a : {&g_aroundHand, &g_around}) {
         if (a->count == 0) {
             continue;
