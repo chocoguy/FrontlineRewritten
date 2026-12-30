@@ -33,7 +33,7 @@ void CTexture::Set(Shape* shape, bool) {
                 pal = NULL;
             }
         }
-        NativeTexturePalette(&m_native, pal->data, pal->format - 0x30, shape->format == SHAPE_FMT_C4 ? 16 : 256);
+        NativeTexturePalette(&m_native, pal->data, pal->format - 0x30, (u16)pal->width);
     }
     if (m_numMips > 1) {
         NativeTextureLevels(&m_native, m_numMips);

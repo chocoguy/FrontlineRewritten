@@ -124,7 +124,8 @@ const EffectLook* PlacedLook(const NativeEmitter& e) {
     const auto [at, fresh] = known.try_emplace((uint64_t)t.texels << 32 | t.made, 0);
     if (fresh) {
         at->second = PictureId(ContentKey(t.format, t.width, t.height, ADDR_TO_PTR(const uint8_t, t.texels),
-                                          t.palette != 0 ? ADDR_TO_PTR(const uint8_t, t.palette) : nullptr, t.paletteFormat));
+                                          t.palette != 0 ? ADDR_TO_PTR(const uint8_t, t.palette) : nullptr, t.paletteFormat,
+                                          t.paletteCount));
     }
     return LookOf(at->second);
 }

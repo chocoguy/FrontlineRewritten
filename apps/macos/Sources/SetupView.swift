@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The setup screen before the game starts: 1999 mode, the picture (render resolution,
-/// widescreen, anti-aliasing, draw distance, sky, water, effects, HDR, lighting) and Unfair AI.
+/// widescreen, anti-aliasing, draw distance, sky, water, effects, HDR, lighting), the HD
+/// textures and Unfair AI.
 /// The choices hold for the whole run, since the game can't change them once it's
 /// running.
 struct SetupView: View {
@@ -136,6 +137,8 @@ struct SetupView: View {
                     }
                 }
                 .disabled(mode1999)
+
+                HdTexturesSection()
 
                 Section("Enemies") {
                     Toggle("Unfair AI", isOn: $unfairAI)

@@ -3,6 +3,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 
 namespace frontline::render {
 
@@ -40,5 +41,12 @@ void Downsample(const uint8_t* src, uint32_t width, uint32_t height, uint8_t* ds
 float AlphaTestCoverage(const uint8_t* rgba, uint32_t texels);
 // - Scales a smaller level's alpha so that share passes.
 void KeepCoverage(uint8_t* rgba, uint32_t texels, float coverage);
+// - How many levels a texture this size has, down to one texel.
+uint32_t LevelsOf(uint32_t width, uint32_t height);
+// - All of them after the first, one by one: `level(number, width, height, rgba)`. The first is in
+//   `rgba`, with room for as much again after it; what's there is written over. `tested`: whether
+//   one that's alpha-tested keeps its share.
+void EachSmallerLevel(uint8_t* rgba, uint32_t width, uint32_t height, uint32_t levels, bool tested,
+                      const std::function<void(uint32_t, uint32_t, uint32_t, const uint8_t*)>& level);
 
 }  // namespace frontline::render

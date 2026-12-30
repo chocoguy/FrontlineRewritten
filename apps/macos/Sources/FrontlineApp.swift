@@ -83,11 +83,13 @@ enum Game {
         Input.publishKeyLabels()
         FrontlineSetSaveFolder(Saves.folder())
         FrontlineSetPhotoFolder(Photos.folder())
+        HdTextures.shared.prepareToPlay()
         guard FrontlineStart(disc) else {
             let alert = NSAlert()
             alert.messageText = "The game couldn't start"
             alert.informativeText = "Its game image (FrontlineGame.so) is missing or didn't load. Rebuild the app."
             alert.runModal()
+            HdTextures.shared.goOn()
             return false
         }
         DisplayAwake.start()

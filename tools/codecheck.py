@@ -70,12 +70,13 @@ def snapshot(build: str, out: str) -> None:
         for obj, funcs in zip(objects, pool.map(disassemble, objects)):
             unit = str(obj.relative_to(ROOT / build))
             for name, lines in funcs.items():
-                if name.startswith("ltmp"):  # section start labels
-                    continue
                 # A function's references to itself use its name, which for a
                 # file's static initializer (__GLOBAL__sub_I_<file>) follows the file's.
                 body = "\n".join(lines).replace(f"<{name}+", "<self+").replace(f"<{name}>", "<self>")
                 digest = hashlib.sha1(body.encode()).hexdigest()
+                # The first function of a section goes by the section's label: named by its file.
+                if name.startswith("ltmp"):
+                    name = f"{unit}:{name}"
                 # Inline functions come in many units, the same each time; static
                 # functions of one name in several units are told apart by code.
                 entry = snap.setdefault(name, {"hashes": [], "unit": unit, "lines": lines})

@@ -73,6 +73,8 @@ Everything the installer downloads and builds (the source, the Xcode builds, CMa
 
 The game saves by itself after each stage, and you can keep as many named saves as you like (Mission Log, or the menu after a stage). They're in `~/Library/Application Support/Frontline Rewritten/Saves`, one readable `.json` file per save. Saves from a GameCube memory card can't be used.
 
+**HD textures (Mac):** press **Upscale Textures** on the launcher's screen, and your Mac makes sharper textures for every level from your own disc. It takes about 20 seconds on an M5, longer on older Macs, and 812 MB. You can play meanwhile: it pauses, and goes on the next time you open the app. They're in `~/Library/Application Support/Frontline Rewritten/Textures`, and **Delete…** on the same screen removes them.
+
 
 
 ## Controls
@@ -95,6 +97,7 @@ The game saves by itself after each stage, and you can keep as many named saves 
 | Pause / continue | Esc |
 | Quick save / quick load | F3 / F4 (with fn on most Mac keyboards). Gone when the level ends |
 | Live camera, to film the battle: you stand still and can't be hurt | F5, and F5 again to go back |
+| Original or HD textures, to compare | F2 |
 | Photo mode: fly round the stopped game and save pictures | In the pause menu |
 
 | Menus | Keys |
@@ -338,8 +341,8 @@ SIMCTL_CHILD_FRONTLINE_DISC="$PWD/orig/GMFE69/disc" xcrun simctl launch --consol
 | `apps/shared/` | What the apps share: the bridge to the game, settings, the display thread, controllers |
 | `apps/headless/` | The game without a window, for smoke tests |
 | `apps/installer/` | Frontline Installer |
-| `content/` | Rewritten's own data: level overlays, the color grade, the skies, how loud each stage is, the uniforms' patches and ranks, and models of our own |
-| `tests/` | `datacheck` (file formats on your disc), `ostest` (the OS layer), `aitest`, `sighttest`, `limitertest`, `textest`, `installertest` |
+| `content/` | Rewritten's own data: the HD textures' model, level overlays, the color grade, the skies, how loud each stage is, the uniforms' patches and ranks, and models of our own |
+| `tests/` | `datacheck` (file formats on your disc), `ostest` (the OS layer), `aitest`, `sighttest`, `limitertest`, `textest`, `upscaletest` (the HD textures' upscaler), `launchertest` (the launcher's HD textures section), `installertest` |
 | `tools/` | `extract_dol.py`, `smoke.py`, `drawcheck.py`, `codecheck.py`, `extract_textures.py`, `upscale_textures.py`, `bsdis.py`, `bpd.py`, `build_report.py`, `restructure/` (the 2026-12-19 file map) |
 | `orig/` | Your disc (gitignored) |
 | `docs/` | [development.md](docs/development.md), `architecture/` (decisions on pointers, threads, byte order and code conventions), `port/` (feature plans and status logs) |
@@ -348,5 +351,7 @@ SIMCTL_CHILD_FRONTLINE_DISC="$PWD/orig/GMFE69/disc" xcrun simctl launch --consol
 
 ## Legal
 Medal of Honor: Frontline is © Electronic Arts.
+
+The HD textures are made with [4x-PBRify_UpscalerSPANV4](https://openmodeldb.info/models/4x-PBRify-UpscalerSPANV4) by Kim2091, released under CC0 1.0 ([content/upscale](content/upscale/README.md)).
 
 Shoutouts to Claude

@@ -14,6 +14,8 @@
 #include "frontline/platform.h"
 #include "frontline/hooks.h"
 #undef BOOL
+#include "upscale/job.h"
+#include "upscale/pack.h"
 
 namespace {
 
@@ -119,6 +121,26 @@ void FrontlineControlDone(const char* note) { frontline::ControlDone(note); }
 void FrontlineSetSaveFolder(const char* folder) { frontline::SetSaveFolder(folder); }
 
 void FrontlineSetPhotoFolder(const char* folder) { frontline::SetPhotoFolder(folder); }
+
+void FrontlineSetHdTexturesFolder(const char* folder) { frontline::SetHdTexturesFolder(folder); }
+
+void FrontlineHdStart(const char* disc, const char* folder) { frontline::upscale::StartUpscaling(disc, folder); }
+
+void FrontlineHdStop(void) { frontline::upscale::StopUpscaling(); }
+
+FrontlineHdStatus FrontlineHdGetStatus(void) {
+    const frontline::upscale::Status s = frontline::upscale::UpscalingStatus();
+    // (The stages and the problems are in the platform's order.)
+    return {(FrontlineHdStage)s.stage, (FrontlineHdProblem)s.problem, (long)s.done, (long)s.total, s.secondsLeft,
+            (int64_t)s.bytesNeeded};
+}
+
+FrontlineHdInfo FrontlineHdGetInfo(const char* folder) {
+    const frontline::upscale::PackInfo info = frontline::upscale::InfoOf(folder, frontline::upscale::kRecipe);
+    return {(long)info.textures, (long)info.total, (int64_t)info.bytes};
+}
+
+void FrontlineHdDelete(const char* folder) { frontline::upscale::DeletePack(folder); }
 
 void FrontlineSetExitGameOffered(bool offered) { frontline::SetExitGameOffered(offered); }
 

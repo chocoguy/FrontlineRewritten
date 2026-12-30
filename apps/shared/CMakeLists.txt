@@ -5,6 +5,8 @@
 add_library(frontline_bridge STATIC Bridge/FrontlineBridge.mm)
 set_source_files_properties(Bridge/FrontlineBridge.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 target_link_libraries(frontline_bridge PUBLIC frontline_game_host)
+# (upscale/, for the HD textures)
+target_include_directories(frontline_bridge PRIVATE "${PROJECT_SOURCE_DIR}/platform/src")
 
 set(FRONTLINE_BRIDGING_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/Bridge/FrontlineBridge.h" PARENT_SCOPE)
 set(FRONTLINE_SHARED_SWIFT

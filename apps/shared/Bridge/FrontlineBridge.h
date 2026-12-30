@@ -133,6 +133,46 @@ void FrontlineSetSaveFolder(const char* folder);
 // The folder photo mode's pictures go in, made when there's one to save. Call before
 // FrontlineStart; without it none are saved.
 void FrontlineSetPhotoFolder(const char* folder);
+// The folder the HD textures are kept in, used if there are any. Call before
+// FrontlineStart.
+void FrontlineSetHdTexturesFolder(const char* folder);
+
+// Making the HD textures (platform/src/upscale/job.h): upscales the disc's level textures into
+// `folder` on a thread of its own, going on from where it stopped before.
+typedef NS_ENUM(int, FrontlineHdStage) {
+    FrontlineHdStageIdle,
+    FrontlineHdStageReading,  // finding what's left to do
+    FrontlineHdStageWorking,
+    FrontlineHdStagePaused,
+    FrontlineHdStageDone,
+    FrontlineHdStageFailed,
+};
+typedef NS_ENUM(int, FrontlineHdProblem) {
+    FrontlineHdProblemNone,
+    FrontlineHdProblemNoTextures,  // on the disc
+    FrontlineHdProblemNoModel,
+    FrontlineHdProblemNoSpace,
+    FrontlineHdProblemCantWrite,
+};
+typedef struct {
+    FrontlineHdStage stage;
+    FrontlineHdProblem problem;
+    long done, total;     // textures
+    double secondsLeft;   // -1 until it can tell
+    int64_t bytesNeeded;  // on the disk, for what's left
+} FrontlineHdStatus;
+void FrontlineHdStart(const char* disc, const char* folder);
+// Stops, and waits for that (a fraction of a second). What's made is kept.
+void FrontlineHdStop(void);
+FrontlineHdStatus FrontlineHdGetStatus(void);
+// What's in the folder: textures made, how many it will be (0 if not known), and its size.
+typedef struct {
+    long textures, total;
+    int64_t bytes;
+} FrontlineHdInfo;
+FrontlineHdInfo FrontlineHdGetInfo(const char* folder);
+// Deletes them. Stop first.
+void FrontlineHdDelete(const char* folder);
 
 // Exit Game: with it offered, the game's main menu shows "B EXIT GAME", and B
 // there makes FrontlineTakeExitGameRequest true once (poll it each refresh).

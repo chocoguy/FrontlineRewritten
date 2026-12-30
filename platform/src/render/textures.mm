@@ -26,6 +26,7 @@
 #include "texture_decode.h"
 #include "types.h"
 #undef BOOL
+#include "upscale/encode.h"
 
 namespace frontline::render {
 namespace {
@@ -137,34 +138,14 @@ constexpr uint32_t kSettledFrames = 120;
 // Levels 1 on of `texture` from level 0 in `rgba` (width x height, with room
 // for as much again after it).
 void MakeMips(id<MTLTexture> texture, uint8_t* rgba, uint32_t w, uint32_t h, uint32_t levels, bool tested = true) {
-    const float coverage = tested ? AlphaTestCoverage(rgba, w * h) : 0.0f;
-    uint8_t *from = rgba, *to = rgba + (size_t)w * h * 4;
-    for (uint32_t l = 1; l < levels; l++) {
-        Downsample(from, w, h, to);
-        w = w > 1 ? w / 2 : 1;
-        h = h > 1 ? h / 2 : 1;
-        if (coverage > 0.0f) {
-            // (from the unscaled level above, so the scaling doesn't compound)
-            std::memcpy(from, to, (size_t)w * h * 4);
-            KeepCoverage(to, w * h, coverage);
-            [texture replaceRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:l withBytes:to bytesPerRow:w * 4];
-            continue;
-        }
-        [texture replaceRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:l withBytes:to bytesPerRow:w * 4];
-        std::swap(from, to);
-    }
+    EachSmallerLevel(rgba, w, h, levels, tested, [&](uint32_t l, uint32_t width, uint32_t height, const uint8_t* texels) {
+        [texture replaceRegion:MTLRegionMake2D(0, 0, width, height) mipmapLevel:l withBytes:texels bytesPerRow:width * 4];
+    });
 }
 
-uint32_t LevelsOf(uint32_t width, uint32_t height) {
-    uint32_t levels = 1;
-    for (uint32_t size = std::max(width, height); size > 1; size /= 2) {
-        levels++;
-    }
-    return levels;
-}
-
-id<MTLTexture> NewTexture(uint32_t width, uint32_t height, uint32_t levels) {
-    MTLTextureDescriptor* desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
+id<MTLTexture> NewTexture(uint32_t width, uint32_t height, uint32_t levels,
+                          MTLPixelFormat format = MTLPixelFormatRGBA8Unorm) {
+    MTLTextureDescriptor* desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:format
                                                                                     width:width
                                                                                    height:height
                                                                                 mipmapped:levels > 1];
@@ -173,13 +154,33 @@ id<MTLTexture> NewTexture(uint32_t width, uint32_t height, uint32_t levels) {
     return [Device() newTextureWithDescriptor:desc];
 }
 
-// The texture for replacement `key`, made at its PNG's size, with a full
-// chain of mipmaps if the texture it stands for gets any; nil if its PNG
-// can't be read. `ours`: one of our own pictures, not a replacement.
+// An HD texture's blocks, as they are in the pack.
+id<MTLTexture> Compressed(const PackedPicture& picture, bool mipmapped) {
+    const uint32_t levels = mipmapped ? picture.levels : 1;
+    id<MTLTexture> texture = NewTexture(picture.width, picture.height, levels, MTLPixelFormatASTC_4x4_LDR);
+    const uint8_t* blocks = picture.blocks;
+    for (uint32_t l = 0, w = picture.width, h = picture.height; l < levels; l++) {
+        [texture replaceRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:l withBytes:blocks bytesPerRow:(w + 3) / 4 * 16];
+        blocks += upscale::LevelBytes(w, h);
+        w = w > 1 ? w / 2 : 1;
+        h = h > 1 ? h / 2 : 1;
+    }
+    return texture;
+}
+
+// The texture for replacement `key`, made at its picture's size, with a full
+// chain of mipmaps if the texture it stands for gets any; nil if it can't
+// be read. `ours`: one of our own pictures, not a replacement.
 id<MTLTexture> Replacement(uint64_t key, bool mipmapped, bool ours) {
     const uint64_t slot = key ^ (mipmapped ? 0x9E3779B97F4A7C15ull : 0) ^ (ours ? 0xC2B2AE3D27D4EB4Full : 0);
     if (const auto at = g_replaced.find(slot); at != g_replaced.end()) {
         return at->second;
+    }
+    if (PackedPicture packed; !ours && PackedReplacement(key, &packed)) {
+        id<MTLTexture> texture = Compressed(packed, mipmapped);
+        g_replaced[slot] = texture;
+        g_perf.replacements++;
+        return texture;
     }
     __block uint32_t w = 0, h = 0;
     __block std::vector<uint8_t> rgba;
@@ -271,7 +272,7 @@ TextureShine ShineOf(uint64_t key, const NativeTexture& t, const uint8_t* src, c
 TextureShine ShineOf(Decoded& entry, const NativeTexture& t, const uint8_t* src, const uint8_t* palette) {
     if (!entry.keyed) {
         entry.keyed = true;
-        entry.key = ContentKey(t.format, t.width, t.height, src, palette, t.paletteFormat);
+        entry.key = ContentKey(t.format, t.width, t.height, src, palette, t.paletteFormat, t.paletteCount);
         entry.shineVersion = 0;
         if (Tracing()) {
             std::fprintf(stderr, "[shine] %016llx %ux%u%s\n", entry.key, t.width, t.height,
@@ -359,11 +360,14 @@ id<MTLTexture> Texture(const NativeTexture& t, bool* mipmapped, bool plain = fal
     id<MTLTexture> texture = nil;
     // (Only textures the size of one of ours are hashed for it, so however often
     // they change.)
-    if (const uint64_t ours = PictureFor(t.format, t.width, t.height, src, palette, t.paletteFormat); ours != 0) {
+    if (const uint64_t ours =
+            PictureFor(t.format, t.width, t.height, src, palette, t.paletteFormat, t.paletteCount);
+        ours != 0) {
         texture = Replacement(ours, levels > 1, true);
     }
     if (texture == nil && replacing && (entry.texture == nil || frame - entry.decoded > kSettledFrames)) {
-        const uint64_t replaced = ReplacementFor(t.format, t.width, t.height, src, palette, t.paletteFormat);
+        const uint64_t replaced =
+            ReplacementFor(t.format, t.width, t.height, src, palette, t.paletteFormat, t.paletteCount);
         texture = replaced != 0 ? Replacement(replaced, levels > 1, false) : nil;
     }
     entry.holes = texture != nil;  // (it may have: ours have clear edges)
@@ -428,7 +432,8 @@ void NoteInHand(const NativeTexture& t) {
     TextureShine shine;
     id<MTLTexture> texture = Texture(t, &mipmapped, false, nullptr, &shine);
     const uint8_t* palette = t.palette != 0 ? ADDR_TO_PTR(const uint8_t, t.palette) : nullptr;
-    const uint64_t key = ContentKey(t.format, t.width, t.height, ADDR_TO_PTR(const uint8_t, t.texels), palette, t.paletteFormat);
+    const uint64_t key = ContentKey(t.format, t.width, t.height, ADDR_TO_PTR(const uint8_t, t.texels), palette,
+                                    t.paletteFormat, t.paletteCount);
     NoteDrawn(key, t, texture, true);
     if (Tracing() && std::find(said.begin(), said.end(), key) == said.end()) {
         said.push_back(key);
@@ -607,7 +612,8 @@ bool SurfaceOf(uint64_t id, Surface* surface) {
     }
     const auto& [t, texture] = at->second;
     *surface = {ContentKey(t.format, t.width, t.height, ADDR_TO_PTR(const uint8_t, t.texels),
-                           t.palette != 0 ? ADDR_TO_PTR(const uint8_t, t.palette) : nullptr, t.paletteFormat),
+                           t.palette != 0 ? ADDR_TO_PTR(const uint8_t, t.palette) : nullptr, t.paletteFormat,
+                           t.paletteCount),
                 t.width, t.height, texture, 0, false};
     return true;
 }
@@ -688,7 +694,7 @@ extern "C" void NativePictureSeen(const NativeTexture* t, float* across, float* 
         if (t->texels != 0) {
             const uint8_t* palette = t->palette != 0 ? ADDR_TO_PTR(const uint8_t, t->palette) : nullptr;
             const uint64_t key = PictureFor(t->format, t->width, t->height, ADDR_TO_PTR(const uint8_t, t->texels),
-                                            palette, t->paletteFormat);
+                                            palette, t->paletteFormat, t->paletteCount);
             PictureSeen(key, &seen.across, &seen.down);
         }
         at = known.emplace(made, seen).first;

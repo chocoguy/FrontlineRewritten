@@ -28,6 +28,7 @@ Phase 0 made these calls before any porting started. Each one records the proble
 | [0022](0022-free-camera.md) | Photo mode and the live camera | Only the picture is drawn from somewhere else, and the game never sees its camera moved. The player's controls go to the camera, and nothing hurts him while he's filmed. |
 | [0023](0023-day-and-night.md) | Day and night | A finished stage can be replayed at the other time of day. One small file of light beside its overlay, a sky, and a screen before the loadout. |
 | [0024](0024-1999-mode.md) | 1999 mode | The game as on a console of 1999: its picture, HUD, health packs and sound. One switch in the launcher, which the settings answer for, so most code never asks. |
+| [0025](0025-hd-textures.md) | HD textures | The launcher upscales the player's own disc on their Mac, with a small model that's part of the app. The game finds each texture by what's in it and draws it as it's kept on the disk. |
 
 ## Repo shape
 
@@ -38,7 +39,7 @@ FrontlineRewritten/
 ├── sdk/           shared by the game and the platform: types.h, dolphin/ (GameCube SDK headers),
 │                  frontline/ (the hooks between them)
 ├── platform/      the GameCube system libraries' replacements (OS, audio, pads), the saves, and the renderer, on Metal
-├── apps/          the Mac, iPhone/iPad and Apple TV apps, the headless runner, the installer
+├── apps/          the Mac, iPhone/iPad and Apple TV apps, the headless runner, the texture upscaler's command line, the installer
 ├── content/       Rewritten's own data (level overlays, the color grade, the skies, how loud each stage is, the guns and ammo crates, D-Day's beach, the disguise, the uniforms' patches and ranks, models of our own, the font, the HUD's pictures, the changed text and the briefings)
 ├── tests/         native tests and the disc data check
 ├── tools/         extract_dol.py, smoke.py, codecheck.py, bsdis.py, bpd.py, extract_textures.py, ...

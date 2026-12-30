@@ -207,7 +207,9 @@ def content_hash(blob):
     n = ((w + tw - 1) // tw) * ((h + th - 1) // th) * tw * th * bpp // 8
     key = blob[s:s + 1] + blob[s + 4:s + 8] + blob[s + 0x10:s + 0x10 + n]
     if fmt in (0x18, 0x19) and pal:
-        key += blob[s + pal:s + pal + 1] + blob[s + pal + 0x10:s + pal + 0x10 + (32 if fmt == 0x18 else 512)]
+        # as many entries as it has, in whole blocks of 8 (render/content_key.h)
+        size = min((be(blob, s + pal + 4, 2) + 7) // 8 * 16, 32 if fmt == 0x18 else 512)
+        key += blob[s + pal:s + pal + 1] + blob[s + pal + 0x10:s + pal + 0x10 + size]
     return hashlib.sha1(key).hexdigest()[:16]
 
 

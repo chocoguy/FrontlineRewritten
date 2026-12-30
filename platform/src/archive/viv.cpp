@@ -17,7 +17,10 @@ uint32_t Be(const std::vector<uint8_t>& d, size_t p, int bytes) {
 
 std::vector<VivEntry> ReadViv(const std::filesystem::path& path) {
     std::ifstream in(path, std::ios::binary);
-    std::vector<uint8_t> d((std::istreambuf_iterator<char>(in)), {});
+    return ReadViv(std::vector<uint8_t>((std::istreambuf_iterator<char>(in)), {}));
+}
+
+std::vector<VivEntry> ReadViv(const std::vector<uint8_t>& d) {
     std::vector<VivEntry> out;
     size_t p;
     uint32_t count;

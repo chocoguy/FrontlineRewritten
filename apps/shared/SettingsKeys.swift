@@ -146,6 +146,11 @@ enum Settings {
     /// Muzzle flashes and explosions the GPU draws, not the disc's small
     /// pictures (on if unset).
     static let realisticEffects = "realisticEffects"
+    /// The HD textures, once they're made, in place of the disc's (on if unset).
+    static let hdTextures = "hdTextures"
+    /// Making them was started and isn't finished, nor paused by the player: the
+    /// launcher goes on with it when it opens.
+    static let hdTexturesUnfinished = "hdTexturesUnfinished"
     /// 1999 mode: the picture, HUD, health packs and sound of a console of 1999,
     /// whatever the picture's other settings say.
     static let mode1999 = "mode1999"
@@ -171,6 +176,7 @@ enum Settings {
     static let defaultRealisticSky = true
     static let defaultRealisticWater = true
     static let defaultRealisticEffects = true
+    static let defaultHdTextures = true
 
     static func hdr(_ defaults: UserDefaults) -> Bool {
         defaults.object(forKey: hdr) == nil ? defaultHdr : defaults.bool(forKey: hdr)
@@ -187,6 +193,10 @@ enum Settings {
     static func realisticEffects(_ defaults: UserDefaults) -> Bool {
         defaults.object(forKey: realisticEffects) == nil
             ? defaultRealisticEffects : defaults.bool(forKey: realisticEffects)
+    }
+
+    static func hdTextures(_ defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: hdTextures) == nil ? defaultHdTextures : defaults.bool(forKey: hdTextures)
     }
 
     static func bicubicTextures(_ defaults: UserDefaults) -> Bool {

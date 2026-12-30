@@ -276,4 +276,32 @@ void KeepCoverage(uint8_t* rgba, uint32_t texels, float coverage) {
     }
 }
 
+uint32_t LevelsOf(uint32_t width, uint32_t height) {
+    uint32_t levels = 1;
+    for (uint32_t size = std::max(width, height); size > 1; size /= 2) {
+        levels++;
+    }
+    return levels;
+}
+
+void EachSmallerLevel(uint8_t* rgba, uint32_t w, uint32_t h, uint32_t levels, bool tested,
+                      const std::function<void(uint32_t, uint32_t, uint32_t, const uint8_t*)>& level) {
+    const float coverage = tested ? AlphaTestCoverage(rgba, w * h) : 0.0f;
+    uint8_t *from = rgba, *to = rgba + (size_t)w * h * 4;
+    for (uint32_t l = 1; l < levels; l++) {
+        Downsample(from, w, h, to);
+        w = w > 1 ? w / 2 : 1;
+        h = h > 1 ? h / 2 : 1;
+        if (coverage > 0.0f) {
+            // (from the unscaled level above, so the scaling doesn't compound)
+            std::memcpy(from, to, (size_t)w * h * 4);
+            KeepCoverage(to, w * h, coverage);
+            level(l, w, h, to);
+            continue;
+        }
+        level(l, w, h, to);
+        std::swap(from, to);
+    }
+}
+
 }  // namespace frontline::render

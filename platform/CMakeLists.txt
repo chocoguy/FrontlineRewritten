@@ -3,6 +3,7 @@
 
 add_library(frontline_platform STATIC
     src/address.cpp
+    src/archive/viv.cpp
     src/aram.cpp
     src/beach.mm
     src/disguise.mm
@@ -45,6 +46,7 @@ add_library(frontline_platform STATIC
     src/prompts.cpp
     src/ranks.mm
     src/render/color_grade.cpp
+    src/render/content_key.cpp
     src/render/display.mm
     src/render/effect_looks.cpp
     src/render/effect_shader.cpp
@@ -105,6 +107,12 @@ add_library(frontline_platform STATIC
     src/warp.cpp
     src/shine_file.mm
     src/shine_format.mm
+    src/upscale/disc_textures.cpp
+    src/upscale/encode.mm
+    src/upscale/job.mm
+    src/upscale/pack.cpp
+    src/upscale/prepare.cpp
+    src/upscale/span.mm
     src/water_file.mm
     src/water_format.mm)
 
@@ -174,6 +182,9 @@ set_source_files_properties(
     src/text.mm
     src/shine_file.mm
     src/shine_format.mm
+    src/upscale/encode.mm
+    src/upscale/job.mm
+    src/upscale/span.mm
     src/water_file.mm
     src/water_format.mm
     PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
@@ -200,13 +211,17 @@ if(FRONTLINE_EDITOR)
         "FRONTLINE_SOURCE_LEVELS=\"${PROJECT_SOURCE_DIR}/content/levels\""
         "FRONTLINE_SOURCE_TEXT=\"${PROJECT_SOURCE_DIR}/content/text\""
         # Texture replacements as tools/upscale_textures.py writes them, and
-        # the dump's index.json that says which texture each PNG replaces.
+        # the dump's index.json that says which texture each PNG replaces, and
+        # the ones made by hand, which come first.
         "FRONTLINE_SOURCE_TEXTURES=\"${PROJECT_SOURCE_DIR}/build/textures_up\""
+        "FRONTLINE_SOURCE_TEXTURES_MADE=\"${PROJECT_SOURCE_DIR}/build/textures_made\""
         "FRONTLINE_SOURCE_TEXTURE_DUMP=\"${PROJECT_SOURCE_DIR}/build/textures\"")
 endif()
 target_link_libraries(frontline_platform PUBLIC
     "-framework AudioToolbox" "-framework CoreAudio" "-framework Metal" "-framework QuartzCore" "-framework Foundation"
-    "-framework CoreGraphics" "-framework CoreText" "-framework ImageIO")
+    "-framework CoreGraphics" "-framework CoreText" "-framework ImageIO"
+    # (the HD textures' upscaler: the model, and Apple's texture encoder)
+    "-framework MetalPerformanceShaders" "-framework MetalPerformanceShadersGraph" "-late")
 
 # iOS and tvOS play through the shared audio session.
 if(FRONTLINE_UIKIT)

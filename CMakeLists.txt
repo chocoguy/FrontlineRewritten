@@ -81,7 +81,9 @@ if(NOT FRONTLINE_UIKIT)
     add_subdirectory(tests/mixertest)
     add_subdirectory(tests/textest)
     add_subdirectory(tests/scenetest)
+    add_subdirectory(tests/upscaletest)
     add_subdirectory(apps/headless)
+    add_subdirectory(apps/upscale)
 endif()
 
 if(FRONTLINE_BUILD_APP)
@@ -91,6 +93,7 @@ if(FRONTLINE_BUILD_APP)
         add_subdirectory(apps/ios)
     else()
         add_subdirectory(apps/macos)
+        add_subdirectory(tests/launchertest)
         # Frontline Installer builds with the Xcode generator only (its asset catalog); its logic
         # (no UI) is tested with any generator.
         set(FRONTLINE_INSTALLER_LOGIC_SOURCES

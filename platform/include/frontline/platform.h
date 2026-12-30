@@ -336,15 +336,19 @@ void EditorText(const char* utf8);
 void QuickSave();
 void QuickLoad();
 
-// Rewritten's texture replacements (platform/src/render/replace.mm): PNGs in
-// the texture dump's layout that stand in for the disc's textures, matched by
-// content. Available when a folder of them was found (FRONTLINE_TEXTURES, the
-// source tree's build/textures_up in editor builds, or the app's textures/
-// resources); on by default, and turned off and on live (the Mac app's F2) to
+// Rewritten's texture replacements (platform/src/render/replace.mm): the HD
+// textures the launcher made (platform/src/upscale/job.h), and PNGs in the
+// texture dump's layout, that stand in for the disc's textures, matched by
+// content. Available when any were found (in SetHdTexturesFolder's folder,
+// FRONTLINE_TEXTURES, the source tree's build/textures_made and textures_up in
+// editor builds, or the app's textures/ resources); on by default, and turned off and on live (the Mac app's F2) to
 // compare with the originals. Any thread.
 bool TextureReplacementsAvailable();
 bool TextureReplacementsOn();
 void SetTextureReplacementsOn(bool on);
+// The folder the HD textures are kept in; null or empty: none are used. Set
+// before the game starts. FRONTLINE_HD_TEXTURES overrides it.
+void SetHdTexturesFolder(const char* folder);
 bool TakeExitGameRequest();
 bool StopGame();
 // Whether StopGame stopped the game, and it hasn't been started again.

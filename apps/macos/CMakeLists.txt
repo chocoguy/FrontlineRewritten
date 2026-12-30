@@ -27,6 +27,8 @@ add_executable(FrontlineMac MACOSX_BUNDLE
     Sources/ControlsLink.swift
     Sources/FrontlineApp.swift
     Sources/GameView.swift
+    Sources/HdTextures.swift
+    Sources/HdTexturesSection.swift
     Sources/Input.swift
     Sources/Power.swift
     Sources/Renderer.swift
@@ -116,6 +118,12 @@ if(_text)
     set_source_files_properties(${_text} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/text)
 endif()
 
+# The HD textures' upscaler: its model and the textures it leaves alone (content/upscale) go
+# in Resources/upscale, beside the levels' folder (platform/src/upscale/job.mm).
+set(_upscale "${PROJECT_SOURCE_DIR}/content/upscale/span.safetensors" "${PROJECT_SOURCE_DIR}/content/upscale/skip.json")
+target_sources(FrontlineMac PRIVATE ${_upscale})
+set_source_files_properties(${_upscale} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/upscale)
+
 # The game image goes in the app's Frameworks folder (Bridge finds it there),
 # and both are signed. (Xcode signs the app itself.)
 set(_app "$<TARGET_BUNDLE_DIR:FrontlineMac>")
@@ -139,7 +147,7 @@ set(_game_stamp "${CMAKE_CURRENT_BINARY_DIR}/game_in_app.stamp")
 add_custom_command(OUTPUT "${_game_stamp}"
     ${_put_game_in_app}
     COMMAND "${CMAKE_COMMAND}" -E touch "${_game_stamp}"
-    DEPENDS "$<TARGET_FILE:frontline_game>" ${_levels} ${_stickers} ${_hud} ${_fonts} ${_models} ${_speech} ${_text}
+    DEPENDS "$<TARGET_FILE:frontline_game>" ${_levels} ${_stickers} ${_hud} ${_fonts} ${_models} ${_speech} ${_text} ${_upscale}
     COMMENT "Copying the game image into Frontline Rewritten.app"
     VERBATIM)
 add_custom_target(FrontlineMacGame ALL DEPENDS "${_game_stamp}")

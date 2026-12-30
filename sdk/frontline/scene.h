@@ -49,6 +49,7 @@ typedef struct {
 } NativeTexture;
 void NativeTextureInit(NativeTexture* texture, const void* texels, int width, int height, int format, int repeatS,
                        int repeatT);
+// `count`: how many entries it has (the palette record's width).
 void NativeTexturePalette(NativeTexture* texture, const void* entries, int format, int count);
 // `levels` smaller ones follow the first (no more than its size has).
 void NativeTextureLevels(NativeTexture* texture, int levels);
